@@ -33,6 +33,7 @@ import {
   recordDateKey,
 } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
+import { Anillo, Delta, ESTADO, Heroe, InfoTip, ORO_CP, Pastilla } from "@/components/ui/kit";
 
 
 type TrackingRecord = {
@@ -61,10 +62,12 @@ const STRATEGY_STYLES: Record<
   StrategyKey,
   { stripe: string; dot: string; label: string }
 > = {
-  CAMPO: { stripe: "border-l-sky-400", dot: "bg-sky-400", label: "Campo" },
-  VIDEO: { stripe: "border-l-yellow-400", dot: "bg-yellow-400", label: "Vídeo" },
-  CHARLA: { stripe: "border-l-emerald-400", dot: "bg-emerald-400", label: "Charla" },
-  VIDEO_CHARLA: { stripe: "border-l-orange-400", dot: "bg-orange-400", label: "Vídeo y charla" },
+  /* 17/12/2026 (estilo visual común, los tres jueces: «la barra amarilla no es del kit»):
+     oro y tinta del kit en vez de azul/amarillo/verde/naranja; la tinta sigue al tema. */
+  CAMPO: { stripe: "border-l-[#C8A96B]", dot: "bg-[#C8A96B]", label: "Campo" },
+  VIDEO: { stripe: "border-l-[rgb(var(--rmcf-ink-rgb)/0.75)]", dot: "bg-[rgb(var(--rmcf-ink-rgb)/0.75)]", label: "Vídeo" },
+  CHARLA: { stripe: "border-l-[rgb(var(--rmcf-ink-rgb)/0.35)]", dot: "bg-[rgb(var(--rmcf-ink-rgb)/0.35)]", label: "Charla" },
+  VIDEO_CHARLA: { stripe: "border-l-[#C8A96B]/45", dot: "bg-[#C8A96B]/45", label: "Vídeo y charla" },
   OTRO: { stripe: "border-l-white/40", dot: "bg-white/40", label: "Sin tipo escrito" },
 };
 
@@ -491,7 +494,6 @@ export default function Calendar() {
 
   /* 27/11/2026 (marketing, ronda 11): lo que estrecha el selector de jugador. */
   const [buscaJugador, setBuscaJugador] = useState("");
-  const [ayudaSemana, setAyudaSemana] = useState(false);
   const casaBusca = (nombre: string) => {
     const q = sinAcentos(buscaJugador);
     return !q || sinAcentos(nombreVisible(nombre)).includes(q);
@@ -535,9 +537,9 @@ export default function Calendar() {
           )}
           <span className="inline-flex items-center gap-1.5">
             <span aria-hidden className="inline-flex h-1.5 w-8 overflow-hidden rounded-full">
-              <span className="w-1/2 bg-sky-400" />
-              <span className="w-1/4 bg-yellow-400" />
-              <span className="w-1/4 bg-emerald-400" />
+              <span className={`w-1/2 ${STRATEGY_STYLES.CAMPO.dot}`} />
+              <span className={`w-1/4 ${STRATEGY_STYLES.VIDEO.dot}`} />
+              <span className={`w-1/4 ${STRATEGY_STYLES.CHARLA.dot}`} />
             </span>
             bajo un día lleno: su reparto por tipo
           </span>
@@ -563,8 +565,15 @@ export default function Calendar() {
             {/* 01/12/2026 (S23): lista uniforme: una fila por jugador (dos columnas desde sm),
                 nombre a la izquierda y días + botón a la derecha. */}
             <ul className="grid min-w-0 gap-1.5 text-xs sm:grid-cols-2">
-              <li className="font-semibold text-[#C8A96B] sm:col-span-2">
-                A quién toca seguir: {sinSeguimiento.length} sin seguimiento en {DIAS_SIN_SEGUIMIENTO} días (de campo, sin porteros)
+              {/* 17/12/2026 (estilo visual común): titular de una línea con la cifra; la base, al ⓘ. */}
+              <li className="flex min-w-0 flex-wrap items-center gap-x-2 sm:col-span-2">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">A quién toca seguir</span>
+                <InfoTip etiqueta="Cómo se cuenta a quién toca seguir">
+                  Jugadores de campo del Castilla (sin porteros) sin ningún registro de seguimiento en los últimos {DIAS_SIN_SEGUIMIENTO} días. Aquí, los 6 que más días llevan; cada nombre abre su ficha y «Registrar» abre el formulario con él ya elegido. La lista entera, en Seguimiento.
+                </InfoTip>
+                <span className="w-full text-base font-semibold text-white">
+                  <span className="font-mono tabular-nums">{sinSeguimiento.length}</span> sin seguimiento en {DIAS_SIN_SEGUIMIENTO} días
+                </span>
               </li>
               {/* 14/12/2026 (2.ª vuelta, análisis: la lista repetía la de Plantilla y el Cuadro):
                   los 6 que más llevan; el resto, en Seguimiento. */}
@@ -577,9 +586,9 @@ export default function Calendar() {
                   <NombreJugador jugador={{ id: j.id, nombre: j.nombre }} className="min-w-0 flex-1 truncate font-semibold underline decoration-[#C8A96B]/60">
                     {j.nombre} ›
                   </NombreJugador>
-                  <span className="shrink-0 tabular-nums text-white/60">
-                    {j.dias == null ? "ningún registro" : `${j.dias} días`}
-                  </span>
+                  <Pastilla color={j.dias == null || j.dias >= 2 * DIAS_SIN_SEGUIMIENTO ? ESTADO.mal : ESTADO.alto}>
+                    <span className="font-mono tabular-nums">{j.dias == null ? "ningún registro" : `${j.dias} días`}</span>
+                  </Pastilla>
                   <Link
                     /* 14/12/2026 (2.ª vuelta, análisis): el formulario sale con él elegido y con «← Volver al calendario». */
                     href={`${hrefJugador("registrar", { id: j.id, nombre: j.nombre })}&volver=/calendar`}
@@ -606,28 +615,16 @@ export default function Calendar() {
             alrededor de hoy, antes que la rejilla del mes. */}
         {!loading && !error && (
           <section aria-label="Agenda de dos semanas" className={`${!playerFilter && sinSeguimiento.length > 0 ? "mt-3 " : ""}rounded-xl border border-white/10 bg-white/[0.03] px-3 py-3 sm:px-4`}>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <h2 className="text-base font-semibold text-white">
-                Agenda · la semana pasada y esta, de lunes a domingo
-              </h2>
-              <span className="text-xs text-white/60">
-                {playerFilter && playersMap[playerFilter] ? `Sólo ${nombreVisible(playersMap[playerFilter].nombre)}` : "Todos los registros (sin porteros)"} · el mes entero, plegado debajo
-              </span>
+            {/* 17/12/2026 (estilo visual común): titular de una línea con la cifra; «cómo leer» y la base, al ⓘ. */}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">Agenda</h2>
+              <InfoTip etiqueta="Cómo leer el calendario">
+                {playerFilter && playersMap[playerFilter] ? `Sólo ${nombreVisible(playersMap[playerFilter].nombre)}` : "Todos los registros (sin porteros)"}; el mes entero, plegado debajo. Esta agenda: la semana pasada y esta, de lunes a domingo; cada día, un punto por registro del color de su tipo (oro, campo; tinta, vídeo; tinta clara, charla) y, si lo hay, el partido (⚽: jugado, abre su análisis; por jugar, el rival). Pulsa un día para abrir sus registros. Hoy va recuadrado en oro y lo que está por venir, con borde a trazos. Con menos de 3 registros en las dos semanas, los días que quedan llevan una propuesta de a quién seguir (los que más días llevan sin seguimiento, uno por día, sin el día de partido): es una propuesta, no un registro. En el mes, la franja de color de cada tarjeta y su segundo renglón dicen el tipo; a su derecha, las iniciales de quién lo hizo y «×2» si el mismo jugador tiene dos registros del mismo tipo ese día. Con 5 registros o más, el día enseña cuántos hay de cada tipo. El día de partido lleva su rival y su resultado, y el MD de hoy abre la semana en Microciclos. Pulsar una tarjeta abre la ficha del jugador.
+              </InfoTip>
             </div>
-            <details className="group mt-1 text-xs leading-relaxed text-white/60">
-              <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 font-medium text-[#C8A96B] [&::-webkit-details-marker]:hidden">
-                <span aria-hidden className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#C8A96B]/50 text-[10px] font-bold">?</span>
-                Cómo leer el calendario
-              </summary>
-              <p className="mt-1.5">
-                Esta agenda: la semana pasada y esta, de lunes a domingo; cada día, un punto por registro del color de su tipo y, si lo hay, el partido (jugado, abre su análisis; por jugar, el rival). Pulsa un día para abrir sus registros. Hoy va recuadrado en oro y lo que está por venir, con borde a trazos. Con menos de 3 registros en las dos semanas, los días que quedan llevan una propuesta de a quién seguir (los que más días llevan sin seguimiento, uno por día, sin el día de partido): es una propuesta, no un registro. El mes entero va plegado debajo, tras «Ver el mes entero».
-                La franja de color de cada tarjeta y su segundo renglón dicen el tipo (la leyenda, sobre el calendario, con los registros de la temporada de cada tipo);
-                a su derecha, las iniciales de quién lo hizo (el nombre, al pasar el ratón o al abrir el día), y «×2» si el mismo jugador tiene dos
-                registros del mismo tipo ese día. Con 5 registros o más, el día enseña cuántos hay de cada tipo. En azul, el día de partido con su
-                rival y su resultado (jugado, abre su análisis; por jugar, el rival) y el MD de hoy, que abre la semana en Microciclos. Pulsar un día
-                abre todos sus registros; pulsar una tarjeta, la ficha del jugador.
-              </p>
-            </details>
+            <p className="mt-1 text-base font-semibold text-white">
+              Esta semana <span className="font-mono tabular-nums">{agenda.slice(7).reduce((n, d) => n + d.registros.length, 0)}</span> registros; la pasada <span className="font-mono tabular-nums">{agenda.slice(0, 7).reduce((n, d) => n + d.registros.length, 0)}</span>
+            </p>
             {(() => {
               /* Registros (ya hechos) de las dos semanas: con menos de 3, propuesta de a quién seguir. */
               const hechos = agenda.filter((d) => d.key <= hoyKey).reduce((n, d) => n + d.registros.length, 0);
@@ -667,7 +664,7 @@ export default function Calendar() {
                                   <span className="block font-normal tabular-nums text-white/60">{d.fecha.getDate()}</span>
                                 </button>
                                 {md && (
-                                  <span className="w-fit whitespace-nowrap rounded-full border border-sky-500/40 bg-sky-500/10 px-1 text-[10px] font-bold text-sky-300 [:root[data-theme=light]_&]:text-sky-800">
+                                  <span className="w-fit whitespace-nowrap rounded-full border border-white/15 bg-white/[0.05] px-1 font-mono text-[10px] font-bold text-white/85">
                                     {md}
                                   </span>
                                 )}
@@ -688,9 +685,10 @@ export default function Calendar() {
                                   <Link
                                     href={d.partido.jugado ? urlPostDelPartido(soloDia(d.partido.cuando), d.partido.rival) : `/rivals?equipo=${encodeURIComponent(d.partido.rival)}`}
                                     title={`${rotuloPartido(d.partido)} · ${d.partido.jugado ? "análisis del partido" : "el rival"}`}
-                                    className="min-w-0 font-semibold leading-tight text-violet-300 underline-offset-2 [overflow-wrap:anywhere] hover:underline [:root[data-theme=light]_&]:text-violet-800"
+                                    /* 17/12/2026 (fútbol: «análi/sis →» partido en el móvil): en la celda, sólo el icono con punto (la palabra, desde sm); en tinta, no en violeta. */
+                                    className="inline-flex min-w-0 items-center gap-1 font-semibold leading-tight text-white/85 underline-offset-2 hover:underline"
                                   >
-                                    ⚽ {d.partido.jugado ? "análisis" : "rival"} →
+                                    <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#C8A96B]" />⚽<span className="max-sm:sr-only">{d.partido.jugado ? "análisis" : "rival"}</span>
                                   </Link>
                                 )}
                                 {prop && (
@@ -721,7 +719,7 @@ export default function Calendar() {
                       <li key={d.key}>
                         <Link
                           href={d.partido!.jugado ? urlPostDelPartido(soloDia(d.partido!.cuando), d.partido!.rival) : `/rivals?equipo=${encodeURIComponent(d.partido!.rival)}`}
-                          className="font-semibold text-violet-300 underline-offset-2 hover:underline [:root[data-theme=light]_&]:text-violet-800"
+                          className="font-semibold text-white/85 underline decoration-[#C8A96B]/60 underline-offset-2 hover:text-white"
                         >
                           ⚽ {d.fecha.toLocaleDateString("es-ES", { weekday: "short", day: "2-digit", month: "2-digit" })} · {rotuloPartido(d.partido!)} · {d.partido!.jugado ? "análisis del partido" : "el rival"} →
                         </Link>
@@ -739,53 +737,56 @@ export default function Calendar() {
         <>
           {/* 30/10/2026: el mes y la temporada en la misma tarjeta, cada
               cifra con su periodo, para no cruzar bases. */}
-          <CalendarStat
-            /* 01/12/2026 (S23): rótulo corto, que no se parta en tres renglones;
-               el «hasta hoy» va en el globo. */
-            label={`Seguimientos · ${MONTHS[active.month].toLowerCase()}`}
-            value={monthStats.total}
-            hint={
-              playerFilter
-                ? undefined
-                : (() => {
-                    /* 16/11/2026 (jueces): la comparación con su sentido
-                       («14 menos que octubre al mismo día, 40»). */
-                    const mes = MONTHS[monthStats.mesPrevio].toLowerCase();
-                    const dif = monthStats.total - monthStats.anterior;
-                    const referencia = monthStats.enCurso ? `${mes} al mismo día` : mes;
-                    /* 20/11/2026 (ronda 4, juez de fútbol): una línea con la
-                       comparación («+11 frente a octubre al mismo día»); la
-                       temporada y los de otros equipos, al pasar el ratón. */
-                    const comparado =
-                      dif === 0
-                        ? `igual que ${referencia} (${monthStats.anterior})`
-                        : `${dif > 0 ? "+" : "−"}${Math.abs(dif)} frente a ${referencia} (${monthStats.anterior})`;
-                    const detalle = `Jugadores de campo del Castilla, sin porteros${
-                      monthStats.programados > 0 ? ` · ${monthStats.programados} programado${monthStats.programados === 1 ? "" : "s"} después de hoy, aparte` : ""
-                    } · temporada 26/27: ${temporadaCastilla} registros${
-                      temporadaFuera > 0 || monthStats.deFueraEnMes > 0
-                        ? ` · otros equipos (RMC, juvenil y demás licencias que entrenan con nosotros), aparte: ${monthStats.deFueraEnMes} este mes, ${temporadaFuera} en la temporada`
-                        : ""
-                    }`;
-
-                    return (
-                      <span title={detalle} className="cursor-help">
-                        {comparado}
-                        {/* 27/11/2026 (análisis, ronda 11): la base en la tarjeta, no sólo en el globo. */}
-                        {castillaTotal > 0 ? ` · de los ${castillaTotal} de campo del Castilla (sin porteros)` : ""}
-                      </span>
-                    );
-                  })()
+          {/* 17/12/2026 (estilo visual común, fútbol y marketing): las dos cifras del mes como Heroe del kit:
+              seguimientos con su cambio frente al mes anterior al mismo día y jugadores con un anillo
+              (x de los de campo); las bases, al ⓘ. Mismas cifras y mismas bases que antes. */}
+          {(() => {
+            const mes = MONTHS[monthStats.mesPrevio].toLowerCase();
+            const referencia = monthStats.enCurso ? `${mes} al mismo día` : mes;
+            const detalle = `Jugadores de campo del Castilla, sin porteros${castillaTotal > 0 ? ` (${castillaTotal})` : ""}${
+              monthStats.programados > 0 ? ` · ${monthStats.programados} programado${monthStats.programados === 1 ? "" : "s"} después de hoy, aparte` : ""
+            } · temporada 26/27: ${temporadaCastilla} registros${
+              temporadaFuera > 0 || monthStats.deFueraEnMes > 0
+                ? ` · otros equipos (RMC, juvenil y demás licencias que entrenan con nosotros), aparte: ${monthStats.deFueraEnMes} este mes, ${temporadaFuera} en la temporada`
+                : ""
+            }.`;
+            return (
+              <Heroe
+                etiqueta={`Seguimientos · ${MONTHS[active.month].toLowerCase()}`}
+                valor={monthStats.total}
+                delta={
+                  playerFilter ? undefined : monthStats.anterior > 0 ? (
+                    <Delta pct={((monthStats.total - monthStats.anterior) / monthStats.anterior) * 100} sentido="mas" sufijo={` vs ${referencia} (${monthStats.anterior})`} />
+                  ) : (
+                    <span className="text-[11px] text-white/55">{`${referencia}: ${monthStats.anterior}`}</span>
+                  )
+                }
+                info={playerFilter ? undefined : detalle}
+                pie={playerFilter ? undefined : `${monthStats.total - monthStats.anterior >= 0 ? "+" : "−"}${Math.abs(monthStats.total - monthStats.anterior)} frente a ${referencia}`}
+              />
+            );
+          })()}
+          <Heroe
+            etiqueta={`Jugadores · ${MONTHS[active.month].toLowerCase()}`}
+            valor={playerFilter ? monthStats.jugadores : monthStats.castillaConSeguimiento}
+            unidad={!playerFilter && castillaTotal > 0 ? `de ${castillaTotal}` : undefined}
+            delta={
+              !playerFilter && castillaTotal > 0 ? (
+                <Anillo
+                  pct={(monthStats.castillaConSeguimiento / castillaTotal) * 100}
+                  color={ORO_CP}
+                  tam={44}
+                  grosor={5}
+                  dentro={<span className="text-[10px]">{Math.round((monthStats.castillaConSeguimiento / castillaTotal) * 100)}%</span>}
+                  etiqueta={`${monthStats.castillaConSeguimiento} de ${castillaTotal} con algún registro este mes`}
+                />
+              ) : undefined
             }
-          />
-          <CalendarStat
-            label={`Jugadores · ${MONTHS[active.month].toLowerCase()}`}
-            value={playerFilter ? monthStats.jugadores : `${monthStats.castillaConSeguimiento} de ${castillaTotal}`}
-            hint={
+            info={
               !playerFilter && castillaTotal > 0
-                ? `de los ${castillaTotal} jugadores de campo del Castilla (sin porteros), con algún registro este mes${
+                ? `De los ${castillaTotal} jugadores de campo del Castilla (sin porteros), con algún registro este mes${
                     monthStats.jugadores > monthStats.castillaConSeguimiento ? `; además, ${monthStats.jugadores - monthStats.castillaConSeguimiento} de otros equipos` : ""
-                  }`
+                  }.`
                 : undefined
             }
           />
@@ -841,21 +842,10 @@ export default function Calendar() {
               hint={
                 <>
                   {`${semanas.lista[semanas.lista.length - 2]?.n ?? 0} la semana pasada · media ${semanas.media.toFixed(1).replace(".", ",")}`}{" "}
-                  {/* Un botón (no <details>): la pista va dentro de un <p>. */}
-                  <button
-                    type="button"
-                    onClick={() => setAyudaSemana((v) => !v)}
-                    aria-expanded={ayudaSemana}
-                    aria-label="Cómo se lee el gráfico por semana"
-                    className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#C8A96B]/50 align-middle text-[11px] font-bold text-[color:var(--rmcf-gold-ink,#C8A96B)]"
-                  >
-                    ?
-                  </button>
-                  {ayudaSemana && (
-                    <span className="mt-1 block text-xs text-white/70">
-                      {`Registros por semana de los ${castillaTotal} de campo del Castilla. La raya es la media de las 7 semanas cerradas. La semana en curso va aparte y rayada (${semanas.lista[semanas.lista.length - 1]?.n ?? 0} hasta hoy, día ${((hoy.getDay() + 6) % 7) + 1} de 7) y no entra en la media.`}
-                    </span>
-                  )}
+                  {/* 17/12/2026 (estilo visual común): la explicación, al ⓘ del kit. */}
+                  <InfoTip etiqueta="Cómo se lee el gráfico por semana">
+                    {`Registros por semana de los ${castillaTotal} de campo del Castilla. La raya es la media de las 7 semanas cerradas. La semana en curso va aparte y rayada (${semanas.lista[semanas.lista.length - 1]?.n ?? 0} hasta hoy, día ${((hoy.getDay() + 6) % 7) + 1} de 7) y no entra en la media.`}
+                  </InfoTip>
                 </>
               }
             />
@@ -873,7 +863,8 @@ export default function Calendar() {
                  con menos de 10 registros en el mes, «tendencia». */
               (() => {
                 const total = TIPOS.reduce((a, tipo) => a + monthStats.porTipo[tipo], 0);
-                const visibles = TIPOS.filter((tipo) => tipo === "CAMPO" || tipo === "VIDEO" || tipo === "CHARLA" || monthStats.porTipo[tipo] > 0);
+                /* 17/12/2026 (análisis: «Campo 0 · Charla 0 parece hueco»): sólo los tipos con registros; el resto se nombra en el globo de la barra. */
+                const visibles = TIPOS.filter((tipo) => monthStats.porTipo[tipo] > 0);
                 return (
                   <span className="mt-1 block min-w-0">
                     {/* 14/12/2026 (2.ª vuelta, marketing: «Cam… 0 · Vídeo 6 · Cha… 0» cortaba los
@@ -892,12 +883,12 @@ export default function Calendar() {
                           <span key={tipo} className={cn("inline-flex items-center gap-1.5 whitespace-nowrap", n === 0 && "opacity-50")}>
                             <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", STRATEGY_STYLES[tipo].dot)} />
                             <span className="text-white/70">{STRATEGY_STYLES[tipo].label}</span>
-                            <span className="tabular-nums">{n}</span>
+                            <span className="font-mono tabular-nums">{n}</span>
                           </span>
                         );
                       })}
                     </span>
-                    {total < 10 && <span className="mt-0.5 block text-[11px] text-white/55">{total} en el mes: tendencia</span>}
+                    {total < 10 && <span className="mt-1 block"><Pastilla color={ESTADO.neutro} titulo={`${total} registros en el mes: muestra pequeña`}>tendencia · {total} en el mes</Pastilla></span>}
                     {/* 14/12/2026 (2.ª vuelta, análisis): la vista por tipo entera, a un toque. */}
                     <Link href="/individual_proc#estrategias" className="mt-1 block text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline">
                       Por tipo, toda la temporada →
@@ -988,7 +979,7 @@ export default function Calendar() {
             /* 27/11/2026 (ronda 11, los dos jueces): jugado, su post con el partido ya elegido. */
             href={partido.jugado ? urlPostDelPartido(soloDia(partido.cuando), partido.rival) : `/rivals?equipo=${encodeURIComponent(partido.rival)}`}
             onClick={(e) => e.stopPropagation()}
-            className="line-clamp-2 break-words rounded-md bg-sky-500/15 px-1.5 py-0.5 text-[11px] font-semibold leading-tight text-sky-300 underline-offset-2 hover:underline"
+            className="line-clamp-2 break-words rounded-md border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-1.5 py-0.5 text-[11px] font-semibold leading-tight text-white/85 underline-offset-2 hover:underline"
             title={`Partido · J${partido.jornada} · ${rotuloPartido(partido)} · ${partido.jugado ? "abrir su análisis" : "abrir el rival"}`}
           >
             {/* 05/12/2026 (análisis y marketing): flecha interna, no el icono de
@@ -1004,13 +995,13 @@ export default function Calendar() {
             <Link
               href="/microcycles"
               onClick={(e) => e.stopPropagation()}
-              className="whitespace-nowrap rounded-full border border-sky-500/40 bg-sky-500/10 px-1.5 py-0.5 text-[11px] font-bold text-sky-300 underline-offset-2 hover:underline"
+              className="whitespace-nowrap rounded-full border border-white/15 bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] font-bold text-white/85 underline-offset-2 hover:underline"
               title="Hoy: abrir la semana del partido en Microciclos"
             >
               {md} →
             </Link>
           ) : (
-            <span className="whitespace-nowrap rounded-full border border-sky-500/40 bg-sky-500/10 px-1.5 py-0.5 text-[11px] font-bold text-sky-300" title="Días que faltan para el próximo partido">
+            <span className="whitespace-nowrap rounded-full border border-white/15 bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] font-bold text-white/85" title="Días que faltan para el próximo partido">
               {md}
             </span>
           )
@@ -1215,7 +1206,7 @@ export default function Calendar() {
               const p = partidosPorDia.get(selectedKey)!;
 
               return (
-                <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-4">
+                <div className="rounded-xl border border-[#C8A96B]/30 bg-[#C8A96B]/10 p-4">
                   <p className="text-[11px] uppercase tracking-wider text-white/55">Partido · jornada {p.jornada}</p>
                   <p className="mt-1 text-lg font-semibold">{rotuloPartido(p)}</p>
                   {/* El post de Análisis de datos abre en el último partido y

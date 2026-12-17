@@ -26,6 +26,7 @@ import type { ResumenRfef } from "@/lib/rivals/resumenes-rfef";
 import { casaEquipo, CUERPO, MARCADOR, PRESION, resumenRemates, SITUACION, TIPO_REMATE, type Remate } from "@/lib/opta-eventos";
 
 import { Botonera, Cifra, Elegir, Panel } from "./comun";
+import { Heroe } from "@/components/ui/kit";
 import { GolesDeSeguido } from "./GolesDeSeguido";
 import { conSigno, dec, equiposDe, nombreDe, pct, useRemates } from "./eventos";
 import { useOpta, type DatosOpta } from "./useOpta";
@@ -179,8 +180,15 @@ export function MapaRemates({
   lectura = false,
   alPincharGol,
   listaGoles = true,
+  cifrasKit = false,
 }: {
   remates: Remate[];
+  /**
+   * 17/12/2026 (estilo visual común, /analisis-goles): las cuatro cifras como
+   * `Heroe` del kit (número grande en Geist Mono, una línea de base y la
+   * explicación al ⓘ). Opcional: sin ella, como estaba en todas partes.
+   */
+  cifrasKit?: boolean;
   /** 18/11/2026 (/analisis-goles): al pinchar un gol (en el campo o en su lista), para reproducirlo al lado. */
   alPincharGol?: (r: Remate) => void;
   /** Sin la lista de goles bajo el campo (cuando ya la pone el reproductor de al lado). */
@@ -271,6 +279,39 @@ export function MapaRemates({
       )}
       {lectura ? (
         <LecturaRemates visibles={visibles} r={r} enContra={enContra} rotuloGoles={rotuloGoles} referencia={delPartido ? null : referenciaXgRemate ?? null} />
+      ) : cifrasKit ? (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Heroe etiqueta="Remates" valor={String(r.remates)} pie={r.partidos && r.partidos > 1 ? `${dec(r.remates / r.partidos, 1)} por partido` : undefined} info={soloGoles ? `Las cuatro cifras son de todos los remates${delPartido ? " del partido" : ""}; «${enContra ? "Sólo goles encajados" : "Sólo goles"}» filtra el campo y la lista.` : undefined} />
+          <Heroe
+            etiqueta={rotuloGoles ?? (enContra ? "Goles encajados" : "Goles")}
+            valor={String(r.goles)}
+            pie={`xG ${dec(r.xG, 1)}`}
+            info={`Goles esperados (xG) ${dec(r.xG, 1)}: ${Math.abs(r.golesMenosXG) < 0.05 ? "lo esperado" : `${enContra ? "encaja" : "marca"} ${dec(Math.abs(r.golesMenosXG), 1)} ${r.golesMenosXG < 0 ? "menos" : "más"} de lo esperado`}.`}
+          />
+          <Heroe
+            etiqueta="xG por remate"
+            valor={dec(r.xGPorRemate)}
+            pie={r.pctPuerta != null ? `${pct(r.pctPuerta)} a puerta` : undefined}
+            info={`Goles esperados por remate: lo que vale, de media, cada remate al salir.${referenciaXgRemate && !delPartido ? ` Su media, ${dec(referenciaXgRemate.valor)} (${referenciaXgRemate.partidos} partidos).` : ""}`}
+          />
+          {r.xGOTmenosXG != null && (
+            <Heroe
+              etiqueta="Calidad del golpeo"
+              valor={conSigno(r.xGOTmenosXG, 1)}
+              pie={r.pctPuerta != null && r.remates ? `${r.aPuerta} a puerta de ${r.remates}` : undefined}
+              info={[
+                enContra && r.goles === 0 && r.xGOTmenosXG >= 0.3 && r.aPuerta
+                  ? `sus ${r.aPuerta} ${r.aPuerta === 1 ? "tiro" : "tiros"} a puerta valían ${dec(base.filter((x) => x.aPuerta).reduce((s, x) => s + x.xG, 0), 1)} de goles esperados antes del golpeo y ${dec(base.filter((x) => x.aPuerta).reduce((s, x) => s + x.xGOT, 0), 1)} después; el portero ${r.aPuerta === 1 ? "lo paró" : "los paró"}`
+                  : enContra
+                    ? "xG de sus remates a puerta menos xG de sus remates: + es que remataron mejor de lo que valía la ocasión"
+                    : "lo que valen sus remates a puerta frente a lo que valían al salir: + es que golpea bien",
+                r.partidos === 1 ? "un solo partido: tendencia" : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+          )}
+        </div>
       ) : (
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {/* 10/11/2026: con un solo partido, «17,0 por partido» no decía nada. */}
@@ -325,7 +366,7 @@ export function MapaRemates({
       </div>
       )}
       {/* 20/11/2026 (ronda 4, análisis): las tarjetas no siguen a «Sólo goles»; se dice. */}
-      {soloGoles && !lectura ? (
+      {soloGoles && !lectura && !cifrasKit ? (
         <p className="mt-1.5 text-[11px] leading-snug text-white/60">
           Las cifras de arriba son de todos los remates{delPartido ? " del partido" : ""}; «{enContra ? "Sólo goles encajados" : "Sólo goles"}» filtra el campo y la lista.
         </p>

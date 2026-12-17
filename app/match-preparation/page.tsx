@@ -45,7 +45,7 @@ import { comoNombre } from "@/lib/duelos-onces";
 import { mismoClub } from "@/lib/rivals/mismoClub";
 import { sinErratas } from "@/lib/rivals/erratas";
 import { useAdmin } from "@/hooks/useAdmin";
-import { DUELOS, UMBRAL_DUELO, dueloQueDecide, fraseRecuentoPartes, pesoDelDuelo, sentidoDeLaConsigna } from "@/lib/duelos";
+import { DUELOS, UMBRAL_DUELO, dueloQueDecide, fraseRecuentoPartes, ordenDelDuelo, pesoDelDuelo, sentidoDeLaConsigna } from "@/lib/duelos";
 import { cargaOrdenRivales } from "@/lib/rivals/orden-calendario";
 import { DESDE, comoNuestro, jornadaProxima, ordenaPartidos, type PartidoCastilla } from "@/lib/castilla/calendario";
 import { cargaCalendario } from "@/hooks/useCalendario";
@@ -1815,7 +1815,8 @@ export default function MatchPreparation() {
   const claveDelQueDecide = dueloQueDecide(duelosClave?.grupos)?.clave;
   const tresIdeas = (() => {
     /* Cada idea, con el enlace al dato que la sostiene y el rival puesto (16/11/2026, ronda 18). */
-    const ideas: { titulo: string; texto: string; base: string; cifra?: string; enlaces?: { href: string; texto: string }[] }[] = [];
+    /* `unidad` (17/12/2026, 2.ª vuelta, los tres jueces): qué es la cifra y su base, en una línea bajo ella. */
+    const ideas: { titulo: string; texto: string; base: string; cifra?: string; unidad?: string; enlaces?: { href: string; texto: string }[] }[] = [];
     const equipoQ = rivalActivo?.EQUIPO ? `?equipo=${encodeURIComponent(String(rivalActivo.EQUIPO))}` : "";
     const salida = proyeccionJuego?.fases.find((f) => f.titulo === "Su salida ante nuestra presión" && f.consigna);
     if (salida)
@@ -1852,6 +1853,7 @@ export default function MatchPreparation() {
         titulo: "Su punto débil",
         texto: "El córner a favor: atacar el primer palo con bloqueo",
         cifra: String(cornerEnContra.valor),
+        unidad: `de los córners que le sacan acaba en remate · ${cornerEnContra.puesto}.º de ${cornerEnContra.de}`,
         base: `De los córners que le sacan, el ${cornerEnContra.valor} acaba en remate${cornerEnContra.base ? ` · ${cornerEnContra.base}` : ""} (${cornerEnContra.puesto}.º de ${cornerEnContra.de}${cornerEnContra.puesto === cornerEnContra.de ? ", el que más remates concede" : ""}; ${partidosW})${cornerEnContra.tendencia ? ", tendencia" : ""}.${
           nuestroCorner
             ? ` Nosotros rematamos el ${nuestroCorner.valor.toLocaleString("es-ES", { maximumFractionDigits: 1 })} %${nuestroCorner.base ? ` (${Math.round(nuestroCorner.base.arriba)} de ${Math.round(nuestroCorner.base.abajo)})` : ""}; objetivo, ${
@@ -1876,6 +1878,7 @@ export default function MatchPreparation() {
         titulo: "Su punto débil",
         texto: `Salir jugando desde atrás con calma: nos deja dar ${ppda} pases antes de presionar`,
         cifra: ppda,
+        unidad: `PPDA: pases que deja dar antes de presionar · ${p.puesto}.º de ${p.de}`,
         base: `PPDA ${ppda} (pases que deja dar por cada acción defensiva; menos es más presión), ${p.puesto}.º de ${p.de} que más aprieta (${p.proveedor}, temporada); la misma cifra que «Tipo de partido».`,
         enlaces: [{ href: `/rivals${equipoQ}`, texto: "Cómo llega, en Plantillas →" }],
       });
@@ -1900,8 +1903,10 @@ export default function MatchPreparation() {
       const momento = sentido === "sin" ? "con su balón" : "con nuestro balón";
       ideas.push({
         titulo: "El duelo que decide",
-        texto: duelo.consigna.split(" (")[0],
+        /* 17/12/2026 (2.ª vuelta, fútbol): la orden con todos los nuestros del duelo, la misma función que Duelos. */
+        texto: ordenDelDuelo(duelo.nuestros, duelo.consigna),
         cifra: v == null ? undefined : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}`,
+        unidad: v == null ? undefined : `diferencia de percentil en el duelo · ${v < 0 ? "ventaja suya" : "ventaja nuestra"}`,
         base: `${duelo.titulo}, ${momento}: ${duelo.nuestros.join(" y ")} contra ${duelo.suyos.join(" y ")}${firma}.${duelo.base ? ` ${duelo.base.replace(/^Base, /, "").replace(/^m/, "M")}.` : ""}`,
         /* 20/11/2026 (jueces de fútbol): también la ficha de nuestro jugador y la del suyo (con sus cortes), no sólo el duelo. */
         enlaces: [
@@ -1924,6 +1929,12 @@ export default function MatchPreparation() {
         titulo: "Lo suyo que hay que parar",
         texto: ordenes.join("; ").replace(/^./, (c) => c.toUpperCase()),
         base: amenaza.map((p) => `${p.dato}.`).join(" "),
+        ...(primero.barras?.[0]
+          ? {
+              cifra: primero.barras[0].valor.toLocaleString("es-ES", { maximumFractionDigits: 1 }),
+              unidad: `${primero.barras[0].nombre.toLowerCase()} · mediana ${primero.barras[0].mediana.toLocaleString("es-ES", { maximumFractionDigits: 1 })}`,
+            }
+          : {}),
         enlaces: [
           ...(primero.jugador
             ? [{ href: `/scout-rival-individual?${new URLSearchParams({ equipo: String(rivalActivo.EQUIPO), jugador: primero.jugador }).toString()}`, texto: `${primero.jugador}, su ficha →` }]
@@ -3270,6 +3281,8 @@ export default function MatchPreparation() {
                           )}
                         </div>
                         {cifra && <p className="font-mono text-3xl font-bold leading-none tabular-nums tracking-tight text-white">{cifra}</p>}
+                        {/* Qué es la cifra y su base, en mono y una línea (17/12/2026, 2.ª vuelta: «27,1» sin unidad no decía nada). */}
+                        {cifra && unidadDeLaIdea(idea, cifra) && <p className="font-mono text-[11px] leading-snug text-white/60">{unidadDeLaIdea(idea, cifra)}</p>}
                         {/* Dato y decisión separados (17/11/2026, ronda 20, análisis): la orden es lectura nuestra; el dato, su origen (al ⓘ). */}
                         <p className="text-[15px] font-semibold leading-snug text-white">{idea.texto}</p>
                       </div>
@@ -3730,7 +3743,7 @@ export default function MatchPreparation() {
                         {/* Una orden de una línea; la consigna entera (tarea y objetivo), en Duelos (16/11/2026, ronda 17). */}
                         {d.consigna && (
                           <span className="mt-1 block text-[13px] leading-5 text-white/85">
-                            <b className="font-semibold text-white">Qué le decimos:</b> {d.consigna.split(" (")[0]}
+                            <b className="font-semibold text-white">Qué le decimos:</b> {ordenDelDuelo(d.nuestros, d.consigna)}
                           </span>
                         )}
                         {(lectura.etiquetas.get(d.clave) ?? []).map((e, i) => (
@@ -4203,6 +4216,17 @@ function BaseDeLaIdea({ texto }: { texto: string }) {
 }
 
 /** La cifra que se ve en grande en cada idea (17/12/2026): la que se le da o, si no, la primera del dato. */
+/** Qué es la cifra: la explícita, o lo que sigue a la cifra en su base hasta el primer paréntesis, punto y coma o dos puntos (≤ 70 caracteres). */
+function unidadDeLaIdea(idea: { unidad?: string; base: string }, cifra: string) {
+  if (idea.unidad) return idea.unidad;
+  const numero = cifra.replace(/\s?%$/, "");
+  const i = idea.base.indexOf(numero);
+  if (i < 0) return "";
+  const resto = idea.base.slice(i + numero.length).replace(/^\s*%/, (m) => m.trim());
+  const corte = resto.split(/\s*[(;:)]|\.\s|\.$/)[0].trim();
+  return corte.length <= 70 ? corte : `${corte.slice(0, 69)}…`;
+}
+
 function cifraDeLaIdea(idea: { cifra?: string; base: string }) {
   if (idea.cifra) return idea.cifra;
   return idea.base.match(/[−+]?\d+(?:,\d+)?(?:\s?%)?/)?.[0]?.replace(/\s?%$/, " %") ?? "";

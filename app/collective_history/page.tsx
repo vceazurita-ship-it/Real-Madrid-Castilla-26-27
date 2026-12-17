@@ -2,7 +2,7 @@
 
 import { anclaPedida } from "@/lib/ancla-pedida";
 import { Antetitulo } from "@/components/ui/Migas";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
@@ -15,7 +15,8 @@ import { DOC_GOLES, GOLES_VACIO, type GolesDoc } from "@/lib/goles/analisis";
 import type { ClasificacionPortada } from "@/lib/portada/proximo-partido";
 import { nombreEquipo } from "@/lib/equipos";
 import { mismoClub } from "@/lib/rivals/mismoClub";
-import { Lamina, TituloConclusion, VistaVisualDetalle } from "@/components/ui/VistaVisual";
+import { VistaVisualDetalle } from "@/components/ui/VistaVisual";
+import { Bloque, ESTADO, Heroe, ORO_CP, Pastilla, type PuntoMini } from "@/components/ui/kit";
 import Link from "next/link";
 import { EnlacesRapidos } from "@/components/ui/EnlacesRapidos";
 import { enlaceConPartido, urlPostDelPartido } from "@/lib/post-partido";
@@ -28,6 +29,24 @@ import { DificultadCalendario } from "@/components/data/DificultadCalendario";
 import { EtiquetaEquipo, SelectorModoEquipo, useEscudoDe } from "@/components/data/visual/EtiquetaEquipo";
 
 const coma1 = (v: number) => v.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/*
+| 17/12/2026 (estilo visual común): cambio con flecha, con el aspecto del
+| `Delta` del kit pero con su unidad y un decimal (el `Delta` redondea a
+| entero y siempre dice «pt»: «0,8 menos que un equipo medio» salía «−1 pt»).
+*/
+function Cambio({ v, unidad, bueno, sufijo }: { v: number; unidad: string; bueno: boolean | null; sufijo?: string }) {
+  const color = bueno == null || v === 0 ? "rgb(var(--rmcf-ink-rgb) / .7)" : bueno ? ESTADO.bien : ESTADO.alto;
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-white/85">
+      <span style={{ color }} aria-hidden>
+        {v > 0 ? "▲" : v < 0 ? "▼" : "="}
+      </span>
+      {v === 0 ? "igual" : `${Number.isInteger(v) ? Math.abs(v) : coma1(Math.abs(v))} ${unidad}`}
+      {sufijo ? <span className="font-sans font-normal text-white/55">{sufijo}</span> : null}
+    </span>
+  );
+}
 
 /*
 | VISUAL (16/11/2026, petición del analista: «las áreas visuales mucho mejor,
@@ -96,7 +115,7 @@ function RachaPartidos({
         ))}
       </ol>
       </div>
-      <p className="mt-2 text-[11px] text-white/60">G, E, P: ganado, empatado, perdido, con el marcador y el rival{puestos ? "; debajo, nuestro puesto tras esa jornada" : ""}. Toca una jornada (subrayada) para abrir su post, el rival para su ficha y «ABP» para su balón parado.</p>
+      {/* 17/12/2026 (estilo común): la leyenda, al ⓘ del Bloque. */}
     </div>
   );
 }
@@ -216,9 +235,7 @@ function BarraClasificacion({ tabla, proximoRival }: { tabla: TablaJornada; prox
           {losVeinte ? "Ver sólo los de arriba, alrededor y el rival" : `Ver los ${tabla.filas.length}`}
         </button>
       ) : null}
-      <p className="mt-2 text-[11px] text-white/60">
-        Puntos tras la J{tabla.jornada}, con todos los partidos de la liga; en oro, el Castilla{proximoRival ? "; en azul, el próximo rival" : ""}. Desempate: diferencia de goles y goles a favor.
-      </p>
+      {/* 17/12/2026 (estilo común): el pie (base, colores y desempate), al ⓘ del Bloque. */}
     </div>
   );
 }
@@ -235,15 +252,65 @@ function BarraClasificacion({ tabla, proximoRival }: { tabla: TablaJornada; prox
 function TablaClasificacion({ tabla, proximoRival, ultimaNuestra }: { tabla: TablaJornada; proximoRival: string; ultimaNuestra: number }) {
   const escudoDe = useEscudoDe();
   const zona = (p: number) => (p === 1 ? "#C8A96B" : p <= 5 ? "rgb(200 169 107 / .45)" : p >= 16 && tabla.filas.length >= 18 ? "rgb(220 80 60 / .55)" : "transparent");
+  /*
+  | 17/12/2026 (estilo visual común, los tres jueces): en un Bloque, con una
+  | barra de puntos por fila, la diferencia de goles en mapa de calor, cifras
+  | en Geist Mono y, por defecto, plegada: el líder, tres arriba y tres abajo
+  | del Castilla y el próximo rival («Ver los 20» la abre entera). El pie
+  | (zonas, colores, desempate) va al ⓘ.
+  */
+  const [losVeinte, setLosVeinte] = useState(false);
+  const yo = tabla.filas.findIndex((f) => f.nuestro);
+  const esClave = (i: number) =>
+    i === 0 || (yo >= 0 && Math.abs(i - yo) <= 3) || (Boolean(proximoRival) && mismoClub(tabla.filas[i].nombre, proximoRival));
+  const claves = tabla.filas.map((_, i) => i).filter(esClave);
+  const plegable = claves.length < tabla.filas.length - 1;
+  const indices = losVeinte || !plegable ? tabla.filas.map((_, i) => i) : claves;
+  const max = Math.max(1, ...tabla.filas.map((f) => f.puntos));
+  const nuestra = yo >= 0 ? tabla.filas[yo] : null;
+  const lider = tabla.filas[0];
+  const fondoDg = (dg: number) => (dg === 0 ? undefined : `${dg > 0 ? ESTADO.bien : ESTADO.mal}${Math.abs(dg) >= 10 ? "40" : Math.abs(dg) >= 4 ? "26" : "14"}`);
   return (
+    <Bloque
+      titulo={`Tabla tras la J${tabla.jornada}`}
+      frase={
+        nuestra
+          ? nuestra.puesto === 1
+            ? `Líderes con ${nuestra.puntos} puntos`
+            : `${nuestra.puesto}º con ${nuestra.puntos} puntos, a ${lider.puntos - nuestra.puntos} del líder`
+          : undefined
+      }
+      info={
+        <>
+          Tras la J{tabla.jornada}
+          {tabla.jornada < ultimaNuestra ? ", la última jornada con todos los partidos de la liga" : ""}, con los marcadores de BeSoccer y Opta. En el borde: 1º, ascenso; 2º a 5º, promoción
+          {tabla.filas.length >= 18 ? "; 16º a 20º, descenso" : ""}. En oro, el Castilla{proximoRival ? "; en azul, el próximo rival" : ""}. La barra, los puntos (frente al que más tiene); DG en verde si es a favor y en rojo si es en contra, más intenso cuanto mayor. Toca un equipo para abrir su ficha. Desempate: diferencia de goles y goles a favor.
+        </>
+      }
+      accion={
+        plegable ? (
+          <button
+            type="button"
+            onClick={() => setLosVeinte((v) => !v)}
+            aria-expanded={losVeinte}
+            className="min-h-[30px] rounded-lg border border-white/10 bg-white/[0.03] px-2.5 text-[11px] font-semibold text-white/80 transition hover:border-[#C8A96B]/50 hover:text-white"
+          >
+            {losVeinte ? "Plegar" : `Ver los ${tabla.filas.length}`}
+          </button>
+        ) : null
+      }
+    >
     <div className="min-w-0">
-      <div className="overflow-x-auto rounded-[18px] border border-white/10">
-        <table className="w-full text-[13px] tabular-nums">
+      <div className="overflow-x-auto rounded-xl border border-white/10">
+        <table className="w-full font-mono text-[13px] tabular-nums">
           <caption className="sr-only">Clasificación tras la J{tabla.jornada}</caption>
           <thead>
-            <tr className="border-b border-white/10 text-left text-[11px] uppercase tracking-wider text-white/60">
+            <tr className="border-b border-white/10 text-left font-sans text-[11px] uppercase tracking-wider text-white/60">
               <th className="w-10 px-2 py-2 text-right font-medium">Pos.</th>
               <th className="px-2 py-2 font-medium">Equipo</th>
+              <th className="hidden w-[22%] px-2 py-2 font-medium md:table-cell">
+                <span className="sr-only">Puntos en barra</span>
+              </th>
               <th className="hidden w-12 px-2 py-2 text-right font-medium sm:table-cell">PJ</th>
               <th className="w-12 px-2 py-2 text-right font-semibold">Pts</th>
               <th className="w-10 px-2 py-2 text-right font-medium">GF</th>
@@ -252,19 +319,27 @@ function TablaClasificacion({ tabla, proximoRival, ultimaNuestra }: { tabla: Tab
             </tr>
           </thead>
           <tbody>
-            {tabla.filas.map((f) => {
+            {indices.map((idx, k) => {
+              const f = tabla.filas[idx];
               const rival = Boolean(proximoRival) && !f.nuestro && mismoClub(f.nombre, proximoRival);
               const dg = f.gf - f.gc;
+              const hueco = k > 0 && idx - indices[k - 1] > 1;
+              const color = f.nuestro ? "#C8A96B" : rival ? AZUL_RIVAL : "rgb(var(--rmcf-ink-rgb) / .28)";
               return (
+                <Fragment key={f.puesto}>
+                  {hueco ? (
+                    <tr aria-hidden>
+                      <td colSpan={8} className="px-2 py-0 pl-12 text-[12px] leading-4 text-white/40">⋯</td>
+                    </tr>
+                  ) : null}
                 <tr
-                  key={f.puesto}
                   className={`border-b border-white/5 last:border-0 ${f.nuestro ? "font-semibold" : ""}`}
                   style={f.nuestro ? { background: "rgb(200 169 107 / .14)" } : rival ? { background: "rgb(79 142 247 / .10)" } : undefined}
                 >
                   <td className="px-2 py-1.5 text-right text-white/70" style={{ boxShadow: `inset 3px 0 0 ${zona(f.puesto)}` }}>
                     {f.puesto}º
                   </td>
-                  <td className="max-w-0 px-2 py-1.5">
+                  <td className="max-w-0 px-2 py-1.5 font-sans">
                     {f.nuestro ? (
                       <EtiquetaEquipo nombre="RM Castilla" escudo={escudoDe(NOMBRE_CASTILLA)} lado={14} color="var(--rmcf-gold-ink)" />
                     ) : (
@@ -275,30 +350,32 @@ function TablaClasificacion({ tabla, proximoRival, ultimaNuestra }: { tabla: Tab
                         {/* 14/12/2026 (jueces, partido): el próximo rival, a un toque de su plan y su balón parado. */}
                         {rival && (
                           <>
-                            <Link href={`/match-preparation?equipo=${encodeURIComponent(f.nombre)}`} className="shrink-0 text-[11px] font-semibold text-[color:var(--rmcf-gold-ink)] hover:underline">Plan</Link>
-                            <Link href={`/scout-rival-abp?equipo=${encodeURIComponent(f.nombre)}`} className="shrink-0 text-[11px] font-semibold text-[color:var(--rmcf-gold-ink)] hover:underline">ABP</Link>
+                            <Link href={`/match-preparation?equipo=${encodeURIComponent(f.nombre)}`} className="shrink-0 text-[11px] font-semibold text-white underline decoration-[#C8A96B]/60 underline-offset-2 hover:opacity-80">Plan</Link>
+                            <Link href={`/scout-rival-abp?equipo=${encodeURIComponent(f.nombre)}`} className="shrink-0 text-[11px] font-semibold text-white underline decoration-[#C8A96B]/60 underline-offset-2 hover:opacity-80">ABP</Link>
                           </>
                         )}
                       </span>
                     )}
                   </td>
+                  <td className="hidden px-2 py-1.5 md:table-cell">
+                    <span className="relative block h-2 rounded-full bg-white/[0.05]" title={`${f.puntos} puntos`}>
+                      <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(f.puntos / max) * 100}%`, background: color }} />
+                    </span>
+                  </td>
                   <td className="hidden px-2 py-1.5 text-right text-white/70 sm:table-cell">{f.pj}</td>
                   <td className="px-2 py-1.5 text-right font-semibold text-white">{f.puntos}</td>
                   <td className="px-2 py-1.5 text-right text-white/80">{f.gf}</td>
                   <td className="px-2 py-1.5 text-right text-white/80">{f.gc}</td>
-                  <td className="hidden px-2 py-1.5 text-right text-white/70 sm:table-cell sm:pr-14">{dg > 0 ? `+${dg}` : dg < 0 ? `−${Math.abs(dg)}` : "0"}</td>
+                  <td className="hidden px-2 py-1.5 text-right text-white/85 sm:table-cell sm:pr-14" style={{ background: fondoDg(dg) }}>{dg > 0 ? `+${dg}` : dg < 0 ? `−${Math.abs(dg)}` : "0"}</td>
                 </tr>
+                </Fragment>
               );
             })}
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-[11px] text-white/60">
-        Tras la J{tabla.jornada}
-        {tabla.jornada < ultimaNuestra ? ", la última jornada con todos los partidos de la liga" : ""}, con los marcadores de BeSoccer y Opta. En el borde: 1º, ascenso; 2º a 5º, promoción
-        {tabla.filas.length >= 18 ? "; 16º a 20º, descenso" : ""}. En oro, el Castilla{proximoRival ? "; en azul, el próximo rival" : ""}. Toca un equipo para abrir su ficha. Desempate: diferencia de goles y goles a favor.
-      </p>
     </div>
+    </Bloque>
   );
 }
 
@@ -804,11 +881,10 @@ const tituloTabla = (() => {
 */
 const laminaCalendario =
   (golesLiga.value.partidos ?? []).length > 0 ? (
-    <Lamina>
-      <div id="x-idea-2127727489107595759-1" className="min-w-0">
-        <DificultadCalendario partidos={golesLiga.value.partidos ?? []} calendario={partidos} />
-      </div>
-    </Lamina>
+    /* 17/12/2026: DificultadCalendario ya es un Bloque del kit; sin la Lámina alrededor. */
+    <div id="x-idea-2127727489107595759-1" className="min-w-0">
+      <DificultadCalendario partidos={golesLiga.value.partidos ?? []} calendario={partidos} />
+    </div>
   ) : anclaPedida("x-idea-2127727489107595759-1") ? (
     /* 04/12/2026: llegando desde la idea de X, aunque falten los marcadores de la liga, el enlace aterriza y lo dice. */
     <p id="x-idea-2127727489107595759-1" className="mb-4 rounded-2xl border border-dashed border-white/15 px-3 py-2 text-xs text-white/55">
@@ -913,54 +989,125 @@ useEffect(() => {
 
               {/* 20/11/2026 (jueces, ronda 8): hasta qué jornada llega, como el resto de pantallas del área. */}
               <SelloDeFechas fuente="BeSoccer y Opta" fechas={fechasJugadas} queEs="marcadores" cuantos={jugados.length} compacto />
-              {/* 07/11/2026: el titular con el dato, no sólo la etiqueta de la sección. */}
+              {/*
+              | 17/12/2026 (estilo visual común, los tres jueces): el párrafo del
+              | titular («Bajamos de 9º a 11º… 0,8 menos que un equipo medio») y
+              | las cuatro tarjetas de abajo pasan a cuatro Heroe arriba: puesto
+              | con su movimiento y la serie, puntos frente a un equipo medio,
+              | balance y goles. Las bases y lo que hay en juego, al ⓘ de cada
+              | uno; «Siguiente» es una Pastilla que lleva a su plan.
+              */}
               {tabla && tabla.jugados > 0 ? (
-                <p className="mt-3 text-base font-medium text-white/85 sm:text-lg">
-                  {/* 10/11/2026: el movimiento de la última jornada, también en el titular. */}
-                  {(() => {
-                    const ahora = tabla.puesto;
-                    if (ahora === null) return "";
-                    if (jugados.length < 2 || !tabla.deCalendario) return `${ahora}º de ${tabla.deCuantos} `;
-                    const antes = liga.puestos.get(jugados[jugados.length - 2].jornada);
-                    return antes !== undefined && antes !== ahora
-                      ? `${antes > ahora ? "Subimos" : "Bajamos"} de ${antes}º a ${ahora}º de ${tabla.deCuantos} `
-                      : `${ahora}º de ${tabla.deCuantos} `;
-                  })()}
-                  {tabla.puesto === null ? "Con" : "con"} {tabla.puntos} puntos tras {tabla.jugados}{" "}
-                  {tabla.jugados === 1 ? "jornada" : "jornadas"}
-                  {corte && tabla.deCalendario ? ` (${corte})` : ""}
-                  {liga.mediaPuntos !== null
-                    ? /* 27/11/2026 (ronda 9, análisis): por partido y, al lado, el total frente a un equipo medio, como en Vídeo Análisis. */
-                      /* 30/11/2026 (jueces): «1,4 frente a 1,4» se leía como empate; con dos decimales y la diferencia en puntos. */
-                      (() => {
-                        const medio = liga.mediaPuntos * tabla.jugados;
-                        const dif = tabla.puntos - medio;
-                        const d2 = (v: number) => v.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                        const d1 = (v: number) => v.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-                        return `: ${d2(tabla.puntos / tabla.jugados)} por partido frente a ${d2(liga.mediaPuntos)} de media en la liga (${Math.abs(dif) < 0.05 ? `los mismos que un equipo medio, ${d1(medio)}` : `${d1(Math.abs(dif))} ${dif > 0 ? "más" : "menos"} que un equipo medio, ${d1(medio)}`}).`;
-                      })()
-                    : "."}
-                </p>
+                (() => {
+                  const dec = (n: number) => n.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+                  const d2 = (v: number) => v.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                  const antes = jugados.length >= 2 && tabla.deCalendario ? liga.puestos.get(jugados[jugados.length - 2].jornada) : undefined;
+                  const ahora = tabla.puesto;
+                  const seriePuesto: PuntoMini[] = jugados
+                    .filter((u) => liga.puestos.has(u.jornada))
+                    .map((u, k, arr) => ({
+                      v: (tabla.deCuantos || liga.equipos || 20) + 1 - (liga.puestos.get(u.jornada) as number),
+                      actual: k === arr.length - 1,
+                      titulo: `J${u.jornada}: ${liga.puestos.get(u.jornada)}º`,
+                    }));
+                  const medio = liga.mediaPuntos !== null ? liga.mediaPuntos * tabla.jugados : null;
+                  const dif = medio !== null ? Math.round((tabla.puntos - medio) * 10) / 10 : null;
+                  const seriePuntos: PuntoMini[] = jugados.map((u, k) => ({
+                    v: u.puntos,
+                    color: u.puntos === 3 ? ESTADO.bien : u.puntos === 1 ? ESTADO.medio : ESTADO.mal,
+                    actual: k === jugados.length - 1,
+                    titulo: `J${u.jornada} · ${nombreEquipo(u.rival)} ${u.gf}-${u.gc} · ${u.puntos} pt`,
+                  }));
+                  const dg = tabla.favor - tabla.contra;
+                  const baseCorte = `Clasificación y marcadores · BeSoccer y Opta · ${tabla.deCalendario ? `hasta ${corte}` : `tras ${tabla.jugados} ${tabla.jugados === 1 ? "partido" : "partidos"}`}.`;
+                  return (
+                    <div className="mt-4 grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
+                      {ahora !== null ? (
+                        <Heroe
+                          etiqueta="Puesto"
+                          valor={`${ahora}º`}
+                          unidad={`de ${tabla.deCuantos}`}
+                          delta={antes !== undefined ? <Cambio v={antes - ahora} unidad={Math.abs(antes - ahora) === 1 ? "puesto" : "puestos"} bueno={antes > ahora} sufijo=" en la última" /> : null}
+                          serie={seriePuesto.length > 1 ? seriePuesto : undefined}
+                          pie={puestoALaPar || movimientoPuesto}
+                          info={
+                            <>
+                              <span className="block">{movimientoPuesto}{puestoALaPar ? ` · ${puestoALaPar}` : ""}.</span>
+                              {enJuego ? <span className="mt-1.5 block">En juego: {enJuego}.</span> : null}
+                              <span className="mt-1.5 block">Barras: el puesto tras cada jornada (más alta, mejor puesto); en oro, la última. {baseCorte}</span>
+                            </>
+                          }
+                        />
+                      ) : null}
+                      <Heroe
+                        etiqueta="Puntos"
+                        valor={tabla.puntos}
+                        unidad={`en ${tabla.jugados}`}
+                        delta={dif !== null ? <Cambio v={dif} unidad={Math.abs(dif) === 1 ? "punto" : "puntos"} bueno={dif > 0} sufijo=" frente a un equipo medio" /> : null}
+                        serie={seriePuntos}
+                        media={liga.mediaPuntos}
+                        pie={`${dec(tabla.puntos / tabla.jugados)} por partido${liga.mediaPuntos !== null ? ` · liga ${dec(liga.mediaPuntos)}` : ""}`}
+                        info={
+                          <>
+                            {medio !== null && liga.mediaPuntos !== null ? (
+                              <span className="block">
+                                {d2(tabla.puntos / tabla.jugados)} por partido frente a {d2(liga.mediaPuntos)} de media en la liga: un equipo medio llevaría {dec(medio)} tras {tabla.jugados} {tabla.jugados === 1 ? "jornada" : "jornadas"}.
+                              </span>
+                            ) : null}
+                            <span className="mt-1.5 block">
+                              Barras: los puntos de cada partido (verde 3, ámbar 1, rojo 0); la raya, la media de la liga por partido ({liga.equipos > 0 ? `los ${liga.equipos} equipos` : "la liga"}). {baseCorte}
+                            </span>
+                          </>
+                        }
+                      />
+                      <Heroe
+                        etiqueta="Balance"
+                        valor={
+                          <span className="inline-flex items-baseline gap-2">
+                            {[
+                              [tabla.ganados, "G", ESTADO.bien],
+                              [tabla.empatados, "E", ESTADO.medio],
+                              [tabla.perdidos, "P", ESTADO.mal],
+                            ].map(([n, r, c]) => (
+                              <span key={String(r)} className="inline-flex items-baseline gap-0.5">
+                                {n}
+                                <span className="inline-flex items-center gap-1 text-sm font-semibold text-white/60">
+                                  <span className="inline-block h-2 w-2 rounded-full" style={{ background: String(c) }} aria-hidden />
+                                  {r}
+                                </span>
+                              </span>
+                            ))}
+                          </span>
+                        }
+                        pie={`ganados · empatados · perdidos en ${tabla.jugados}`}
+                        info={<>{tabla.ganados} ganados, {tabla.empatados} empatados y {tabla.perdidos} perdidos. {baseCorte}</>}
+                      />
+                      <Heroe
+                        etiqueta="Goles"
+                        valor={`${tabla.favor}-${tabla.contra}`}
+                        delta={<Cambio v={dg} unidad="de diferencia" bueno={dg > 0} />}
+                        pie={`${dec(tabla.favor / tabla.jugados)} a favor por partido${liga.mediaGoles !== null ? ` · liga ${dec(liga.mediaGoles)}` : ""}`}
+                        info={
+                          <>
+                            {tabla.favor} a favor y {tabla.contra} en contra (diferencia {dg > 0 ? "+" : dg < 0 ? "−" : ""}
+                            {Math.abs(dg)}). «Liga»: media de {liga.equipos > 0 ? `los ${liga.equipos} equipos` : "la liga"} tras {tabla.jugados} {tabla.jugados === 1 ? "jornada" : "jornadas"}, por partido. {baseCorte}
+                          </>
+                        }
+                      />
+                    </div>
+                  );
+                })()
               ) : null}
-              {/* 16/11/2026: lo que se hace con el dato: el siguiente partido y lo que hay en juego. */}
-              {tabla && (proximo || enJuego) ? (
-                <p className="mt-2 text-[14px] leading-snug text-white/75">
-                  {proximo ? (
-                    <>
-                      <span className="font-semibold" style={{ color: "var(--rmcf-gold-ink)" }}>
-                        Siguiente: J{proximo.jornada} · {nombreEquipo(proximo.rival)} ({proximo.lado === "casa" ? "en casa" : "fuera"}
-                        {diaCorto(proximo.cuando) ? `, ${diaCorto(proximo.cuando)}` : ""})
-                      </span>
-                      {/* 05/12/2026 (jueces, análisis): el plan, a la vista bajo «Siguiente», con el rival ya elegido. */}
-                      {" · "}
-                      <Link href={conRivalEnUrl("/match-preparation", { equipo: proximo.rival })} className="font-semibold underline decoration-[#C8A96B]/60 underline-offset-2 hover:opacity-80">
-                        Su plan
-                      </Link>
-                      {enJuego ? ". " : "."}
-                    </>
-                  ) : null}
-                  {enJuego ? `${enJuego.charAt(0).toUpperCase()}${enJuego.slice(1)}.` : null}
-                </p>
+              {/* 16/11/2026: lo que se hace con el dato: el siguiente partido (17/12/2026: Pastilla que lleva a su plan; lo que hay en juego, al ⓘ del puesto). */}
+              {tabla && proximo ? (
+                <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
+                  <Link href={conRivalEnUrl("/match-preparation", { equipo: proximo.rival })} title={`Su plan${enJuego ? ` · en juego: ${enJuego}` : ""}`} className="max-w-full hover:opacity-85">
+                    <Pastilla color={ORO_CP} fuerte>
+                      Siguiente: J{proximo.jornada} · {nombreEquipo(proximo.rival)} · {proximo.lado === "casa" ? "en casa" : "fuera"}
+                      {diaCorto(proximo.cuando) ? `, ${diaCorto(proximo.cuando)}` : ""} · Su plan ›
+                    </Pastilla>
+                  </Link>
+                </div>
               ) : null}
               {/*
               | 27/11/2026 (jueces, ronda 10, marketing): una sola fila de enlaces,
@@ -1009,27 +1156,9 @@ useEffect(() => {
               ) : null}
             </div>
 
-            {/* 06/12/2026 (expertos, 2.ª vuelta, marketing): la tabla de la liga, con el Castilla resaltado. Sólo con una jornada completa en BeSoccer. */}
-            {liga.tablaFinal ? (
-              <section aria-label="Clasificación de la liga" className="mb-8 min-w-0">
-                <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">La liga</p>
-                <h2 className="mt-3 mb-4 text-2xl font-semibold tracking-tight sm:text-3xl">Tabla tras la J{liga.tablaFinal.jornada}</h2>
-                <TablaClasificacion tabla={liga.tablaFinal} proximoRival={proximo?.rival ?? ""} ultimaNuestra={ultimo?.jornada ?? 0} />
-              </section>
-            ) : null}
-
             {/* Jornada a jornada, ANTES del informe: es lo que sirve aunque Power BI no cargue */}
             {jugados.length > 0 ? (
               <div className="mb-8">
-                <p className="text-xs uppercase tracking-[0.35em] text-[#C8A96B]">
-                  Nuestra temporada
-                </p>
-
-                <div className="mt-3 mb-4 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">Jornada a jornada</h2>
-                  {/* 30/11/2026: el mando Escudo · Nombre · Ambos, una vez para la tabla y las láminas. */}
-                  <SelectorModoEquipo />
-                </div>
 
                 {/*
                 | 30/10/2026: a 390 px sólo se veían Jornada, Rival y Resultado, y
@@ -1040,42 +1169,71 @@ useEffect(() => {
                 */}
                 {/* 11/11/2026 (análisis): primero la curva de puntos frente a la
                     media, que se lee de un vistazo; debajo, la tabla. */}
+                {/* 17/12/2026 (estilo común, fútbol): el título, Escudo · Nombre · Ambos y Visual/Detalle en una sola fila. */}
                 <VistaVisualDetalle
                   pantalla="collective-history"
+                  barra={
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                      <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Jornada a jornada</h2>
+                      {/* 30/11/2026: el mando Escudo · Nombre · Ambos, una vez para la tabla y las láminas. */}
+                      <SelectorModoEquipo />
+                    </div>
+                  }
                   visual={
                     /* 27/11/2026 (jueces, ronda 10): `laminas-quietas`, sin el fundido de entrada; salían atenuadas al abrir. */
                     <div className="laminas-quietas grid min-w-0 gap-4">
-                      <Lamina>
-                        <TituloConclusion pregunta="¿Vamos por encima de la media?" fuente={`Calendario de BeSoccer, marcadores de BeSoccer y Opta · la media, de los ${liga.equipos || 20} equipos`}>
-                          {tituloPuntos}
-                        </TituloConclusion>
+                      {/*
+                      | 17/12/2026 (estilo visual común): cada lámina es un Bloque del
+                      | kit: la pregunta en versalitas, la conclusión en una línea y
+                      | la fuente y la leyenda al ⓘ.
+                      */}
+                      <Bloque
+                        titulo="¿Vamos por encima de la media?"
+                        frase={tituloPuntos}
+                        info={`Puntos acumulados del Castilla (línea oro) frente a la media de ${liga.equipos ? `los ${liga.equipos} equipos` : "la liga"} tras cada jornada (raya). Calendario de BeSoccer, marcadores de BeSoccer y Opta. La misma curva, partido a partido y con cada resultado, está en Vídeos de partidos.`}
+                        accion={
+                          <Link href="/match-plans#partido-a-partido" className="text-[11px] font-semibold text-white/60 underline decoration-white/25 underline-offset-2 hover:text-white">
+                            Partido a partido ›
+                          </Link>
+                        }
+                      >
                         <GraficaPuntos jugados={jugados} liga={liga.acumuladaLiga} equipos={liga.equipos} />
-                      </Lamina>
+                      </Bloque>
                       {/* 03/12/2026 (idea de X): los 5 últimos y los 5 próximos rivales de cada equipo, en mapa de calor. */}
                       {laminaCalendario}
                       {conPuesto && tituloPuesto ? (
-                        <Lamina>
-                          <TituloConclusion pregunta="¿Dónde estamos en la tabla?" fuente={`Clasificación tras cada jornada, con todos los partidos de la liga · ${jugados.length} jornadas, tendencia`}>
-                            {tituloPuesto}
-                          </TituloConclusion>
+                        <Bloque
+                          titulo="¿Dónde estamos en la tabla?"
+                          frase={tituloPuesto}
+                          info={`Clasificación tras cada jornada, con todos los partidos de la liga · ${jugados.length} jornadas, tendencia. La banda sombreada, ascenso y promoción (1º a 5º). Llevan rótulo la primera, la última, la mejor y la peor jornada; el resto, al pasar por encima. Toca un punto para abrir el post de esa jornada.`}
+                        >
                           <GraficaPuesto jugados={jugados} puestos={liga.puestos} equipos={liga.equipos} />
-                        </Lamina>
+                        </Bloque>
                       ) : null}
                       {liga.tablaFinal && tituloTabla ? (
-                        <Lamina>
-                          <TituloConclusion pregunta="¿A cuánto de arriba y de abajo?" fuente={`Clasificación tras la J${liga.tablaFinal.jornada} · los ${liga.tablaFinal.filas.length} equipos · BeSoccer`}>
-                            {tituloTabla}
-                          </TituloConclusion>
+                        <Bloque
+                          titulo="¿A cuánto de arriba y de abajo?"
+                          frase={tituloTabla.split("; ")[0]}
+                          info={
+                            <>
+                              <span className="block">{tituloTabla}.</span>
+                              <span className="mt-1.5 block">
+                                Clasificación tras la J{liga.tablaFinal.jornada} · los {liga.tablaFinal.filas.length} equipos · BeSoccer. Puntos con todos los partidos de la liga; en oro, el Castilla{proximo ? "; en azul, el próximo rival" : ""}. Desempate: diferencia de goles y goles a favor.
+                              </span>
+                            </>
+                          }
+                        >
                           <BarraClasificacion tabla={liga.tablaFinal} proximoRival={proximo?.rival ?? ""} />
-                        </Lamina>
+                        </Bloque>
                       ) : null}
-                      <Lamina>
-                        <TituloConclusion pregunta="¿Cómo va la racha?" fuente={`${jugados.length} partidos de liga`}>
-                          {tituloRacha}
-                        </TituloConclusion>
+                      <Bloque
+                        titulo="¿Cómo va la racha?"
+                        frase={tituloRacha}
+                        info={`${jugados.length} partidos de liga. G, E, P: ganado, empatado, perdido, con el marcador y el rival${conPuesto && !tituloPuesto ? "; debajo, nuestro puesto tras esa jornada" : ""}. Toca una jornada (subrayada) para abrir su post, el rival para su ficha y «ABP» para su balón parado.`}
+                      >
                         {/* 27/11/2026 (jueces, ronda 10): el puesto de cada jornada ya va en «¿Dónde estamos en la tabla?»; aquí sólo si esa lámina no sale. */}
                         <RachaPartidos jugados={jugados} puestos={conPuesto && !tituloPuesto ? liga.puestos : null} />
-                      </Lamina>
+                      </Bloque>
                     </div>
                   }
                   detalle={
@@ -1246,85 +1404,15 @@ useEffect(() => {
               </div>
             ) : null}
 
-            {/* 17/11/2026 (ronda 20, marketing): las cuatro tarjetas, debajo de las láminas. */}
-            {/* 16/11/2026 (expertos, ronda 18): la fuente y el corte, una vez encima de las cuatro tarjetas. */}
-            {tabla && corte ? (
-              <p className="mb-2 text-[11px] uppercase tracking-[0.14em] text-white/55">
-                Clasificación y marcadores · BeSoccer y Opta · {tabla.deCalendario ? `hasta ${corte}` : `tras ${tabla.jugados} ${tabla.jugados === 1 ? "partido" : "partidos"}`}
-              </p>
+            {/* 06/12/2026 (expertos, 2.ª vuelta, marketing): la tabla de la liga, con el Castilla resaltado. Sólo con una jornada completa en BeSoccer. */}
+            {/* 17/12/2026 (estilo común, fútbol): después de «Jornada a jornada» (lo primero ya no es una tabla de 20 filas), en un Bloque y plegada alrededor del Castilla. */}
+            {liga.tablaFinal ? (
+              <section aria-label="Clasificación de la liga" className="mb-8 min-w-0">
+                <TablaClasificacion tabla={liga.tablaFinal} proximoRival={proximo?.rival ?? ""} ultimaNuestra={ultimo?.jornada ?? 0} />
+              </section>
             ) : null}
-            {tabla ? (
-              <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {(() => {
-                  const dec = (n: number) => n.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-                  const dif = tabla.favor - tabla.contra;
-                  /* 16/11/2026 (marketing): la media de la liga, dentro de su tarjeta. */
-                  const ligaPuntos = liga.mediaPuntos !== null ? ` · liga ${dec(liga.mediaPuntos)}` : "";
-                  const ligaGoles = liga.mediaGoles !== null ? ` · liga ${dec(liga.mediaGoles)}` : "";
 
-                  /* 29/10/2026: la cifra grande es el dato y debajo, pequeña, la referencia (fútbol y marketing). */
-                  const tarjetas: { etiqueta: string; valor: ReactNode; largo?: boolean; referencia: string }[] = [
-                    /* 17/11/2026 (ronda 19, análisis): con quién estamos a la par, en la tarjeta. */
-                    ...(tabla.puesto !== null
-                      ? [{ etiqueta: "Puesto", valor: `${tabla.puesto}º de ${tabla.deCuantos}`, referencia: [movimientoPuesto, puestoALaPar].filter(Boolean).join("\n") }]
-                      : []),
-                    {
-                      etiqueta: "Puntos",
-                      valor: String(tabla.puntos),
-                      referencia:
-                        tabla.jugados > 0
-                          ? `en ${tabla.jugados} partidos · ${dec(tabla.puntos / tabla.jugados)} por partido${ligaPuntos}`
-                          : "",
-                    },
-                    /* 07/11/2026: «4-3-3» se leía como un sistema de juego.
-                       16/11/2026 (fútbol): en el móvil se partía en dos líneas;
-                       ahora son tres cifras con su rótulo debajo. */
-                    {
-                      etiqueta: "Balance",
-                      valor: (
-                        <span className="grid grid-cols-3 gap-1 text-center">
-                          {[
-                            [tabla.ganados, "ganados", "var(--rmcf-dif-mejor)"],
-                            [tabla.empatados, "empatados", undefined],
-                            [tabla.perdidos, "perdidos", "var(--rmcf-dif-peor)"],
-                          ].map(([n, rotulo, color]) => (
-                            <span key={String(rotulo)} className="flex min-w-0 flex-col items-center">
-                              <span className="tabular-nums" style={color ? { color: String(color) } : undefined}>{n}</span>
-                              <span className="mt-1 max-w-full truncate text-[11px] font-normal text-white/60">{rotulo}</span>
-                            </span>
-                          ))}
-                        </span>
-                      ),
-                      referencia: "",
-                    },
-                    {
-                      etiqueta: "Goles",
-                      valor: `${tabla.favor}-${tabla.contra}`,
-                      /* 29/10/2026: en dos renglones; en uno solo no se leía. */
-                      referencia: `${tabla.favor} a favor · ${tabla.contra} en contra\ndiferencia ${dif > 0 ? "+" : dif < 0 ? "−" : ""}${Math.abs(dif)}${tabla.jugados > 0 ? ` · ${dec(tabla.favor / tabla.jugados)} a favor por partido${ligaGoles}` : ""}`,
-                    },
-                  ];
-
-                  return tarjetas;
-                })().map(({ etiqueta, valor, largo, referencia }) => (
-                  <div
-                    key={etiqueta}
-                    className={`flex min-w-0 flex-col rounded-2xl ${etiqueta === "Balance" ? "col-span-2 sm:col-span-1" : ""} border border-white/10 bg-white/[0.04] px-4 py-3`}
-                  >
-                    <p className="text-[11px] uppercase tracking-[0.25em] text-[#C8A96B]">
-                      {etiqueta}
-                    </p>
-                    <div className={`mt-1 font-semibold leading-none text-white ${largo ? "text-2xl sm:text-3xl" : "text-3xl"}`}>{valor}</div>
-                    {referencia ? <p className="mt-1.5 whitespace-pre-line text-[12px] leading-snug text-white/60">{referencia}</p> : null}
-                  </div>
-                ))}
-                {liga.mediaPuntos !== null || liga.mediaGoles !== null ? (
-                  <p className="col-span-2 text-[12px] text-white/60 sm:col-span-4">
-                    «Liga»: media de {liga.equipos > 0 ? `los ${liga.equipos} equipos` : "la liga"} tras {tabla.jugados} {tabla.jugados === 1 ? "jornada" : "jornadas"}, por partido.
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
+            {/* 17/12/2026 (estilo común): las cuatro tarjetas que iban aquí (puesto, puntos, balance y goles) son ahora los cuatro Heroe de la cabecera, con su base al ⓘ. */}
 
             {/* 23/11/2026 (idea de X): cómo puede acabar la liga, con lo que queda simulado 50.000 veces. */}
             {(golesLiga.value.partidos ?? []).length > 0 ? (

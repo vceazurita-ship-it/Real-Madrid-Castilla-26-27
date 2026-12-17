@@ -24,11 +24,13 @@ import { enlacesDelRival, useJornadasRivales } from "@/components/rivals/Enlaces
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Check, Copy, Download, RefreshCw, Search, ShieldCheck, X } from "lucide-react";
+import { Check, Copy, Download, RefreshCw, Search, X } from "lucide-react";
 
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
-import { AbpHeader, Panel } from "@/components/abp/ui";
+import { AbpHeader } from "@/components/abp/ui";
+/* 17/12/2026 (estilo visual común): Bloque, ⓘ, Pastilla y Segmentos del kit. */
+import { Bloque, ESTADO, InfoTip, Pastilla, Segmentos } from "@/components/ui/kit";
 import { descargaEnMarcha, descargas, encargaDescarga } from "@/lib/trabajos/descargas";
 import {
   creaPptEscudos,
@@ -40,6 +42,7 @@ import {
   type EscudoListo,
 } from "@/lib/laboratorio/escudos-liga";
 import { nombreOficial } from "@/lib/equipos/nombres";
+import { mismoEquipo } from "@/lib/abp/jornada";
 import { nombreCorto as nombreCortoEquipo } from "@/lib/abp/informe-graficos";
 import { aviso } from "@/lib/avisos";
 import { useAhora } from "@/hooks/useQuinielaDoc";
@@ -451,6 +454,17 @@ export default function EscudosPage() {
   const hrefPlan = proximoRival ? planDeGrupo(proximoRival, fechaJornada || undefined) || planDeGrupo(proximoRival) || "/match-preparation" : "";
   /* 20/11/2026 (ronda 5): el plan de cualquier rival de nuestro grupo (el que tiene fila en la hoja RIVALES, con su ?rival=ID). */
   const planDe = (equipo: string) => (equipo === proximoRival ? hrefPlan : planDeGrupo(equipo));
+  /*
+  | 17/12/2026 (guionista): la ficha del próximo rival decía «J17 · vs Castilla» sin
+  | día, y las demás «dom 20». El día sale de su fila de la hoja RIVALES (la de esta
+  | jornada) con la misma plantilla; sin fila, se queda sin día.
+  */
+  const diaNuestro = (() => {
+    const fila = proximoRival ? jornadasRivales.find((j) => j.jornada === String(jornada.numero) && mismoEquipo(j.equipo, proximoRival) && j.fecha) : undefined;
+    if (!fila) return "";
+    const d = new Date(`${fila.fecha}T12:00:00`);
+    return Number.isNaN(d.getTime()) ? "" : `${["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][d.getDay()]} ${d.getDate()}`;
+  })();
 
   /**
    * Arma el documento.
@@ -523,31 +537,43 @@ export default function EscudosPage() {
           <Topbar />
 
           <div className="min-w-0 px-4 py-6 sm:px-6 lg:px-10">
-            <AbpHeader
-              area="RMCF Castilla · Laboratorio"
-              title="Escudos de la liga"
-              /* Desde el 13/10/2026 la lista trae los dos grupos de la
-                 categoría (`escudos:categoria`), no sólo el nuestro: el
-                 rótulo lo dice para que nadie busque «los veinte». */
-              lead="Los escudos de la categoría en un .pptx, por orden alfabético: cada uno es un objeto suelto con su PNG transparente, que se copia y se pega donde haga falta."
-            />
+            {/*
+            | 17/12/2026 (estilo visual común; marketing y guionista): la cabecera es
+            | un titular de una línea con la cifra («40 escudos · 14 con partido la
+            | J17»); la intro, de dónde salen y qué hace «Actualizar escudos», al ⓘ.
+            | Un solo botón oro (Descargar .pptx); actualizar es un ↻ con su estado
+            | en pastillas (al día de…, cambios desde la última visita).
+            */}
+            <AbpHeader area="RMCF Castilla · Laboratorio" title="Escudos de la liga" />
 
-            {/* Una sola línea de estado: cuántos, de dónde y de cuándo
-                (08/11/2026, marketing). El botón ya no repite la cuenta. */}
-            {estado === "listo" && escudos.length > 0 ? (
-              <p className="mt-2 text-[13px] text-white/70">
-                <strong className="font-semibold text-white">{escudos.length - faltan.length} escudos</strong> de BeSoccer
-                {/* 20/11/2026 (ronda 5, marketing): qué hace «Actualizar escudos», dicho una vez. */}
-                <span className="text-white/60"> · «Actualizar escudos» vuelve a pedir la lista y dice cuáles han cambiado</span>
+            <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <p className="min-w-0 text-base font-semibold leading-snug text-white sm:text-lg">
+                {estado === "listo" && escudos.length > 0 ? (
+                  <>
+                    <span className="font-mono tabular-nums">{escudos.length - faltan.length}</span> escudos
+                    {enJornada.length > 0 ? (
+                      <>
+                        {" · "}
+                        <span className="font-mono tabular-nums">{enJornada.length}</span> con partido la J{jornada.numero}
+                      </>
+                    ) : null}
+                  </>
+                ) : estado === "cargando" ? (
+                  "Pidiendo los escudos…"
+                ) : (
+                  "Escudos de la categoría en un .pptx"
+                )}
               </p>
-            ) : null}
+              <InfoTip etiqueta="Qué es y de dónde salen los escudos">
+                {/* Desde el 13/10/2026 la lista trae los dos grupos de la categoría (`escudos:categoria`), no sólo el nuestro. */}
+                Los escudos de la categoría en un .pptx, por orden alfabético: cada uno es un objeto suelto con su PNG transparente, que se copia y se pega donde
+                haga falta. Salen de BeSoccer (los mismos del informe del rival). «Actualizar escudos» (↻) vuelve a pedir la lista y dice cuáles han cambiado.
+                {comprobacion && estado === "listo" ? ` Comprobado a las ${comprobacion.hora}: ${comprobacion.total} escudos.` : ""}
+              </InfoTip>
+            </div>
 
             {/* ---------------- mandos ---------------- */}
-
-            {/* Una acción principal y la otra como enlace; sin las cajas de
-                «2 diapositivas» y «40 de 40 cargados», que ya decían el
-                botón y los rótulos (30/10/2026, expertos). */}
-            <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
               <button
                 type="button"
                 onClick={descargaPpt}
@@ -563,49 +589,46 @@ export default function EscudosPage() {
                     : `Descargar .pptx · ${escudos.length - faltan.length} escudos`}
               </button>
 
-              <button
-                type="button"
-                onClick={pideLista}
-                disabled={haciendo !== null || estado === "cargando"}
-                className="inline-flex min-h-11 flex-wrap items-center justify-center gap-1.5 self-center px-3 text-[13px] text-white/60 underline-offset-2 transition hover:text-white hover:underline disabled:opacity-40 sm:self-auto"
-              >
-                <RefreshCw size={14} className={estado === "cargando" ? "animate-spin" : undefined} />
-                {estado === "cargando" && testigo > 0 ? "Comprobando…" : "Actualizar escudos"}
-                {/* 20/11/2026 (ronda 4, marketing): de cuándo son, junto al botón que los pone al día. */}
-                {/* 10/12/2026 (marketing): la fecha, en su chapa pegada al botón; antes se perdía en gris. */}
-                {estado !== "cargando" && fechaLarga(alDia) ? (
-                  <span className="rounded-full border border-white/20 px-2 py-0.5 text-[12px] font-semibold text-white/80">al día del {fechaLarga(alDia)}</span>
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={pideLista}
+                  disabled={haciendo !== null || estado === "cargando"}
+                  aria-label={estado === "cargando" && testigo > 0 ? "Comprobando los escudos…" : "Actualizar escudos"}
+                  title="Actualizar escudos: vuelve a pedir la lista y dice cuáles han cambiado"
+                  className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-white/80 transition hover:bg-white/[0.07] hover:text-white disabled:opacity-40"
+                >
+                  <RefreshCw size={15} className={estado === "cargando" ? "animate-spin" : undefined} aria-hidden />
+                </button>
+                {/* 10/12/2026 (marketing): de cuándo son, pegado al botón que los pone al día. */}
+                {estado !== "cargando" && fechaLarga(alDia) ? <Pastilla color={ESTADO.bien}>al día del {fechaLarga(alDia)}</Pastilla> : null}
+                {/* Lo que ha hecho el botón (17/11/2026, marketing). */}
+                {comprobacion && estado === "listo" && comprobacion.desde !== "sin-referencia" ? (
+                  <span role="status">
+                    <Pastilla
+                      color={comprobacion.cambiados.length ? ESTADO.medio : ESTADO.neutro}
+                      titulo={`Comprobado a las ${comprobacion.hora}: ${comprobacion.total} escudos${comprobacion.cambiados.length ? ` · ${comprobacion.cambiados.join(", ")}` : ""}`}
+                    >
+                      <span className="font-mono tabular-nums">{comprobacion.cambiados.length}</span>{" "}
+                      {comprobacion.cambiados.length === 1 ? "nuevo o cambiado" : comprobacion.cambiados.length ? "nuevos o cambiados" : "cambios"}
+                      {comprobacion.desde ? ` desde el ${comprobacion.desde}` : ""}
+                    </Pastilla>
+                  </span>
                 ) : null}
-              </button>
+              </div>
             </div>
-
-            {/* Lo que ha hecho el botón (17/11/2026, marketing). */}
-            {comprobacion && estado === "listo" ? (
-              <p role="status" className="mt-2 text-[13px] text-white/70">
-                Comprobado a las {comprobacion.hora}: {comprobacion.total} escudos
-                {comprobacion.desde === "sin-referencia" ? null : (
-                  <>
-                    {" · "}
-                    <strong className="font-semibold text-white/90">
-                      {comprobacion.cambiados.length === 0
-                        ? "0 cambios"
-                        : `${comprobacion.cambiados.length} ${comprobacion.cambiados.length === 1 ? "nuevo o cambiado" : "nuevos o cambiados"}: ${comprobacion.cambiados.join(", ")}`}
-                    </strong>
-                    {comprobacion.desde ? ` desde tu última visita (${comprobacion.desde})` : ""}
-                  </>
-                )}
-              </p>
+            {comprobacion && estado === "listo" && comprobacion.cambiados.length > 0 ? (
+              <p className="mt-1.5 text-[12px] text-white/60">{comprobacion.cambiados.join(", ")}</p>
             ) : null}
 
-
-            {/* Una sola caja ámbar con lo que falta o trae fondo. */}
+            {/* Una sola caja con lo que falta o trae fondo: el color en el borde y el punto, el texto en tinta (modo día). */}
             {estado === "listo" && (faltan.length > 0 || fondos.length > 0) ? (
-              /* 20/11/2026 (jueces, ronda 6): la cuenta delante y los nombres plegados
-                 tras «Ver cuáles»; antes eran 17 nombres seguidos. */
-              <div className="mt-3 space-y-1 rounded-xl border border-amber-400/40 bg-amber-400/[0.08] px-3 py-2 text-sm text-amber-200">
+              /* 20/11/2026 (jueces, ronda 6): la cuenta delante y los nombres plegados tras «Ver cuáles». */
+              <div className="mt-3 space-y-1 rounded-xl border px-3 py-2 text-sm text-white/85" style={{ borderColor: `${ESTADO.medio}66`, background: `${ESTADO.medio}14` }}>
                 {faltan.length ? (
                   <details className="group">
                     <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                      <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ background: ESTADO.medio }} aria-hidden />
                       {faltan.length === 1
                         ? "Falta 1 escudo: el .pptx saldrá sin él."
                         : `Faltan ${faltan.length} escudos: el .pptx saldrá sin ellos.`}{" "}
@@ -614,15 +637,20 @@ export default function EscudosPage() {
                         <span className="hidden group-open:inline">Ocultar</span>
                       </span>
                     </summary>
-                    <p className="mt-1 text-[13px] text-amber-200/90">{faltan.map((f) => f.equipo).join(", ")}.</p>
+                    <p className="mt-1 text-[13px] text-white/70">{faltan.map((f) => f.equipo).join(", ")}.</p>
                   </details>
                 ) : null}
-                {fondos.length ? <p>{`Trae fondo, no es transparente: ${fondos.map((f) => f.equipo).join(", ")} (borde ámbar).`}</p> : null}
+                {fondos.length ? (
+                  <p>
+                    <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ background: ESTADO.medio }} aria-hidden />
+                    {`Trae fondo, no es transparente: ${fondos.map((f) => f.equipo).join(", ")} (borde ámbar).`}
+                  </p>
+                ) : null}
               </div>
             ) : null}
 
             {aviso ? (
-              <p className="mt-3 rounded-xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.07] px-3 py-2 text-sm text-[#E4CE9B]">
+              <p className="mt-3 rounded-xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.07] px-3 py-2 text-sm text-white/85">
                 {aviso}
               </p>
             ) : null}
@@ -630,12 +658,9 @@ export default function EscudosPage() {
             {/* ---------------- lo que va a salir ---------------- */}
 
             <div className="mt-5">
-              <Panel
-                title="Vista previa del documento"
-                subtitle={`Así salen sobre el azul noche del documento. El nombre abre la ficha del rival; en azul, su partido de la jornada ${jornada.numero} de la quiniela.`}
-                icon={ShieldCheck}
-                /* 20/11/2026 (ronda 5, marketing): sin recorte, para que la barra de buscar y filtrar se quede pegada arriba. */
-                className="!overflow-visible"
+              <Bloque
+                titulo="Vista previa del documento"
+                info={`Así salen sobre el azul noche del documento, 20 por diapositiva. El nombre abre la ficha del rival; la pastilla azul, su partido de la jornada ${jornada.numero} de la quiniela. El icono de copiar deja el escudo en el portapapeles en PNG transparente; «⋮», sus accesos (ficha, goles, ABP, plan, quiniela). Borde oro: nuestro escudo; azul: el próximo rival; ámbar: trae fondo o no ha llegado.`}
               >
                 {estado === "cargando" ? (
                   <div role="status" aria-label="Pidiendo los escudos">
@@ -656,8 +681,9 @@ export default function EscudosPage() {
                 ) : null}
 
                 {estado === "error" ? (
-                  <div role="alert" className="flex flex-col items-start gap-3 rounded-xl border border-[#F6AFB6]/30 bg-[#F6AFB6]/[0.06] p-4">
-                    <p className="text-sm text-[#F6AFB6]">
+                  <div role="alert" className="flex flex-col items-start gap-3 rounded-xl border p-4" style={{ borderColor: `${ESTADO.mal}66`, background: `${ESTADO.mal}12` }}>
+                    {/* 17/12/2026 (estilo visual común): texto en tinta; el rojo, en el borde (modo día). */}
+                    <p className="text-sm text-white/85">
                       No se ha podido leer la lista de escudos de BeSoccer. Suele ser la red o que el servidor tarda en
                       despertar: prueba otra vez.
                     </p>
@@ -674,7 +700,8 @@ export default function EscudosPage() {
                 ) : null}
 
                 {estado === "vacio" ? (
-                  <p className="text-sm text-[#F6AFB6]">
+                  <p className="text-sm text-white/85">
+                    <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ background: ESTADO.mal }} aria-hidden />
                     La lista ha llegado vacía. Hay que bajar el documento del
                     informe del rival desde Ajustes · Poner al día.
                   </p>
@@ -683,7 +710,7 @@ export default function EscudosPage() {
                 {estado === "listo" ? (
                   <div className="space-y-5">
                     {/* 20/11/2026 (ronda 5, marketing): buscador y filtros en una barra que se queda arriba al bajar por las diapositivas. */}
-                    <div className="sticky top-0 z-20 -mx-4 flex flex-wrap items-center gap-2 border-b border-white/10 bg-[#0B0F14] px-4 py-2 sm:-mx-5 sm:px-5">
+                    <div className="sticky top-0 z-20 -mx-3 flex flex-wrap items-center gap-2 border-b border-white/10 bg-[#0B0F14] px-3 py-2 sm:-mx-5 sm:px-5">
                     <div className="relative w-full max-w-sm">
                       <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/70" />
                       <input
@@ -706,29 +733,19 @@ export default function EscudosPage() {
                       ) : null}
                     </div>
                     {enJornada.length > 0 ? (
-                      <div role="group" aria-label="Filtrar los escudos" className="flex flex-wrap gap-1.5">
-                        {(
-                          [
-                            ["todos", `Todos · ${escudos.length}`],
-                            ["jornada", `Jornada ${jornada.numero} · ${enJornada.length}`],
-                            ...(proximoRival && escudos.some((e) => e.equipo === proximoRival) ? [["rival", `Próximo rival · ${proximoRival}`]] : []),
-                          ] as ["todos" | "jornada" | "rival", string][]
-                        ).map(([clave, texto]) => (
-                          <button
-                            key={clave}
-                            type="button"
-                            onClick={() => setFiltro(clave)}
-                            aria-pressed={filtro === clave}
-                            className={`inline-flex min-h-10 items-center rounded-full border px-3 text-[13px] font-semibold transition ${
-                              filtro === clave
-                                ? "border-[#C8A96B] bg-[#C8A96B] text-[#0B0F14]"
-                                : "border-white/20 text-white/75 hover:border-white/40 hover:text-white"
-                            }`}
-                          >
-                            {texto}
-                          </button>
-                        ))}
-                      </div>
+                      /* 17/12/2026 (estilo visual común): los atajos, con los Segmentos del kit (la cuenta en mono). */
+                      <Segmentos
+                        etiqueta="Filtrar los escudos"
+                        valor={filtro}
+                        onCambia={setFiltro}
+                        opciones={[
+                          { k: "todos" as const, t: "Todos", n: escudos.length },
+                          { k: "jornada" as const, t: `Jornada ${jornada.numero}`, n: enJornada.length },
+                          ...(proximoRival && escudos.some((e) => e.equipo === proximoRival)
+                            ? [{ k: "rival" as const, t: <span title={proximoRival}>Próximo rival · {rivalCorto(proximoRival)}</span> }]
+                            : []),
+                        ]}
+                      />
                     ) : null}
                     {/* 10/12/2026 (marketing): con «Próximo rival» elegido, sus accesos a un toque (antes sólo filtraba). */}
                     {filtro === "rival" && proximoRival ? (
@@ -865,13 +882,15 @@ export default function EscudosPage() {
                                   <Link
                                     href="/quiniela"
                                     title={`Jornada ${jornada.numero} de la quiniela · vs ${jornada.partidos.get(uno.equipo)?.rival ?? ""}`}
-                                    style={{ color: "#9CC3E6", borderColor: "rgba(156,195,230,0.35)" }}
+                                    style={{ color: "#E4CE9B", borderColor: "rgba(156,195,230,0.4)", background: "rgba(156,195,230,0.10)" }}
                                     /* 20/11/2026 (ronda 4, marketing): una sola línea con elipsis; el rival largo partía la píldora y descuadraba la fila. */
                                     /* 27/11/2026 (guionista): «vs Juventud de Torre…» se cortaba en escritorio: hasta dos líneas, sin elipsis a media palabra. */
                                     /* 27/11/2026 (marketing, ronda 11): a 12 px y con el nombre corto del rival («vs Hércules»), para que quepa en una línea; el nombre entero, al pasar. */
                                     aria-label={`Jornada ${jornada.numero}, ${jornada.partidos.get(uno.equipo)?.cuando ?? ""}, contra ${jornada.partidos.get(uno.equipo)?.rival ?? ""}: abrir la quiniela`}
                                     className="-mt-1 line-clamp-2 block max-w-full break-words rounded-2xl border px-2 py-0.5 text-center text-[12px] font-semibold leading-tight hover:brightness-125"
                                   >
+                                    {/* 17/12/2026 (estilo visual común): como una Pastilla, el color en el punto y el texto claro (la tarjeta es azul noche fijo). */}
+                                    <span aria-hidden className="mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle" style={{ background: "#9CC3E6" }} />
                                     J{jornada.numero} · {jornada.partidos.get(uno.equipo)?.cuando} · vs {rivalCorto(jornada.partidos.get(uno.equipo)?.rival ?? "")}
                                   </Link>
                                 ) : !esNuestro(uno.equipo) && (uno.equipo === proximoRival || planDe(uno.equipo)) ? (
@@ -882,19 +901,21 @@ export default function EscudosPage() {
                                   >
                                     {uno.equipo === proximoRival
                                       ? /* 14/12/2026 (marketing): sin «fuera de la quiniela», que sobraba; «Próximo rival» ya va debajo. */
-                                        `J${jornada.numero} · vs Castilla`
+                                        `J${jornada.numero}${diaNuestro ? ` · ${diaNuestro}` : ""} · vs Castilla`
                                       : `No juega la J${jornada.numero} de la quiniela`}
                                   </span>
                                 ) : null}
                                 {/* 10/12/2026 (marketing): el próximo rival, destacado y rotulado. */}
                                 {uno.equipo === proximoRival && !esNuestro(uno.equipo) ? (
-                                  <span style={{ color: "#9CC3E6" }} className="-mt-1 text-[11px] font-semibold uppercase tracking-[0.1em]">
+                                  <span style={{ color: "#E4CE9B", borderColor: "rgba(156,195,230,0.45)" }} className="-mt-1 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.1em]">
+                                    <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: "#9CC3E6" }} />
                                     Próximo rival
                                   </span>
                                 ) : null}
                                 {/* El marco oro, explicado (10/11/2026). */}
                                 {esNuestro(uno.equipo) ? (
-                                  <span style={{ color: "#C8A96B" }} className="-mt-1 text-[11px] font-semibold uppercase tracking-[0.1em]">
+                                  <span style={{ color: "#E4CE9B", borderColor: "rgba(200,169,107,0.5)" }} className="-mt-1 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.1em]">
+                                    <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: "#C8A96B" }} />
                                     Nuestro escudo
                                   </span>
                                 ) : null}
@@ -911,12 +932,13 @@ export default function EscudosPage() {
                                       type="button"
                                       onClick={() => void copia(uno.url, uno.equipo)}
                                       aria-live="polite"
+                                      aria-label={copiado === uno.url ? `Copiado: ${uno.equipo}` : `Copiar el escudo de ${uno.equipo} en PNG transparente`}
                                       title={`Copiar el escudo de ${uno.equipo} en PNG transparente`}
-                                      style={{ color: "#0B0F14", background: "#E4CE9B" }}
-                                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-semibold transition hover:brightness-110"
+                                      /* 17/12/2026 (estilo visual común; marketing y guionista): icono neutro; el único botón oro es «Descargar .pptx». */
+                                      style={{ color: "#E4CE9B", borderColor: "rgba(228,206,155,0.35)" }}
+                                      className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border transition hover:brightness-125"
                                     >
-                                      {copiado === uno.url ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
-                                      {copiado === uno.url ? "Copiado" : "Copiar PNG"}
+                                      {copiado === uno.url ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
                                     </button>
                                   ) : null}
                                   {!esNuestro(uno.equipo) ? (
@@ -964,7 +986,7 @@ export default function EscudosPage() {
                     })}
                   </div>
                 ) : null}
-              </Panel>
+              </Bloque>
             </div>
 
           </div>

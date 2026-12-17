@@ -26,6 +26,7 @@ import { useEscudos } from "@/hooks/useEscudos";
 import { useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { InterruptorNombres, useEscudosVisibles, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import { nombreEquipo } from "@/lib/equipos";
+import { Desplegable } from "@/components/ui/kit";
 
 export type PuntoNube = { equipo: string; x: number; y: number };
 
@@ -207,8 +208,15 @@ export function NubeGoles({
 
   return (
     <div ref={caja} className="min-w-0">
-      <div className="mb-2">
-        <InterruptorNombres equipos rotulos={rotulos} onRotulos={setRotulos} cuantos={puntos.length} {...(modo !== "nombre" ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
+      {/* 17/12/2026 (estilo visual común, fútbol): los tres mandos (Escudo · Nombre · Ambos, qué escudos y qué nombres), en un «Vista ▾» del kit. */}
+      <div className="mb-2 flex justify-end">
+        <Desplegable etiqueta="Vista del mapa: escudos y nombres" ancho={420} boton={<>Vista <span aria-hidden>▾</span></>}>
+          {() => (
+            <div className="p-1.5">
+              <InterruptorNombres equipos rotulos={rotulos} onRotulos={setRotulos} cuantos={puntos.length} {...(modo !== "nombre" ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
+            </div>
+          )}
+        </Desplegable>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block h-auto max-w-full" role="img" aria-label={`Goles en contra frente a goles a favor por partido, un punto por equipo; ${destacado}: ${coma(puntos.find((p) => p.equipo === destacado)?.x ?? 0)} a favor y ${coma(puntos.find((p) => p.equipo === destacado)?.y ?? 0)} en contra`}>
         {/* Las esquinas: qué quiere decir cada cuadrante. */}
@@ -344,7 +352,7 @@ export function NubeGoles({
       <p className="mt-1 min-h-4 text-[12px] tabular-nums text-white/60">
         {encima
           ? `${encima.equipo}: ${coma(encima.x)} a favor y ${coma(encima.y)} en contra por partido`
-          : `Cada ${modo === "nombre" ? "punto" : "escudo"} es un equipo; las rayas, las medias de la liga. Tócalo para verlo.`}
+          : /* 17/12/2026: la explicación («cada escudo es un equipo…»), al ⓘ del Bloque; aquí sólo sale el equipo tocado. */ ""}
       </p>
     </div>
   );

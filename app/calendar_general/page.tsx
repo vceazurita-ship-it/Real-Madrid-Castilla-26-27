@@ -3,8 +3,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  Bus,
+  ChevronDown,
+  ClipboardCheck,
+  Eye,
   FileText,
+  Flag,
   Image as ImageIcon,
+  Play,
+  Shield,
+  Target,
+  Users,
   Pencil,
   Plus,
   Trash2,
@@ -46,7 +55,9 @@ import { cn } from "@/lib/utils";
 import { mismoEquipo } from "@/lib/data-analisis/nombres";
 import { CALENDARIO_CASTILLA_KEY, type PartidoBesoccer } from "@/lib/viaje/calendario";
 import { alrededorDe } from "@/lib/castilla/calendario";
-import { SelectorModoEquipo, useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { Desplegable, ESTADO, Pastilla, Segmentos } from "@/components/ui/kit";
+import { CLASE_ICONO_CASILLA, FilaIconosCasilla, IconoCasilla } from "@/components/calendario/IconosCasilla";
 import { viajeVacio, type ViajeStore } from "@/lib/viaje/modelo";
 
 type EventType =
@@ -197,7 +208,8 @@ const claseResultado = (marcador: string) => {
 
   if (!Number.isFinite(a) || !Number.isFinite(b)) return "";
 
-  return a > b ? "font-semibold text-emerald-600" : a < b ? "font-semibold text-red-600" : "font-semibold text-amber-600";
+  /* 17/12/2026 (estilo visual común): el color va en un punto, el texto en tinta (contraste en modo día). */
+  return a > b ? ESTADO.bien : a < b ? ESTADO.mal : ESTADO.medio;
 };
 
 /** «16:15» de los minutos de una cita (pueden pasar de 1440: la vuelta de madrugada). */
@@ -536,7 +548,7 @@ export default function CalendarGeneralPage() {
 
   const escudoDe = useMemo(() => buscadorDeEscudos(listaEscudos), [listaEscudos]);
   /* 30/11/2026 (Escudo · Nombre · Ambos): en la casilla del partido, los escudos, el nombre corto o los dos. */
-  const [modoEquipo] = useModoEquipo();
+  const [modoEquipo, ponModoEquipo] = useModoEquipo();
 
   /* El tramo con sesiones apuntadas: dentro, el día sin sesión ni partido es libre. */
   const tramoSesiones = useMemo(() => {
@@ -1168,47 +1180,60 @@ export default function CalendarGeneralPage() {
   return (
     <CalendarShell
       eyebrow="RMCF CASTILLA · OPERATIVA"
-      title="Calendario del club"
+      /* 17/12/2026 (estilo visual común; jueces): titular de una línea con la cifra del mes y el próximo partido. */
+      title={(() => {
+        const piezas = [
+          monthStats.partidos ? `${monthStats.partidos} ${monthStats.partidos === 1 ? "partido" : "partidos"}` : "",
+          monthStats.sesiones ? `${monthStats.sesiones} ${monthStats.sesiones === 1 ? "entreno" : "entrenos"}` : "",
+        ].filter(Boolean);
+        const prox = proximo ? `próximo, J${proximo.jornada} ${proximo.enCasa ? "vs" : "en"} ${nombreCorto(proximo.rival)}` : "";
+        if (!piezas.length) return prox ? `Calendario del club · ${prox}` : "Calendario del club";
+        return [`${MONTHS[active.month]}: ${piezas.join(" y ")}`, prox].filter(Boolean).join(" · ");
+      })()}
       months={months}
       monthIndex={currentMonth}
       onMonthChange={setCurrentMonth}
       keyboardEnabled={!selectedKey}
       /* 01/12/2026 (S23): la clave de colores a la vista; los tres párrafos de cómo leerlo, plegados tras «Cómo se lee». */
       legend={legend.filter((item) => item.color !== "hidden")}
-      legendNote={
+      /* 17/12/2026 (estilo visual común): «Cómo se lee» pasa de plegable de texto al ⓘ del kit. */
+      legendInfo={
         legend.some((item) => item.color === "hidden") ? (
-          <details className="group inline-block align-top">
-            <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 font-semibold text-white/70 underline decoration-white/25 underline-offset-2 hover:text-white [&::-webkit-details-marker]:hidden">
-              <span className="group-open:hidden">Cómo se lee</span>
-              <span className="hidden group-open:inline">Ocultar cómo se lee</span>
-            </summary>
-            <span className="mt-1 block space-y-1 leading-snug">
-              {legend
-                .filter((item) => item.color === "hidden")
-                .map((item) => (
-                  <span key={item.label} className="block">
-                    {item.label}
-                  </span>
-                ))}
-            </span>
-          </details>
+          <span className="block space-y-1">
+            {legend
+              .filter((item) => item.color === "hidden")
+              .map((item) => (
+                <span key={item.label} className="block">
+                  {item.label}
+                </span>
+              ))}
+            <span className="block">Barra de la sesión: sus minutos por fase sin Global (verde ofensiva, rojo defensiva, violeta ABP, azul y naranja transiciones).</span>
+            <span className="block">Iconos de la casilla: ver la sesión, sus equipos y su análisis; en el partido, informe o plan, desplazamiento, balón parado, goles y ficha del rival. El bus, el viaje con sus horas.</span>
+          </span>
         ) : undefined
       }
       franja={
         <div className="space-y-2">
         {/* 10/11/2026: el próximo partido y la cuenta del mes en una sola línea (antes, tres tarjetas aparte). */}
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        {/*
+        | 17/12/2026 (estilo visual común; jueces de fútbol y marketing): el
+        | próximo partido con tres accesos a un toque (desplazamiento, informe
+        | previo y sus goles) y el resto en «Más ▾»; el resumen del mes, un
+        | filtro de Segmentos y pastillas; el mando Escudo · Nombre · Ambos, el
+        | Segmentos del kit.
+        */}
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
         {proximo ? (
           <Link
             href={proximo.enCasa ? "/calendar" : `/desplazamiento?jornada=${proximo.jornada}`}
-            className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.06] px-4 py-3 text-sm transition hover:border-[#C8A96B]/60"
+            className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.06] px-4 py-2.5 text-sm transition hover:border-[#C8A96B]/60"
           >
-            <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#C8A96B]">Próximo partido</span>
+            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[color:var(--rmcf-gold-ink,#C8A96B)]">Próximo</span>
             {/* 10/11/2026: el mismo nombre corto que las casillas («Nàstic»); el completo, al pasar. */}
             <span className="min-w-0 font-semibold text-white" title={proximo.rival}>
-              J{String(proximo.jornada).padStart(2, "0")} · {proximo.enCasa ? "vs" : "en"} {nombreCorto(proximo.rival)}
+              <span className="font-mono tabular-nums">J{String(proximo.jornada).padStart(2, "0")}</span> · {proximo.enCasa ? "vs" : "en"} {nombreCorto(proximo.rival)}
             </span>
-            <span className="text-white/70">
+            <span className="font-mono tabular-nums text-white/70">
               {new Date(`${proximo.fecha}T12:00:00`).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" })}
               {proximo.hora ? `, ${proximo.hora}` : ""}
             </span>
@@ -1219,10 +1244,41 @@ export default function CalendarGeneralPage() {
             ) : null}
           </Link>
         ) : null}
-        {/* 14/12/2026 (jueces de marketing): el próximo partido, a un toque de su plan, su ABP y sus goles, con el rival ya elegido. */}
-        {proximo ? (
-          <EnlacesDelRival rival={proximo.rival} fecha={proximo.fecha} solo={["Plan de partido", "Su balón parado", "Sus goles en vídeo"]} golesComoChip />
-        ) : null}
+        {proximo ? (() => {
+          const accesos = enlacesDelRival(jornadasRivales, proximo.rival, proximo.fecha);
+          const goles = accesos.find((e) => e.golesEnVideo);
+          const chip = "inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 text-xs font-semibold text-white/80 transition hover:bg-white/[0.07] hover:text-white";
+
+          return (
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              {!proximo.enCasa ? (
+                <Link href={`/desplazamiento?jornada=${proximo.jornada}`} className={chip} title={`El desplazamiento de la J${proximo.jornada}`}>
+                  <Bus size={14} aria-hidden /> Desplazamiento
+                </Link>
+              ) : null}
+              <Link href="/microcycles?informe=previa" className={chip} title="El informe previo del partido, en Microciclos">
+                <FileText size={14} aria-hidden /> Informe previo
+              </Link>
+              {goles?.golesEnVideo ? (
+                <BotonGolesEnVideo {...goles.golesEnVideo} title={goles.title} className={chip}>
+                  <Play size={14} aria-hidden /> Sus goles
+                </BotonGolesEnVideo>
+              ) : null}
+              <Desplegable boton={<>Más <ChevronDown size={14} aria-hidden /></>} etiqueta={`Más de ${nombreCorto(proximo.rival)}`} ancho={240}>
+                {(cierra) => (
+                  <>
+                    {accesos.map((e) => (
+                      <Link key={e.texto} href={e.href} title={e.title} onClick={cierra} role="menuitem" className="flex min-h-[36px] items-center gap-2 rounded-lg px-2 text-white/85 hover:bg-white/[0.06] hover:text-white">
+                        <e.Icono size={14} aria-hidden className="shrink-0 text-white/55" />
+                        {e.golesEnVideo ? "Análisis de sus goles" : e.texto}
+                      </Link>
+                    ))}
+                  </>
+                )}
+              </Desplegable>
+            </span>
+          );
+        })() : null}
         {proximo ? null : autoCargando ? (
           /* El hueco de la franja mientras llegan los partidos: la misma forma, sin texto suelto. */
           <div
@@ -1234,55 +1290,80 @@ export default function CalendarGeneralPage() {
             <span className="h-3 w-20 animate-pulse rounded-full bg-white/[0.07]" />
           </div>
         ) : null}
-        {/* 30/11/2026: el mando Escudo · Nombre · Ambos de las casillas de partido. */}
-        <SelectorModoEquipo className="sm:ml-auto" />
-        {resumenMes && (
-          /* 16/11/2026: cada cifra del resumen filtra el mes; otra vez, lo quita. */
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm text-white/70">
-            {resumenPiezas.map((p) =>
-              p.clave ? (
-                <button
-                  key={p.texto}
-                  type="button"
-                  aria-pressed={filtro === p.clave}
-                  onClick={() => setFiltro((f) => (f === p.clave ? null : p.clave))}
-                  title={filtro === p.clave ? "Quitar el filtro" : `Ver sólo ${p.clave} en el mes`}
-                  className={cn(
-                    "rounded-full border px-2.5 py-1 font-semibold transition",
-                    filtro === p.clave ? "border-[#C8A96B] bg-[#C8A96B]/15 text-[#C8A96B]" : "border-white/15 text-white hover:border-[#C8A96B]/50",
-                  )}
-                >
-                  {p.texto}
-                </button>
-              ) : (
-                <span key={p.texto} className="px-1 font-semibold text-white">{p.texto}</span>
-              ),
-            )}
-            <span>en {MONTHS[active.month].toLowerCase()}</span>
-            {jugadosDelMes.length > 0 ? (
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                <span className="text-white/55">Jugados:</span>
-                {jugadosDelMes.map((p) => (
-                  <Link
-                    key={p.id}
-                    href={microDeFecha.get(p.fecha) ? `/microcycles?micro=${microDeFecha.get(p.fecha)}` : "/microcycles"}
-                    title={`El informe de ${p.titulo}`}
-                    className="font-semibold text-sky-300 underline-offset-2 hover:underline"
-                  >
-                    {p.jornada ? `J${String(p.jornada).padStart(2, "0")} ` : ""}
-                    {p.enCasa ? "vs" : "en"} {nombreCorto(p.rival ?? "")} {p.marcador ? resultadoConSentido(p.marcador) : ""} →
-                  </Link>
-                ))}
-              </span>
-            ) : null}
-            {filtro ? (
-              <button type="button" onClick={() => setFiltro(null)} className="text-xs font-semibold text-[#C8A96B] underline-offset-2 hover:underline">
-                Ver todo
-              </button>
-            ) : null}
-          </div>
-        )}
         </div>
+        {resumenMes ? (
+          /* 16/11/2026: cada cifra del resumen filtra el mes; 17/12/2026: con el Segmentos del kit (Todo = sin filtro). */
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Segmentos
+              etiqueta={`Qué se ve en ${MONTHS[active.month].toLowerCase()}`}
+              valor={(filtro ?? "todo") as "todo" | "partidos" | "viajes" | "entrenos"}
+              onCambia={(v) => setFiltro(v === "todo" ? null : v)}
+              opciones={[
+                { k: "todo" as const, t: "Todo" },
+                ...resumenPiezas
+                  .filter((x): x is typeof x & { clave: "partidos" | "viajes" | "entrenos" } => Boolean(x.clave))
+                  .map((x) => ({ k: x.clave, t: <span title={x.texto}>{x.clave.charAt(0).toUpperCase() + x.clave.slice(1)}</span>, n: Number(x.texto.split(" ")[0]) })),
+              ]}
+            />
+            {basePartidos ? <Pastilla color={ESTADO.neutro} titulo="Partidos del mes ya jugados">{basePartidos.trim().replace(/[()]/g, "")}</Pastilla> : null}
+            {resumenPiezas
+              .filter((x) => !x.clave)
+              .map((x) => (
+                <Pastilla key={x.texto} color={ESTADO.neutro}>{x.texto}</Pastilla>
+              ))}
+            {jugadosDelMes.length > 0 ? (
+              <Desplegable boton={<>Jugados <span className="font-mono tabular-nums text-white/55">{jugadosDelMes.length}</span> <ChevronDown size={14} aria-hidden /></>} etiqueta="Partidos jugados del mes: su informe" ancho={280} lado="izquierda">
+                {(cierra) => (
+                  <>
+                    {jugadosDelMes.map((p) => (
+                      <Link
+                        key={p.id}
+                        role="menuitem"
+                        onClick={cierra}
+                        href={microDeFecha.get(p.fecha) ? `/microcycles?micro=${microDeFecha.get(p.fecha)}` : "/microcycles"}
+                        title={`El informe de ${p.titulo}`}
+                        className="flex min-h-[36px] items-center gap-2 rounded-lg px-2 text-white/85 hover:bg-white/[0.06] hover:text-white"
+                      >
+                        <span className="font-mono text-xs tabular-nums text-white/55">{p.jornada ? `J${String(p.jornada).padStart(2, "0")}` : ""}</span>
+                        <span className="min-w-0 truncate">
+                          {p.enCasa ? "vs" : "en"} {nombreCorto(p.rival ?? "")} {p.marcador ? resultadoConSentido(p.marcador) : ""}
+                        </span>
+                      </Link>
+                    ))}
+                  </>
+                )}
+              </Desplegable>
+            ) : null}
+            {/* 30/11/2026: el mando Escudo · Nombre · Ambos de las casillas de partido (se recuerda en el aparato, para todos los gráficos). */}
+            <span className="sm:ml-auto" data-export-hide>
+              <Segmentos
+                etiqueta="Cómo se ven los equipos"
+                pequeño
+                valor={modoEquipo}
+                onCambia={ponModoEquipo}
+                opciones={[
+                  { k: "ambos" as const, t: "Ambos" },
+                  { k: "escudo" as const, t: "Escudo" },
+                  { k: "nombre" as const, t: "Nombre" },
+                ]}
+              />
+            </span>
+          </div>
+        ) : (
+          <span data-export-hide>
+            <Segmentos
+              etiqueta="Cómo se ven los equipos"
+              pequeño
+              valor={modoEquipo}
+              onCambia={ponModoEquipo}
+              opciones={[
+                { k: "ambos" as const, t: "Ambos" },
+                { k: "escudo" as const, t: "Escudo" },
+                { k: "nombre" as const, t: "Nombre" },
+              ]}
+            />
+          </span>
+        )}
 
         {docCargando && (
           <p className="flex items-center gap-2 text-xs text-white/55">
@@ -1377,7 +1458,8 @@ export default function CalendarGeneralPage() {
             eventosVisibles.length > 0 || autoVisible.length > 0 || (!filtro && (imageCount > 0 || pdfCount > 0)) || (verSesiones && Boolean(sesionDia)),
           onClick: () => openDay(key),
           badges: (
-            <div className="flex flex-wrap items-center justify-end gap-1">
+            /* 17/12/2026 (jueces): min-w-0 para que «Convocatoria · Huesca» y «Hoja de firmas» se queden dentro de la casilla (con elipsis y su nombre al pasar). */
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1 overflow-hidden">
               {/* La sesión del día: su MD, como en /micro_calendar y el creador de micros
                   (16/11/2026: la misma regla, lib/microciclo/semana-de-hoy.ts; el de la hoja,
                   si no hay partido a la vista). Sin ninguno, «fuera de micro». */}
@@ -1421,7 +1503,7 @@ export default function CalendarGeneralPage() {
               {imageCount > 0 && (
                 <span className="flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/15 px-1.5 py-0.5">
                   <ImageIcon className="h-3 w-3 text-sky-300" aria-hidden />
-                  <span className="text-[10px] font-medium text-sky-200" title={`${imageCount} ${imageCount === 1 ? "imagen subida" : "imágenes subidas"} ese día`}>
+                  <span className="text-[10px] font-medium text-white/85" title={`${imageCount} ${imageCount === 1 ? "imagen subida" : "imágenes subidas"} ese día`}>
                     {imageCount} img.
                   </span>
                 </span>
@@ -1441,11 +1523,11 @@ export default function CalendarGeneralPage() {
                   >
                     <FileText className="h-3 w-3 shrink-0 text-amber-300" aria-hidden />
                     {/* 14/12/2026 (jueces): título limpio y con elipsis dentro de la casilla. */}
-                    <span className="min-w-0 truncate text-[11px] font-medium text-amber-200">{tituloDocumento(f.name, rivalDeSemana(key))}</span>
+                    <span className="min-w-0 truncate text-[11px] font-medium text-white/85">{tituloDocumento(f.name, rivalDeSemana(key))}</span>
                   </a>
                 ))}
               {pdfCount > 2 ? (
-                <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-200" title={dayFiles.pdfs.slice(2).map((f) => f.name).join(" · ")}>
+                <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-white/85" title={dayFiles.pdfs.slice(2).map((f) => f.name).join(" · ")}>
                   +{pdfCount - 2} PDF
                 </span>
               ) : null}
@@ -1473,6 +1555,21 @@ export default function CalendarGeneralPage() {
                         ? ["Planificada", sesionDia.tareas ? `${sesionDia.tareas} ${sesionDia.tareas === 1 ? "tarea" : "tareas"}` : "", faseQueManda(sesionDia.porFase)].filter(Boolean).join(" · ")
                         : [sesionDia.tareas ? `${sesionDia.tareas} ${sesionDia.tareas === 1 ? "tarea" : "tareas"}` : "", sesionDia.minutos > 0 ? formatMinutes(sesionDia.minutos) : ""].filter(Boolean).join(" · ") || "Sesión"}
                     </p>
+                    {/* 17/12/2026 (estilo visual común; jueces de fútbol): la sesión se lee sin texto: barra de sus minutos por fase (sin Global), con los colores de /micro_calendar. */}
+                    {(() => {
+                      const partes = Object.entries(sesionDia.porFase ?? {}).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]);
+                      const total = partes.reduce((t, [, v]) => t + v, 0);
+                      if (!total) return null;
+                      const rotulo = partes.map(([k, v]) => `${FASES_COLOR.find((f) => f.clave === k)?.label ?? k} ${Math.round((100 * v) / total)} %`).join(" · ");
+
+                      return (
+                        <span role="img" aria-label={`Por fase: ${rotulo}`} title={`Minutos por fase (sin Global): ${rotulo}`} className="mt-1 flex h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                          {partes.map(([k, v]) => (
+                            <span key={k} className={cn("h-full", FASES_COLOR.find((f) => f.clave === k)?.dot || "bg-white/30")} style={{ width: `${(100 * v) / total}%` }} />
+                          ))}
+                        </span>
+                      );
+                    })()}
                     {sesionDia.noHechas?.length ? (
                       /* 30/11/2026 (jueces): «Partido Condicionado · no se hizo» se leía como que la sesión no se hizo; es una tarea prevista que se quedó fuera. */
                       <p className="text-[11px] leading-tight text-white/50" title="Estaba en el plan y no se hizo (según los equipos de Jugadores sesión); la sesión sí se hizo">
@@ -1491,40 +1588,37 @@ export default function CalendarGeneralPage() {
                         ) : null}
                       </p>
                     ) : null}
-                    {/* 16/11/2026 (jueces): la sesión abre su día en Microciclos desde la casilla. */}
-                    {microDeFecha.get(key) ? (
-                      <Link
-                        href={`/microcycles?micro=${microDeFecha.get(key)}${(() => {
-                          const md = (mdDelDia(key, fechasDelMd) || sesionDia.md).toUpperCase().replace(/\s+/g, "");
+                    {/* 16/11/2026 (jueces): la sesión abre su día en Microciclos desde la casilla; 05/12/2026: y sus equipos y su análisis.
+                        17/12/2026 (estilo visual común; jueces): los tres, en iconos con su nombre al pasar. */}
+                    <FilaIconosCasilla etiqueta="Enlaces de la sesión">
+                      {microDeFecha.get(key) ? (
+                        <IconoCasilla
+                          titulo="Ver la sesión en Microciclos"
+                          href={`/microcycles?micro=${microDeFecha.get(key)}${(() => {
+                            const md = (mdDelDia(key, fechasDelMd) || sesionDia.md).toUpperCase().replace(/\s+/g, "");
 
-                          return md ? `&md=${encodeURIComponent(md)}` : "";
-                        })()}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="block min-h-8 text-[11px] font-semibold leading-8 text-[#C8A96B] underline-offset-2 hover:underline"
-                      >
-                        Ver la sesión →
-                      </Link>
-                    ) : (
-                      /* 30/11/2026 (jueces): un solo enlace por sesión; sin su día en Microciclos, el calendario de contenidos. */
-                      <Link
-                        href="/micro_calendar"
-                        onClick={(e) => e.stopPropagation()}
-                        className="block min-h-8 text-[11px] font-semibold leading-8 text-sky-300 underline-offset-2 hover:underline"
-                      >
-                        Contenidos →
-                      </Link>
-                    )}
-                    {/* 05/12/2026 (marketing): la sesión hecha, también a sus equipos y a su análisis con la fecha ya elegida, como en el calendario de contenidos. */}
-                    {!sesionDia.planificado ? (
-                      <span className="flex flex-col items-start gap-y-0.5 sm:flex-row sm:flex-wrap sm:gap-x-2">
-                        <Link href={enlaceSesion(key)} onClick={(e) => e.stopPropagation()} className="text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline">
-                          Equipos
-                        </Link>
-                        <Link href={enlaceAnalisis(key)} onClick={(e) => e.stopPropagation()} className="text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline">
-                          Análisis
-                        </Link>
-                      </span>
-                    ) : null}
+                            return md ? `&md=${encodeURIComponent(md)}` : "";
+                          })()}`}
+                        >
+                          <Eye size={14} aria-hidden />
+                        </IconoCasilla>
+                      ) : (
+                        /* 30/11/2026 (jueces): sin su día en Microciclos, el calendario de contenidos. */
+                        <IconoCasilla href="/micro_calendar" titulo="Contenidos de la sesión (calendario de contenidos)">
+                          <Eye size={14} aria-hidden />
+                        </IconoCasilla>
+                      )}
+                      {!sesionDia.planificado ? (
+                        <>
+                          <IconoCasilla href={enlaceSesion(key)} titulo="Equipos de la sesión (Jugadores sesión)">
+                            <Users size={14} aria-hidden />
+                          </IconoCasilla>
+                          <IconoCasilla href={enlaceAnalisis(key)} titulo="Análisis del entreno">
+                            <ClipboardCheck size={14} aria-hidden />
+                          </IconoCasilla>
+                        </>
+                      ) : null}
+                    </FilaIconosCasilla>
                   </div>
                 )}
                 {autoVisible.map((auto) =>
@@ -1561,65 +1655,52 @@ export default function CalendarGeneralPage() {
                         {auto.marcador ? (
                           <>
                             {" · "}
-                            <span className={claseResultado(auto.marcador)}>{resultadoConSentido(auto.marcador)}</span>
+                            <span className="inline-flex items-center gap-1 font-mono font-semibold tabular-nums text-white/85">
+                              {claseResultado(auto.marcador) ? <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: claseResultado(auto.marcador) }} /> : null}
+                              {resultadoConSentido(auto.marcador)}
+                            </span>
                           </>
                         ) : auto.hora ? (
                           ` · ${auto.hora}`
                         ) : null}
                       </p>
-                      {/* 16/11/2026 (jueces): el partido lleva a lo suyo desde la propia casilla, sin abrir el día. */}
-                      <Link
-                        href={
-                          auto.marcador
-                            ? microDeFecha.get(auto.fecha)
-                              ? `/microcycles?micro=${microDeFecha.get(auto.fecha)}`
-                              : "/microcycles"
-                            : (enlacesDelRival(jornadasRivales, auto.rival, auto.fecha)[0]?.href ?? "/match-preparation")
-                        }
-                        onClick={(e) => e.stopPropagation()}
-                        className="mt-0.5 block text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline"
-                      >
-                        {auto.marcador ? "Informe →" : "Plan de partido →"}
-                      </Link>
-                      {/* 17/11/2026 (r20, jueces): sus goles en vídeo y su ABP, con el rival ya elegido. */}
-                      {/* 01/12/2026 (S23): en el móvil, una columna (a dos iban en zigzag). */}
-                      <span className="mt-0.5 flex flex-col items-start gap-y-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2">
+                      {/* 16/11/2026 (jueces): el partido lleva a lo suyo desde la propia casilla, sin abrir el día.
+                          17/12/2026 (estilo visual común; jueces): informe o plan, desplazamiento, balón parado, goles y ficha, en iconos. */}
+                      <FilaIconosCasilla etiqueta={`Enlaces del partido contra ${auto.rival}`}>
+                        <IconoCasilla
+                          titulo={auto.marcador ? "Informe del partido" : "Plan de partido"}
+                          href={
+                            auto.marcador
+                              ? microDeFecha.get(auto.fecha)
+                                ? `/microcycles?micro=${microDeFecha.get(auto.fecha)}`
+                                : "/microcycles"
+                              : (enlacesDelRival(jornadasRivales, auto.rival, auto.fecha)[0]?.href ?? "/match-preparation")
+                          }
+                        >
+                          {auto.marcador ? <FileText size={14} aria-hidden /> : <Target size={14} aria-hidden />}
+                        </IconoCasilla>
                         {/* 27/11/2026 (jueces): el partido fuera que aún no se ha jugado, a su desplazamiento. */}
                         {!auto.marcador && !auto.enCasa && auto.jornada ? (
-                          <Link
-                            href={`/desplazamiento?jornada=${auto.jornada}`}
-                            onClick={(ev) => ev.stopPropagation()}
-                            className="text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline"
-                          >
-                            Desplazamiento
-                          </Link>
+                          <IconoCasilla href={`/desplazamiento?jornada=${auto.jornada}`} titulo="Desplazamiento">
+                            <Bus size={14} aria-hidden />
+                          </IconoCasilla>
                         ) : null}
                         {enlacesDelRival(jornadasRivales, auto.rival, auto.fecha)
                           .filter((e) => e.texto === "Su balón parado" || e.texto === "Sus goles en vídeo" || e.texto === "Ficha del rival")
                           .map((e) =>
                             /* 18/11/2026: «Sus goles» abre el pop-up de la portada, sin salir del calendario. */
                             e.golesEnVideo ? (
-                              <BotonGolesEnVideo
-                                key={e.texto}
-                                {...e.golesEnVideo}
-                                title={e.title}
-                                className="text-left text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline"
-                              >
-                                ▶ Sus goles
+                              <BotonGolesEnVideo key={e.texto} {...e.golesEnVideo} title={e.title} className={CLASE_ICONO_CASILLA}>
+                                <Play size={14} aria-hidden />
+                                <span className="sr-only">Sus goles en vídeo</span>
                               </BotonGolesEnVideo>
                             ) : (
-                              <Link
-                                key={e.texto}
-                                href={e.href}
-                                title={e.title}
-                                onClick={(ev) => ev.stopPropagation()}
-                                className="text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline"
-                              >
-                                {e.texto}
-                              </Link>
+                              <IconoCasilla key={e.texto} href={e.href} titulo={e.title || e.texto}>
+                                {e.texto === "Su balón parado" ? <Flag size={14} aria-hidden /> : <Shield size={14} aria-hidden />}
+                              </IconoCasilla>
                             ),
                           )}
-                      </span>
+                      </FilaIconosCasilla>
                     </div>
                   ) : (
                   /* 16/11/2026: el viaje es un renglón ligero (punto morado, sin caja) para
@@ -1629,23 +1710,37 @@ export default function CalendarGeneralPage() {
                     key={auto.id}
                     title={[auto.titulo, auto.detalle, auto.hora].filter(Boolean).join(" · ")}
                     className={cn(
-                      "flex min-w-0 items-start gap-1 rounded-md border border-purple-400/30 bg-purple-400/10 px-1 py-0.5 text-[11px] leading-tight text-white/80",
+                      "flex min-w-0 items-center gap-1 rounded-md border border-purple-400/30 bg-purple-400/10 px-1 py-0.5 text-[11px] leading-tight text-white/80",
                       /* 11/12/2026 (jueces de fútbol): mientras el horario sea una propuesta, discontinuo y dicho, como en /desplazamiento. */
                       auto.propuesta && "border-dashed bg-transparent",
                     )}
                   >
-                    <span aria-hidden className={cn("mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full", AUTO_THEMES[auto.clase].dot)} />
+                    {/* 17/12/2026 (estilo visual común; jueces de fútbol): icono de bus y las horas en mono; el detalle entero, al pasar (title) y para el lector de pantalla. */}
+                    <Bus size={12} aria-hidden className="mt-[1px] shrink-0 text-white/60" />
                     {/* 16/11/2026 (jueces): el viaje abre su desplazamiento desde la casilla. */}
                     <Link
                       href={auto.enlace || "/desplazamiento"}
                       onClick={(e) => e.stopPropagation()}
-                      className="line-clamp-2 min-w-0 break-words hover:text-white hover:underline"
+                      className="min-w-0 truncate hover:text-white hover:underline"
                     >
-                      {auto.hora ? <span className="font-semibold tabular-nums">{auto.hora.charAt(0).toUpperCase() + auto.hora.slice(1)} · </span> : null}
-                      {/* El rival con el mismo nombre corto que el partido de la casilla. */}
-                      {auto.titulo.replace(/^(Viaje a|Regreso de|Vuelta de) (.+)$/, (_, que: string, quien: string) => `${que} ${nombreCorto(quien)}`)}
+                      {(() => {
+                        const horas = (auto.hora ?? "").match(/\d{1,2}:\d{2}/g) ?? [];
+                        const corto = auto.titulo.replace(/^(Viaje a|Regreso de|Vuelta de) (.+)$/, (_, que: string, quien: string) => `${que} ${nombreCorto(quien)}`);
+
+                        return horas.length ? (
+                          <>
+                            <span className="font-mono font-semibold tabular-nums">{horas.join(" · ")}</span>
+                            <span className="sr-only"> {auto.hora} · {corto}</span>
+                          </>
+                        ) : (
+                          <>
+                            {auto.hora ? <span className="font-semibold">{auto.hora.charAt(0).toUpperCase() + auto.hora.slice(1)} · </span> : null}
+                            {/* El rival con el mismo nombre corto que el partido de la casilla. */}
+                            {corto}
+                          </>
+                        );
+                      })()}
                       {auto.propuesta ? <span className="text-white/55"> · propuesta</span> : null}
-                      <span aria-hidden className="text-[#C8A96B]"> →</span>
                     </Link>
                   </p>
                   )

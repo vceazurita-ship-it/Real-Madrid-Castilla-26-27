@@ -317,7 +317,8 @@ export function AccesosDelRival({
               className={`${CHIP} cursor-pointer list-none gap-1 [&::-webkit-details-marker]:hidden`}
               title={nombre ? `Más pantallas de ${nombre}, con el rival ya puesto` : "Más pantallas de este rival"}
             >
-              {videosEnMas ? "Ir a…" : "Más"}
+              {/* 17/12/2026 (2.ª vuelta del estilo común, marketing): con todo dentro, el menú se llama «Ir a ▾», como en el kit. */}
+              {videosEnMas ? "Ir a…" : todoEnMas ? "Ir a" : "Más"}
               <span aria-hidden className="text-[11px] transition group-open:rotate-180">▾</span>
             </summary>
             <div className="mt-1.5 grid grid-cols-2 gap-0.5 rounded-xl border border-white/10 bg-[#11161C] p-1.5 shadow-xl sm:absolute sm:right-0 lg:right-auto lg:left-0 sm:z-40 sm:w-64 sm:grid-cols-1">

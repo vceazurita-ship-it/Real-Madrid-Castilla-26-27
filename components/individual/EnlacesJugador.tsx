@@ -22,6 +22,8 @@ import Link from "next/link";
 import { BarChart3, CalendarDays, ClipboardList, LayoutDashboard, PlusCircle, Star, UserRound, Video, Scale } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { Desplegable } from "@/components/ui/kit";
+
 export type DestinoJugador =
   | "ficha"
   | "seguimiento"
@@ -210,5 +212,52 @@ export function NombreJugador({
     >
       {children ?? jugador.nombre}
     </Link>
+  );
+}
+
+/**
+ * 17/12/2026 (estilo visual común): todos los accesos de un jugador en un solo
+ * menú «Ir a ▾» (el `Desplegable` del kit), con el jugador ya elegido. Para filas
+ * y fichas que repetían tres botones con texto. Pieza nueva: no cambia
+ * `EnlacesJugador`, que siguen usando las demás pantallas.
+ */
+export function IrAJugador({
+  jugador,
+  destinos = DESTINOS_HABITUALES,
+  boton,
+  lado = "derecha",
+}: {
+  jugador: JugadorEnlazable;
+  destinos?: DestinoJugador[];
+  /** Lo que se ve en el botón; por defecto «Ir a ▾». */
+  boton?: ReactNode;
+  lado?: "derecha" | "izquierda";
+}) {
+  if (!jugador.nombre && !jugador.id) return null;
+  return (
+    <span className="inline-flex" onClick={(e) => e.stopPropagation()}>
+      <Desplegable boton={boton ?? <>Ir a <span aria-hidden>▾</span></>} etiqueta={`Ir a… (${jugador.nombre})`} lado={lado} ancho={230}>
+        {(cierra) => (
+          <span className="flex flex-col">
+            {destinos.map((d) => {
+              const r = ROTULO[d];
+              return (
+                <Link
+                  key={d}
+                  role="menuitem"
+                  href={hrefJugador(d, jugador)}
+                  title={`${r.titulo} · ${jugador.nombre}`}
+                  onClick={cierra}
+                  className="flex min-h-[36px] items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-white/80 transition hover:bg-white/[0.06] hover:text-white"
+                >
+                  {r.icono}
+                  {r.label}
+                </Link>
+              );
+            })}
+          </span>
+        )}
+      </Desplegable>
+    </span>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BarChart3 } from "lucide-react";
 
 import { Panel } from "@/components/abp/ui";
@@ -127,19 +127,20 @@ const QUE_ES_CORNER_CON_REMATE = "córner con remate es el que acaba en un tiro 
 | 12 px, con el mismo texto para las dos pantallas.
 */
 export function ComoSeCuenta({ ambito }: { ambito: "abp" | "area" }) {
+  /* 17/12/2026 (2.ª vuelta del estilo común, los tres jueces): el método ya no se abre en la página; va al ⓘ. */
   return (
-    <details className="mb-3 text-[12px] leading-relaxed text-white/60">
-      <summary className="cursor-pointer select-none font-semibold text-[#C8A96B]">Cómo se cuenta</summary>
-      <ul className="mt-1.5 list-disc space-y-1 pl-4">
-        <li>La descarga de Wyscout puede ir una jornada por detrás del calendario: por eso sus partidos pueden ser uno menos que los de BeSoccer.</li>
-        <li>▲ mejor y ▼ peor ya tienen en cuenta si a ese equipo le conviene más o menos, y sólo salen entre los 6 primeros o los 6 últimos de 20: lo de en medio no es fortaleza ni carencia. El puesto va del mejor (1.º) al peor y es el mismo que en Ficha del rival y en Cómo juega.</li>
-        <li>Un porcentaje con menos de {POCOS_CASOS} casos detrás es una tendencia: va sin flecha y no se lee como fortaleza ni como carencia.</li>
-        <li>En la barra, la raya es la mediana de la liga y el rombo verde, el mejor de la liga (en una cifra de estilo, el que más).</li>
-        {ambito === "area" && <li>Centro lateral: pase al área desde la banda; preciso, si llega a un compañero.</li>}
-        {ambito === "area" && <li>«x de y» es la base real: en «sus centros», los que hace; en «los que recibe», los que le hacen.</li>}
-        <li>«Qué hacemos» y «Qué entrenamos» son criterio de juego a partir de la cifra: la cifra los sostiene, no los dicta.</li>
-      </ul>
-    </details>
+    <p className="mb-3 flex items-center gap-1 text-[12px] text-white/55">
+      Cómo se cuenta
+      <InfoTip etiqueta="Cómo se cuenta">
+        <span className="block">La descarga de Wyscout puede ir una jornada por detrás del calendario: por eso sus partidos pueden ser uno menos que los de BeSoccer.</span>
+        <span className="mt-1 block">▲ mejor y ▼ peor ya tienen en cuenta si a ese equipo le conviene más o menos, y sólo salen entre los 6 primeros o los 6 últimos de 20: lo de en medio no es fortaleza ni carencia. El puesto va del mejor (1.º) al peor y es el mismo que en Ficha del rival y en Cómo juega.</span>
+        <span className="mt-1 block">Un porcentaje con menos de {POCOS_CASOS} casos detrás es una tendencia: va sin flecha y no se lee como fortaleza ni como carencia.</span>
+        <span className="mt-1 block">En la barra, la raya es la mediana de la liga y el rombo verde, el mejor de la liga (en una cifra de estilo, el que más).</span>
+        {ambito === "area" && <span className="mt-1 block">Centro lateral: pase al área desde la banda; preciso, si llega a un compañero. «x de y» es la base real: en «sus centros», los que hace; en «los que recibe», los que le hacen.</span>}
+        {ambito === "abp" && <span className="mt-1 block">{QUE_ES_CORNER_CON_REMATE.charAt(0).toUpperCase() + QUE_ES_CORNER_CON_REMATE.slice(1)}; «x de y» son los córners con remate y los córners.</span>}
+        <span className="mt-1 block">«Qué hacemos» y «Qué entrenamos» son criterio de juego a partir de la cifra: la cifra los sostiene, no los dicta.</span>
+      </InfoTip>
+    </p>
   );
 }
 
@@ -660,16 +661,26 @@ function queHacemosConCentros(
 | punto de «Cómo nos hacen daño» que leen el Plan y Cómo juega
 | (`useAmenazaDelRival`). Si la banda no concentra la mitad de sus centros, no sale.
 */
-function QuienCentra({ equipo }: { equipo: string }) {
+/*
+| 17/12/2026 (2.ª vuelta del estilo común, análisis y marketing): «Quién y por
+| dónde» era un recuadro de 5 líneas. Ahora la orden con su base en una línea, y
+| el dato entero, la consigna general y la fuente, al ⓘ.
+*/
+function OrdenConQuien({ equipo, general, extra }: { equipo: string; general: string; extra?: ReactNode }) {
   const punto = useAmenazaDelRival(equipo).find((p) => p.clave === "centros");
-
-  if (!punto) return null;
+  const orden = punto?.orden || general;
 
   return (
-    <p className="mt-1 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-1.5 text-[13px] leading-6 text-white/80">
-      <b className="text-white">Quién y por dónde: </b>
-      {punto.dato} → {punto.orden}.
-      {punto.base && <span className="ml-1 text-[12px] tabular-nums text-white/55">Base: {punto.base}.</span>}
+    <p className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+      <b className="text-white">Qué hacemos:</b>
+      <span className="min-w-0">{orden.charAt(0).toUpperCase() + orden.slice(1)}.</span>
+      {punto?.base && <span className="font-mono text-[12px] tabular-nums text-white/55">{punto.base}</span>}
+      <InfoTip etiqueta="De dónde sale la orden">
+        {punto && <span className="block">Quién y por dónde: {punto.dato}.</span>}
+        {punto && general && <span className="mt-1 block">Consigna general: {general}.</span>}
+        <span className="mt-1 block">La cifra es de Wyscout; la decisión y la tarea son criterio de juego a partir de ella.</span>
+        {extra}
+      </InfoTip>
     </p>
   );
 }
@@ -1403,6 +1414,7 @@ export function AbpWyscoutRival({
           ejeX="Centros por partido"
           ejeY="Centros precisos"
           rotulos={{ ambos: "Centran mucho y bien", soloX: "Mucho, sin acierto", soloY: "Centran poco pero bien", nada: "Centran poco y mal", nadaCorto: "Poco y mal" }}
+          compacto
         />
       </div>
     );
@@ -1417,22 +1429,43 @@ export function AbpWyscoutRival({
                   | En «Su ataque», el porqué va en una `Pastilla` y la orden debajo,
                   | en una línea; en «Nuestro ataque», la orden con su dato.
                   */}
-                  {b.rotulo.startsWith("Su ataque") && b.frase.includes(": ") ? (
-                    <>
-                      <Pastilla color={ESTADO.medio} fuerte>
-                        {b.frase.slice(0, b.frase.indexOf(": ")).charAt(0).toUpperCase() + b.frase.slice(1, b.frase.indexOf(": "))}
-                      </Pastilla>
-                      <p>
-                        <b className="text-white">Qué hacemos: </b>
-                        {b.frase.slice(b.frase.indexOf(": ") + 2)}.
-                      </p>
-                    </>
-                  ) : (
-                    <p>
-                      <b className="text-white">Qué hacemos: </b>
-                      {b.frase.charAt(0).toUpperCase() + b.frase.slice(1)}.
-                    </p>
-                  )}
+                  {(() => {
+                    const suAtaque = b.rotulo.startsWith("Su ataque");
+                    const corte = suAtaque ? b.frase.indexOf(": ") : -1;
+                    const porque = corte > 0 ? b.frase.slice(0, corte) : "";
+                    const general = corte > 0 ? b.frase.slice(corte + 2) : b.frase;
+                    /* 17/12/2026 (2.ª vuelta): el contraste vídeo ↔ Wyscout, al ⓘ de la orden (antes, un recuadro con su desplegable). */
+                    const extra =
+                      suAtaque && colectivo && contraste ? (
+                        <>
+                          {contraste.scoutDice && <span className="mt-1 block">«Cómo juega» (vídeo) dice {contraste.scoutDice}.</span>}
+                          <span className="mt-1 block">Wyscout: {contraste.wyscoutDice}.</span>
+                          <span className="mt-1 block">{colectivo.lineas.map((l) => `${l.rotulo}: «${l.texto}»`).join("; ")}</span>
+                        </>
+                      ) : undefined;
+
+                    return (
+                      <>
+                        {porque && (
+                          <Pastilla color={ESTADO.medio} fuerte>
+                            {porque.charAt(0).toUpperCase() + porque.slice(1)}
+                          </Pastilla>
+                        )}
+                        {ambito === "area" && suAtaque ? (
+                          <OrdenConQuien equipo={equipo} general={general} extra={extra} />
+                        ) : (
+                          <p className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+                            <b className="text-white">Qué hacemos:</b>
+                            <span className="min-w-0">{general.charAt(0).toUpperCase() + general.slice(1)}.</span>
+                            <InfoTip etiqueta="De dónde sale la orden">
+                              <span className="block">La cifra es de Wyscout; la decisión y la tarea son criterio de juego a partir de ella.</span>
+                              {extra}
+                            </InfoTip>
+                          </p>
+                        )}
+                      </>
+                    );
+                  })()}
                   <Entrenar>
                   <p>
                     <b className="text-white">Qué entrenamos: </b>
@@ -1448,34 +1481,20 @@ export function AbpWyscoutRival({
                     )}
                   </p>
                   </Entrenar>
-                  {/* 14/12/2026 (jueces de fútbol): quién centra y por qué lado, con su base: el mismo punto del Plan y de Cómo juega. */}
-                  {ambito === "area" && b.rotulo.startsWith("Su ataque") && <QuienCentra equipo={equipo} />}
+                  {/* 14/12/2026 (jueces de fútbol): quién centra y por qué lado, en la orden de arriba (con su base) y el dato al ⓘ. */}
                   {b.rotulo.startsWith("Su ataque") && colectivo && contraste && (
-                    <div className="mt-1 space-y-0.5 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-1.5 text-[13px] text-white/75">
-                      {/* 27/11/2026 (ronda 9): dos líneas cortas y un veredicto; las citas, plegadas. */}
-                      {/* 05/12/2026 (jueces de análisis y marketing): una línea con la decisión; lo que dice cada uno, plegado. */}
-                      <p>
-                        <span aria-hidden className="mr-1 font-bold" style={{ color: contraste.coincide === true ? "var(--rmcf-rate-good, #15803D)" : contraste.coincide === false ? "var(--rmcf-rate-low, #DC2626)" : undefined }}>
-                          {contraste.coincide === true ? "✓" : contraste.coincide === false ? "≠" : "·"}
-                        </span>
-                        <b className="text-white/85">
-                          {contraste.coincide === true ? "El vídeo y Wyscout coinciden" : contraste.coincide === false ? "El vídeo y Wyscout no coinciden" : "Vídeo y Wyscout"}
-                        </b>
-                        {contraste.coincide === false ? ": mirar en vídeo desde dónde centra." : "."}
-                      </p>
-                      <details className="text-[12px] text-white/60">
-                        <summary className="cursor-pointer select-none text-[var(--rmcf-gold-ink,#C8A96B)]">Qué dice cada uno</summary>
-                        {contraste.scoutDice && <p className="mt-1">«Cómo juega» (vídeo) dice {contraste.scoutDice}.</p>}
-                        <p className="mt-1">Wyscout: {contraste.wyscoutDice}.</p>
-                        <p className="mt-1">{colectivo.lineas.map((l) => `${l.rotulo}: «${l.texto}»`).join("; ")}</p>
-                      </details>
+                    <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-[13px] text-white/75">
+                      {/* 05/12/2026 → 17/12/2026: una línea con la decisión; lo que dice cada uno, en el ⓘ de la orden. */}
+                      <Pastilla color={contraste.coincide === true ? ESTADO.bien : contraste.coincide === false ? ESTADO.mal : ESTADO.neutro}>
+                        {contraste.coincide === true ? "Vídeo y Wyscout coinciden" : contraste.coincide === false ? "Vídeo y Wyscout no coinciden: mirar desde dónde centra" : "Vídeo y Wyscout"}
+                      </Pastilla>
                       <Link
                         href={colectivo.id ? `/scout-rival-collective?rival=${encodeURIComponent(colectivo.id)}` : "/scout-rival-collective"}
                         className="text-[12px] text-[var(--rmcf-gold-ink,#C8A96B)] hover:underline"
                       >
                         Ver el análisis →
                       </Link>
-                    </div>
+                    </p>
                   )}
                 </div>
   );
@@ -1546,11 +1565,7 @@ export function AbpWyscoutRival({
                   </div>
                 ))}
               </div>
-              {/* La nota de la base, al ⓘ (17/12/2026, estilo visual común). */}
-              <p className="flex items-center gap-1 text-[12px] text-white/55">
-                Fuente y criterio
-                <InfoTip etiqueta="De dónde sale «Qué hacemos»">La cifra es de Wyscout; la decisión y la tarea son criterio de juego a partir de ella.</InfoTip>
-              </p>
+              {/* La nota de la base, en el ⓘ de cada «Qué hacemos» (17/12/2026, 2.ª vuelta). */}
             </div>
           )}
 
@@ -1584,7 +1599,7 @@ export function AbpWyscoutRival({
               <div className="flex flex-wrap items-center gap-x-2">
                 <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-white/50">Cuánto balón parado hay · por partido</p>
                 <InfoTip etiqueta="Cómo se lee: cuánto balón parado hay">
-                  Cada barra es su cifra por partido frente a la mediana de la liga (la raya). ▲ le conviene · ▼ no le conviene: más a favor es mejor para él, más en contra es peor. El punto de color es para nosotros: verde, nos conviene; rojo, no. Con menos de {POCOS_CASOS} casos, tendencia sin flecha.
+                  Cada barra es su cifra por partido frente a la mediana de la liga (la raya). ▲ le conviene · ▼ no le conviene: más a favor es mejor para él, más en contra es peor. El punto de color es para nosotros: verde, nos conviene; rojo, no. Con menos de {POCOS_CASOS} casos, tendencia sin flecha. Estos córners por partido son de Wyscout; los de «Volumen o acierto en el córner», de Opta: cada proveedor cuenta sus córners y los partidos que tiene bajados, por eso pueden diferir en una décima.
                 </InfoTip>
               </div>
               <table className="mt-1.5 w-full table-fixed text-sm text-white/85">
@@ -1651,11 +1666,7 @@ export function AbpWyscoutRival({
 
           <ComoSeCuenta ambito={ambito} />
 
-          {ambito === "abp" && !ofensiva.some((o) => o.dato.includes(QUE_ES_CORNER_CON_REMATE)) && (
-            <p className="mb-2 text-[12px] text-white/60">
-              {QUE_ES_CORNER_CON_REMATE.charAt(0).toUpperCase() + QUE_ES_CORNER_CON_REMATE.slice(1)}; «x de y» son los córners con remate y los córners.
-            </p>
-          )}
+          {/* 17/12/2026 (2.ª vuelta): la definición de «córner con remate», dentro del ⓘ de «Cómo se cuenta». */}
 
           {/* La leyenda antes de las tarjetas (16/11/2026, jueces de análisis), una sola vez. */}
           <p className="mb-2 text-[12px] text-white/60">
@@ -1789,6 +1800,28 @@ export function AbpWyscoutRival({
           subtitle={`${lanzaDeWyscout ? "Lanzan: Wyscout, estimado (≈) con lanzamientos por 90 × minutos" : "Lanzan: etiquetas de la plantilla"}. Rematan: etiquetas de Ficha del rival${conRemates ? " y remates contados en nuestras hojas de ABP" : ""}${titulares ? ", cruzados con su once probable" : ""}.`}
           icon={BarChart3}
         >
+          {/*
+          | 17/12/2026 (2.ª vuelta del estilo común, fútbol): un titular de una
+          | línea con la cifra antes de «Qué hacemos»: quién lanza y cuántos.
+          */}
+          {(() => {
+            const primero = lanzaDeWyscout ? [...porLanzador].sort((a, b) => b.corner - a.corner)[0] : undefined;
+            const total = totalEquipo("Córners");
+
+            return primero && primero.corner > 0 ? (
+              <p className="mb-2 text-base font-semibold leading-snug text-white sm:text-lg">
+                {primero.nombre} lanza <span className="font-mono tabular-nums">≈ {primero.corner}</span>
+                {total ? (
+                  <>
+                    {" "}
+                    de sus <span className="font-mono tabular-nums">{total}</span> córners
+                  </>
+                ) : (
+                  " córners"
+                )}
+              </p>
+            ) : null;
+          })()}
           {/* Qué hacemos primero (11/11/2026, marketing): la consigna antes que las listas. */}
           {consigna && (
             <div className="mb-3 border-b border-white/10 pb-3 text-sm text-white/85">
@@ -1823,11 +1856,12 @@ export function AbpWyscoutRival({
                   </li>
                 ))}
               </ol>
-              <span className="mt-2 block text-[12px] text-white/55">
-                {marcas ? "Propuesta de marcas con nuestro once de la pizarra táctica, la misma de «Quién marca a quién»: su más peligroso por arriba, para nuestro mejor. " : ""}
+              <span className="mt-2 flex items-center gap-1.5 text-[12px] text-white/55">
                 <Link href="/abp-pizarra" className="font-semibold text-[#C8A96B] hover:underline">
                   Llevarlo a la pizarra de balón parado →
                 </Link>
+                {/* La nota de cómo se proponen las marcas, al ⓘ (17/12/2026, 2.ª vuelta). */}
+                {marcas && <InfoTip etiqueta="Cómo se proponen las marcas">Propuesta de marcas con nuestro once de la pizarra táctica, la misma de «Quién marca a quién»: su más peligroso por arriba, para nuestro mejor.</InfoTip>}
               </span>
             </div>
           )}
@@ -1864,7 +1898,10 @@ export function AbpWyscoutRival({
                         ))}
                       </tbody>
                     </table>
-                    <p className="mt-1 text-[11px] text-white/50">«Partidos suyos» son los que ha jugado cada uno; por eso no coinciden entre lanzadores.</p>
+                    <p className="mt-1 flex items-center gap-1 text-[11px] text-white/50">
+                      ≈ estimado
+                      <InfoTip etiqueta="Cómo se estima">Lanzamientos por 90 × minutos (Wyscout). «Partidos suyos» son los que ha jugado cada uno; por eso no coinciden entre lanzadores.</InfoTip>
+                    </p>
                   </>
                 ) : (
                   <p className="mt-1 text-sm text-white/85">{sacan.map((uno) => uno.nombre).join(", ")}</p>

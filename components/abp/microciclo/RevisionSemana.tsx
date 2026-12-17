@@ -16,9 +16,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 
-import { Bloque, ESTADO, Pastilla } from "@/components/ui/kit";
+import { Bloque, Desplegable, ESTADO, Pastilla } from "@/components/ui/kit";
 import { DIAS, LADO_COLOR, LADO_LABEL, etiquetaTrabajo, fmtMin, type DiaKey, type Trabajo } from "@/lib/abp/microciclo";
 import { enFrase } from "@/lib/abp/primera-plural";
 import type { LecturaAspecto, LecturaPartido, PuntoRevision, TonoRevision } from "@/lib/abp/semana-revision";
@@ -180,91 +180,94 @@ export function RevisionSemana({
                 </div>
               </div>
 
-                {(abre || punto.falta || punto.tareas?.length || punto.enlaces?.length) && (
-                  <div className="flex shrink-0 flex-wrap gap-1.5 pl-6 md:max-w-[45%] md:justify-end md:pl-0">
-                    {/*
-                    | 17/11/2026 (jueces, ronda 19): tres «Abrir la del miércoles ·
-                    | Córner directo + 4» casi iguales no se entendían. Un botón
-                    | que empieza por la primera tarea y, plegadas, las demás con
-                    | su día y su nombre entero.
-                    */}
-                    {punto.tareas && punto.tareas.length > 1 ? (
-                      <div className="flex min-w-0 flex-col items-stretch gap-1.5 md:items-end">
-                        <button
-                          type="button"
-                          onClick={() => onAbrir(punto.tareas![0].dia, punto.tareas![0].trabajo)}
-                          title={`Abrir «${etiquetaTrabajo(punto.tareas[0].trabajo)}»`}
-                          className="rounded-lg border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-2.5 py-1 text-[12px] font-semibold text-white/85 transition hover:bg-[#C8A96B]/20 max-sm:min-h-9"
-                        >
-                          {/* 05/12/2026 (jueces): botón corto; los nombres, en «Ver las N tareas» y en el title. */}
-                          {`Ir a la primera (${(DIAS.find((uno) => uno.key === punto.tareas![0].dia)?.label ?? "día").toLowerCase()})`}
-                        </button>
-                        <details className="min-w-0 text-[12px] text-white/70">
-                          <summary className="cursor-pointer list-none text-right underline underline-offset-2 marker:hidden">Ver las {punto.tareas.length} tareas</summary>
-                          <ul className="mt-1 space-y-1">
-                            {punto.tareas.map(({ dia, trabajo }) => (
-                              <li key={trabajo.id}>
-                                <button
-                                  type="button"
-                                  onClick={() => onAbrir(dia, trabajo)}
-                                  className="w-full rounded-lg border border-white/12 px-2 py-1 text-left text-[12px] text-white/75 transition hover:border-white/25 hover:text-white max-sm:min-h-9"
-                                >
-                                  {`${DIAS.find((uno) => uno.key === dia)?.label ?? "Día"}: ${etiquetaTrabajo(trabajo)}`}
-                                </button>
-                              </li>
+                {/*
+                | 17/12/2026 (estilo visual común, 2.ª vuelta, análisis y marketing):
+                | cada aviso llevaba uno o dos botones de texto y «Ver las N tareas».
+                | Ahora un solo «Ir a ▾» por fila con todo dentro (las tareas con su
+                | día, los enlaces y crear la tarea): nada se quita.
+                */}
+                {(abre || punto.falta || punto.faltas?.length || punto.tareas?.length || punto.enlaces?.length) && (
+                  <div className="flex shrink-0 justify-end pl-6 md:pl-0">
+                    <Desplegable
+                      etiqueta={`Ir a: ${punto.titulo}`}
+                      ancho={300}
+                      boton={
+                        <>
+                          Ir a <ChevronDown size={13} aria-hidden />
+                        </>
+                      }
+                    >
+                      {(cierra) => {
+                        const fila = "flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-[13px] text-white/80 transition hover:bg-white/[0.06] hover:text-white";
+                        return (
+                          <>
+                            {punto.tareas && punto.tareas.length > 1
+                              ? punto.tareas.map(({ dia, trabajo }) => (
+                                  <button
+                                    key={trabajo.id}
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      onAbrir(dia, trabajo);
+                                      cierra();
+                                    }}
+                                    className={fila}
+                                  >
+                                    <span className="min-w-0 truncate">{`${DIAS.find((uno) => uno.key === dia)?.label ?? "Día"}: ${etiquetaTrabajo(trabajo)}`}</span>
+                                  </button>
+                                ))
+                              : null}
+                            {abre && !(punto.tareas && punto.tareas.length > 1) ? (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  abre();
+                                  cierra();
+                                }}
+                                title={`Abrir «${punto.trabajo ? etiquetaTrabajo(punto.trabajo as Trabajo) : "la tarea"}»`}
+                                className={fila}
+                              >
+                                <span className="min-w-0 truncate">{`La tarea${punto.dia ? ` (${(DIAS.find((dia) => dia.key === punto.dia)?.label ?? "día").toLowerCase()})` : ""}${punto.trabajo ? `: ${etiquetaTrabajo(punto.trabajo as Trabajo)}` : ""}`}</span>
+                              </button>
+                            ) : null}
+                            {punto.enlaces?.map((enlace) => (
+                              <Link key={enlace.href} href={enlace.href} role="menuitem" onClick={cierra} className={fila}>
+                                {enlace.rotulo}
+                              </Link>
                             ))}
-                          </ul>
-                        </details>
-                      </div>
-                    ) : null}
-
-                    {punto.enlaces?.map((enlace) => (
-                      <Link
-                        key={enlace.href}
-                        href={enlace.href}
-                        className="rounded-lg border border-white/12 px-2 py-1 text-[11px] font-medium text-white/75 transition hover:border-white/25 hover:text-white max-sm:min-h-9"
-                      >
-                        {enlace.rotulo}
-                      </Link>
-                    ))}
-
-                    {abre && !(punto.tareas && punto.tareas.length > 1) && (
-                      <button
-                        type="button"
-                        onClick={abre}
-                        title={`Abrir «${punto.trabajo ? etiquetaTrabajo(punto.trabajo as Trabajo) : "la tarea"}»`}
-                        className="rounded-lg border border-white/12 px-2 py-0.5 text-[11px] font-medium text-white/65 transition hover:border-white/25 hover:text-white max-sm:min-h-9"
-                      >
-                        {/* 05/12/2026 (jueces): «Abrir «Córner directo + 5 más» del sábado» no cabía en el móvil.
-                            Botón corto con el día; el nombre entero, en el title. */}
-                        {`Ir a la tarea${
-                          punto.dia ? ` (${(DIAS.find((dia) => dia.key === punto.dia)?.label ?? "día").toLowerCase()})` : ""
-                        }`}
-                      </button>
-                    )}
-
-                    {punto.faltas && punto.faltas.length > 1
-                      ? punto.faltas.map((falta) => (
-                          <button
-                            key={`${falta.aspecto}-${falta.lado}`}
-                            type="button"
-                            onClick={() => onPlanificar({ aspecto: falta.aspecto, lado: falta.lado })}
-                            className="inline-flex items-center gap-1 rounded-lg border border-white/12 px-2 py-0.5 text-[11px] font-medium text-white/70 transition hover:border-white/25 hover:text-white max-sm:min-h-9"
-                          >
-                            <Plus size={10} aria-hidden />
-                            Crear tarea · {falta.rotulo}
-                          </button>
-                        ))
-                      : punto.falta && (
-                          <button
-                            type="button"
-                            onClick={() => onPlanificar(punto.falta as NonNullable<PuntoRevision["falta"]>)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-white/12 px-2 py-0.5 text-[11px] font-medium text-white/70 transition hover:border-white/25 hover:text-white max-sm:min-h-9"
-                          >
-                            <Plus size={10} aria-hidden />
-                            Crear la tarea en la semana
-                          </button>
-                        )}
+                            {punto.faltas && punto.faltas.length > 1
+                              ? punto.faltas.map((falta) => (
+                                  <button
+                                    key={`${falta.aspecto}-${falta.lado}`}
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      onPlanificar({ aspecto: falta.aspecto, lado: falta.lado });
+                                      cierra();
+                                    }}
+                                    className={fila}
+                                  >
+                                    <Plus size={12} aria-hidden /> Crear tarea · {falta.rotulo}
+                                  </button>
+                                ))
+                              : punto.falta && (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      onPlanificar(punto.falta as NonNullable<PuntoRevision["falta"]>);
+                                      cierra();
+                                    }}
+                                    className={fila}
+                                  >
+                                    <Plus size={12} aria-hidden /> Crear la tarea en la semana
+                                  </button>
+                                )}
+                          </>
+                        );
+                      }}
+                    </Desplegable>
                   </div>
                 )}
             </li>

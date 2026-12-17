@@ -43,6 +43,7 @@ import { confirmar } from "@/lib/avisos";
 import { EnlacesJugador } from "@/components/individual/EnlacesJugador";
 import { idVigente, mismoJugador } from "@/lib/fichajes";
 import { jugadorPedido } from "@/lib/jugador-url";
+import { FilaConFundido, InfoTip, Segmentos } from "@/components/ui/kit";
 
 type TabKey = "registrar" | "equipo" | "campo" | "comparar" | "historico";
 
@@ -221,26 +222,20 @@ export default function RatingsPage() {
               </GhostButton>
             </div>
 
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight md:text-3xl">
-              Valoraciones de partido
-            </h1>
-
-            <p className="mt-1 max-w-3xl text-sm text-white/40">
-              La nota de cada jugador en cada partido, guardada para siempre.
-              Alimenta la ficha individual, el ranking de la plantilla y el
-              campograma de rendimiento.
-            </p>
-
-            {/*
-              07/12/2026 (jueces): fuera las píldoras (partidos, jugadores y media), que
-              repetían la tarjeta «Media del equipo»; en su sitio, de dónde sale cada
-              cosa y hasta qué partido.
-            */}
-            {!loading && ultimoValorado && (
-              <p className="mt-3 max-w-3xl text-[12px] leading-relaxed text-white/55">
-                Minutos, goles, asistencias y tarjetas: Opta, hasta el último partido volcado ({ultimoValorado}). La nota, del cuerpo técnico.
-              </p>
-            )}
+            {/* 17/12/2026 (estilo visual común): la explicación y las fuentes, al ⓘ junto al título. */}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+                Valoraciones de partido
+              </h1>
+              <InfoTip etiqueta="De dónde salen las valoraciones">
+                La nota de cada jugador en cada partido, guardada para siempre. Alimenta la ficha individual, el ranking de la plantilla y el campograma de rendimiento.
+                {!loading && ultimoValorado && (
+                  <>
+                    {" "}Minutos, goles, asistencias y tarjetas: Opta, hasta el último partido volcado ({ultimoValorado}). La nota, del cuerpo técnico.
+                  </>
+                )}
+              </InfoTip>
+            </div>
           </header>
 
           {error && (
@@ -252,34 +247,21 @@ export default function RatingsPage() {
 
           {/* PESTAÑAS */}
 
-          <nav className="mt-6 border-b border-white/10">
-            {/* 01/12/2026 (S23): carril deslizable con fundido a la derecha («CAMPOG» se cortaba sin aviso). */}
-            <div className="scrollbar-none flex min-w-0 gap-1 overflow-x-auto pr-8 max-lg:[mask-image:linear-gradient(to_right,#000_80%,transparent)] lg:pr-0">
-              {TABS.map((item) => {
-                const active = tab === item.key;
-                const Icon = item.icon;
-
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => goToTab(item.key)}
-                    className={`relative flex shrink-0 items-center gap-2 whitespace-nowrap px-2.5 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] transition sm:px-3 sm:tracking-[0.2em] ${
-                      active
-                        ? "text-[#C8A96B]"
-                        : "text-white/35 hover:text-white/70"
-                    }`}
-                  >
-                    <Icon size={14} />
-                    {item.label}
-
-                    {active && (
-                      <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-[#C8A96B]" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+          {/* 17/12/2026 (estilo visual común): pestañas con Segmentos del kit, en una fila que se desliza con fundido (móvil). */}
+          <nav className="mt-6 min-w-0">
+            <FilaConFundido etiqueta="Pestañas de valoraciones">
+              <div className="shrink-0">
+                <Segmentos
+                  etiqueta="Pestaña"
+                  valor={tab}
+                  onCambia={(k) => void goToTab(k)}
+                  opciones={TABS.map((item) => {
+                    const Icon = item.icon;
+                    return { k: item.key, t: (<><Icon size={14} aria-hidden />{item.label}</>) };
+                  })}
+                />
+              </div>
+            </FilaConFundido>
           </nav>
 
           {/* CONTENIDO */}

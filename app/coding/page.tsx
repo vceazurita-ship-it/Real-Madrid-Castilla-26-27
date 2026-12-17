@@ -126,7 +126,8 @@ import {
   useYoutube,
 } from "@/components/coding/YoutubePanel";
 import { Sidebar } from "@/components/ui/sidebar";
-import { EnlacesRapidos } from "@/components/ui/EnlacesRapidos";
+import { Bloque, InfoTip, Pastilla, Segmentos, ESTADO } from "@/components/ui/kit";
+import { IrACoding } from "@/components/coding/IrACoding";
 import { useEtiquetadoEnVideo } from "@/hooks/useEtiquetadoEnVideo";
 import { enlaceConPartido, urlPostDelPartido } from "@/lib/post-partido";
 import { urlGolesDelEquipo } from "@/lib/rivals/goles-en-video";
@@ -340,7 +341,7 @@ function LineaDeCortes({ cortes, categorias, primerVideo }: { cortes: ClipCoding
           <div key={video || "video"} className="min-w-0">
             <p className="flex min-w-0 items-baseline justify-between gap-2 text-[11px] text-white/55">
               <span className="min-w-0 truncate">{video || "Vídeo"} · {lista.length} {lista.length === 1 ? "corte" : "cortes"}</span>
-              <span className="shrink-0 tabular-nums">00:00 – {mmss(fin)}</span>
+              <span className="shrink-0 font-mono tabular-nums">00:00 – {mmss(fin)}</span>
             </p>
             <div className="relative mt-1 h-5 min-w-0 overflow-hidden rounded-md bg-white/[0.06]">
               {lista.map((c) => {
@@ -376,7 +377,8 @@ function LineaDeCortes({ cortes, categorias, primerVideo }: { cortes: ClipCoding
 function ResumenCortes({ clips, categorias, hayVideo = false, primerVideo }: { clips: ClipCoding[]; categorias: CategoriaCoding[]; hayVideo?: boolean; primerVideo?: string }) {
   const cortes = clips.filter((c) => c.jugadorId !== SUJETO_VIDEO_COMPLETO.id);
   /* 05/12/2026 (jueces, análisis y marketing): sin vídeo y sin cortes ya está «Para empezar» en la lista; la guía de cuatro pasos repetía lo mismo. */
-  if (cortes.length < 2) return clips.length === 0 && !hayVideo ? null : <GuiaPasos hayVideo={hayVideo} hayCortes={cortes.length > 0} />;
+  /* 17/12/2026 (estilo visual común, jueces): con el primer corte hecho, la guía ya no ocupa sitio: los cuatro pasos están en el ⓘ de la cabecera. */
+  if (cortes.length < 2) return (clips.length === 0 && !hayVideo) || cortes.length > 0 ? null : <GuiaPasos hayVideo={hayVideo} hayCortes={false} />;
   const sueltos = clips.length - cortes.length;
   const porCat = porCategoria(cortes, categorias).filter((f) => f.clave !== "sin-categoria").slice(0, 5);
   const porJug = porJugador(cortes).slice(0, 5);
@@ -386,19 +388,23 @@ function ResumenCortes({ clips, categorias, hayVideo = false, primerVideo }: { c
   ].filter((c) => c.filas.length > 0);
   if (!columnas.length) return null;
   const top = porCat[0] ?? null;
-  const frase = `${cortes.length} cortes de partido${sueltos ? ` y ${sueltos} ${sueltos === 1 ? "clip" : "clips"} de jugador suelto${sueltos === 1 ? "" : "s"}` : ""}${
-    top ? `; lo más cortado, ${top.etiqueta.toLowerCase()} (${top.clips} de ${cortes.length})` : ""
-  }${cortes.length < 15 ? " · con menos de 15, tendencia" : ""}.`;
+  /* 17/12/2026 (estilo visual común): Bloque del kit; titular de una línea con la cifra, la base al ⓘ y «tendencia» como Pastilla gris. */
+  const frase = top ? `Lo más cortado, ${top.etiqueta.toLowerCase()}: ${top.clips} de ${cortes.length}` : `${cortes.length} cortes de partido`;
   return (
-    <section className="mt-4 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3" aria-label="Lo codificado de un vistazo">
-      <p className="text-[13px] font-semibold leading-snug text-white">{frase}</p>
+    <Bloque
+      className="mt-4 min-w-0"
+      titulo="Lo codificado"
+      frase={frase}
+      info={`${cortes.length} cortes de partido${sueltos ? ` y ${sueltos} ${sueltos === 1 ? "clip" : "clips"} de jugador suelto${sueltos === 1 ? "" : "s"} (no cuentan aquí)` : ""}. La línea de tiempo enseña los tres vídeos con más cortes, coloreados por categoría; las barras, las cinco categorías y los cinco jugadores con más cortes. Con menos de 15 cortes, la lectura es tendencia.`}
+      accion={cortes.length < 15 ? <Pastilla color={ESTADO.neutro} titulo="Con menos de 15 cortes, tendencia">tendencia</Pastilla> : undefined}
+    >
       <LineaDeCortes cortes={cortes} categorias={categorias} primerVideo={primerVideo} />
-      <div className={`mt-2.5 grid min-w-0 gap-4 ${columnas.length > 1 ? "sm:grid-cols-2" : ""}`}>
+      <div className={`mt-3 grid min-w-0 gap-4 ${columnas.length > 1 ? "sm:grid-cols-2" : ""}`}>
         {columnas.map((col) => {
           const tope = Math.max(1, ...col.filas.map((f) => f.n));
           return (
             <div key={col.titulo} className="min-w-0">
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">{col.titulo}</p>
+              <p className="mb-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">{col.titulo}</p>
               <ul className="space-y-1.5">
                 {col.filas.map((f) => (
                   <li key={f.clave} className="grid min-w-0 grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_2rem] items-center gap-2 text-[12px]">
@@ -406,7 +412,7 @@ function ResumenCortes({ clips, categorias, hayVideo = false, primerVideo }: { c
                     <span className="block h-2 rounded-full bg-white/[0.06]">
                       <span className="block h-2 rounded-full" style={{ width: `${(f.n / tope) * 100}%`, background: f.color || "#C8A96B" }} />
                     </span>
-                    <span className="text-right font-semibold tabular-nums text-white/85">{f.n}</span>
+                    <span className="text-right font-mono font-semibold tabular-nums text-white">{f.n}</span>
                   </li>
                 ))}
               </ul>
@@ -414,7 +420,7 @@ function ResumenCortes({ clips, categorias, hayVideo = false, primerVideo }: { c
           );
         })}
       </div>
-    </section>
+    </Bloque>
   );
 }
 
@@ -438,10 +444,14 @@ function PliegaSinVideo({
 
   return (
     <details className="group rounded-2xl border border-white/10 bg-white/[0.03]">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-white/80 [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0">
-          <span className="block">{resumen}</span>
-          <span className="block text-[11px] font-normal text-white/45">{detalle}</span>
+      {/* 17/12/2026 (estilo visual común, marketing): el mismo cromo que un Bloque del kit (título en versalitas mono oro y ⓘ), sin la frase suelta, que va al ⓘ. */}
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+        <span className="flex min-w-0 items-center gap-1">
+          <span className="min-w-0 font-mono text-[11px] font-bold uppercase leading-snug tracking-[0.22em] text-[#C8A96B]">{resumen}</span>
+          {/* El ⓘ no pliega ni despliega: sólo explica. */}
+          <span onClick={(e) => e.preventDefault()}>
+            <InfoTip etiqueta={`Cómo se lee: ${resumen}`}>{detalle}</InfoTip>
+          </span>
         </span>
         <span className="shrink-0 text-[11px] text-white/45 group-open:hidden">Mostrar</span>
         <span className="hidden shrink-0 text-[11px] text-white/45 group-open:inline">Ocultar</span>
@@ -4511,9 +4521,13 @@ function Coding() {
               area="Análisis · Coding"
               /* El mismo nombre que en el menú; qué se codifica lo dice el conmutador de debajo. */
               title="Coding"
-              lead="Marca el inicio y el final de cada acción sin soltar el teclado. Los cortes se guardan solos y se convierten en vídeo de verdad desde aquí."
+              /* 17/12/2026 (estilo visual común, jueces de partido): sin el párrafo de dos líneas; va al ⓘ con los cuatro pasos. */
               aside={
                 <div className="flex items-center gap-2">
+                  <InfoTip etiqueta="Cómo se codifica">
+                    <span className="block">Marca el inicio y el final de cada acción sin soltar el teclado. Los cortes se guardan solos y se convierten en vídeo de verdad desde aquí.</span>
+                    <span className="mt-1.5 block">1 · Abrir el vídeo (carpeta, enlace u ordenador). 2 · Marcar con I y O (Intro, un toque). 3 · Quién y qué: la tecla del jugador y la de la categoría (⇧ + letra, un comportamiento del equipo). 4 · «Sacar los vídeos» corta de verdad (ZIP, unificado o YouTube).</span>
+                  </InfoTip>
                   {/* Mientras lee la sesión no hay nada que contar: un
                       «Cargando…» fijo junto al título parecía un cuelgue. El
                       estado sale en cuanto hay lectura, buena o mala. */}
@@ -4524,17 +4538,8 @@ function Coding() {
                       savedAt={sesion.lastSavedAt}
                       /* 16/11/2026 (marketing): con cuántos cortes; la hora la pone SaveState. */
                       /* 27/11/2026 (ronda 9, análisis): con su reparto, la misma base que la línea junto al rival. */
-                      rotulo={
-                        sesion.sesion.clips.length > 0
-                          ? `${sesion.sesion.clips.length} ${sesion.sesion.clips.length === 1 ? "corte guardado" : "cortes guardados"}${
-                              recuento.deJugador > 0 && recuento.enPartido > 0
-                                ? `: ${recuento.enPartido} de partido, ${recuento.deJugador} ${recuento.deJugador === 1 ? "vídeo entero" : "vídeos enteros"} de jugador`
-                                : recuento.deJugador > 0
-                                  ? `, ${recuento.deJugador === 1 ? "de jugador" : "todos de jugador"}`
-                                  : ""
-                            }`
-                          : "Guardado"
-                      }
+                      /* 17/12/2026 (estilo visual común): la cifra ya la dice la tarjeta de debajo (una vez, no tres); aquí sólo el estado. */
+                      rotulo={sesion.sesion.clips.length > 0 ? "Cortes guardados" : "Guardado"}
                       sinGuardar={sesion.sinGuardar}
                       onGuardar={() => {
                         void sesion.guardaYa().then((bien) => {
@@ -4593,70 +4598,26 @@ function Coding() {
               ];
               /* 07/11/2026: el marcador cuenta el partido, como el rótulo del rival. */
               const total = recuento.enPartido;
-
-              return ambito === "partido" ? (
-                <MarcadorCoding
-                  local={partido && !partido.isHome && ellos ? ellos : nuestro}
-                  visitante={partido && !partido.isHome ? nuestro : ellos}
-                  resultado={resultado}
-                  detalle={detalle}
-                  total={total}
-                  aparte={recuento.deJugador}
-                  porEtiqueta={porEtiqueta}
-                />
-              ) : (
-                <MarcadorCoding
-                  local={ellos ?? nuestro}
-                  resultado=""
-                  detalle={detalle}
-                  total={total}
-                  aparte={recuento.deJugador}
-                  porEtiqueta={porEtiqueta}
-                />
-              );
-            })()}
-
-            {/* 05/12/2026 (jueces, marketing): en el móvil, una sola fila con desplazamiento, para que el vídeo salga en la primera pantalla. */}
-            {/* 06/12/2026 (expertos, 2.ª vuelta, marketing): a la vista entera también en el móvil (envuelve en vez de cortarse a la derecha). */}
-            <EnlacesRapidos enlaces={enlacesCoding} className="mt-3" aLaVista={ambito === "rival" ? 6 : 5} />
-
-            {/* ===================== QUÉ SE CODIFICA ==================== */}
-
-            <div className="mt-5 grid min-w-0 gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
-              <div>
-                <span className="mb-1.5 block text-[10px] uppercase tracking-[0.16em] text-white/40">
-                  Qué se codifica
-                </span>
-
-                <div className="inline-flex rounded-xl border border-white/10 bg-white/[0.04] p-0.5">
-                  {(
-                    [
-                      { valor: "partido", texto: "Nuestro partido" },
-                      { valor: "rival", texto: "Un rival" },
-                    ] as const
-                  ).map((opcion) => (
-                    <button
-                      key={opcion.valor}
-                      type="button"
-                      onClick={() => cambiaAmbito(opcion.valor)}
-                      aria-pressed={ambito === opcion.valor}
-                      className={`rounded-[10px] px-3 py-1.5 text-[12px] transition ${
-                        ambito === opcion.valor
-                          ? "bg-[#C8A96B] font-semibold text-[#0B0F14]"
-                          : "text-white/50 hover:text-white"
-                      }`}
-                    >
-                      {opcion.texto}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
+              /*
+              | 17/12/2026 (estilo visual común, los tres jueces de partido): qué se
+              | codifica (Segmentos del kit), el partido o el rival y «Ir a ▾» (la
+              | antigua fila «A un toque») en una sola fila, dentro de la tarjeta del
+              | marcador. La franja «00:22 cortados» pasa a la cifra de la tarjeta.
+              */
+              const controles = (
+                <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:items-center">
+                  <Segmentos
+                    etiqueta="Qué se codifica"
+                    valor={ambito}
+                    onCambia={(v) => cambiaAmbito(v)}
+                    opciones={[
+                      { k: "partido" as AmbitoCoding, t: "Nuestro partido" },
+                      { k: "rival" as AmbitoCoding, t: "Un rival" },
+                    ]}
+                  />
               {ambito === "partido" ? (
-                <div className="block min-w-0">
-                  <span className="mb-1.5 block text-[10px] uppercase tracking-[0.16em] text-white/40">
-                    Partido
-                  </span>
+                <div className="block min-w-0 lg:flex-1">
+                  <span className="sr-only">Partido</span>
 
                   {/*
                   | El calendario primero y, debajo, cualquier rival.
@@ -4745,10 +4706,8 @@ function Coding() {
                   </div>
                 </div>
               ) : (
-                <div className="block min-w-0">
-                  <span className="mb-1.5 block text-[10px] uppercase tracking-[0.16em] text-white/40">
-                    Rival
-                  </span>
+                <div className="block min-w-0 lg:flex-1">
+                  <span className="sr-only">Rival</span>
 
                   <div className="flex min-w-0 gap-2">
                     <select
@@ -4812,28 +4771,53 @@ function Coding() {
                   </div>
                 </div>
               )}
+                  <IrACoding enlaces={enlacesCoding} />
+                </div>
+              );
+              const duracion = recuento.enPartido > 0 ? formateaTotal(recuento.msPartido) : undefined;
+              const pie =
+                recuento.enPartido > 0 && src && recuento.enVideo !== recuento.enPartido
+                  ? `${recuento.enVideo} ${recuento.enVideo === 1 ? "corte" : "cortes"} en este vídeo`
+                  : undefined;
+              const info = (
+                <InfoTip etiqueta="Qué cuenta cada cifra">
+                  Cortes del partido: acciones marcadas con entrada y salida sobre el vídeo del partido; el tiempo es lo cortado de ellas. Clips de jugador: vídeos enteros de un jugador, subidos aparte, que se cuentan en el total pero no en el tiempo.
+                </InfoTip>
+              );
 
-              {/*
-              | 30/10/2026: un solo contador. Arriba decía «4 cortes · 00:57» y
-              | el aviso de retomar «1 corte · 00:11» (sólo los del vídeo
-              | abierto), y se leían como contradictorios. Ahora una línea dice
-              | los dos, cada uno con lo que cuenta.
-              */}
-              {/* 27/11/2026 (análisis y marketing, ronda 11): con sólo clips de jugador, el recuento ya lo da el marcador; esta franja sale cuando hay cortes del partido. */}
-              {recuento.enPartido > 0 && (
-              <div className="flex items-end gap-2">
-                <span className="rounded-xl border border-white/10 px-3 py-2 text-[11px] text-white/60">
-                  {/* 10/11/2026: el total del partido ya lo dice el
-                      marcador; aquí sólo lo que añade (este vídeo y la
-                      duración). Sin cortes, la franja no sale. */}
-                  {src && recuento.enVideo !== recuento.enPartido
-                    ? `${recuento.enVideo} ${recuento.enVideo === 1 ? "corte" : "cortes"} en este vídeo · ${formateaTotal(recuento.msPartido)} cortados`
-                    : `${formateaTotal(recuento.msPartido)} cortados`}
-                  {recuento.deJugador > 0 ? " de partido" : ""}
-                </span>
-              </div>
-              )}
-            </div>
+              return ambito === "partido" ? (
+                <MarcadorCoding
+                  local={partido && !partido.isHome && ellos ? ellos : nuestro}
+                  visitante={partido && !partido.isHome ? nuestro : ellos}
+                  resultado={resultado}
+                  detalle={detalle}
+                  total={total}
+                  aparte={recuento.deJugador}
+                  porEtiqueta={porEtiqueta}
+                  controles={controles}
+                  duracion={duracion}
+                  pie={pie}
+                  info={info}
+                />
+              ) : (
+                <MarcadorCoding
+                  local={ellos ?? nuestro}
+                  resultado=""
+                  detalle={detalle}
+                  total={total}
+                  aparte={recuento.deJugador}
+                  porEtiqueta={porEtiqueta}
+                  controles={controles}
+                  duracion={duracion}
+                  pie={pie}
+                  info={info}
+                />
+              );
+            })()}
+
+
+
+            {/* ===================== QUÉ SE CODIFICA ==================== */}
 
             {rivalEnConflicto && rival ? (
               <div className="mt-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.08] px-3.5 py-2">
@@ -4868,29 +4852,26 @@ function Coding() {
             */}
             {avisoSesion && sesion.sesion.abierta && clips.length > 0 && (
               /* 29/10/2026: en el móvil el texto va a todo el ancho y los botones debajo, en fila. */
-              <div className="mt-4 flex min-w-0 flex-col gap-x-4 gap-y-2 rounded-xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.08] px-3.5 py-2.5 sm:flex-row sm:flex-wrap sm:items-center">
-                <p className="min-w-0 text-[12px] leading-snug text-white/75 sm:flex-1">
-                  {/* 30/10/2026: sin cifras; las dice el contador de arriba. */}
-                  <b className="text-white">
-                    Retoma tu sesión{rival && !claveRivalPropio ? ` de ${rival.nombre}` : ""}
-                  </b>{" "}
-                  <span className="text-white/50">· darla por terminada no borra ningún corte</span>
-                </p>
-
-                <div className="flex shrink-0 gap-2">
-                  <Button tone="primary" onClick={() => setAvisoSesion(false)}>
-                    Seguir codificando
-                  </Button>
-
-                  <Button
-                    onClick={() => {
-                      sesion.cierra();
-                      setAvisoSesion(false);
-                    }}
-                  >
-                    Dar por terminada
-                  </Button>
-                </div>
+              /* 17/12/2026 (estilo visual común, jueces de partido): de franja beis a todo el ancho a una fila con Pastilla de estado; la nota de «dar por terminada» va al title. Un solo botón oro: éste con el vídeo abierto; sin él, «Reabrir el último vídeo». */
+              <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
+                <Pastilla color={ESTADO.medio} titulo="Darla por terminada no borra ningún corte">
+                  Sesión abierta{rival && !claveRivalPropio ? ` · ${rival.nombre}` : ""}
+                </Pastilla>
+                {/* Oro sólo con el vídeo abierto: sin él, el botón principal es «Reabrir el último vídeo» del reproductor. */}
+                <Button tone={src ? "primary" : "ghost"} onClick={() => setAvisoSesion(false)}>
+                  Seguir codificando
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sesion.cierra();
+                    setAvisoSesion(false);
+                  }}
+                  title="Darla por terminada no borra ningún corte"
+                  className="inline-flex min-h-9 items-center rounded-lg px-2 text-[12px] font-medium text-white/60 underline-offset-2 transition hover:text-white hover:underline"
+                >
+                  Dar por terminada
+                </button>
               </div>
             )}
 
@@ -5294,7 +5275,7 @@ function Coding() {
                 {!src && videosSesion.length > 0 && (
                   <Panel
                     title={ambito === "rival" && nombreRival ? `Lo ya hecho de ${nombreRival}` : "Los vídeos de esta sesión"}
-                    subtitle={`${videosHechos.conCortes > 0 && videosHechos.conCortes < videosHechos.lista.length ? `${videosHechos.conCortes} con cortes de ${videosHechos.lista.length} vídeos` : `${videosHechos.lista.length} ${videosHechos.lista.length === 1 ? "vídeo" : "vídeos"}`}, del último corte al primero · «Ver» lo abre y sigues donde lo dejaste`}
+                    subtitle={`${videosHechos.conCortes > 0 && videosHechos.conCortes < videosHechos.lista.length ? `${videosHechos.conCortes} con cortes de ${videosHechos.lista.length} vídeos` : `${videosHechos.lista.length} ${videosHechos.lista.length === 1 ? "vídeo" : "vídeos"}`} · del último corte al primero · ▷ lo abre donde lo dejaste`}
                     icon={ListVideo}
                   >
                     <ul className="grid min-w-0 gap-1.5 sm:grid-cols-2">
@@ -5308,14 +5289,8 @@ function Coding() {
                             ...config.comportamientos.map((uno) => uno.nombre),
                           ]);
                           return (
-                            <li key={video.nombre} className="flex min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2">
-                              <Video size={14} className="shrink-0 text-[#C8A96B]" aria-hidden />
-                              <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                                <span className="line-clamp-2 text-[13px] text-white/90 [overflow-wrap:anywhere]">{partes.titulo}</span>
-                                <span className="text-[11px] text-white/55 [overflow-wrap:anywhere]">
-                                  {[partes.chips.join(" · "), cuantos > 0 ? `${cuantos} ${cuantos === 1 ? "corte" : "cortes"}` : ""].filter(Boolean).join(" · ")}
-                                </span>
-                              </span>
+                            /* 17/12/2026 (estilo visual común, fútbol): la fila entera abre el vídeo; el «Ver/Reabrir» oro de cada una pasa a un ▷ neutro (un solo botón oro por pantalla). */
+                            <li key={video.nombre} className="min-w-0">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -5329,10 +5304,17 @@ function Coding() {
                                   miraVideo(video);
                                 }}
                                 title={listo ? `Ver ${video.nombre}` : `${video.nombre}: hay que volver a abrirlo`}
-                                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#C8A96B] px-3 py-1 text-[12px] font-semibold text-black transition hover:opacity-90"
+                                className="group flex w-full min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 text-left transition hover:border-[#C8A96B]/45 hover:bg-white/[0.06]"
                               >
-                                <Play size={12} aria-hidden />
-                                {listo ? "Ver" : "Reabrir"}
+                                <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                                  <span className="line-clamp-2 text-[13px] text-white/90 [overflow-wrap:anywhere]">{partes.titulo}</span>
+                                  {partes.chips.length > 0 ? <span className="text-[11px] text-white/55 [overflow-wrap:anywhere]">{partes.chips.join(" · ")}</span> : null}
+                                </span>
+                                {cuantos > 0 ? <span className="shrink-0 font-mono text-[13px] font-semibold tabular-nums text-white" title={`${cuantos} ${cuantos === 1 ? "corte" : "cortes"}`}>{cuantos}</span> : null}
+                                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 text-white/70 transition group-hover:border-[#C8A96B]/60 group-hover:text-white" aria-hidden>
+                                  <Play size={13} />
+                                </span>
+                                <span className="sr-only">{listo ? "Ver" : "Reabrir"}</span>
                               </button>
                             </li>
                           );
@@ -6387,11 +6369,13 @@ function Coding() {
                   type="button"
                   onClick={() => setVerExportacion((v) => !v)}
                   aria-expanded={verExportacion || exportador.exportando}
-                  className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-left text-sm font-medium text-white/80 transition hover:border-white/20"
+                  className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-left transition hover:border-white/20"
                 >
-                  <span className="inline-flex items-center gap-2">
-                    <Film size={15} className="text-[#C8A96B]" />
-                    Sacar los vídeos y subir a YouTube
+                  {/* 17/12/2026 (estilo visual común, marketing): el cromo de un Bloque del kit. */}
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <Film size={14} className="shrink-0 text-[#C8A96B]" aria-hidden />
+                    <span className="truncate font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">Sacar los vídeos y subir a YouTube</span>
+                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-white/55">{clipsExportables.length}</span>
                   </span>
                   <span className="text-[11px] text-white/45">
                     {verExportacion || exportador.exportando ? "Ocultar" : "Mostrar"}

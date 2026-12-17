@@ -20,7 +20,10 @@ import {
 } from "react";
 import Papa from "papaparse";
 import Link from "next/link";
-import { EnlacesDelRival } from "@/components/rivals/EnlacesDelRival";
+import { enlacesDelRival, useJornadasRivales } from "@/components/rivals/EnlacesDelRival";
+import { BotonGolesEnVideo, EnlaceComoSonSusGoles } from "@/components/rivals/BotonGolesEnVideo";
+import { tinta } from "@/components/data/graficas";
+import { Desplegable, ESTADO, FilaConFundido, Heroe, InfoTip, Micro, ORO_CP, Pastilla, Segmentos, type PuntoMini } from "@/components/ui/kit";
 import { DiaConectado } from "@/components/sesion-dia/DiaConectado";
 import { useDiasConectados } from "@/hooks/useDiasConectados";
 import { enlaza, nombreVisible, planDeRegistro, propuestasDeLaSesion, sesionDeFecha, type FilaPlan } from "@/lib/sesion-dia/conexion";
@@ -33,10 +36,10 @@ import { useCalendario } from "@/hooks/useCalendario";
 import { comoNuestro, horaDelCalendarioLocal } from "@/lib/castilla/calendario";
 import {
   Activity,
-  ArrowDown,
-  ArrowUp,
   Brain,
   CalendarDays,
+  ChevronDown,
+  Clapperboard,
   Clock,
   Download,
   FileText,
@@ -44,7 +47,7 @@ import {
   Gauge,
   Layers,
   ListChecks,
-  Minus,
+  SlidersHorizontal,
   Pencil,
   Search,
   Sparkles,
@@ -2259,12 +2262,13 @@ export default function Page() {
                 </div>
 
                 {selectedMicroStat && (
-                  <span className="rounded-full border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3 py-1 text-xs sm:text-sm text-[#C8A96B]">
+                  /* 17/12/2026 (estilo común): Pastilla del kit; antes, texto oro sobre fondo claro. */
+                  <Pastilla color={ORO_CP} fuerte>
                     M{etiquetaMicro(selectedMicroStat.micro)}
                     {selectedMicroStat.rival
                       ? ` · ${nombreEquipo(selectedMicroStat.rival)}`
                       : ""}
-                  </span>
+                  </Pastilla>
                 )}
 
                 {selectedMicroStat?.desde && (
@@ -2284,71 +2288,56 @@ export default function Page() {
 
                 <div className="hidden sm:block h-px flex-1 bg-gradient-to-r from-[#C8A96B]/30 via-white/10 to-transparent" />
 
-                {/* Del análisis a la edición de ese mismo micro (21/10/2026): antes había que buscarlo otra vez en el editor. */}
-                {selectedMicroStat && /^[0-9]+$/.test(String(selectedMicroStat.micro)) && (
-                  <Link
-                    href={`/laboratorio/microciclo?micro=${selectedMicroStat.micro}`}
-                    className="inline-flex items-center gap-2 rounded-2xl border border-white/12 px-4 py-2.5 text-sm text-white/70 transition hover:border-white/25 hover:text-white"
-                    title="Abrir este microciclo en el editor: mover tareas, copiar días, sacar la lámina"
-                  >
-                    <Pencil className="h-4 w-4" />
-                    Editar este micro
-                  </Link>
-                )}
-
-                <button
-                  onClick={() => setInformeAbierto(true)}
-                  /* 01/12/2026 (S23): los tres botones (Editar, Informe, Post) con el mismo estilo. */
-                  className="inline-flex items-center gap-2 rounded-2xl border border-white/12 px-4 py-2.5 text-sm text-white/70 transition hover:border-white/25 hover:text-white"
-                  title="Previa o post del partido: resumen en tres diapositivas (con los duelos y el rival de un vistazo) e informe completo, por correo"
-                >
-                  <FileText className="h-4 w-4 text-[color:var(--rmcf-gold-ink,#C8A96B)]" />
-                  Informe del partido
-                </button>
-
                 {/*
-                | 17/11/2026 (jueces): el post del micro anterior es lo que corrige
-                | la semana: un toque lo abre (elige ese micro y su informe).
+                | 17/12/2026 (estilo visual común, jueces): un solo botón en oro
+                | («Editar este micro»); el informe, el post del anterior y los
+                | accesos del rival (antes 3 botones + 5 pastillas azules) van al
+                | «Ir a ▾». Sus goles en vídeo, en un icono aparte: abre un pop-up
+                | que no puede vivir dentro de un menú que se cierra.
                 */}
-                {(() => {
-                  const i = selectedMicroStat ? microStats.findIndex((m) => m.micro === selectedMicroStat.micro) : -1;
-                  const previo = i > 0 ? microStats[i - 1] : null;
-
-                  return previo ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMicro(String(previo.micro));
-                        setInformeAbierto(true);
-                      }}
-                      className="inline-flex items-center gap-2 rounded-2xl border border-white/12 px-4 py-2.5 text-sm text-white/70 transition hover:border-white/25 hover:text-white"
-                      title={`El informe post del micro ${etiquetaMicro(previo.micro)}`}
+                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                  {/* Del análisis a la edición de ese mismo micro (21/10/2026): antes había que buscarlo otra vez en el editor. */}
+                  {selectedMicroStat && /^[0-9]+$/.test(String(selectedMicroStat.micro)) && (
+                    <Link
+                      href={`/laboratorio/microciclo?micro=${selectedMicroStat.micro}`}
+                      className="inline-flex min-h-[36px] items-center gap-2 rounded-lg bg-[#C8A96B] px-3.5 text-sm font-semibold text-black transition hover:brightness-110"
+                      title="Abrir este microciclo en el editor: mover tareas, copiar días, sacar la lámina"
                     >
-                      <FileText className="h-4 w-4" />
-                      Post del M{etiquetaMicro(previo.micro)}
-                      {previo.rival ? ` · ${nombreEquipo(previo.rival)}` : ""}
-                    </button>
-                  ) : null;
-                })()}
-              </div>
-
-              {/*
-              | 16/11/2026 (jueces): el rival del titular lleva a lo suyo, ya
-              | elegido: plan, ABP, goles en vídeo y plantilla, con las mismas
-              | llaves que la portada (components/rivals/EnlacesDelRival.tsx).
-              */}
-              {selectedMicroStat?.rival && !/sin partido|introduct|pretemporada|amistos/i.test(selectedMicroStat.rival) ? (
-                <EnlacesDelRival
-                  className="mt-3"
-                  golesComoChip
-                  rival={nombreEquipo(selectedMicroStat.rival)}
-                  fecha={
-                    selectedMicroStat.hasta
+                      <Pencil className="h-4 w-4" />
+                      Editar este micro
+                    </Link>
+                  )}
+                  {(() => {
+                    const i = selectedMicroStat ? microStats.findIndex((m) => m.micro === selectedMicroStat.micro) : -1;
+                    const previo = i > 0 ? microStats[i - 1] : null;
+                    const conRival = selectedMicroStat?.rival && !/sin partido|introduct|pretemporada|amistos/i.test(selectedMicroStat.rival) ? nombreEquipo(selectedMicroStat.rival) : "";
+                    const fechaRival = selectedMicroStat?.hasta
                       ? `${selectedMicroStat.hasta.getFullYear()}-${String(selectedMicroStat.hasta.getMonth() + 1).padStart(2, "0")}-${String(selectedMicroStat.hasta.getDate()).padStart(2, "0")}`
-                      : undefined
-                  }
-                />
-              ) : null}
+                      : undefined;
+
+                    return (
+                      <IrAlMicro
+                        rival={conRival}
+                        fecha={fechaRival}
+                        onInforme={() => setInformeAbierto(true)}
+                        previo={
+                          previo
+                            ? {
+                                texto: `Post del M${etiquetaMicro(previo.micro)}${previo.rival ? ` · ${nombreEquipo(previo.rival)}` : ""}`,
+                                titulo: `El informe post del micro ${etiquetaMicro(previo.micro)}`,
+                                /* 17/11/2026 (jueces): el post del micro anterior es lo que corrige la semana: un toque lo abre (elige ese micro y su informe). */
+                                abre: () => {
+                                  setMicro(String(previo.micro));
+                                  setInformeAbierto(true);
+                                },
+                              }
+                            : null
+                        }
+                      />
+                    );
+                  })()}
+                </div>
+              </div>
             </div>
 
             <Suspense fallback={null}>
@@ -2468,12 +2457,23 @@ export default function Page() {
                           </p>
                         )}
 
+                        {/*
+                        | 17/12/2026 (estilo común, jueces): fuera la línea «Valoración media ·
+                        | 13 de 13 tareas valoradas» (sigue en el title de la insignia). La
+                        | valoración se dibuja: la temporada en barras, este micro en oro y
+                        | la raya en la media; «provisional · 6 de 13», como Pastilla gris.
+                        */}
                         {m.eval > 0 && (
-                          <p className="mt-1 text-[11px] text-white/45">
-                            {m.entreno > 0
-                              ? `Valoración${valParcial ? " provisional" : " media"} · ${m.valoradas} de ${m.entreno} tareas valoradas`
-                              : `Valoración media · ${m.valoradas} tarea${m.valoradas === 1 ? "" : "s"} valorada${m.valoradas === 1 ? "" : "s"}`}
-                          </p>
+                          <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5">
+                            <Micro
+                              ancho={92}
+                              alto={20}
+                              media={evalMean || null}
+                              etiqueta={`Valoración de cada micro; el M${etiquetaMicro(m.micro)} en oro`}
+                              serie={trendData.map((d) => ({ v: d.value, actual: d.micro === m.label, titulo: d.value != null ? `${d.micro}: ${fmtDec(d.value)}` : undefined }))}
+                            />
+                            {valParcial ? <Pastilla color={ESTADO.neutro} titulo="Menos de la mitad de sus tareas de entreno valoradas: se lee como tendencia">provisional · {m.valoradas} de {m.entreno}</Pastilla> : null}
+                          </div>
                         )}
 
                         <p className="mt-3 text-[11px] text-white/50">
@@ -2497,11 +2497,153 @@ export default function Page() {
               </div>
             )}
 
-            {/* ---------------- Filters ---------------- */}
+            {/*
+            | 17/12/2026 (estilo visual común, jueces): las cifras del micro en
+            | Heroe (con su cambio y la temporada en barras), fuera de la caja de
+            | filtros. El desplegable «Microciclo» repetía el carrusel: pasa,
+            | con el resto de filtros, al panel de «Filtros» junto a las
+            | pestañas (Segmentos del kit). Nada se quita.
+            */}
+              {/* KPIs. Mientras llega la hoja, su silueta en vez de ceros (30/10/2026). */}
 
-            {/* Cabecera más ligera (10/11/2026): sin sombra ni degradado, los filtros no compiten con los indicadores. */}
-            <div className="rounded-[24px] border border-white/10 bg-white/[0.02] p-4 max-md:pr-14 sm:p-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+              {loading && (
+                <div aria-hidden className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
+                  {Array.from({ length: 6 }, (_, i) => (
+                    <div key={i} className="h-[112px] animate-pulse rounded-2xl border border-white/10 bg-white/[0.03]" />
+                  ))}
+                </div>
+              )}
+
+              <div className={`grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4 ${loading ? "hidden" : ""}`}>
+                <StatCard
+                  icon={ListChecks}
+                  title="Tareas de entreno"
+                  /* UNA SOLA CIFRA (16/11/2026): la cabecera decía 13 y la tarjeta 14 (con
+                     el partido). El número es el de entreno y la base va debajo, en una
+                     línea: «13 de entreno + 1 partido · 4 entrenos». */
+                  value={fmtInt(metrics.tareasEntreno)}
+                  /* 27/11/2026 (jueces): las que no se hicieron, aparte («14 hechas + 1 no hecha»). */
+                  hint={`${
+                    noHechasDelMicro > 0 && micro !== "ALL"
+                      ? `${Math.max(0, metrics.tareasEntreno - noHechasDelMicro)} hechas + ${noHechasDelMicro} no ${noHechasDelMicro === 1 ? "hecha" : "hechas"}`
+                      : `${metrics.tareasEntreno} de entreno`
+                  }${metrics.partidos ? ` + ${metrics.partidos} partido${metrics.partidos === 1 ? "" : "s"}` : ""} · ${metrics.entrenos} entreno${metrics.entrenos === 1 ? "" : "s"}`}
+                  delta={microDelta?.tareas}
+                  serie={micro !== "ALL" ? microStats.map((m) => ({ v: m.entreno, actual: String(m.micro) === micro, titulo: `${m.label}: ${m.entreno}` })) : undefined}
+                  deltaTono="neutro"
+                  deltaQue="tareas"
+                  deltaFrente={frenteA}
+                />
+
+                {/* Sin minutos medidos no se pinta nada del tiempo ni de la carga
+                    (11/11/2026): la rejilla se queda en Tareas y Valoración. */}
+
+                {hayCarga && (<>
+                <StatCard
+                  icon={Clock}
+                  title="Tiempo total"
+                  value={fmtMin(metrics.tiempo)}
+                  hint={`Con partido incluido · ${Math.round(avgTimePerTask)}' por tarea`}
+                  delta={microDelta?.tiempo}
+                  deltaSuffix="'"
+                  deltaTono="neutro"
+                  deltaFrente={frenteA}
+                />
+
+                </>)}
+
+                {/* 30/10/2026: sin valoraciones la tarjeta no se pinta (nada de «—»). */}
+                {/* 11/11/2026: con menos de la mitad de las tareas valoradas la media es
+                    provisional: la comparación sale en gris como tendencia, no en rojo o verde. */}
+                {metrics.eval > 0 && (
+                  <StatCard
+                    icon={Star}
+                    title={evalParcial ? "Valoración provisional" : "Valoración media"}
+                    value={fmtDec(metrics.eval)}
+                    hint={`${metrics.evaluadas} de ${metrics.tareasEntreno} tarea${metrics.tareasEntreno === 1 ? "" : "s"} de entreno valorada${metrics.evaluadas === 1 ? "" : "s"}${evalParcial ? " · tendencia" : ""}`}
+                    accent={evalParcial ? "#9CA3AF" : getEvalColor(metrics.eval)}
+                    delta={microDelta?.eval}
+                    serie={micro !== "ALL" ? trendData.map((d) => ({ v: d.value, actual: d.micro === selectedMicroStat?.label, titulo: d.value != null ? `${d.micro}: ${fmtDec(d.value)}` : undefined })) : undefined}
+                    media={evalMean || null}
+                    decimals={1}
+                    deltaTono={evalParcial ? "neutro" : "valor"}
+                    deltaFrente={frenteA}
+                    deltaBase={microDelta && microDelta.evalAntes > 0 && microDelta.evalAhora > 0 ? `${fmtDec(microDelta.evalAntes)} → ${fmtDec(microDelta.evalAhora)}` : undefined}
+                  />
+                )}
+
+                {hayCarga && (<>
+                <StatCard
+                  icon={Flame}
+                  title="Carga física"
+                  value={fmtInt(metrics.load)}
+                  hint={`minutos × intensidad · ${Math.round(avgLoadPerTask)} por tarea`}
+                  accent={COLORS.blue}
+                  delta={microDelta?.loadPct}
+                  deltaSuffix=" %"
+                  decimals={1}
+                  deltaTono="neutro"
+                  deltaFrente={frenteA}
+                  deltaBase={microDelta && microDelta.loadAntes > 0 ? `${fmtInt(microDelta.loadAntes)} → ${fmtInt(microDelta.loadAhora)}` : undefined}
+                />
+
+                <StatCard
+                  icon={Brain}
+                  title="Carga cognitiva"
+                  value={fmtInt(metrics.cog)}
+                  hint={`minutos × demanda cognitiva · ${Math.round(avgCogPerTask)} por tarea`}
+                  accent={COLORS.purple}
+                  delta={microDelta?.cogPct}
+                  deltaSuffix=" %"
+                  decimals={1}
+                  deltaTono="neutro"
+                  deltaFrente={frenteA}
+                  deltaBase={microDelta && microDelta.cogAntes > 0 ? `${fmtInt(microDelta.cogAntes)} → ${fmtInt(microDelta.cogAhora)}` : undefined}
+                />
+
+                <StatCard
+                  icon={Gauge}
+                  title="Cognitiva / física"
+                  value={fmtDec(cogRatio, 2)}
+                  hint={`más de 1 = pesa más lo cognitivo; menos de 1, lo físico${metrics.intensidad ? ` · intensidad media ${fmtDec(metrics.intensidad)}` : ""}`}
+                  accent={COLORS.green}
+                />
+                </>)}
+              </div>
+
+            {/* ---------------- Tabs y filtros ---------------- */}
+
+            <div className="mt-6 flex min-w-0 flex-wrap items-center gap-2">
+              <FilaConFundido etiqueta="Pestañas del microciclo" className="min-w-0 flex-1">
+                <Segmentos
+                  etiqueta="Pestaña"
+                  valor={tab}
+                  onCambia={setTab}
+                  opciones={TABS.map((t) => {
+                    const Icon = t.icon;
+
+                    return { k: t.key, t: <><Icon className="h-3.5 w-3.5" aria-hidden />{t.label}</> };
+                  })}
+                />
+              </FilaConFundido>
+              {/* 29/10/2026 y 16/11/2026: los filtros, plegados; 17/12/2026: el botón vive junto a las pestañas. */}
+              <button
+                type="button"
+                onClick={() => setFiltrosAbiertos((v) => !v)}
+                aria-expanded={filtrosAbiertos}
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition ${filtrosAbiertos ? "border-[#C8A96B]/60 bg-[#C8A96B]/10 text-white" : "border-white/10 bg-white/[0.03] text-white/75 hover:text-white"}`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
+                {filtrosAbiertos ? "Ocultar filtros" : "Filtros"}
+                {activeFilters - (micro !== "ALL" ? 1 : 0) > 0 ? (
+                  <span className="font-mono tabular-nums text-white/55">{activeFilters - (micro !== "ALL" ? 1 : 0)}</span>
+                ) : null}
+              </button>
+            </div>
+
+            {filtrosAbiertos && (
+              <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
                 <Select
                   value={micro}
                   onChange={setMicro}
@@ -2515,26 +2657,7 @@ export default function Page() {
                   ]}
                 />
 
-                {/*
-                | 29/10/2026: en el móvil (por debajo de sm) los seis desplegables,
-                | el buscador y «Competición excluida» ocupaban una pantalla entera
-                | antes de los indicadores. Ahí sólo queda a la vista el microciclo
-                | y las píldoras de lo que está filtrado; el resto, tras el botón.
-                */}
-                <button
-                  type="button"
-                  onClick={() => setFiltrosAbiertos((v) => !v)}
-                  aria-expanded={filtrosAbiertos}
-                  /* 16/11/2026 (jueces): plegados también en el ordenador; ocupaban media pantalla antes del contenido. */
-                  className="self-end rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-left text-sm text-white/70 transition hover:border-white/25"
-                >
-                  {filtrosAbiertos ? "Ocultar filtros" : "Filtros"}
-                  {activeFilters - (micro !== "ALL" ? 1 : 0) > 0
-                    ? ` (${activeFilters - (micro !== "ALL" ? 1 : 0)})`
-                    : ""}
-                </button>
-
-                <div className={filtrosAbiertos ? "contents" : "hidden"}>
+                <div className="contents">
                 <Select
                   value={mdFilter}
                   onChange={setMdFilter}
@@ -2593,7 +2716,7 @@ export default function Page() {
                 </div>
               </div>
 
-              <div className={`mt-4 flex-col sm:flex-row gap-3 ${filtrosAbiertos ? "flex" : "hidden"}`}>
+              <div className="mt-4 flex flex-col sm:flex-row gap-3">
                 <div className="relative flex-1">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" />
 
@@ -2609,7 +2732,7 @@ export default function Page() {
                   onClick={() => setExcludeComp((v) => !v)}
                   className={`rounded-2xl border px-4 py-3 text-sm transition ${
                     excludeComp
-                      ? "border-[#C8A96B]/40 bg-[#C8A96B]/10 text-[#C8A96B]"
+                      ? "border-[#C8A96B]/40 bg-[#C8A96B]/10 text-white"
                       : "border-white/10 bg-[#11161C] text-white/60 hover:border-white/25"
                   }`}
                   aria-pressed={!excludeComp}
@@ -2620,9 +2743,12 @@ export default function Page() {
                 </button>
               </div>
 
-              {/* 30/10/2026: sin chip del micro; ya lo dice el desplegable MICROCICLO. */}
-              {activeFilters - (micro !== "ALL" ? 1 : 0) > 0 && (
-                <div className="mt-4 flex flex-wrap gap-2">
+              </div>
+            )}
+
+            {/* 30/10/2026: sin chip del micro; ya lo dice el carrusel. */}
+            {activeFilters - (micro !== "ALL" ? 1 : 0) > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2">
 
                   {mdFilter !== "ALL" && (
                     <FilterChip
@@ -2680,136 +2806,6 @@ export default function Page() {
                   </button>
                 </div>
               )}
-
-              {/* KPIs. Mientras llega la hoja, su silueta en vez de ceros (30/10/2026). */}
-
-              {loading && (
-                <div aria-hidden className="mt-7 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
-                  {Array.from({ length: 6 }, (_, i) => (
-                    <div key={i} className="h-[112px] animate-pulse rounded-2xl border border-white/10 bg-white/[0.03]" />
-                  ))}
-                </div>
-              )}
-
-              <div className={`mt-7 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4 ${loading ? "hidden" : ""}`}>
-                <StatCard
-                  icon={ListChecks}
-                  title="Tareas de entreno"
-                  /* UNA SOLA CIFRA (16/11/2026): la cabecera decía 13 y la tarjeta 14 (con
-                     el partido). El número es el de entreno y la base va debajo, en una
-                     línea: «13 de entreno + 1 partido · 4 entrenos». */
-                  value={fmtInt(metrics.tareasEntreno)}
-                  /* 27/11/2026 (jueces): las que no se hicieron, aparte («14 hechas + 1 no hecha»). */
-                  hint={`${
-                    noHechasDelMicro > 0 && micro !== "ALL"
-                      ? `${Math.max(0, metrics.tareasEntreno - noHechasDelMicro)} hechas + ${noHechasDelMicro} no ${noHechasDelMicro === 1 ? "hecha" : "hechas"}`
-                      : `${metrics.tareasEntreno} de entreno`
-                  }${metrics.partidos ? ` + ${metrics.partidos} partido${metrics.partidos === 1 ? "" : "s"}` : ""} · ${metrics.entrenos} entreno${metrics.entrenos === 1 ? "" : "s"}`}
-                  delta={microDelta?.tareas}
-                  deltaTono="neutro"
-                  deltaQue="tareas"
-                  deltaFrente={frenteA}
-                />
-
-                {/* Sin minutos medidos no se pinta nada del tiempo ni de la carga
-                    (11/11/2026): la rejilla se queda en Tareas y Valoración. */}
-
-                {hayCarga && (<>
-                <StatCard
-                  icon={Clock}
-                  title="Tiempo total"
-                  value={fmtMin(metrics.tiempo)}
-                  hint={`Con partido incluido · ${Math.round(avgTimePerTask)}' por tarea`}
-                  delta={microDelta?.tiempo}
-                  deltaSuffix="'"
-                  deltaTono="neutro"
-                  deltaFrente={frenteA}
-                />
-
-                </>)}
-
-                {/* 30/10/2026: sin valoraciones la tarjeta no se pinta (nada de «—»). */}
-                {/* 11/11/2026: con menos de la mitad de las tareas valoradas la media es
-                    provisional: la comparación sale en gris como tendencia, no en rojo o verde. */}
-                {metrics.eval > 0 && (
-                  <StatCard
-                    icon={Star}
-                    title={evalParcial ? "Valoración provisional" : "Valoración media"}
-                    value={fmtDec(metrics.eval)}
-                    hint={`${metrics.evaluadas} de ${metrics.tareasEntreno} tarea${metrics.tareasEntreno === 1 ? "" : "s"} de entreno valorada${metrics.evaluadas === 1 ? "" : "s"}${evalParcial ? " · tendencia" : ""}`}
-                    accent={evalParcial ? "#9CA3AF" : getEvalColor(metrics.eval)}
-                    delta={microDelta?.eval}
-                    decimals={1}
-                    deltaTono={evalParcial ? "neutro" : "valor"}
-                    deltaFrente={frenteA}
-                    deltaBase={microDelta && microDelta.evalAntes > 0 && microDelta.evalAhora > 0 ? `${fmtDec(microDelta.evalAntes)} → ${fmtDec(microDelta.evalAhora)}` : undefined}
-                  />
-                )}
-
-                {hayCarga && (<>
-                <StatCard
-                  icon={Flame}
-                  title="Carga física"
-                  value={fmtInt(metrics.load)}
-                  hint={`minutos × intensidad · ${Math.round(avgLoadPerTask)} por tarea`}
-                  accent={COLORS.blue}
-                  delta={microDelta?.loadPct}
-                  deltaSuffix=" %"
-                  decimals={1}
-                  deltaTono="neutro"
-                  deltaFrente={frenteA}
-                  deltaBase={microDelta && microDelta.loadAntes > 0 ? `${fmtInt(microDelta.loadAntes)} → ${fmtInt(microDelta.loadAhora)}` : undefined}
-                />
-
-                <StatCard
-                  icon={Brain}
-                  title="Carga cognitiva"
-                  value={fmtInt(metrics.cog)}
-                  hint={`minutos × demanda cognitiva · ${Math.round(avgCogPerTask)} por tarea`}
-                  accent={COLORS.purple}
-                  delta={microDelta?.cogPct}
-                  deltaSuffix=" %"
-                  decimals={1}
-                  deltaTono="neutro"
-                  deltaFrente={frenteA}
-                  deltaBase={microDelta && microDelta.cogAntes > 0 ? `${fmtInt(microDelta.cogAntes)} → ${fmtInt(microDelta.cogAhora)}` : undefined}
-                />
-
-                <StatCard
-                  icon={Gauge}
-                  title="Cognitiva / física"
-                  value={fmtDec(cogRatio, 2)}
-                  hint={`más de 1 = pesa más lo cognitivo; menos de 1, lo físico${metrics.intensidad ? ` · intensidad media ${fmtDec(metrics.intensidad)}` : ""}`}
-                  accent={COLORS.green}
-                />
-                </>)}
-              </div>
-            </div>
-
-            {/* ---------------- Tabs ---------------- */}
-
-            {/* En el móvil las pestañas pasan a otra línea: ninguna queda escondida a la derecha (07/11/2026). */}
-            <div className="mt-8 flex flex-wrap gap-2 pb-1 sm:flex-nowrap sm:overflow-x-auto">
-              {TABS.map((t) => {
-                const Icon = t.icon;
-                const active = tab === t.key;
-
-                return (
-                  <button
-                    key={t.key}
-                    onClick={() => setTab(t.key)}
-                    className={`inline-flex shrink-0 items-center gap-2 rounded-2xl border px-4 py-2.5 text-sm transition ${
-                      active
-                        ? "border-[#C8A96B] bg-[#C8A96B] text-black font-semibold"
-                        : "border-white/10 bg-white/[0.03] text-white/70 hover:border-white/25 hover:text-white"
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {t.label}
-                  </button>
-                );
-              })}
-            </div>
 
             {esperaLarga && (
               <EstadoError
@@ -2886,8 +2882,9 @@ export default function Page() {
                           <div key={d.fecha} className="min-w-0 space-y-1.5">
                             <p className="text-sm font-semibold">
                               {new Date(`${d.fecha}T12:00:00`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "short" })}
-                              {d.md ? <span className="ml-2 text-xs font-normal text-[#C8A96B]">{d.md}</span> : null}
-                              <span className="ml-2 text-xs font-normal text-white/45">
+                              {/* 17/12/2026 (estilo común): el MD y la cuenta en Geist Mono, en tinta (el oro sobre fondo claro no se leía). */}
+                              {d.md ? <span className="ml-2 rounded-md border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white/85">{d.md}</span> : null}
+                              <span className="ml-2 font-mono text-xs font-normal tabular-nums text-white/55">
                                 {d.plan.length} {d.plan.length === 1 ? "tarea" : "tareas"}
                               </span>
                             </p>
@@ -2948,12 +2945,11 @@ export default function Page() {
                           const { t, c } = partir(l);
 
                           return (
-                            <div key={l.k} className="rounded-3xl border border-white/10 bg-gradient-to-br from-[#C8A96B]/[0.07] to-white/[0.02] p-5">
-                              <p className="flex items-start gap-2 text-base font-semibold leading-snug">
-                                <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${l.tone}`} />
-                                {t}
-                              </p>
-                              {c ? <p className="mt-2 text-sm leading-relaxed text-white/70">{c}</p> : null}
+                            /* 17/12/2026 (estilo común, jueces): la conclusión en una línea; su base, al ⓘ (antes, un párrafo debajo). */
+                            <div key={l.k} className="flex min-w-0 items-start gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
+                              <Icon className={`mt-1 h-4 w-4 shrink-0 ${l.tone}`} />
+                              <p className="min-w-0 flex-1 text-[15px] font-semibold leading-snug">{t}</p>
+                              {c ? <InfoTip etiqueta="De dónde sale">{c}</InfoTip> : null}
                             </div>
                           );
                         })}
@@ -3105,6 +3101,18 @@ export default function Page() {
                     className={`order-1 ${radarData.length < 4 ? "xl:col-span-2" : ""}`}
                     title="Perfil del microciclo"
                     subtitle={perfilSubtitulo}
+                    info={
+                      radarData.length < 4 && (radarData.some((d) => mediaPerfil[d.metric] && mediaPerfil[d.metric].n < 5) || evalParcial) ? (
+                        <span className="flex items-start gap-2">
+                          <span
+                            aria-hidden
+                            className="mt-1 inline-block h-2 w-8 shrink-0 rounded-full opacity-60"
+                            style={{ background: "repeating-linear-gradient(135deg, #C8A96B 0 4px, transparent 4px 7px)" }}
+                          />
+                          Rayada: menos de 5 micros con dato para comparar, o evaluación con menos de la mitad de las tareas valoradas; se lee como tendencia, no como media.
+                        </span>
+                      ) : undefined
+                    }
                   >
                     {/* 16/11/2026: la carga del micro frente a la temporada, con el cálculo de
                         /micro_calendar (UA de los días hechos ÷ esos días). */}
@@ -3167,11 +3175,11 @@ export default function Page() {
                             {/* 14/12/2026 (jueces de marketing): a 12 px no se leía; la cifra en grande y la base a 13 px. */}
                             <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
                               <span className="font-medium text-white/75">{d.metric}</span>
-                              <span className="text-base font-semibold text-[#C8A96B]">
+                              <span className="font-mono text-base font-semibold tabular-nums text-white">
                                 {/* Notas con un decimal siempre (19/11/2026): «7,0», no «7». */}
                                 {fmtDec(d.value)}
                                 {ref ? (
-                                  <span className="ml-1.5 text-[13px] font-normal text-white/65">
+                                  <span className="ml-1.5 font-sans text-[13px] font-normal text-white/65">
                                     {provisional ? `· provisional · ${metrics.evaluadas} de ${metrics.tareasEntreno} valoradas` : firme ? `· media ${fmtDec(ref.media)} en ${ref.n} micros` : `· tendencia · ${ref.n} de ${ref.de} micros con dato`}
                                   </span>
                                 ) : null}
@@ -3203,17 +3211,7 @@ export default function Page() {
                           </div>
                           );
                         })}
-                        {/* 17/11/2026 (r20): el rayado se explica. */}
-                        {radarData.some((d) => mediaPerfil[d.metric] && mediaPerfil[d.metric].n < 5) || evalParcial ? (
-                          <p className="flex items-center gap-2 text-[13px] text-white/65 sm:col-span-3">
-                            <span
-                              aria-hidden
-                              className="inline-block h-2 w-8 rounded-full opacity-60"
-                              style={{ background: "repeating-linear-gradient(135deg, #C8A96B 0 4px, transparent 4px 7px)" }}
-                            />
-                            Rayada: menos de 5 micros con dato para comparar, o evaluación con menos de la mitad de las tareas valoradas; se lee como tendencia, no como media.
-                          </p>
-                        ) : null}
+                        {/* 17/11/2026 (r20): el rayado se explica; 17/12/2026: en el ⓘ del panel. */}
                       </div>
                     )}
 
@@ -3238,6 +3236,7 @@ export default function Page() {
                   <Panel
                     className="order-2"
                     title="Tendencia de evaluación por microciclo"
+                    info="Punto hueco = provisional (menos de la mitad de sus tareas de entreno valoradas): queda fuera del mejor, el peor y el último. Raya discontinua = media de la temporada."
                     /* 16/11/2026: el corte de la línea se explica (micros sin tareas valoradas). */
                     subtitle={`Media de la temporada: ${fmt1(evalMean)}${trendSinValorar.length ? ` · la línea se corta en ${trendSinValorar.join(", ")}: sin tareas valoradas` : ""}`}
                   >
@@ -3333,7 +3332,7 @@ export default function Page() {
                       const fila = (rotulo: string, d: { micro: string; value: number; rival: string }) => (
                         <div key={rotulo} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
                           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/50">{rotulo}</p>
-                          <p className="text-lg font-semibold tabular-nums text-[#C8A96B]">{fmtDec(d.value)}</p>
+                          <p className="font-mono text-lg font-semibold tabular-nums text-white">{fmtDec(d.value)}</p>
                           <p className="truncate text-[12px] text-white/60">
                             {d.micro}
                             {d.rival ? ` · ${nombreEquipo(d.rival)}` : ""}
@@ -3344,11 +3343,16 @@ export default function Page() {
                       return (
                         <>
                           <div className="mt-3 grid grid-cols-3 gap-2">{[fila("Mejor", mejor), fila("Peor", peor), fila("Último cerrado", ultimo)]}</div>
+                          {/* 17/12/2026 (estilo común): la nota del punto hueco, en una Pastilla gris con su detalle al pasar (antes, un párrafo). */}
                           {provisionales.length ? (
-                            <p className="mt-2 text-[12px] text-white/60">
-                              Punto hueco = provisional, fuera de mejor, peor y último:{" "}
-                              {provisionales.map((d) => `${d.micro} ${fmtDec(d.value ?? 0)} con ${d.valoradas} de ${d.entreno} tareas valoradas`).join(" · ")}.
-                            </p>
+                            <div className="mt-2">
+                              <Pastilla
+                                color={ESTADO.neutro}
+                                titulo={`Punto hueco = provisional, fuera de mejor, peor y último: ${provisionales.map((d) => `${d.micro} ${fmtDec(d.value ?? 0)} con ${d.valoradas} de ${d.entreno} tareas valoradas`).join(" · ")}.`}
+                              >
+                                {provisionales.length} provisional{provisionales.length === 1 ? "" : "es"} · {provisionales.map((d) => d.micro).join(", ")}
+                              </Pastilla>
+                            </div>
                           ) : null}
                         </>
                       );
@@ -4983,37 +4987,54 @@ function Chart({
   );
 }
 
+/*
+| 17/12/2026 (estilo visual común, jueces): cada panel es un Bloque del kit. El
+| título es la frase de conclusión de una línea; el subtítulo (bases, ejes,
+| definiciones) y las notas (`info`) pasan al ⓘ, fuera del flujo. `etiqueta`,
+| si la hay, va encima en versalitas oro, como en el Condicional.
+*/
 function Panel({
   title,
   subtitle,
+  info,
+  etiqueta,
   action,
   children,
   className = "",
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
+  info?: ReactNode;
+  etiqueta?: string;
   action?: ReactNode;
   children?: ReactNode;
   className?: string;
 }) {
-  return (
-    <div className={`min-w-0 rounded-3xl border border-white/10 bg-white/[0.03] p-4 sm:p-6 shadow-xl ${className}`}>
-      <div className="mb-5 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-base sm:text-xl font-semibold leading-tight">
-            {title}
-          </h2>
+  const explica = subtitle || info;
 
-          {subtitle && (
-            <p className="mt-1 text-xs sm:text-sm text-white/40">{subtitle}</p>
-          )}
+  return (
+    <section className={`min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5 ${className}`}>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          {etiqueta ? <p className="mb-1 font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">{etiqueta}</p> : null}
+          <h2 className="text-base font-semibold leading-snug sm:text-lg">
+            {title}
+            {explica ? (
+              <span className="ml-1 inline-flex align-middle">
+                <InfoTip etiqueta={typeof title === "string" ? `Cómo se lee: ${title}` : "Cómo se lee"}>
+                  {subtitle ? <span className="block">{subtitle}</span> : null}
+                  {info ? <span className={subtitle ? "mt-1.5 block" : "block"}>{info}</span> : null}
+                </InfoTip>
+              </span>
+            ) : null}
+          </h2>
         </div>
 
         {action}
       </div>
 
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -5108,12 +5129,16 @@ function AnilloFases({
   );
 }
 
+/*
+| 17/12/2026 (estilo visual común, jueces): cada indicador es un Heroe del kit
+| (cifra grande en Geist Mono, su cambio en una pastilla y la temporada en
+| barras cuando hay serie). La base («13 de entreno + 1 partido · 4 entrenos»)
+| queda en una línea al pie y entera en el ⓘ, con el antes → después.
+*/
 function StatCard({
-  icon: Icon,
   title,
   value,
   hint,
-  accent = "#C8A96B",
   delta,
   deltaSuffix = "",
   decimals = 0,
@@ -5121,11 +5146,15 @@ function StatCard({
   deltaFrente,
   deltaQue,
   deltaBase,
+  serie,
+  media,
 }: {
-  icon: LucideIcon;
+  /** Ya no se pinta (17/12/2026): el Heroe no lleva icono. Se deja para no tocar las llamadas. */
+  icon?: LucideIcon;
   title: string;
   value: ReactNode;
   hint?: string;
+  /** Ya no se pinta (17/12/2026): la cifra va en tinta; el color, sólo en el cambio. */
   accent?: string;
   delta?: number;
   /** Antes → después, la base de la diferencia: «7,0 → 6,7» (07/11/2026). */
@@ -5138,75 +5167,58 @@ function StatCard({
   deltaFrente?: string;
   /** Qué cambia, p. ej. «tareas». */
   deltaQue?: string;
+  /** La temporada, micro a micro (el abierto en oro). */
+  serie?: PuntoMini[];
+  media?: number | null;
 }) {
   const showDelta = typeof delta === "number" && delta !== 0;
-
-  const DeltaIcon = !showDelta ? Minus : delta > 0 ? ArrowUp : ArrowDown;
 
   /*
   | 30/10/2026: la carga, las tareas y el tiempo que bajan NO son malos de por
   | sí —la semana de partido o un MD-1 son más cortos a propósito—. Ahí la
-  | diferencia va en color neutro y con el sentido escrito («−40,4 % frente al
-  | M18»; desde el 30/10/2026 la página pasa el artículo); sólo la valoración se pinta en verde o rojo, porque ahí subir sí es
-  | mejor.
+  | diferencia va en color neutro; sólo la valoración se pinta en verde o rojo,
+  | porque ahí subir sí es mejor.
   */
   const neutro = deltaTono === "neutro";
 
   /* «frente al M18» y «frente a los mismos días del M18»: la contracción, bien escrita. */
   const frenteCon = (t: string) => (t.startsWith("el ") ? `al ${t.slice(3)}` : `a ${t}`);
+  /* «vs M18» en la pastilla; la frase entera, en el ⓘ. */
+  const corto = deltaFrente ? deltaFrente.replace(/^(el|los mismos días del) /, "").replace(/\s*\(.*\)$/, "") : "";
+  const colorFlecha = !showDelta ? undefined : neutro ? tinta(0.7) : delta > 0 ? ESTADO.bien : ESTADO.alto;
+  const frase = showDelta
+    ? `${delta > 0 ? "+" : "−"}${fmtDec(Math.abs(delta), decimals)}${deltaSuffix}${deltaQue ? ` ${deltaQue}` : ""}${deltaFrente ? ` frente ${frenteCon(deltaFrente)}` : ""}${deltaBase ? ` (${deltaBase})` : ""}`
+    : "";
 
   return (
-    <div className="group rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition hover:border-white/25">
-      <div className="flex items-center justify-between">
-        <p className="text-[11px] uppercase tracking-wider text-white/40">
-          {title}
-        </p>
-
-        <Icon
-          className="h-4 w-4 opacity-60"
-          style={{ color: chipInk(accent) }}
-        />
-      </div>
-
-      <p
-        className="mt-2.5 text-2xl sm:text-[28px] font-semibold leading-none"
-        style={{ color: chipInk(accent) }}
-      >
-        {value}
-      </p>
-
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-        {hint && <span className="text-[11px] text-white/40">{hint}</span>}
-
-        {showDelta && neutro && (
-          <span className="text-[11px] text-white/55">
+    <Heroe
+      etiqueta={title}
+      valor={value}
+      serie={serie}
+      media={media}
+      pie={hint}
+      info={
+        hint || frase ? (
+          <>
+            {hint ? <span className="block">{hint}.</span> : null}
+            {frase ? <span className="mt-1 block">{frase}.</span> : null}
+          </>
+        ) : undefined
+      }
+      delta={
+        showDelta ? (
+          <span title={frase} className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-white/85">
+            <span style={{ color: colorFlecha }} aria-hidden>
+              {delta > 0 ? "▲" : "▼"}
+            </span>
             {delta > 0 ? "+" : "−"}
             {fmtDec(Math.abs(delta), decimals)}
             {deltaSuffix}
-            {deltaQue ? ` ${deltaQue}` : ""}
-            {deltaFrente ? ` frente ${frenteCon(deltaFrente)}` : ""}
-            {deltaBase ? ` (${deltaBase})` : ""}
+            {corto ? <span className="font-sans font-normal text-white/55">vs {corto}</span> : null}
           </span>
-        )}
-
-        {showDelta && !neutro && (
-          <span
-            className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
-              delta > 0
-                ? "bg-emerald-500/15 text-emerald-400"
-                : "bg-rose-500/15 text-rose-400"
-            }`}
-          >
-            <DeltaIcon className="h-2.5 w-2.5" />
-            {delta > 0 ? "+" : "−"}
-            {fmtDec(Math.abs(delta), decimals)}
-            {deltaSuffix}
-            {deltaFrente ? ` frente ${frenteCon(deltaFrente)}` : ""}
-            {deltaBase ? ` (${deltaBase})` : ""}
-          </span>
-        )}
-      </div>
-    </div>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -5242,12 +5254,13 @@ function Select({
   );
 }
 
+/* 17/12/2026 (estilo común): el color en el borde y el fondo, el texto en tinta (se lee en modo día). */
 const CHIP_STYLES: Record<string, string> = {
-  gold: "border-[#C8A96B]/40 bg-[#C8A96B]/10 text-[#C8A96B]",
-  blue: "border-blue-400/40 bg-blue-400/10 text-blue-300",
-  purple: "border-purple-400/40 bg-purple-400/10 text-purple-300",
-  green: "border-green-400/40 bg-green-400/10 text-green-300",
-  orange: "border-orange-400/40 bg-orange-400/10 text-orange-300",
+  gold: "border-[#C8A96B]/40 bg-[#C8A96B]/10 text-white/85",
+  blue: "border-blue-400/40 bg-blue-400/10 text-white/85",
+  purple: "border-purple-400/40 bg-purple-400/10 text-white/85",
+  green: "border-green-400/40 bg-green-400/10 text-white/85",
+  orange: "border-orange-400/40 bg-orange-400/10 text-white/85",
 };
 
 function FilterChip({
@@ -5492,5 +5505,103 @@ function TaskRow({ row }: { row: Row }) {
         </p>
       </div>
     </div>
+  );
+}
+
+/**
+ * «Ir a ▾» de la cabecera (17/12/2026, estilo visual común): el informe del
+ * partido, el post del micro anterior y los accesos del rival ya elegido, en un
+ * menú. Sus goles en vídeo va en un icono aparte: su pop-up se monta en un
+ * portal y un menú que se cierra al tocar fuera lo desmontaría.
+ */
+function IrAlMicro({
+  rival,
+  fecha,
+  onInforme,
+  previo,
+}: {
+  rival: string;
+  fecha?: string;
+  onInforme: () => void;
+  previo: { texto: string; titulo: string; abre: () => void } | null;
+}) {
+  const jornadas = useJornadasRivales();
+  const enlaces = rival ? enlacesDelRival(jornadas, rival, fecha) : [];
+  const goles = enlaces.find((e) => e.golesEnVideo);
+  const item = "flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-[13px] text-white/85 hover:bg-white/[0.06] hover:text-white";
+  const rotulo = "px-2.5 pb-1 pt-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/45";
+
+  return (
+    <>
+      <Desplegable
+        etiqueta="Ir a: el informe del partido y lo del rival"
+        boton={
+          <>
+            Ir a <ChevronDown size={14} aria-hidden />
+          </>
+        }
+        ancho={290}
+      >
+        {(cierra) => (
+          <nav aria-label="Este micro en el resto de la plataforma" className="grid gap-0.5">
+            <span className={rotulo}>Informes</span>
+            <button
+              type="button"
+              className={item}
+              title="Previa o post del partido: resumen en tres diapositivas (con los duelos y el rival de un vistazo) e informe completo, por correo"
+              onClick={() => {
+                cierra();
+                onInforme();
+              }}
+            >
+              <FileText size={14} className="shrink-0 text-white/55" aria-hidden />
+              Informe del partido
+            </button>
+            {previo ? (
+              <button
+                type="button"
+                className={item}
+                title={previo.titulo}
+                onClick={() => {
+                  cierra();
+                  previo.abre();
+                }}
+              >
+                <FileText size={14} className="shrink-0 text-white/55" aria-hidden />
+                {previo.texto}
+              </button>
+            ) : null}
+            {enlaces.length ? (
+              <>
+                <span className={`${rotulo} mt-1 border-t border-white/10 pt-2`}>{enlaces[0].equipo}</span>
+                {enlaces
+                  .filter((e) => !e.golesEnVideo)
+                  .map(({ href, texto, title, Icono }) => (
+                    <Link key={texto} href={href} title={title} className={item} onClick={cierra}>
+                      <Icono size={14} className="shrink-0 text-white/55" aria-hidden />
+                      {texto}
+                    </Link>
+                  ))}
+                {goles ? (
+                  <span onClickCapture={cierra} className="contents">
+                    <EnlaceComoSonSusGoles equipo={goles.equipo} texto="Análisis de sus goles" className={item} />
+                  </span>
+                ) : null}
+              </>
+            ) : null}
+          </nav>
+        )}
+      </Desplegable>
+      {goles?.golesEnVideo ? (
+        <BotonGolesEnVideo
+          {...goles.golesEnVideo}
+          title={goles.title}
+          className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] px-2 text-white/80 transition hover:bg-white/[0.07] hover:text-white"
+        >
+          <Clapperboard size={15} aria-hidden />
+          <span className="sr-only">Sus goles en vídeo</span>
+        </BotonGolesEnVideo>
+      ) : null}
+    </>
   );
 }

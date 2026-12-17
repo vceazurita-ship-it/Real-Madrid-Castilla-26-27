@@ -82,7 +82,7 @@ import { EscudoEquipo } from "@/components/rivals/EscudoEquipo";
 import { DatosDelRival } from "@/components/rivals/DatosDelRival";
 import { AccesosDelRival } from "@/components/rivals/AccesosDelRival";
 import { PorDondeAtaca } from "@/components/rivals/PorDondeAtaca";
-import { EnlacesAmenaza, useAmenazaDelRival } from "@/components/rivals/AmenazaDelRival";
+import { BarrasAmenaza, EnlacesAmenaza, titularDeAmenaza, useAmenazaDelRival } from "@/components/rivals/AmenazaDelRival";
 import { useAmenazaAbp } from "@/components/rivals/AmenazaAbp";
 import { useOptaLigero } from "@/hooks/useOptaLigero";
 import { CASTILLA_OPTA } from "@/lib/opta";
@@ -1691,6 +1691,9 @@ export default function ScoutRivalCollective() {
               rivalId={String(rivalActivo?.ID ?? "")}
               aqui="/scout-rival-collective"
               className="-mt-2 mb-4"
+              /* 17/12/2026 (2.ª vuelta, marketing): la hilera de botones, a un «Ir a ▾». */
+              principales={[]}
+              todoEnMas
             />
           )}
 
@@ -1714,15 +1717,18 @@ export default function ScoutRivalCollective() {
             data-export-hide
             className="sticky top-0 z-20 -mx-4 mb-6 flex gap-2 overflow-x-auto border-b border-white/10 bg-[#0B0F14] px-4 py-3 scrollbar-none sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10"
           >
-            {NAV.filter((item) => seccionVisible(item.id)).map((item) => (
-              <a
-                key={item.id}
-                href={`#${item.id}`}
-                className="shrink-0 rounded-full border border-white/10 px-4 py-1.5 text-xs font-semibold text-white/60 transition hover:border-[#C8A96B]/40 hover:bg-[#C8A96B]/10 hover:text-white"
-              >
-                {item.label}
-              </a>
-            ))}
+            {/* 17/12/2026 (2.ª vuelta, fútbol): con la forma de `Segmentos` del kit (son anclas: el informe se exporta entero). */}
+            <div className="inline-flex max-w-full shrink-0 overflow-x-auto rounded-xl border border-white/10 bg-white/[0.03] p-0.5 [scrollbar-width:none]">
+              {NAV.filter((item) => seccionVisible(item.id)).map((item) => (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  className="inline-flex min-h-[34px] shrink-0 items-center whitespace-nowrap rounded-[10px] px-3 text-xs font-medium text-white/60 transition-colors hover:bg-[#C8A96B]/20 hover:text-white"
+                >
+                  {item.label}
+                </a>
+              ))}
+            </div>
           </nav>
           )}
 
@@ -1917,17 +1923,34 @@ export default function ScoutRivalCollective() {
             <Bloque
               className="mb-6"
               titulo="Cómo nos hacen daño"
-              frase={`${amenaza.length + (amenazaAbp ? 1 : 0) + peligro.length} ${amenaza.length + (amenazaAbp ? 1 : 0) + peligro.length === 1 ? "vía" : "vías"} de peligro: ${amenaza.length + (amenazaAbp ? 1 : 0)} del dato y ${peligro.length} del vídeo`}
-              info="Primero el dato (Opta y Wyscout, temporada), cada uno con su base en su ⓘ; después lo que ve el analista en vídeo. «Qué hacemos» es criterio de juego a partir de ese dato."
+              /*
+              | 17/12/2026 (2.ª vuelta, fútbol): «1 vía de peligro: 1 del dato y 0
+              | del vídeo» nombraba lo que no hay. Con una sola vía, el titular es
+              | la vía con su cifra; con varias, cuántas y de dónde, sin ceros.
+              */
+              frase={(() => {
+                const delDato = amenaza.length + (amenazaAbp ? 1 : 0);
+                const total = delDato + peligro.length;
+                const unica = total === 1 && amenaza.length === 1 ? titularDeAmenaza(amenaza[0]) : "";
+
+                if (unica) return unica;
+
+                return `${total} ${total === 1 ? "vía" : "vías"} de peligro${delDato && peligro.length ? `: ${delDato} del dato y ${peligro.length} del vídeo` : delDato ? ", del dato" : ", del vídeo"}`;
+              })()}
+              info="Primero el dato (Opta y Wyscout, temporada), cada uno con su base en su ⓘ; después lo que ve el analista en vídeo. En las barras, la raya es la mediana del grupo y la banda sombreada, ±20 % de ella. «Qué hacemos» es criterio de juego a partir de ese dato."
             >
               <ul className={`grid gap-3 ${peligro.length + amenaza.length + (amenazaAbp ? 1 : 0) >= 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
                 {amenaza.map((p) => (
                   <li key={p.clave} className="min-w-0">
                     <span className="flex items-center gap-1">
-                      <Pastilla color={ESTADO.mal}>dato · Opta y Wyscout</Pastilla>
-                      {p.base && <InfoTip etiqueta="Base del dato">Base: {p.base}</InfoTip>}
+                      <Pastilla color={ESTADO.mal}>dato · {p.clave === "xg" ? "Opta" : "Wyscout"}</Pastilla>
+                      {/* 17/12/2026 (2.ª vuelta): el reparto y la base, al ⓘ; a la vista, las barras. */}
+                      <InfoTip etiqueta="El dato entero y su base">
+                        <span className="block">{p.dato}.</span>
+                        {p.base && <span className="mt-1 block">Base: {p.base}.</span>}
+                      </InfoTip>
                     </span>
-                    <p className="mt-1 text-sm leading-6 text-white/85">{p.dato}.</p>
+                    {p.barras && p.barras.length > 0 ? <BarrasAmenaza barras={p.barras} /> : <p className="mt-1 text-sm leading-6 text-white/85">{p.dato}.</p>}
                     <p className="mt-0.5 text-sm leading-6 text-white/85">
                       <b className="font-semibold text-white">Qué hacemos:</b> {p.orden.charAt(0).toUpperCase() + p.orden.slice(1)}.
                     </p>

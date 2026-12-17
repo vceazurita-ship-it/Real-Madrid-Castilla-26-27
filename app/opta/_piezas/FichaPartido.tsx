@@ -27,6 +27,7 @@ import { resumenSaques, saquesDe } from "@/lib/opta-eventos";
 import { defDe, valorDe } from "@/lib/opta-evolucion";
 import type { DefMetrica } from "@/lib/opta-nombres";
 
+import { InfoTip } from "@/components/ui/kit";
 import { Elegir, fmt, Panel } from "./comun";
 import { usePista, useRemates } from "./eventos";
 import { Momentum } from "./Momentum";
@@ -138,20 +139,25 @@ export function CaraACara({
 
   return (
     <div className="mx-auto max-w-3xl">
-      {conMedia && nMedia >= 3 && otros && (
-        <p className="mb-2 flex flex-wrap items-center gap-x-1.5 text-[12px] leading-snug text-white/65">
-          {/* 27/11/2026 (ronda 9, fútbol): la muestra lleva su pista y su barra; la raya sola parecía un trazo suelto. */}
-          <span aria-hidden className="relative inline-block h-2 w-8 shrink-0 overflow-visible rounded-full" style={{ background: "rgb(var(--rmcf-ink-rgb) / .08)" }}>
-            <span className="absolute inset-y-0 left-0 w-5 rounded-full" style={{ background: ORO, opacity: 0.7 }} />
-            <span className="absolute -inset-y-0.5 left-[60%] w-0.5 rounded-full" style={{ background: "rgb(var(--rmcf-ink-rgb) / .85)" }} />
-          </span>
-          <span>
-            La raya fina es la media de la temporada de cada equipo sin este partido (Opta): {esNuestro ? "la nuestra" : nombreEquipo(a)}, en los otros {otros.a.length};{" "}
-            {esNuestro ? "la suya" : nombreEquipo(b)}, en sus otros {otros.b.length}
-            {nMedia < 15 ? " (tendencia)" : ""}.
-          </span>
-        </p>
-      )}
+      {/* 17/12/2026 (estilo visual común, jueces): la leyenda de la raya y la nota de pie, al ⓘ; a la vista sólo la muestra. */}
+      <p className="mb-2 flex flex-wrap items-center gap-x-1.5 text-[11px] leading-snug text-white/55">
+        {conMedia && nMedia >= 3 && otros && (
+          <>
+            <span aria-hidden className="relative inline-block h-2 w-8 shrink-0 overflow-visible rounded-full" style={{ background: "rgb(var(--rmcf-ink-rgb) / .08)" }}>
+              <span className="absolute inset-y-0 left-0 w-5 rounded-full" style={{ background: ORO, opacity: 0.7 }} />
+              <span className="absolute -inset-y-0.5 left-[60%] w-0.5 rounded-full" style={{ background: "rgb(var(--rmcf-ink-rgb) / .85)" }} />
+            </span>
+            <span>raya = su media{nMedia < 15 ? " (tendencia)" : ""}</span>
+          </>
+        )}
+        <InfoTip etiqueta="Cómo se lee el cara a cara">
+          {conMedia && nMedia >= 3 && otros
+            ? `La raya fina es la media de la temporada de cada equipo sin este partido (Opta): ${esNuestro ? "la nuestra" : nombreEquipo(a)}, en los otros ${otros.a.length}; ${esNuestro ? "la suya" : nombreEquipo(b)}, en sus otros ${otros.b.length}${nMedia < 15 ? " (tendencia)" : ""}. `
+            : ""}
+          En cada fila, la barra más larga es la mayor de las dos y el que sale mejor va en color pleno (↓ menos es mejor). En las de estilo (posesión, centros, pases por secuencia) no hay mejor ni peor.
+          {"PPDA" in a ? " PPDA: pases que deja dar el rival antes de que presionemos; menos es más presión." : ""}
+        </InfoTip>
+      </p>
       <div className="mb-2 flex items-baseline justify-between gap-3 text-sm font-semibold">
         <EtiquetaEquipo nombre={nombreEquipo(a)} lado={18} color={ORO} />
         <EtiquetaEquipo nombre={nombreEquipo(b)} lado={18} color={COMPARADO} className="justify-end text-right" />
@@ -176,11 +182,6 @@ export function CaraACara({
           {conAbp && <FilaCorners datos={datos} partido={partido} a={String(a.teamId)} b={String(b.teamId)} />}
         </>
       )}
-      <p className="mt-2 text-xs text-white/45">
-        En cada fila, la barra más larga es la mayor de las dos y el que sale mejor va en color pleno (↓ menos es mejor). En las de estilo (posesión, centros, pases por
-        secuencia) no hay mejor ni peor.{"PPDA" in a ? " PPDA: pases que deja dar el rival antes de que presionemos; menos es más presión." : ""}
-        {/* 18/11/2026 (ronda 23): la leyenda de la media, arriba del cara a cara. */}
-      </p>
     </div>
   );
 }

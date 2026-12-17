@@ -176,12 +176,15 @@ function Bloque({ equipo }: { equipo: string }) {
         </>
       }
     >
-      <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3">
-        <Heroe
-          etiqueta="Duelos aéreos ganados /90"
-          valor={nueve.aereos > 0 || nueve.aereosPct > 0 ? coma(nueve.aereos) : "—"}
-          pie={nueve.aereos > 0 || nueve.aereosPct > 0 ? `${Math.round(nueve.aereosPct)} % ganados · ${rAer.puesto}.º de ${rAer.de} · mediana ${coma(plano.medianaAereos)}` : "sin dato de duelos aéreos en Wyscout"}
-        />
+      {/* 17/12/2026 (2.ª vuelta, los tres jueces): sin dato de duelos aéreos, la cifra no sale (nada de «—» con «sin dato»): quedan dos. */}
+      <div className={`grid min-w-0 grid-cols-1 gap-2 ${nueve.aereos > 0 || nueve.aereosPct > 0 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+        {(nueve.aereos > 0 || nueve.aereosPct > 0) && (
+          <Heroe
+            etiqueta="Duelos aéreos ganados /90"
+            valor={coma(nueve.aereos)}
+            pie={`${Math.round(nueve.aereosPct)} % ganados · ${rAer.puesto}.º de ${rAer.de} · mediana ${coma(plano.medianaAereos)}`}
+          />
+        )}
         <Heroe etiqueta="xG sin penaltis /90" valor={coma(nueve.npxg)} pie={`${rXg.puesto}.º de ${rXg.de} · mediana ${coma(plano.medianaNpxg)}`} />
         <Heroe etiqueta="Goles sin penaltis /90" valor={coma(nueve.npg)} pie={`${nueve.minutos}′ jugados`} />
       </div>

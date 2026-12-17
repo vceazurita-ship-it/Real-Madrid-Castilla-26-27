@@ -58,7 +58,8 @@ import { BarChart3, ClipboardCheck, Copy, ListChecks, Loader2, Plus, RefreshCw, 
 import Link from "next/link";
 import { toast } from "sonner";
 
-import { Pestanas, usePestanaUrl } from "@/components/analisis/Pestanas";
+import { usePestanaUrl } from "@/components/analisis/Pestanas";
+import { ESTADO, FilaConFundido, InfoTip, Pastilla, Segmentos } from "@/components/ui/kit";
 import { AbpHeader, Button, Notice, SaveState } from "@/components/abp/ui";
 import { Explicativo } from "@/components/ui/textos-analisis";
 import { Sidebar } from "@/components/ui/sidebar";
@@ -774,7 +775,6 @@ export default function AnalisisEntrenamientoPage() {
   const analizados = new Set(analisis?.objetivosAnalizados ?? []);
   const cambiados = analisis ? conTexto.filter((o) => !analizados.has(huellaObjetivo(o))).length : 0;
   const vivas = !cargando ? accionesQueCuentan(sesionV, analisis) : [];
-  const cuentasDia = cuentasDe(vivas, sesionV.validaciones);
   const sinValidar = vivas.filter((a) => !sesionV.validaciones?.[a.id]);
   const anteriores = !cargando ? validacionesAnteriores(sesion, analisis) : 0;
   const numeroDe = new Map(sesion.objetivos.map((o, i) => [o.id, { numero: i + 1, texto: o.objetivo }]));
@@ -944,24 +944,33 @@ export default function AnalisisEntrenamientoPage() {
           <Topbar />
 
           <div className="min-w-0 space-y-5 px-4 py-6 sm:px-6 lg:px-10">
-            <AbpHeader area="RMCF Castilla · Entrenamiento" title="Análisis del entreno" lead="Objetivos por jugador medidos en el vídeo de la sesión, con clips de lo que se hizo bien y de lo que hay que mejorar, y su evolución." />
+            {/* 17/12/2026 (estilo visual común): la entradilla, al ⓘ. */}
+            <AbpHeader
+              area="RMCF Castilla · Entrenamiento"
+              title="Análisis del entreno"
+              aside={<InfoTip etiqueta="Qué es el análisis del entreno">Objetivos por jugador medidos en el vídeo de la sesión, con clips de lo que se hizo bien y de lo que hay que mejorar, y su evolución.</InfoTip>}
+            />
 
             {semanaResumen.length ? (
-              <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[11px]" aria-label="La semana: objetivos fijados, acciones revisadas y correctas por día">
-                <span className="font-semibold uppercase tracking-wide text-white/55">La semana</span>
-                {semanaResumen.map((d) => (
-                  <button
-                    key={d.fecha}
-                    type="button"
-                    onClick={() => setFecha(d.fecha)}
-                    aria-pressed={d.fecha === fecha}
-                    className={`rounded-full border px-2.5 py-1 tabular-nums ${d.fecha === fecha ? "border-[#C8A96B]/60 bg-[#C8A96B]/10 text-white" : "border-white/12 text-white/70 hover:text-white"}`}
-                  >
-                    <span className="font-semibold">{ddmm(d.fecha)}</span>
-                    {` · ${d.fijados} ${d.fijados === 1 ? "objetivo" : "objetivos"}`}
-                    {d.revisadas ? ` · ${d.correctas} de ${d.revisadas} correctas${d.revisadas < MINIMO_PORCENTAJE ? " (tendencia)" : ""}` : ""}
-                  </button>
-                ))}
+              /* 17/12/2026 (estilo visual común): fila que se desliza con fundido; cifras en Geist Mono. */
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="shrink-0 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">La semana</span>
+                <FilaConFundido etiqueta="La semana: objetivos fijados, acciones revisadas y correctas por día">
+                  {semanaResumen.map((d) => (
+                    <button
+                      key={d.fecha}
+                      type="button"
+                      onClick={() => setFecha(d.fecha)}
+                      aria-pressed={d.fecha === fecha}
+                      title={d.revisadas && d.revisadas < MINIMO_PORCENTAJE ? `Menos de ${MINIMO_PORCENTAJE} revisadas: tendencia` : undefined}
+                      className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 font-mono text-[11px] tabular-nums ${d.fecha === fecha ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-white" : "border-white/10 text-white/70 hover:text-white"}`}
+                    >
+                      <span className="font-semibold">{ddmm(d.fecha)}</span>
+                      {` · ${d.fijados} obj.`}
+                      {d.revisadas ? ` · ${d.correctas}/${d.revisadas} ✓${d.revisadas < MINIMO_PORCENTAJE ? " ·t" : ""}` : ""}
+                    </button>
+                  ))}
+                </FilaConFundido>
               </div>
             ) : null}
 
@@ -977,15 +986,16 @@ export default function AnalisisEntrenamientoPage() {
             />
 
             {masReciente && fecha < masReciente ? (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.07] px-4 py-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 sm:px-4">
                 {/* 20/11/2026 (fútbol y marketing, ronda 5): un contador y la lista a un toque, no diez fechas seguidas. */}
                 {/* 01/12/2026 (S23): el aviso a todo el ancho y el botón debajo, también a todo el ancho. */}
                 <div className="min-w-0 basis-full text-sm text-white/85 sm:flex-1 sm:basis-auto">
                   <details className="group">
                     <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                      <span className="font-semibold tabular-nums">
-                        {sinAnalizar.length === 1 ? "1 entrenamiento sin analizar" : `${sinAnalizar.length} entrenamientos sin analizar`}
-                      </span>
+                      {/* 17/12/2026 (jueces de marketing): el aviso, una Pastilla; no una barra ancha. */}
+                      <Pastilla color={ESTADO.medio}>
+                        <span className="font-mono tabular-nums">{sinAnalizar.length}</span> {sinAnalizar.length === 1 ? "entrenamiento sin analizar" : "entrenamientos sin analizar"}
+                      </Pastilla>
                       {sinAnalizar.length > 1 ? (
                         <span className="ml-2 text-[13px] font-semibold text-[#C8A96B] group-open:hidden">Ver cuáles</span>
                       ) : (
@@ -1025,7 +1035,8 @@ export default function AnalisisEntrenamientoPage() {
                 </div>
                 {/* 27/11/2026: si el más reciente aún no tiene objetivos (hoy, normalmente), el botón dice lo que toca de verdad. */}
                 <div className="w-full sm:w-auto [&>button]:w-full [&>button]:justify-center sm:[&>button]:w-auto">
-                  <Button icon={masRecienteConObjetivos ? ClipboardCheck : Target} tone="primary" onClick={() => setFecha(masReciente)}>
+                  {/* 17/12/2026: secundario; el botón en oro de la pantalla es el siguiente paso de la cabecera. */}
+                  <Button icon={masRecienteConObjetivos ? ClipboardCheck : Target} onClick={() => setFecha(masReciente)}>
                     {masRecienteConObjetivos ? `Analizar el ${ddmm(masReciente)}` : masReciente === hoyDia ? "Poner los objetivos de hoy" : `Poner objetivos al ${ddmm(masReciente)}`}
                   </Button>
                 </div>
@@ -1118,17 +1129,20 @@ export default function AnalisisEntrenamientoPage() {
               />
             ) : (
             <>
-            <Pestanas
-              etiqueta="Pasos del análisis de entrenamiento"
-              valor={pestana}
-              onCambia={setPestana}
-              opciones={[
-                { clave: "resumen", label: "Resumen", icono: BarChart3 },
-                { clave: "revisar", label: "Revisar", icono: ListChecks, cuenta: sinValidar.length || undefined },
-                { clave: "objetivos", label: "Objetivos", icono: Target, cuenta: conTexto.length || undefined },
-                { clave: "jugador", label: "Por jugador", corto: "Jugador", icono: UserRound },
-              ]}
-            />
+            {/* 17/12/2026 (estilo visual común): las pestañas, con Segmentos del kit; siguen pegadas arriba al bajar. */}
+            <div style={{ top: "var(--alto-cabecera, 0px)" }} className="sticky z-20 -mx-4 bg-[#0B0F14] px-4 py-2 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
+              <Segmentos
+                etiqueta="Pasos del análisis de entrenamiento"
+                valor={pestana}
+                onCambia={setPestana}
+                opciones={[
+                  { k: "resumen" as const, t: <><BarChart3 size={14} aria-hidden /> Resumen</> },
+                  { k: "revisar" as const, t: <><ListChecks size={14} aria-hidden /> Revisar</>, n: sinValidar.length || undefined },
+                  { k: "objetivos" as const, t: <><Target size={14} aria-hidden /> Objetivos</>, n: conTexto.length || undefined },
+                  { k: "jugador" as const, t: <><UserRound size={14} aria-hidden /> <span className="sm:hidden">Jugador</span><span className="max-sm:hidden">Por jugador</span></> },
+                ]}
+              />
+            </div>
 
             {pestana === "jugador" ? (
               historial === null ? (
@@ -1286,18 +1300,7 @@ export default function AnalisisEntrenamientoPage() {
               <Cargando key={`resumen-${fecha}-${testigo}`} texto="Leyendo el análisis del día" onReintentar={relee} />
             ) : analisis && vivas.length ? (
               <div className="space-y-4">
-                {sinValidar.length > 0 && cuentasDia.validadas > 0 ? (
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-white/70">
-                    <span>
-                      {cuentasDia.validadas
-                        ? `Las cifras salen ${cuentasDia.validadas === 1 ? "de la acción revisada" : `de las ${cuentasDia.validadas} acciones revisadas`}; ${sinValidar.length} ${sinValidar.length === 1 ? "sigue" : "siguen"} por revisar (rayado) y no cuentan.`
-                        : `Ninguna acción revisada todavía: las ${sinValidar.length} propuestas van rayadas y no cuentan hasta que las revises.`}
-                    </span>
-                    <button type="button" onClick={abreRevision} className="rounded-md border border-[#C8A96B]/50 px-2 py-1 font-semibold text-[#C8A96B] hover:bg-[#C8A96B]/10">
-                      Revisar ahora
-                    </button>
-                  </div>
-                ) : null}
+                {/* 17/12/2026 (jueces de fútbol: tres «Revisar» repetidos): «Las cifras salen de…» y su «Revisar ahora» se van; lo explica el ⓘ del panel y revisar es el botón en oro de la cabecera. */}
                 <PanelVisual dias={dias} fecha={fecha} onAbre={setVisor} onIrAlDia={(f) => setFecha(f)} nombreCompleto={nombreCompleto} nombreLargo={nombreLargo} />
               </div>
             ) : (
@@ -1322,8 +1325,11 @@ export default function AnalisisEntrenamientoPage() {
 
             {/* La nota de método sólo cuando hay porcentajes que leer (30/10/2026): en un día vacío no explicaba nada. */}
             {analisis && vivas.length && (pestana === "resumen" || pestana === "revisar") ? (
-              <p className="text-[11px] text-white/40">
-                Porcentaje con {MINIMO_PORCENTAJE} acciones o más; por debajo se da la cuenta. Lo validado manda sobre lo propuesto.
+              <p className="flex items-center gap-1 text-[11px] text-white/45">
+                Cómo se cuenta
+                <InfoTip etiqueta="Cómo se cuenta" lado="arriba">
+                  Porcentaje con {MINIMO_PORCENTAJE} acciones o más; por debajo se da la cuenta. Lo validado manda sobre lo propuesto.
+                </InfoTip>
               </p>
             ) : null}
             </>

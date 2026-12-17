@@ -17,6 +17,8 @@
 import { CalendarDays, CheckCircle2, Clock, Lock, RefreshCw, Smile, Trophy } from "lucide-react";
 
 import { Avatar } from "@/components/quiniela/Avatar";
+/* 17/12/2026 (estilo visual común): Anillo y Pastilla del kit en la franja del plazo. */
+import { Anillo, ESTADO, ORO_CP, Pastilla } from "@/components/ui/kit";
 import { marcadorDe, type JornadaQuiniela } from "@/lib/quiniela/modelo";
 import { PERSONA_POR_SLUG, nombreCorto } from "@/lib/quiniela/staff";
 
@@ -237,13 +239,9 @@ export function EstadoJornada({
   return (
     <>
     <div
-      className={`flex min-w-0 flex-col gap-2 rounded-2xl border px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 ${
-        cerrada
-          ? "border-white/10 bg-white/[0.03]"
-          : ultimasHoras
-            ? "border-amber-400/30 bg-amber-400/[0.05]"
-            : "border-[#C8A96B]/30 bg-[#C8A96B]/[0.05]"
-      }`}
+      className="flex min-w-0 flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6"
+      /* 17/12/2026 (estilo visual común): el color del estado, en el borde (las clases ámbar no se traducían en modo día). */
+      style={cerrada ? undefined : { borderColor: `${ultimasHoras ? ESTADO.medio : ORO_CP}55` }}
     >
       {/* 1. El plazo: es lo que más se pregunta, va primero y entero. */}
       {/* Toda la fila y más grande (11/11/2026, marketing): «faltan 2 días» es lo primero que se lee. */}
@@ -259,10 +257,15 @@ export function EstadoJornada({
             <strong className={`${ultimasHoras ? "text-[18px] font-bold" : "text-[15px] font-semibold"} text-white`}>
               {ultimasHoras ? "Cierra hoy a las 12:00" : cierreEn ? `Cierra el ${cierreCorto(cierreEn)} a las 12:00` : `Jornada ${numero} abierta`}
             </strong>
-            <span className="font-semibold tabular-nums" style={{ color: "var(--rmcf-gold-ink)" }}>
-              {` · ${falta}`}
+            {/* 17/12/2026 (estilo visual común; marketing): la cuenta atrás y la jornada, en pastillas. */}
+            <span className="ml-2 inline-flex flex-wrap items-center gap-1.5 align-middle">
+              <Pastilla color={ultimasHoras ? ESTADO.medio : ORO_CP} fuerte>
+                <span className="font-mono tabular-nums">{falta}</span>
+              </Pastilla>
+              <Pastilla color={ESTADO.neutro}>
+                jornada <span className="font-mono tabular-nums">{numero}</span>
+              </Pastilla>
             </span>
-            {` · jornada ${numero}`}
             {/* 14/12/2026: también fuera de las últimas horas (el «Entrar» sin sesión va aquí, junto al plazo). */}
             {apostar ? (
               <a
@@ -291,22 +294,16 @@ export function EstadoJornada({
       <Dato icono={CheckCircle2}>
         {/* 11/11/2026 (marketing): una línea con la cuenta, una barra que se ve y los nombres de quien falta. */}
         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span>
-            <strong className="font-semibold tabular-nums text-white">
-              {completas} de {jugadores.length}
-            </strong>{" "}
-            {cerrada ? "apostaron" : "con la apuesta completa"}
-          </span>
-          {/* Un tramo por persona (11/11/2026, marketing): con una barra lisa,
-              2 de 11 se veía casi vacía y sin escala; así se cuentan. */}
-          <span className="inline-flex items-center gap-[3px]" aria-hidden>
-            {jugadores.map((slug, indice) => (
-              <span
-                key={slug}
-                className={`h-2.5 w-3 rounded-[2px] ${indice < completas ? "bg-[#C8A96B]" : "bg-white/15"}`}
-              />
-            ))}
-          </span>
+          {/* 17/12/2026 (estilo visual común; marketing): la cuenta, en un anillo («5/11»). */}
+          <Anillo
+            pct={jugadores.length ? (completas / jugadores.length) * 100 : 0}
+            color={ORO_CP}
+            tam={40}
+            grosor={4}
+            dentro={<span className="text-[11px]">{completas}/{jugadores.length}</span>}
+            etiqueta={`${completas} de ${jugadores.length} ${cerrada ? "apostaron" : "con la apuesta completa"}`}
+          />
+          <span>{cerrada ? "apostaron" : "con la apuesta completa"}</span>
           {faltan.length > 0 ? (
             <span className="text-white/70">
               · {cerrada ? (faltan.length === 1 ? "no la completó" : "no la completaron") : faltan.length === 1 ? "falta" : "faltan"} {faltan.length > 4 ? `${faltan.slice(0, 3).join(", ")} y ${faltan.length - 3} más` : enLista(faltan)}
@@ -319,10 +316,12 @@ export function EstadoJornada({
             onClick={onVerCaritas}
             aria-expanded={verCaritas}
             /* 20/11/2026 (ronda 7, marketing): enlace secundario, sin el oro del botón de apostar. */
-            className="ml-2 inline-flex min-h-[32px] items-center gap-1 text-[12px] text-white/60 underline decoration-white/25 underline-offset-2 transition hover:text-white"
+            /* 17/12/2026 (estilo visual común; marketing): icono con su rótulo al pasar. */
+            aria-label={verCaritas ? "Ocultar las caras" : "Ver las caras"}
+            title={verCaritas ? "Ocultar las caras" : "Ver las caras"}
+            className={`ml-1 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 transition hover:bg-white/[0.07] hover:text-white ${verCaritas ? "bg-white/[0.07] text-white" : "text-white/60"}`}
           >
-            <Smile size={13} aria-hidden className="text-white/45" />
-            {verCaritas ? "Ocultar las caras" : "Ver las caras"}
+            <Smile size={15} aria-hidden />
           </button>
         ) : null}
       </Dato>
@@ -347,7 +346,11 @@ export function EstadoJornada({
       {/* Abierta, «Lo que ha puesto cada uno» ya no es una tarjeta vacía: es esta
           línea (29/10/2026, marketing). */}
       {!cerrada && (
-        <Dato icono={Lock}>Lo que ha puesto cada uno se verá al cerrar</Dato>
+        <span className="inline-flex">
+          <Pastilla color={ESTADO.neutro} titulo="Lo que ha puesto cada uno se verá al cerrar">
+            <Lock size={11} aria-hidden className="-ml-0.5" /> 1-X-2 oculto hasta el cierre
+          </Pastilla>
+        </span>
       )}
 
       {/* 4. Quién va ganando la jornada, con la base. */}

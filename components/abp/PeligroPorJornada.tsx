@@ -10,7 +10,7 @@
 
 import { comparaCronologico } from "@/lib/abp/analisis";
 import { COLOR_DESENLACE, type FilaVisualAbp } from "@/components/abp/VisualAbp";
-import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
+import { InfoTip } from "@/components/ui/kit";
 
 /** 27/11/2026 (jueces, ronda 10): por debajo, la columna de un partido se pinta en gris, como tendencia. */
 const MUESTRA_COLUMNA = 10;
@@ -59,8 +59,9 @@ export function PeligroPorJornada({
           <InfoTip etiqueta="Cómo se lee: gol u ocasión, partido a partido">
             Encima de cada columna, «a» sobre «b»: las que acaban en gol u ocasión{defensivo ? " del rival" : ""} (a) de las del partido (b); un 0 es la raya baja. Raya discontinua: la media. Con menos de {MUESTRA_COLUMNA} acciones, el % no basta para juzgar (un 4/4 o un 0/2): columna gris, tendencia. La tendencia de los 3 últimos, en «¿Va a mejor?».
             {partidos.length > 8 ? " En el móvil, a la vista los 8 últimos." : ""}
+            {/* 17/12/2026 (estilo visual común, 2.ª vuelta): «menos es mejor» una sola vez en la pantalla (en «¿Cómo acaban?»); aquí, al ⓘ. */}
+            {defensivo ? " Aquí, menos es mejor." : ""}
           </InfoTip>
-          {defensivo ? <Pastilla color={ESTADO.neutro}>▼ menos es mejor</Pastilla> : null}
         </span>
         <span className="text-[12px] text-white/70">
           media <span className="font-mono tabular-nums">{pcTxt(media)}</span> <span className="font-mono tabular-nums text-white/50">({totalK}/{totalN})</span>

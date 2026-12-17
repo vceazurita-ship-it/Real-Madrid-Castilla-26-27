@@ -20,7 +20,7 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { House, Plane, Play } from "lucide-react";
+import { Play } from "lucide-react";
 import { cargaResumenesRfef, resumenDelPartido, urlResumen } from "@/lib/rivals/resumen-de-partido";
 import type { ResumenRfef } from "@/lib/rivals/resumenes-rfef";
 import { useRivalInforme } from "@/hooks/useRivalInforme";
@@ -29,9 +29,8 @@ import { useOptaLigero } from "@/hooks/useOptaLigero";
 import { fuerteYFlojoDelRival } from "@/components/rivals/VistazoRival";
 import { deSuLiga, filaPropia, findInforme, jugados } from "@/lib/rivals/informe";
 import { medianaLiga } from "@/lib/rivals/puesto-liga";
-import { chipInk } from "@/lib/theme";
 import { nombreEquipo } from "@/lib/rivals/nombre-equipo";
-import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { Bloque, Delta, Heroe, InfoTip, type PuntoMini } from "@/components/ui/kit";
 
 const COLOR = { G: "#34D399", E: "#C8A96B", P: "#F87171" } as const;
@@ -229,11 +228,10 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
         <p className="flex items-center gap-1 font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">
           Partido a partido
           <InfoTip etiqueta="Cómo se lee: partido a partido">
-            Del más antiguo al más reciente, con su fecha. V: ganó · E: empató · D: perdió. El marcador va con sus goles primero. Borde continuo: en su casa; discontinuo: fuera.{resumenes.length > 0 ? " ▶: abre el resumen en vídeo de la RFEF." : ""}
+            Del más antiguo al más reciente; la fecha y el rival, al pasar o tocar cada pastilla. V: ganó · E: empató · D: perdió. El marcador va con sus goles primero. Borde continuo: en su casa; discontinuo: fuera.{resumenes.length > 0 ? " ▶: abre el resumen en vídeo de la RFEF." : ""}
           </InfoTip>
         </p>
-        {/* 30/11/2026: el rival de cada casilla con su escudo, su nombre o los dos. */}
-        <SelectorModoEquipo />
+        {/* 17/12/2026: la tira va con escudo (el nombre, al pasar): sin el mando Escudo · Nombre · Ambos. */}
       </div>
       {/* Rejilla que pasa de fila (16/11/2026): en una tira con scroll la última se cortaba («Alcorcó»). */}
       {/*
@@ -241,38 +239,34 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
         12 por fila y el último se quedaba solo en la segunda. Desde `lg`, filas
         parejas de 7 como mucho (13 = 7 + 6); en el móvil, la rejilla de siempre.
       */}
-      <ol
-        aria-label={`Resultados de ${equipo} partido a partido`}
-        className="grid min-w-0 grid-cols-2 gap-1.5 sm:grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] lg:[grid-template-columns:var(--tira-cols)]"
-        style={{ "--tira-cols": `repeat(${Math.max(1, Math.ceil(partidos.length / Math.max(1, Math.ceil(partidos.length / 7))))}, minmax(0, 1fr))` } as React.CSSProperties}
-      >
+      {/*
+      | 17/12/2026 (2.ª vuelta del estilo común, análisis y marketing): la
+      | parrilla de tarjetas con fecha, rival y marcador pasa a una tira de
+      | pastillas «escudo · V 2-0»; fecha, casa/fuera y rival, al pasar o tocar.
+      | El color, en el punto y el borde; el texto, en tinta (≥ 12 px).
+      */}
+      <ol aria-label={`Resultados de ${equipo} partido a partido`} className="flex min-w-0 flex-wrap gap-1.5">
         {partidos.map((j) => {
           const resumen = j.iso ? resumenDelPartido(resumenes, j.local, j.visitante, j.iso) : null;
           const texto = `${j.fecha}: ${PALABRA[j.resultado]} ${j.marcador} ${j.enCasa ? "en casa" : "fuera"} contra ${j.rival}`;
           const cuerpo = (
             <>
-              <span className="inline-flex items-center gap-1 text-xs font-medium opacity-80">
-                {j.enCasa ? <House size={11} aria-hidden /> : <Plane size={11} aria-hidden />}
-                {j.fecha} · {j.enCasa ? "casa" : "fuera"}
-              </span>
-              <span className="flex min-h-[18px] w-full min-w-0 justify-center text-center text-[12px] font-semibold leading-tight">
-                <EtiquetaEquipo nombre={nombreEquipo(j.rival)} lado={18} className="max-w-full justify-center" textoClassName="!whitespace-normal line-clamp-2 break-words" />
-              </span>
-              <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+              <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: COLOR[j.resultado] }} aria-hidden />
+              <EtiquetaEquipo nombre={nombreEquipo(j.rival)} lado={16} modo="escudo" className="shrink-0" />
+              <span className="font-mono tabular-nums">
                 {LETRA[j.resultado]} {j.marcador}
-                {resumen && <Play size={10} className="fill-current" aria-hidden />}
               </span>
+              {resumen && <Play size={10} className="fill-current opacity-70" aria-hidden />}
             </>
           );
-          const clase = `flex h-full min-w-0 flex-col items-center rounded-lg border px-1.5 py-1 text-[12px] font-bold leading-tight${resumen ? " transition hover:brightness-110" : ""}`;
+          const clase = `inline-flex min-h-[30px] items-center gap-1.5 rounded-full border px-2 py-0.5 text-[12px] font-semibold text-white/85${resumen ? " transition hover:brightness-110" : ""}`;
           const estilo = {
-            background: `${COLOR[j.resultado]}26`,
-            color: chipInk(COLOR[j.resultado]),
+            background: `${COLOR[j.resultado]}1A`,
             borderColor: `${COLOR[j.resultado]}88`,
             borderStyle: j.enCasa ? "solid" : "dashed",
           } as const;
 
-          /* Casa con borde continuo y una casita; fuera, borde discontinuo y un avión. Con resumen de la RFEF, abre el vídeo (▶). */
+          /* Casa con borde continuo; fuera, discontinuo. Con resumen de la RFEF, abre el vídeo (▶). */
           return (
             <li key={j.id} className="min-w-0">
               {resumen ? (
@@ -280,9 +274,9 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
                   {cuerpo}
                 </a>
               ) : (
-                <div title={texto} aria-label={texto} className={clase} style={estilo}>
+                <span title={texto} aria-label={texto} className={clase} style={estilo}>
                   {cuerpo}
-                </div>
+                </span>
               )}
             </li>
           );

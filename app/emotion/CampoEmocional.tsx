@@ -39,6 +39,7 @@ import { mejorCasado, onceDeLaProximaJornada, type OnceDeLaJornada } from "@/lib
 import { jugadorPedido } from "@/lib/jugador-url";
 
 import { Entrenar } from "@/components/ui/textos-analisis";
+import { ESTADO, Pastilla, Segmentos } from "@/components/ui/kit";
 /* ------------------------------------------------------------------ */
 /*  HISTORIA EN EL APARATO                                             */
 /* ------------------------------------------------------------------ */
@@ -497,24 +498,16 @@ export function CampoEmocional({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label="Qué se ve en el campo" className="inline-flex rounded-full border border-white/10 p-0.5">
-          {(
-            [
-              ["radares", "Radares por línea"],
-              ["fichas", "Fichas del once"],
-            ] as const
-          ).map(([clave, texto]) => (
-            <button
-              key={clave}
-              role="tab"
-              aria-selected={vista === clave}
-              onClick={() => setVista(clave)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${vista === clave ? "bg-[#C8A96B] text-[#0B0F14]" : "text-white/55 hover:text-white"}`}
-            >
-              {texto}
-            </button>
-          ))}
-        </div>
+        {/* 17/12/2026 (estilo visual común): la vista del campo con Segmentos del kit. */}
+        <Segmentos
+          etiqueta="Qué se ve en el campo"
+          valor={vista}
+          onCambia={(v) => setVista(v)}
+          opciones={[
+            { k: "radares", t: "Radares por línea" },
+            { k: "fichas", t: "Fichas del once" },
+          ]}
+        />
 
         {/* 17/11/2026 (ronda 20): un solo botón para cambiar el once (antes
             «Cambiar jugadores» y «Cambiar el once en la pizarra» a la vez);
@@ -913,7 +906,11 @@ function RadarLinea({
               const v = c.dato[a.key];
               return (
                 <div key={c.clave} className="mt-1 grid grid-cols-[minmax(0,5.5rem)_minmax(0,1fr)_2rem] items-center gap-1.5 text-[11px]">
-                  <span className="truncate" style={{ color }}>{c.nombre}</span>
+                  {/* 17/12/2026 (estilo visual común, fútbol: «nombres en cian y violeta no se leen en modo día»): el nombre en tinta; el color, en el punto. */}
+                  <span className="flex min-w-0 items-center gap-1" style={{ color: "var(--ce-tinta, rgba(240,250,255,.95))" }}>
+                    <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />
+                    <span className="truncate">{c.nombre}</span>
+                  </span>
                   <span className="relative h-1.5 rounded-full" style={{ background: "var(--ce-rejilla, rgba(98,232,255,.22))" }}>
                     <span className="block h-full rounded-full" style={{ width: `${Math.min(100, v * 10)}%`, background: color }} />
                     {ref !== undefined && (
@@ -1219,7 +1216,7 @@ function Nombres({
           >
             <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color, boxShadow: `0 0 6px ${color}` }} />
             <span className="truncate">{c.nombre}</span>
-            <span className="tabular-nums" style={{ color: c.dato.estimado ? "var(--ce-tinta-apagada, rgba(234,248,255,.5))" : chipInk(bandFor(media).tone) }}>
+            <span className="font-mono tabular-nums" style={{ color: c.dato.estimado ? "var(--ce-tinta-apagada, rgba(234,248,255,.5))" : "var(--ce-tinta, #EAF8FF)" }}>
               {c.dato.estimado ? "media" : coma(media)}
             </span>
           </button>
@@ -1488,21 +1485,23 @@ function LecturaDelOnce({
 
   return (
     <aside className={TARJETA}>
-      <p className="text-[11px] uppercase tracking-[.2em] text-white/55">
+      <p className="font-mono text-[11px] font-bold uppercase tracking-[.2em] text-[#C8A96B]">
         {/* 10/12/2026 (análisis): la fecha va con las cifras también caducada, marcada «a revisar». */}
         Lectura del once{fecha ? ` · valoración del ${diaCorto(fecha.slice(0, 10))}${caducada ? " (a revisar)" : ""}` : ""}
       </p>
 
       <div className="mt-3 flex items-end gap-3" style={{ opacity: vieja ? 0.6 : 1 }} title={vieja ? "Valoración de hace más de 30 días: cifra atenuada hasta valorar de nuevo" : undefined}>
-        <span className="text-5xl font-semibold tabular-nums leading-none" style={{ color: chipInk(tono) }}>
+        {/* 17/12/2026 (estilo visual común, fútbol: «lavanda pálido, de poco contraste»): la cifra en tinta y Geist Mono, como el Heroe del kit; el nivel, en una Pastilla. */}
+        <span className="font-mono text-5xl font-bold tabular-nums leading-none tracking-tight text-white">
           {coma(media)}
           {/* 14/12/2026 (2.ª vuelta, marketing): la fecha pegada a la cifra grande. */}
           {fecha && <span className="ml-1.5 align-baseline text-sm font-semibold text-white/60">a {diaCorto(fecha.slice(0, 10))}</span>}
         </span>
         <span className="pb-1 text-xs text-white/55">
           {/* 20/11/2026 (ronda 4): la población y la base, en la propia cifra. */}
-          media de {evaluados.length === titulares.length ? `los ${titulares.length}` : `${evaluados.length} de ${titulares.length}`} titulares valorados · una valoración por jugador · {bandFor(media).label}
-          {evaluados.length < 3 ? " · tendencia" : ""}
+          <Pastilla color={tono}>{bandFor(media).label}</Pastilla>
+          {evaluados.length < 3 ? <> <Pastilla color={ESTADO.neutro}>tendencia</Pastilla></> : null}
+          <span className="mt-1 block">media de {evaluados.length === titulares.length ? `los ${titulares.length}` : `${evaluados.length} de ${titulares.length}`} titulares valorados · una valoración por jugador</span>
         </span>
       </div>
 

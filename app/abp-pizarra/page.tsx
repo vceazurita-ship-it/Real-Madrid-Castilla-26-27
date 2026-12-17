@@ -52,6 +52,7 @@ import {
   LayoutGrid,
   Maximize2,
   MoreHorizontal,
+  ChevronDown,
   Link2,
   Pencil,
   Pin,
@@ -221,7 +222,7 @@ const CLAVE_SUELTA = "suelta:";
 import { siglasQueChocan, siglasSinChoque } from "@/lib/abp/siglas";
 import { traeJson } from "@/lib/hojaCsv";
 import { CLASE_ENLACE_RIVAL_NEUTRO, EnlacesDelRival } from "@/components/abp/EnlacesDelRival";
-import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
+import { Desplegable, ESTADO, FilaConFundido, InfoTip, Pastilla } from "@/components/ui/kit";
 import { VideoJugada } from "@/components/abp/pizarra/VideoJugada";
 import {
   RecibeDelLaboratorio,
@@ -363,47 +364,65 @@ function SelectorJornada({
       <span className="mb-1.5 block text-[11px] uppercase tracking-[0.16em] text-white/40">{rotulo}</span>
 
       <div className="flex min-w-0 items-center gap-2">
-      <select
-        value={valor}
-        aria-label={rotulo}
-        onChange={(event) => {
-          if (event.target.value === MAS_JORNADAS) setTodas((antes) => !antes);
-          else onCambia(event.target.value);
-        }}
-        className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white outline-none transition focus:border-[#C8A96B]/50 sm:min-h-0"
-      >
-        {vacio !== undefined && (
-          <option value="" className="bg-[#11161C]">
-            {vacio}
-          </option>
-        )}
-
-        {jugadas.length > 0 && (
-          <optgroup label="Ya jugadas">
-            {jugadas.map((una) => (
-              <option key={una.id} value={una.id} className="bg-[#11161C]">
-                {una.label}
-              </option>
-            ))}
-          </optgroup>
-        )}
-
-        {porJugar.length > 0 && (
-          <optgroup label="Próxima y siguientes">
-            {porJugar.map((una) => (
-              <option key={una.id} value={una.id} className="bg-[#11161C]">
-                {una.label}
-              </option>
-            ))}
-          </optgroup>
-        )}
-
-        {(plegadas > 0 || todas) && (
-          <option value={MAS_JORNADAS} className="bg-[#11161C]">
-            {todas ? "Ver sólo las cercanas" : `Ver las otras ${plegadas} jornadas…`}
-          </option>
-        )}
-      </select>
+      {/* 17/12/2026 (estilo visual común, 2.ª vuelta, fútbol): el <select> nativo pasa a un Desplegable del kit; los mismos grupos («Ya jugadas», «Próxima y siguientes») y «Ver las otras N jornadas». */}
+      <div className="min-w-0 flex-1">
+        <Desplegable
+          etiqueta={rotulo}
+          lado="izquierda"
+          ancho={340}
+          className="!flex w-full !min-h-[44px] !justify-between !rounded-xl !px-3 !text-sm sm:!min-h-[38px]"
+          boton={
+            <>
+              <span className="min-w-0 truncate text-left font-medium text-white">{opciones.find((una) => una.id === valor)?.label ?? vacio ?? "Elige un partido"}</span>
+              <ChevronDown size={14} aria-hidden className="shrink-0 text-white/50" />
+            </>
+          }
+        >
+          {(cierra) => {
+            const fila = (una: OpcionJornada) => (
+              <button
+                key={una.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={una.id === valor}
+                onClick={() => {
+                  onCambia(una.id);
+                  cierra();
+                }}
+                className={`flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-[13px] transition hover:bg-white/[0.06] ${una.id === valor ? "bg-[#C8A96B]/15 font-semibold text-white" : "text-white/75"}`}
+              >
+                <span className="min-w-0 flex-1 truncate">{una.label}</span>
+              </button>
+            );
+            return (
+              <div className="max-h-[60vh] overflow-y-auto">
+                {jugadas.length > 0 && (
+                  <>
+                    <p className="px-2.5 pb-0.5 pt-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">Ya jugadas</p>
+                    {jugadas.map(fila)}
+                  </>
+                )}
+                {porJugar.length > 0 && (
+                  <>
+                    <p className="px-2.5 pb-0.5 pt-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">Próxima y siguientes</p>
+                    {porJugar.map(fila)}
+                  </>
+                )}
+                {(plegadas > 0 || todas) && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => setTodas((antes) => !antes)}
+                    className="mt-1 flex min-h-[38px] w-full items-center rounded-lg border-t border-white/10 px-2.5 text-left text-[13px] text-white/65 hover:bg-white/[0.06] hover:text-white"
+                  >
+                    {todas ? "Ver sólo las cercanas" : `Ver las otras ${plegadas} jornadas…`}
+                  </button>
+                )}
+              </div>
+            );
+          }}
+        </Desplegable>
+      </div>
       {junto}
       </div>
 
@@ -412,7 +431,7 @@ function SelectorJornada({
   );
 }
 
-const MAS_JORNADAS = "__mas_jornadas__";
+
 
 function marcaDeTablero(tablero?: TableroPizarra) {
   if (!tablero) return "";
@@ -1421,8 +1440,6 @@ export default function PizarraAbpPage() {
   const [proyectando, setProyectando] = useState<number | null>(null);
   /* La chuleta de atajos de la barra de dibujo («?»). */
   const [atajos, setAtajos] = useState(false);
-  /* En el móvil, las acciones de la diapositiva van plegadas en «Más» (30/10/2026). */
-  const [masSlide, setMasSlide] = useState(false);
   /* En el móvil la cabecera de «de quién es» va plegada: el campo antes que los datos. */
   const [cabeceraAbierta, setCabeceraAbierta] = useState(false);
 
@@ -2975,7 +2992,8 @@ export default function PizarraAbpPage() {
 
             {/* ===================== PARTIDO ===================== */}
 
-            <div className="mt-6 grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+            {/* 17/12/2026 (estilo visual común, 2.ª vuelta, fútbol): sin pizarra guardada a la derecha sólo queda «Más»: en la misma fila que el selector también en el móvil. */}
+            <div className={`mt-6 grid min-w-0 gap-3 ${guardado ? "lg:grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_auto] items-end"}`}>
               {/* 29/10/2026: el mismo selector que el de la jornada del plan;
                   lo jugado sin pizarra va plegado y hay atajos a la última
                   jugada, la próxima y la siguiente. El rival, en un chip al
@@ -3176,7 +3194,9 @@ export default function PizarraAbpPage() {
                 /* 17/12/2026 (estilo visual común, jueces): chips en tinta y borde suave del kit, sin el azul propio. */
                 neutro
                 /* 14/12/2026 (marketing): tres a la vista (su ABP, sus goles y cómo le marcan); el resto, en «Más». */
-                principales={["abp", "goles", "encaja"]}
+                /* 17/12/2026 (estilo visual común, 2.ª vuelta, análisis y marketing): todos en un solo «Ir a», como en las otras pantallas del área. */
+                principales={[]}
+                rotuloMas="Ir a"
                 rotulo={`${rivalCorto(tablero?.rival || partido.opponent)} ·`}
                 className="mt-3"
                 extra={
@@ -3479,19 +3499,25 @@ export default function PizarraAbpPage() {
                   <div className="mt-4 flex flex-col gap-2 rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.06] px-4 py-2.5 sm:flex-row sm:items-center">
                     {/* 16/11/2026 (jueces): el rótulo en tinta del tema (en blanco no se
                         leía en modo día), sin la «@» y con lo que se copia contado. */}
-                    <div className="min-w-0 flex-1 text-sm text-white/80">
-                      {/* 17/12/2026 (estilo visual común, jueces): el estado, en Pastilla. */}
-                      <span className="mr-1.5 inline-block align-middle">
-                        <Pastilla color={ESTADO.medio} fuerte>
-                          Pizarra sin empezar
-                        </Pastilla>
-                      </span>
-                      {/*
-                        14/12/2026 (fútbol y marketing): una frase de vestuario y el
-                        botón; lo que antes iba en el párrafo (de dónde sale la
-                        diferencia con la lista, las consignas guardadas y el
-                        histórico) sigue, plegado en «Qué trae».
-                      */}
+                    {/*
+                    | 17/12/2026 (estilo visual común, 2.ª vuelta, fútbol, análisis y
+                    | marketing): una Pastilla de estado que no se contradice con el
+                    | lienzo («Plantilla guardada» si la plantilla en blanco ya trae
+                    | flechas, rivales o consignas; «Pizarra sin empezar» si no), una
+                    | línea corta con la cuenta REAL de lo que se copia y todo lo demás
+                    | al ⓘ. El único botón oro, a la derecha.
+                    */}
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/80">
+                      {(() => {
+                        const plantillaConAlgo = Boolean(
+                          tablero?.slides.some((s) => s.fichas.length > 0 || (s.trazos?.length ?? 0) > 0 || (s.rivales?.length ?? 0) > 0 || s.notas.some((n) => n.trim())),
+                        );
+                        return (
+                          <Pastilla color={plantillaConAlgo ? ESTADO.bajo : ESTADO.medio} fuerte titulo={plantillaConAlgo ? "La plantilla en blanco ya trae flechas o consignas guardadas «para las siguientes»; los jugadores de esta jornada aún no están puestos." : "Sin nada guardado para esta jornada."}>
+                            {plantillaConAlgo ? "Plantilla guardada · sin jugadores de esta jornada" : "Pizarra sin empezar"}
+                          </Pastilla>
+                        );
+                      })()}
                       {anterior
                         ? (() => {
                             const origen = store.tableros?.[anterior.id];
@@ -3504,35 +3530,31 @@ export default function PizarraAbpPage() {
 
                             return (
                               <>
-                                {conFichas.length
-                                  ? `Copia las ${conFichas.length} ${conFichas.length === 1 ? "diapositiva" : "diapositivas"} de ${corta}`
-                                  : `Copia las diapositivas de ${corta}`}
-                                {delOnce.length > 0 ? " con el once de la pizarra táctica ya puesto" : ""}. Se puede deshacer.
-                                <details className="group mt-0.5 text-[12px] text-white/60">
-                                  <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-semibold hover:text-[#C8A96B] [&::-webkit-details-marker]:hidden">
-                                    Qué trae
-                                    <ChevronRight size={12} className="transition group-open:rotate-90" aria-hidden />
-                                  </summary>
-                                  <span className="mt-0.5 block">
+                                <span className="min-w-0">
+                                  {conFichas.length ? `${conFichas.length} ${conFichas.length === 1 ? "diapositiva" : "diapositivas"} con jugadores en ${corta}` : `Copiar de ${corta}`}
+                                </span>
+                                <InfoTip etiqueta="Qué trae la copia">
+                                  <span className="block">
                                     {conFichas.length
-                                      ? `${conFichas.length} ${conFichas.length === 1 ? "diapositiva" : "diapositivas"} con ${jugadores} ${jugadores === 1 ? "jugador" : "jugadores"}, sus flechas y sus consignas, de ${de}.`
-                                      : `Jugadores, flechas y consignas de ${de}.`}
+                                      ? `${conFichas.length} ${conFichas.length === 1 ? "diapositiva" : "diapositivas"} con ${jugadores} ${jugadores === 1 ? "jugador" : "jugadores"}, sus flechas y sus consignas, de ${de}`
+                                      : `Jugadores, flechas y consignas de ${de}`}
+                                    {delOnce.length > 0 ? ", con el once de la pizarra táctica ya puesto" : ""}. Se puede deshacer.
                                     {/* 11/12/2026 (jueces): «Trae 10 diapositivas» y debajo se listaban 9: se dice de dónde sale la diferencia. */}
                                     {conFichas.length && enBlanco && conFichas.length !== enBlanco
-                                      ? ` La lista de abajo es la plantilla en blanco, con ${enBlanco}; al copiar quedan las ${conFichas.length} de ${corta}.`
+                                      ? ` La tira de abajo es la plantilla en blanco, con ${enBlanco}; al copiar quedan las de ${corta}.`
                                       : ""}
                                   </span>
                                   {/* 16/11/2026 (jueces, ronda 18): las consignas que se ven ahora son las guardadas «para las siguientes». */}
                                   {tablero?.slides.some((s) => s.notas.some((n) => n.trim())) && (
-                                    <span className="mt-0.5 block">Las consignas que se ven son las de la plantilla guardada; al copiar llegan las de esa jornada con el once cambiado.</span>
+                                    <span className="mt-1 block">Las flechas y consignas que se ven son las de la plantilla guardada; al copiar llegan las de esa jornada con el once cambiado.</span>
                                   )}
                                   {/* 17/11/2026 (jueces, ronda 20): que se puede volver atrás. */}
-                                  <span className="mt-0.5 block">La copia queda como versión en «Histórico de la jornada»: se puede deshacer con ↶ o volver a otra versión.</span>
-                                </details>
+                                  <span className="mt-1 block">La copia queda como versión en «Histórico de la jornada»: se puede deshacer con ↶ o volver a otra versión.</span>
+                                </InfoTip>
                               </>
                             );
                           })()
-                        : "Coloca con lo aprendido o pincha un hueco del campo."}
+                        : <span>Coloca con lo aprendido o pincha un hueco del campo.</span>}
                     </div>
                     {anterior ? (
                       <Button
@@ -3608,7 +3630,8 @@ export default function PizarraAbpPage() {
                       ) : undefined
                     }
                   >
-                    <div className="flex min-w-0 flex-wrap gap-1.5">
+                    {/* 17/12/2026 (estilo visual común, 2.ª vuelta, fútbol y marketing): las diapositivas en una fila que se desliza con fundido (antes, muro de chips en dos filas y, en el móvil, nueve apiladas). */}
+                    <FilaConFundido etiqueta="Diapositivas" className="gap-1.5">
                       {tablero?.slides.map((item, indice) => {
                         const { total, cubiertos } = cuentaPuestos(item);
                         const activo = indice === activa;
@@ -3657,7 +3680,7 @@ export default function PizarraAbpPage() {
                             }}
                             onClick={() => setPedida(indice)}
                             title={`${item.titulo} — arrastra para moverla de sitio`}
-                            className={`min-w-0 cursor-grab rounded-xl border px-3 py-2 text-left transition active:cursor-grabbing ${item.oculta ? "border-dashed opacity-55 " : ""}${
+                            className={`min-w-0 shrink-0 cursor-grab rounded-xl border px-3 py-2 text-left transition active:cursor-grabbing ${item.oculta ? "border-dashed opacity-55 " : ""}${
                               destino
                                 ? "border-[#C8A96B] bg-[#C8A96B]/25 text-white"
                                 : activo
@@ -3711,7 +3734,7 @@ export default function PizarraAbpPage() {
                           </button>
                         );
                       })}
-                    </div>
+                    </FilaConFundido>
 
                     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/8 pt-3">
                       <label className="min-w-0">
@@ -3738,44 +3761,12 @@ export default function PizarraAbpPage() {
                         </select>
                       </label>
 
-                      {/* En el móvil ocupaban media pantalla antes del campo
-                          (30/10/2026, expertos): a la vista sólo añadir y
-                          colocar; el resto, detrás de «Más». */}
-                      <span className={`contents ${masSlide ? "" : "max-sm:hidden"}`}>
-                      <Button icon={CopyPlus} onClick={duplicaSlide} title="Duplicar esta diapositiva justo detrás (Ctrl+D)">
-                        Duplicar
-                      </Button>
-
-                      {/* Ocultar sin borrar (12/12/2026): en este partido no se usa, pero se queda. */}
-                      <Button
-                        icon={slide?.oculta ? Eye : EyeOff}
-                        onClick={() => {
-                          if (!slide) return;
-                          const id = slide.id;
-                          const ocultar = !slide.oculta;
-                          if (ocultar && visibles.length <= 1) {
-                            toast.info("Tiene que quedar al menos una diapositiva para exportar");
-                            return;
-                          }
-                          mutaTablero((actual) => ({ ...actual, slides: actual.slides.map((s) => (s.id === id ? { ...s, oculta: ocultar || undefined } : s)) }));
-                        }}
-                        aria-pressed={Boolean(slide?.oculta)}
-                        title={slide?.oculta ? "Volver a sacarla en el PDF, el PPT, «Tal cual», el PDF por jugador y el informe" : "No sacarla en las exportaciones de este partido, sin borrarla"}
-                      >
-                        {slide?.oculta ? "Volver a exportarla" : "Ocultar al exportar"}
-                      </Button>
-
-                      {admin && (
-                        <Button
-                          icon={FlaskConical}
-                          onClick={abreEnLab}
-                          disabled={!slide}
-                          title="Llévala al laboratorio de ABP: escena 3D, simulación, xG, variantes y comparador. Desde allí vuelve a la pizarra como nueva o sustituyendo ésta."
-                        >
-                          Abrir en el laboratorio
-                        </Button>
-                      )}
-
+                      {/*
+                      | 17/12/2026 (estilo visual común, 2.ª vuelta, los tres jueces):
+                      | a la vista, mover (flechas) y «Colocar en esta»; Duplicar, Ocultar
+                      | al exportar, Abrir en el laboratorio y Quitar (con su
+                      | confirmación), en un solo «⋯». Nada se quita.
+                      */}
                       <Button
                         icon={ChevronLeft}
                         onClick={() => mueveSlide(-1)}
@@ -3793,7 +3784,6 @@ export default function PizarraAbpPage() {
                         aria-label="Retrasar la diapositiva"
                         title="Retrasar esta diapositiva un puesto (Alt+→)"
                       />
-                      </span>
 
                       <Button
                         icon={Wand2}
@@ -3804,38 +3794,94 @@ export default function PizarraAbpPage() {
                         Colocar en esta
                       </Button>
 
-                      {/* 16/11/2026 (jueces): «Quitar» aparte, al otro extremo de la barra, y
-                          con confirmación si la diapositiva tiene algo (el «Deshacer» sigue). */}
-                      <span className={`sm:ml-auto ${masSlide ? "" : "max-sm:hidden"}`}>
-                      <Button
-                        tone="danger"
-                        icon={Trash2}
-                        onClick={async () => {
-                          if (!slide) return;
-                          const conAlgo = slide.fichas.length > 0 || slide.notas.some((n) => n.trim());
-                          if (
-                            conAlgo &&
-                            !(await confirmar({
-                              titulo: `¿Quitar «${slide.titulo}»?`,
-                              texto: `Lleva ${slide.fichas.length} ${slide.fichas.length === 1 ? "ficha" : "fichas"} y sus consignas. Se puede deshacer justo después.`,
-                              aceptar: "Quitar",
-                              peligro: true,
-                            }))
-                          )
-                            return;
-                          quitaSlide();
-                        }}
-                        disabled={!tablero || tablero.slides.length <= 1}
+                      <Desplegable
+                        etiqueta="Más acciones de esta diapositiva"
+                        className="sm:ml-auto"
+                        ancho={290}
+                        boton={<MoreHorizontal size={16} aria-hidden />}
                       >
-                        Quitar diapositiva
-                      </Button>
-                      </span>
-
-                      <span className="sm:hidden">
-                        <Button icon={MoreHorizontal} onClick={() => setMasSlide((v) => !v)} aria-pressed={masSlide}>
-                          {masSlide ? "Menos" : "Más"}
-                        </Button>
-                      </span>
+                        {(cierra) => {
+                          const fila = "flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-[13px] text-white/80 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-40";
+                          return (
+                            <>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className={fila}
+                                title="Duplicar esta diapositiva justo detrás (Ctrl+D)"
+                                onClick={() => {
+                                  duplicaSlide();
+                                  cierra();
+                                }}
+                              >
+                                <CopyPlus size={14} aria-hidden /> Duplicar
+                              </button>
+                              {/* Ocultar sin borrar (12/12/2026): en este partido no se usa, pero se queda. */}
+                              <button
+                                type="button"
+                                role="menuitemcheckbox"
+                                className={fila}
+                                aria-checked={Boolean(slide?.oculta)}
+                                title={slide?.oculta ? "Volver a sacarla en el PDF, el PPT, «Tal cual», el PDF por jugador y el informe" : "No sacarla en las exportaciones de este partido, sin borrarla"}
+                                onClick={() => {
+                                  cierra();
+                                  if (!slide) return;
+                                  const id = slide.id;
+                                  const ocultar = !slide.oculta;
+                                  if (ocultar && visibles.length <= 1) {
+                                    toast.info("Tiene que quedar al menos una diapositiva para exportar");
+                                    return;
+                                  }
+                                  mutaTablero((actual) => ({ ...actual, slides: actual.slides.map((s) => (s.id === id ? { ...s, oculta: ocultar || undefined } : s)) }));
+                                }}
+                              >
+                                {slide?.oculta ? <Eye size={14} aria-hidden /> : <EyeOff size={14} aria-hidden />}
+                                {slide?.oculta ? "Volver a exportarla" : "Ocultar al exportar"}
+                              </button>
+                              {admin && (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className={fila}
+                                  disabled={!slide}
+                                  title="Llévala al laboratorio de ABP: escena 3D, simulación, xG, variantes y comparador. Desde allí vuelve a la pizarra como nueva o sustituyendo ésta."
+                                  onClick={() => {
+                                    cierra();
+                                    abreEnLab();
+                                  }}
+                                >
+                                  <FlaskConical size={14} aria-hidden /> Abrir en el laboratorio
+                                </button>
+                              )}
+                              {/* 16/11/2026 (jueces): con confirmación si la diapositiva tiene algo (el «Deshacer» sigue). */}
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className={`${fila} border-t border-white/10`}
+                                disabled={!tablero || tablero.slides.length <= 1}
+                                onClick={async () => {
+                                  cierra();
+                                  if (!slide) return;
+                                  const conAlgo = slide.fichas.length > 0 || slide.notas.some((n) => n.trim());
+                                  if (
+                                    conAlgo &&
+                                    !(await confirmar({
+                                      titulo: `¿Quitar «${slide.titulo}»?`,
+                                      texto: `Lleva ${slide.fichas.length} ${slide.fichas.length === 1 ? "ficha" : "fichas"} y sus consignas. Se puede deshacer justo después.`,
+                                      aceptar: "Quitar",
+                                      peligro: true,
+                                    }))
+                                  )
+                                    return;
+                                  quitaSlide();
+                                }}
+                              >
+                                <Trash2 size={14} aria-hidden style={{ color: ESTADO.mal }} /> Quitar diapositiva
+                              </button>
+                            </>
+                          );
+                        }}
+                      </Desplegable>
                     </div>
                   </Panel>
                 </div>

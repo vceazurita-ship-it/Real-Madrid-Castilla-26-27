@@ -282,7 +282,17 @@ export function PorDondeAtaca({
         nombre={nombre}
       />
 
-      <ul className="mt-3 grid gap-3 md:grid-cols-3">
+      {/*
+      | 17/12/2026 (2.ª vuelta del estilo común, análisis): el campo ya dice el %
+      | de cada carril y quién lo carga; las tres tarjetas con sus 12 barras
+      | (centros, regates, pases al área y progresivas por carril) van plegadas.
+      */}
+      <details className="group mt-3 min-w-0">
+        <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1 text-[12px] font-semibold text-[var(--rmcf-gold-ink,#C8A96B)] sm:min-h-0 [&::-webkit-details-marker]:hidden">
+          Carril a carril: centros, regates, pases al área y progresivas
+          <span aria-hidden className="transition group-open:rotate-180">▾</span>
+        </summary>
+      <ul className="mt-2 grid gap-3 md:grid-cols-3">
         {BANDAS.map(({ key, label }) => {
           const parte = datos.bandas.find((b) => b.banda === key);
 
@@ -317,6 +327,7 @@ export function PorDondeAtaca({
           );
         })}
       </ul>
+      </details>
 
     </Bloque>
   );

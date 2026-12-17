@@ -222,8 +222,31 @@ export function RadiografiaDelOnce({
         <ol className="mt-3 min-w-0 space-y-3">
           {grupos.map((grupo) => (
             <li key={grupo.titulo} className="min-w-0">
-              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C8A96B]">
-                {grupo.titulo} · <span className="tabular-nums">{grupo.jugadores.length}</span>
+              {/*
+              | 17/12/2026 (2.ª vuelta del estilo común, fútbol): «mejor que 8 de
+              | cada 10» no decía contra quién. El título de cada línea dice la
+              | población («frente a 127 centrales y 117 laterales de la
+              | categoría») y cada cifra va en percentil (P80).
+              */}
+              <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C8A96B]">
+                <span>
+                  {grupo.titulo} · <span className="tabular-nums">{grupo.jugadores.length}</span>
+                </span>
+                {(() => {
+                  const contra = [
+                    ...new Set(
+                      grupo.jugadores
+                        .map(({ j }) => /se le compara con (\d+ [^\s(·]+)/.exec(j.poblacion ?? "")?.[1] ?? "")
+                        .filter(Boolean),
+                    ),
+                  ];
+
+                  return contra.length ? (
+                    <span className="min-w-0 font-normal normal-case tracking-normal text-white/55">
+                      percentil frente a <span className="tabular-nums">{lista(contra)}</span> de la categoría (Wyscout)
+                    </span>
+                  ) : null;
+                })()}
               </p>
               <ol className="grid min-w-0 grid-cols-1 gap-x-6 lg:grid-cols-2">
                 {grupo.jugadores.map(({ j, codigo, hueco }) => {
@@ -276,13 +299,13 @@ export function RadiografiaDelOnce({
                             {fuerte && (
                               <span className="min-w-0">
                                 <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: MEJOR }} aria-hidden />
-                                {fuerte.corta} <span className="font-mono tabular-nums text-white/55">{fuerte.marca}</span>
+                                {fuerte.corta} <span className="font-mono tabular-nums text-white/55" title={fuerte.marca.replace(/^\s*·\s*/, "")}>P{Math.round(fuerte.percentil)}</span>
                               </span>
                             )}
                             {flojo && (
                               <span className="min-w-0">
                                 <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: PEOR }} aria-hidden />
-                                {flojo.corta} <span className="font-mono tabular-nums text-white/55">{flojo.marca}</span>
+                                {flojo.corta} <span className="font-mono tabular-nums text-white/55" title={flojo.marca.replace(/^\s*·\s*/, "")}>P{Math.round(flojo.percentil)}</span>
                               </span>
                             )}
                           </p>

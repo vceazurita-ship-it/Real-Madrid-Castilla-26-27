@@ -19,7 +19,7 @@ import {
   Film as PestanaFilm,
   Database as PestanaDatabase,
 } from "lucide-react";
-import { OptaAbpDia, useReferenciaGrupoAbp } from "@/components/abp/OptaDia";
+import { OptaAbpDia, useDeltaGrupoAbp, useReferenciaGrupoAbp } from "@/components/abp/OptaDia";
 import { aspectoDeTexto, enlaceTareaAbp } from "@/lib/abp/enlace-tarea";
 import ABPFlowField, { zonaRemateDelCampo } from '@/components/abp/ABPFlowField';
 import { AbpHeader, FilterDrawer, Select, TeamPicker } from '@/components/abp/ui';
@@ -39,7 +39,7 @@ import { ConmutadorVista, useVistaAnalisis } from "@/components/ui/VistaVisual";
 import { FrenteAlRival } from "@/components/analisis/FrenteAlRival";
 import { BarraReparto, COLOR_DESENLACE, VisualAbp, type CategoriaVisual, type FilaVisualAbp } from "@/components/abp/VisualAbp";
 import { ConclusionPlegada } from "@/components/abp/ConclusionPlegada";
-import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
+import { Delta, ESTADO, InfoTip, Micro, Pastilla, type PuntoMini } from "@/components/ui/kit";
 import { PeligroPorJornada } from "@/components/abp/PeligroPorJornada";
 import { lecturaRapida } from "@/lib/abp/lectura-rapida";
 import { patronEnvio } from "@/lib/abp/accionFrase";
@@ -536,6 +536,7 @@ const [rutinaFilter, setRutinaFilter] = useState("ALL");
   const [cargando, setCargando] = useState(true);
   /* 14/12/2026 (jueces, tercera vuelta, análisis): la referencia del grupo (Opta) para las tarjetas. */
   const referenciaGrupo = useReferenciaGrupoAbp("favor");
+  const deltaGrupo = useDeltaGrupoAbp("favor");
   const [error, setError] = useState<unknown>(null);
   const [intento, setIntento] = useState(0);
 
@@ -1168,6 +1169,27 @@ const activeFilters = [
     .filter((c) => !(c.clave === "competicion" && competicionFilter === SIN_PRETEMPORADA))
     .map((c) => ({ label: c.etiqueta, value: c.texto })),
 ];
+/*
+| 17/12/2026 (estilo visual común, 2.ª vuelta, fútbol y marketing): la serie de
+| cada tarjeta, partido a partido (orden de calendario; el último partido, en
+| oro; la raya, la media de los demás). Las mismas filas que la tarjeta.
+*/
+const serieTarjeta = (valor: (filas: typeof filtered) => number, texto: (v: number) => string): { serie: PuntoMini[]; media: number | null } => {
+  const porJ = jornadas
+    .map((j) => ({ j, filas: filtered.filter((r) => r.contexto.jornada.clave === j.clave) }))
+    .filter((x) => x.filas.length);
+  const serie = porJ.map(({ j, filas }) => {
+    const v = valor(filas);
+    return { v, actual: j.clave === jornadaMarca, titulo: `${j.corto}: ${texto(v)}` };
+  });
+  const otros = serie.filter((x) => !x.actual).map((x) => x.v);
+  return { serie, media: otros.length ? otros.reduce((a, b) => a + b, 0) / otros.length : null };
+};
+const deltaOpta = (clave: string) => {
+  const d = deltaGrupo(clave);
+  return d ? <Delta pct={d.pct} sentido={d.mejorAlto === true ? "mas" : d.mejorAlto === false ? "menos" : null} sufijo=" vs mediana" /> : null;
+};
+
 const metrics = {
   total: filtered.length,
 
@@ -2882,29 +2904,31 @@ const titularDecision = (() => {
       .filter(LECTOR.peligro)
       .map((r) => zonaDelArea(r.zonaCaida, "offensive"))
       .filter((z): z is string => Boolean(z));
-    if (conZona.length < 3) return "";
+    if (conZona.length < 3) return null;
     const cuenta = new Map<string, number>();
     for (const z of conZona) cuenta.set(z, (cuenta.get(z) ?? 0) + 1);
     const [primera, segunda] = [...cuenta.entries()].sort((a, b) => b[1] - a[1]);
-    if (!primera || (segunda && segunda[1] === primera[1]) || primera[1] < 2) return "";
+    if (!primera || (segunda && segunda[1] === primera[1]) || primera[1] < 2) return null;
     const z = primera[0].toLocaleLowerCase("es-ES");
     const zonaFrase = /frontal/.test(z) ? "la frontal" : /6 ?m|penalti/.test(z) ? "el punto de penalti" : `el ${z}`;
     const dondeTipo = /^c[oó]rner$/i.test(sujeto.trim()) ? " en el córner" : "";
-    return `cargar ${zonaFrase}${dondeTipo} (${primera[1]} de las ${conZona.length} en gol u ocasión que caen en zona)`;
+    /* 17/12/2026 (estilo visual común, 2.ª vuelta): la base de la zona («9 de las 17…»), al ⓘ; en el titular, sólo la orden. */
+    return { frase: `cargar ${zonaFrase}`, base: `${primera[1]} de las ${conZona.length} en gol u ocasión que caen en zona, en ${zonaFrase}${dondeTipo}.` };
   })();
   const tareaDada = sinTarea ? "" : accion.join(": ").replace(/^./, (c) => c.toLocaleLowerCase("es-ES"));
-  const tarea = tareaDada || cierreZona || `tarea de ${sujeto.toLocaleLowerCase("es-ES")}`;
+  const tarea = tareaDada || cierreZona?.frase || `tarea de ${sujeto.toLocaleLowerCase("es-ES")}`;
   const sujetoFrase = `${sujeto.charAt(0).toLocaleUpperCase("es-ES")}${sujeto.slice(1)}`;
   const firme = h.n >= MUESTRA_FIRME && h.resto >= MUESTRA_FIRME;
 
   return {
-    titular: `${sujetoFrase} ${/^env[ií]os /i.test(sujeto) ? "rinden" : "rinde"} menos que el resto${firme ? "" : " (tendencia)"}: ${pc(h.aciertos, h.n)} % en gol u ocasión (${h.aciertos} de ${h.n}) frente a ${pc(h.aciertosResto, h.resto)} % (${h.aciertosResto} de ${h.resto})${tarea ? ` → ${tarea}` : ""}`,
+    /* 17/12/2026 (estilo visual común, 2.ª vuelta, jueces): una línea («Córner: 18 % en gol u ocasión (14 de 77), frente a 39 % del resto → cargar el segundo palo»); las bases, al ⓘ. */
+    titular: `${firme ? "" : "Tendencia · "}${sujetoFrase}: ${pc(h.aciertos, h.n)} % en gol u ocasión (${h.aciertos} de ${h.n}), frente a ${pc(h.aciertosResto, h.resto)} % del resto${tarea ? ` → ${tarea}` : ""}`,
     /* 14/12/2026 (jueces, tercera vuelta, análisis): la base frente a las acciones de la barra, para que 77 + 46 no parezcan otra cuenta. */
     base: `Base: ${h.n} ${h.n === 1 ? "acción" : "acciones"} de ${sujeto.toLocaleLowerCase("es-ES")} frente a ${h.resto} del resto${
       h.n + h.resto >= filtered.length
         ? `: son las ${filtered.length} de la barra, todas con el dato apuntado`
         : `, de las ${filtered.length} de la barra (${filtered.length - h.n - h.resto} sin el dato apuntado)`
-    }${firme ? "" : `; con menos de ${MUESTRA_FIRME} en un lado, se lee como tendencia`}.`,
+    }${firme ? "" : `; con menos de ${MUESTRA_FIRME} en un lado, se lee como tendencia`}. El resto: ${h.aciertosResto} de ${h.resto} en gol u ocasión.${!tareaDada && cierreZona ? ` Zona: ${cierreZona.base}` : ""}`,
   };
 })();
 
@@ -3078,7 +3102,8 @@ const categoriasVisual: CategoriaVisual[] = [
         <div className="min-w-0 flex-1">
           <Topbar />
 
-          <section className="laminas-quietas px-4 sm:px-8 pb-8 sm:pb-12 pt-6 sm:pt-10">
+          {/* 17/12/2026 (estilo visual común, 2.ª vuelta): margen derecho reservado para el ⋮ flotante, que tapaba leyendas y barras. */}
+          <section className="laminas-quietas pl-4 pr-12 sm:pl-8 sm:pr-[72px] pb-8 sm:pb-12 pt-6 sm:pt-10">
 
   <AbpHeader
     area="RMCF Castilla · Colectivo"
@@ -3091,7 +3116,7 @@ const categoriasVisual: CategoriaVisual[] = [
   />
   {/* 01/12/2026 (S23): en el móvil el PDF va aquí, como botón normal; el redondo flotante, sólo desde sm. */}
   <button type="button" onClick={() => void exportaPDF()} className="mt-3 inline-flex items-center gap-1.5 sm:hidden rounded-full border border-[#C8A96B]/50 bg-[#C8A96B]/15 px-4 py-2 text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] transition hover:bg-[#C8A96B]/25">
-    <FileDown size={14} aria-hidden /> Descargar PDF
+    <FileDown size={14} aria-hidden /> Exportar · PDF
   </button>
 
   {/* 17/11/2026: las jornadas que salen de Opta (aún sin etiquetar en la hoja). */}
@@ -3296,6 +3321,7 @@ const categoriasVisual: CategoriaVisual[] = [
       <Card
         title="Acciones lanzadas"
         value={metrics.total}
+        serie={serieTarjeta((f) => f.length, (v) => `${v} acciones`)}
         hint={partidosVistos > 1 ? `Córners y faltas a favor · ${cifra(metrics.total / partidosVistos, 1)} por partido en ${partidosVistos}` : "Córners y faltas a favor"}
         referencia={temporada ? `Temporada: ${temporada.n} en ${temporada.jornadas} ${temporada.jornadas === 1 ? "jornada" : "jornadas"} (${cifra(temporada.n / Math.max(1, temporada.jornadas), 1)} por partido)` : undefined}
       />
@@ -3318,6 +3344,8 @@ const categoriasVisual: CategoriaVisual[] = [
       <Card
         title="Goles esperados"
         value={unDecimal(metrics.xg)}
+        serie={serieTarjeta((f) => f.reduce((a, r) => a + r.xg, 0), (v) => `${unDecimal(v)} goles esperados`)}
+        delta={deltaOpta("xGSetPly")}
         hint={partidosVistos > 1 ? `Acumulados · ${dosDecimales(metrics.xg / partidosVistos)} por partido en ${partidosVistos}` : "Acumulados en todas las acciones"}
         muestra={{ n: metrics.total, de: metrics.total, unidad: "acciones", soloBase: true }}
         referencia={temporada ? `Temporada, ${temporada.n} acciones: ${cifra(temporada.xgAccion, 2)} por acción` : undefined}
@@ -3339,6 +3367,8 @@ const categoriasVisual: CategoriaVisual[] = [
       <Card
         title="Goles"
         value={metrics.goals}
+        serie={serieTarjeta((f) => f.filter((r) => normalizaResultado(r.resultadoFinal) === "Gol").length, (v) => `${v} ${v === 1 ? "gol" : "goles"}`)}
+        delta={deltaOpta("GoalSetPly")}
         /* 20/11/2026 (ronda 7, marketing): en Visual, la misma base que la barra (de las acciones), sin una segunda (de los remates). */
         hint="Marcados a balón parado"
         /* 16/11/2026 (jueces): la misma base que las demás tarjetas. 17/11 (ronda 20): con menos de 5 goles, tendencia. */
@@ -3384,6 +3414,7 @@ const categoriasVisual: CategoriaVisual[] = [
   /* 11/12/2026 (jueces, semana3): «Goles esperados por ABP 0,02» se leía como el total y chocaba con el 2,1 de al lado; ahora por cada 100 lanzamientos y con un decimal. */
   title="Goles esperados cada 100 lanzamientos"
   value={unDecimal(metrics.xgAccion * 100)}
+  serie={serieTarjeta((f) => (f.length ? (f.reduce((a, r) => a + r.xg, 0) / f.length) * 100 : 0), (v) => `${unDecimal(v)} cada 100`)}
   /* 10/12/2026 (jueces): «0,02» suelto no se leía; con la cuenta de la que sale. */
   hint={`Peligro medio por lanzamiento: ${unDecimal(metrics.xg)} goles esperados en ${metrics.total} lanzamientos`}
   muestra={{ n: metrics.total, de: metrics.total, unidad: "acciones", soloBase: true }}
@@ -3489,7 +3520,9 @@ const categoriasVisual: CategoriaVisual[] = [
             {soloVisual && (
               <VisualAbp
                 /* 27/11/2026 (jueces, ronda 11): «remates tras córner» es ya la misma cifra aquí y en «¿Y frente a la categoría?» (CrnrOnTgt + CrnrOffTgt, lib/opta-abp-dia.ts): fuera la nota que explicaba por qué no coincidían. */
-                frente={<FrenteAlRival area="abp-of" golesHoja={golesHoja} rivalFiltro={rival !== "ALL" ? rival : ""} rivalPartido={rivalAnalizado} />}
+                /* 17/12/2026 (estilo visual común, 2.ª vuelta): `compacto`, titular de una línea; bases y párrafos, al ⓘ. */
+                frente={<FrenteAlRival area="abp-of" golesHoja={golesHoja} rivalFiltro={rival !== "ALL" ? rival : ""} rivalPartido={rivalAnalizado} compacto />}
+                compacto
                 filas={filasVisual}
                 categorias={categoriasVisual}
                 marca={jornada === "ALL" ? jornadaMarca : null}
@@ -5313,8 +5346,8 @@ value={`${tasaPeligroResultado.toFixed(0)}%`}
       </div>
       <button
   onClick={() => void exportaPDF()}
-  aria-label="Descargar en PDF"
-  title="Descargar en PDF"
+  aria-label="Exportar · PDF"
+  title="Exportar · PDF"
   className="
     hidden sm:flex fixed
     top-24
@@ -5382,7 +5415,12 @@ function Card({
   activo = false,
   referencia,
   pocosCasos = false,
+  serie,
+  delta,
 }: {
+  /** 17/12/2026 (estilo visual común, 2.ª vuelta): la serie partido a partido (`Micro` del kit) y el cambio frente a la mediana del grupo (Opta). */
+  serie?: { serie: PuntoMini[]; media: number | null };
+  delta?: React.ReactNode;
   /** 17/11/2026 (jueces, ronda 20): un suceso raro (goles) con menos de 5 casos es tendencia aunque la base sea larga. */
   pocosCasos?: boolean;
   title: string;
@@ -5434,7 +5472,8 @@ function Card({
       }`}
     >
       <div className="flex min-w-0 items-center gap-1">
-        <span className="min-w-0 truncate font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50" title={title}>
+        {/* 17/12/2026 (2.ª vuelta, jueces): a dos líneas, no cortada («ACCIONES LAN…» a 390 px). */}
+        <span className="line-clamp-2 min-w-0 break-words font-mono text-[10px] font-bold uppercase leading-tight tracking-[0.14em] text-white/50 sm:tracking-[0.2em]" title={title}>
           {title}
         </span>
         {info ? (
@@ -5450,6 +5489,12 @@ function Card({
       >
         {value}
       </p>
+      {delta ? <div className="flex flex-wrap items-center gap-1.5">{delta}</div> : null}
+      {serie && serie.serie.length > 1 ? (
+        <div className="pt-0.5">
+          <Micro serie={serie.serie} media={serie.media} ancho={140} alto={26} etiqueta={`${title}, partido a partido`} />
+        </div>
+      ) : null}
 
       {(muestra && (!muestra.soloBase || corta)) || corta ? (
         <div className="mt-auto flex min-w-0 flex-wrap items-center gap-1.5 pt-0.5 text-[12px] text-white/60">

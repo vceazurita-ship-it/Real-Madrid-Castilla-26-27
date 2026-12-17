@@ -67,6 +67,7 @@ import { toast } from "sonner";
 import { AbpHeader, Button, Dialog, Notice, Panel, SaveState, Segmented, sePuedeDescartar } from "@/components/abp/ui";
 import { Pestanas, usePestanaUrl } from "@/components/analisis/Pestanas";
 import { Sidebar } from "@/components/ui/sidebar";
+import { Anillo, Bloque, ESTADO, InfoTip, ORO_CP, Pastilla } from "@/components/ui/kit";
 import { Topbar } from "@/components/ui/topbar";
 import { LAMINA_H, LAMINA_W, LaminaEquipos, LaminaEscalada } from "@/components/sesion-equipos/LaminaEquipos";
 import { CampoEstructura } from "@/components/sesion-equipos/CampoEstructura";
@@ -3834,6 +3835,28 @@ export default function JugadoresSesionPage() {
     ? Object.values(reparto.porEquipo).reduce((s, l) => s + l.length, 0) + reparto.comodines.length
     : 0;
 
+  /*
+  | EL DÍA QUE TOCA, SIN SESIÓN (17/12/2026, estilo común). Lo que antes se
+  | calculaba dentro de la tarjeta, aquí, para que el titular de la pantalla
+  | diga la cifra del día («Vie 18/12 · MD-2 · 4 tareas sin equipos»). Mismas
+  | cuentas de siempre; sólo cambia dónde se enseñan.
+  */
+  const planPedida = faltaLaPedida && fechaPedida ? planDeRegistro(registro, fechaPedida) : [];
+  const mdPedida = faltaLaPedida && fechaPedida
+    ? (deHoy?.fecha === fechaPedida ? deHoy.md : "") ||
+      String(registro.find((t) => fechaIsoDeHoja(t.fecha) === fechaPedida && String(t.md ?? "").trim())?.md ?? "").trim().toUpperCase()
+    : "";
+  const tituloSinSesion =
+    !sesion && faltaLaPedida && fechaPedida && status !== "loading"
+      ? [
+          fechaCortaTitular(fechaPedida),
+          mdPedida,
+          planPedida.length ? `${planPedida.length} ${planPedida.length === 1 ? "tarea sin equipos" : "tareas sin equipos"}` : "sin sesión",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "";
+
   return (
     <main
       className="min-h-screen bg-[#0B0F14] text-white"
@@ -3861,12 +3884,20 @@ export default function JugadoresSesionPage() {
                     ]
                       .filter(Boolean)
                       .join(" · ")}`
-                  : "Sesión de hoy"
+                  : /* 17/12/2026 (estilo común, jueces): sin sesión, el titular es la cifra del día que toca. */
+                    tituloSinSesion || "Sesión de hoy"
               }
               /* 28/11/2026 (jueces, estilo): el titular en dos niveles; el día y la tarea en grande, y el estado en una píldora. */
               /* 16/12/2026 (jueces): sin la píldora «20 disponibles · 2 equipos»: los disponibles ya van en la cifra de abajo y los equipos, en su panel. */
-              lead="Pega la lista del día y haz los equipos de cada tarea. Una diapositiva por tarea, lista para proyectar o mandar en imagen."
-              aside={<SaveState status={status} localOnly={localOnly} savedAt={lastSavedAt} sinGuardar={sinGuardar} onGuardar={() => void guardaYa()} />}
+              /* 17/12/2026 (estilo común): la explicación de la pantalla, al ⓘ junto al guardado. */
+              aside={
+                <div className="flex items-center gap-1.5">
+                  <InfoTip etiqueta="Qué es esta pantalla">
+                    Pega la lista del día y haz los equipos de cada tarea. Una diapositiva por tarea, lista para proyectar o mandar en imagen.
+                  </InfoTip>
+                  <SaveState status={status} localOnly={localOnly} savedAt={lastSavedAt} sinGuardar={sinGuardar} onGuardar={() => void guardaYa()} />
+                </div>
+              }
             />
 
             {/* ---------------- BARRA DE SESIÓN ---------------- */}
@@ -4109,61 +4140,76 @@ export default function JugadoresSesionPage() {
             {faltaLaPedida && fechaPedida && status !== "loading" && (
               /* max-md:pr-12 (17/11/2026, jueces): el botón flotante ⋮ tapaba la tarjeta en el móvil.
                  01/12/2026: sin sesión elegida, va la primera, debajo del titular: el día que toca
-                 manda y la última guardada espera detrás de su botón. */
+                 manda y la última guardada espera detrás de su botón.
+                 17/12/2026 (estilo común, jueces): un `Bloque` con titular de una línea y la
+                 `Pastilla` «sin sesión»; las tareas, fichas con el color de su fase (los de
+                 /micro_calendar); la explicación, al ⓘ. El botón oro es el de pegar: aquí no. */
               <div className="mt-4">
                 {(() => {
                   /* 16/11/2026: las tareas planificadas del día, a la vista antes de pegar la lista. */
-                  const plan = planDeRegistro(registro, fechaPedida);
-                  const md =
-                    (deHoy?.fecha === fechaPedida ? deHoy.md : "") ||
-                    String(registro.find((t) => fechaIsoDeHoja(t.fecha) === fechaPedida && String(t.md ?? "").trim())?.md ?? "").trim().toUpperCase();
+                  const plan = planPedida;
                   /* 14/12/2026 (jueces de marketing): cada tarea planificada abre su día en Microciclos. */
                   const microDelDia = Number(registro.find((t) => fechaIsoDeHoja(t.fecha) === fechaPedida && Number(t.micro) > 0)?.micro ?? 0);
-                  const hrefMicro = microDelDia > 0 ? `/microcycles?micro=${microDelDia}${md ? `&md=${encodeURIComponent(md.replace(/\s+/g, ""))}` : ""}` : "";
-                  const titulo = [
-                    fechaCortaTitular(fechaPedida),
-                    md,
-                    plan.length ? `${plan.length} ${plan.length === 1 ? "tarea planificada" : "tareas planificadas"}` : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ");
+                  const hrefMicro = microDelDia > 0 ? `/microcycles?micro=${microDelDia}${mdPedida ? `&md=${encodeURIComponent(mdPedida.replace(/\s+/g, ""))}` : ""}` : "";
+                  const faseDe = (codigo: string) => String(registro.find((t) => fechaIsoDeHoja(t.fecha) === fechaPedida && t.tarea.trim() === codigo)?.fase ?? "").trim();
+                  const delMicro =
+                    deHoy?.fecha === fechaPedida && semanaHoy
+                      ? `Micro ${semanaHoy.etiqueta}${semanaHoy.rival ? ` · ${semanaHoy.rival}` : ""}${fechaPedida === hoy ? " · hoy" : " · la próxima sesión"}`
+                      : "";
 
                   return (
-                    <Notice title={`${titulo} · aún sin sesión`}>
-                      {deHoy?.fecha === fechaPedida && semanaHoy ? (
-                        <p className="mb-1.5 text-white/60">
-                          Micro {semanaHoy.etiqueta}
-                          {semanaHoy.rival ? ` · ${semanaHoy.rival}` : ""}
-                          {fechaPedida === hoy ? " · hoy" : " · la próxima sesión"}
-                        </p>
-                      ) : null}
+                    <Bloque
+                      titulo={sesion ? `${fechaCortaTitular(fechaPedida)}${mdPedida ? ` · ${mdPedida}` : ""}` : "El día que toca"}
+                      info={
+                        <>
+                          Pega la lista del delegado para crearla{plan.length ? ": estas tareas salen del microciclo de ese día" : ""}. Cada ficha abre su día en Microciclos; el color es el de su fase (el mismo del calendario del microciclo).
+                          {sesion?.fecha && sesion.fecha !== fechaPedida ? ` Estás viendo la del ${fechaCortaTitular(sesion.fecha)}.` : ""}
+                        </>
+                      }
+                      accion={<Pastilla color={ESTADO.neutro}>sin sesión</Pastilla>}
+                      frase={
+                        <>
+                          {delMicro ? <span className="text-white/60">{delMicro}: </span> : null}
+                          {plan.length ? `${plan.length} ${plan.length === 1 ? "tarea planificada" : "tareas planificadas"}, a la espera de la lista` : "Sin tareas planificadas: a la espera de la lista"}
+                        </>
+                      }
+                    >
                       {plan.length ? (
                         /* 01/12/2026 (S23): el formato y el contenido, en una segunda línea gris (en el móvil partían a media frase). */
-                        <ol className="mb-2 list-decimal space-y-1 pl-5 text-[13px] text-white/80">
-                          {plan.map((p, i) => (
-                            <li key={`${p.codigo}-${i}`}>
-                              {hrefMicro ? (
-                                <a href={hrefMicro} className="font-semibold underline-offset-2 hover:text-[var(--rmcf-gold-ink)] hover:underline" title={`${p.codigo} en Microciclos`}>
-                                  {p.tipo || p.contenidoPrincipal || p.codigo}
-                                </a>
-                              ) : (
-                                <span className="font-semibold">{p.tipo || p.contenidoPrincipal || p.codigo}</span>
-                              )}
-                              {[p.formato, p.tiempo > 0 ? `${p.tiempo}′` : "", p.contenidoPrincipal && p.tipo ? p.contenidoPrincipal : ""].filter(Boolean).length ? (
-                                <span className="block text-[12px] leading-snug text-white/55">{[p.formato, p.tiempo > 0 ? `${p.tiempo}′` : "", p.contenidoPrincipal && p.tipo ? p.contenidoPrincipal : ""].filter(Boolean).join(" · ")}</span>
-                              ) : null}
-                            </li>
-                          ))}
+                        <ol className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-4" aria-label="Tareas planificadas">
+                          {plan.map((p, i) => {
+                            const fase = faseDe(p.codigo);
+                            const color = colorDeFase(fase);
+                            const detalle = [p.formato, p.tiempo > 0 ? `${p.tiempo}′` : "", p.contenidoPrincipal && p.tipo ? p.contenidoPrincipal : ""].filter(Boolean).join(" · ");
+                            const nombre = p.tipo || p.contenidoPrincipal || p.codigo;
+                            return (
+                              <li key={`${p.codigo}-${i}`} className="min-w-0 rounded-xl border border-white/10 border-l-4 bg-white/[0.03] px-3 py-2" style={{ borderLeftColor: color }}>
+                                <p className="flex min-w-0 items-center gap-1.5">
+                                  <span className="font-mono text-[11px] font-bold tabular-nums text-white/50">{i + 1}</span>
+                                  {hrefMicro ? (
+                                    <a href={hrefMicro} className="min-w-0 truncate text-[13px] font-semibold text-white underline-offset-2 hover:text-[var(--rmcf-gold-ink)] hover:underline" title={`${p.codigo} en Microciclos`}>
+                                      {nombre}
+                                    </a>
+                                  ) : (
+                                    <span className="min-w-0 truncate text-[13px] font-semibold text-white" title={p.codigo}>
+                                      {nombre}
+                                    </span>
+                                  )}
+                                </p>
+                                {detalle ? <p className="mt-0.5 truncate font-mono text-[11px] tabular-nums text-white/60" title={detalle}>{detalle}</p> : null}
+                                {fase ? (
+                                  <div className="mt-1.5">
+                                    <Pastilla color={color}>{fase}</Pastilla>
+                                  </div>
+                                ) : null}
+                              </li>
+                            );
+                          })}
                         </ol>
                       ) : null}
-                      <p>
-                        Pega la lista del delegado para crearla{plan.length ? ": estas tareas salen del microciclo de ese día" : ""}.
-                        {sesion?.fecha && sesion.fecha !== fechaPedida ? ` Estás viendo la del ${fechaCortaTitular(sesion.fecha)}.` : ""}
-                      </p>
-                      <div className="mt-2 flex flex-wrap gap-2">
+                      <div className="mt-3 flex flex-wrap gap-2">
                         <Button
-                          tone="primary"
-                          icon={Plus}
+                          icon={sesion ? Plus : ClipboardPaste}
                           onClick={() => {
                             /* Sin sesión a la vista, el recuadro de pegar ya está debajo: se va a él. */
                             const caja = sesion ? null : document.getElementById("lista-del-dia");
@@ -4178,7 +4224,7 @@ export default function JugadoresSesionPage() {
                             setDialogo("nueva");
                           }}
                         >
-                          Crear la sesión
+                          {sesion ? "Crear la sesión" : "Pegar la lista"}
                         </Button>
                         {!sesion && ultimaGuardada ? (
                           <Button icon={History} onClick={() => setSesionId(ultimaGuardada.id)}>
@@ -4186,7 +4232,7 @@ export default function JugadoresSesionPage() {
                           </Button>
                         ) : null}
                       </div>
-                    </Notice>
+                    </Bloque>
                   );
                 })()}
               </div>
@@ -4285,8 +4331,32 @@ export default function JugadoresSesionPage() {
             | los equipos de cada tarea), con cada jugador a su ficha.
             */}
             {!sesion && status !== "loading" && (
-              <div className="mx-auto mt-8 grid max-w-5xl min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
-                <Panel title="Pega la lista del día" subtitle="Tal cual la manda el delegado: título, listado y lesionados" icon={ClipboardPaste}>
+              /* 17/12/2026 (estilo común, jueces): mismo ancho que la tarjeta de arriba; los tres
+                 pasos, una fila de una línea y su explicación al ⓘ; un solo botón oro. */
+              <div className="mt-4 grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+                <Bloque
+                  titulo="Pega la lista del día"
+                  info={
+                    <ol className="list-decimal space-y-1 pl-4">
+                      <li><b>Pega la lista</b>: la que manda el delegado al grupo (título, listado y lesionados); los disponibles y los de baja salen solos.</li>
+                      <li><b>Haz los equipos</b>: cada tarea del microciclo de ese día, con sus equipos propuestos por puesto; se cambian arrastrando.</li>
+                      <li><b>Proyecta o manda</b>: una diapositiva por tarea, en pantalla, PDF o imagen.</li>
+                    </ol>
+                  }
+                >
+                  <ol className="mb-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px]" aria-label="Cómo se hace">
+                    {["Pega la lista", "Haz los equipos", "Proyecta o manda"].map((t, i) => (
+                      <li key={t} className="flex items-center gap-1.5">
+                        {i > 0 && <ArrowRight size={12} className="text-white/30" aria-hidden />}
+                        <span
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-bold tabular-nums ${i === 0 ? "bg-[#C8A96B]/25 text-white" : "bg-white/[0.06] text-white/55"}`}
+                        >
+                          {i + 1}
+                        </span>
+                        <span className={i === 0 ? "font-semibold text-white" : "text-white/60"}>{t}</span>
+                      </li>
+                    ))}
+                  </ol>
                   <textarea
                     value={texto}
                     onChange={(e) => setTexto(e.target.value)}
@@ -4305,23 +4375,8 @@ export default function JugadoresSesionPage() {
                       Crear la sesión
                     </Button>
                   </div>
-                </Panel>
+                </Bloque>
                 <div className="min-w-0 space-y-4">
-                  <ol className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-[13px] text-white/75" aria-label="Cómo se hace">
-                    {[
-                      ["Pega la lista", "La que manda el delegado al grupo: los disponibles y los de baja salen solos."],
-                      ["Haz los equipos", "Cada tarea del microciclo de ese día, con sus equipos propuestos por puesto; se cambian arrastrando."],
-                      ["Proyecta o manda", "Una diapositiva por tarea, en pantalla, PDF o imagen."],
-                    ].map(([t, d], i) => (
-                      <li key={t} className="flex gap-3">
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#C8A96B]/15 text-[12px] font-bold text-[var(--rmcf-gold-ink)]">{i + 1}</span>
-                        <span className="min-w-0">
-                          <span className="block font-semibold text-white/90">{t}</span>
-                          <span className="block text-[12px] leading-snug text-white/60">{d}</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
                   {ultimaGuardada ? <UltimaSesionVista sesion={ultimaGuardada} onAbrir={() => setSesionId(ultimaGuardada.id)} /> : null}
                 </div>
               </div>
@@ -6410,56 +6465,117 @@ function Presentacion({
 function UltimaSesionVista({ sesion, onAbrir }: { sesion: SesionEquipos; onAbrir: () => void }) {
   const bajas = sesion.jugadores.filter((j) => j.baja);
   const disponibles = sesion.jugadores.length - bajas.length;
+  const total = sesion.jugadores.length;
   const tareas = sesion.tareas
     .map((t) => equiposDeTarea(sesion, t))
     .filter((t) => t.equipos.some((e) => e.jugadores.length));
 
+  /*
+  | 17/12/2026 (estilo común, jueces): la cifra de disponibles en grande con su
+  | anillo frente a la lista del día, los equipos de cada tarea como una barra
+  | partida en sus colores (proporcional a cuántos hay en cada uno) y el
+  | análisis del entreno de ese día a un toque.
+  */
   return (
-    <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-4" aria-label="La última sesión guardada">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/50">La última guardada</p>
-      <p className="mt-0.5 text-[15px] font-semibold text-white">{sesion.fecha ? fechaCortaTitular(sesion.fecha) : sesion.titulo}</p>
-      <p className="text-[12px] text-white/60">
-        {disponibles} {disponibles === 1 ? "disponible" : "disponibles"}
-        {bajas.length ? ` · ${bajas.length} de baja` : ""}
-        {tareas.length ? ` · ${tareas.length} ${tareas.length === 1 ? "tarea con equipos" : "tareas con equipos"}` : ""}
-      </p>
-      {bajas.length ? (
-        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]">
-          <span className="text-white/55">De baja:</span>
-          {bajas.map((j) => (
-            <a key={j.id} href={hrefJugador("seguimiento", { nombre: j.nombre })} className="rounded-md border border-white/12 px-1.5 py-0.5 font-medium text-white/80 hover:border-[#C8A96B]/50" title={`${j.nombre} · ${j.baja} · su seguimiento`}>
-              {j.nombre}
-            </a>
-          ))}
-        </p>
-      ) : null}
-      {tareas.length ? (
-        <ul className="mt-3 space-y-1.5">
-          {tareas.slice(0, 5).map((t, i) => (
-            <li key={`${t.nombre}-${i}`} className="min-w-0 rounded-lg border border-white/[0.06] px-2.5 py-1.5 text-[12px]">
-              <p className="truncate font-semibold text-white/85">{t.nombre || `Tarea ${i + 1}`}</p>
-              <p className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] text-white/60">
-                {t.equipos
-                  .filter((e) => e.jugadores.length)
-                  .map((e) => (
-                    <span key={e.nombre + e.color} className="inline-flex items-center gap-1" title={e.jugadores.join(", ")}>
-                      <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/20" style={{ background: e.color }} />
-                      {e.nombre} {e.jugadores.length}
-                    </span>
-                  ))}
-              </p>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <button
-        type="button"
-        onClick={onAbrir}
-        className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#C8A96B]/40 px-3 text-[12px] font-semibold text-[var(--rmcf-gold-ink)] hover:bg-[#C8A96B]/10"
-      >
-        <History size={13} aria-hidden />
-        Abrirla
-      </button>
-    </section>
+    <Bloque
+      titulo="La última guardada"
+      info="Sólo lectura: «Abrirla» la trae para trabajar. Disponibles frente a todos los de la lista de ese día (los de baja incluidos). La barra de cada tarea reparte a los jugadores entre sus equipos, cada uno en su color."
+      accion={
+        sesion.fecha ? (
+          <a
+            href={`/analisis-entrenamiento?fecha=${sesion.fecha}`}
+            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-white/10 px-2 text-[12px] font-semibold text-white/80 hover:border-[#C8A96B]/50 hover:text-white max-md:min-h-10"
+            title={`El análisis del entreno del ${fechaCortaTitular(sesion.fecha)}`}
+            aria-label={`Análisis del entreno del ${fechaCortaTitular(sesion.fecha)}`}
+          >
+            <Activity size={13} aria-hidden /> Análisis
+          </a>
+        ) : null
+      }
+    >
+      <section className="min-w-0" aria-label="La última sesión guardada">
+        <div className="flex min-w-0 items-center gap-3">
+          {total > 0 ? (
+            <Anillo pct={(disponibles / total) * 100} color={ORO_CP} dentro={`${Math.round((disponibles / total) * 100)}%`} tam={64} etiqueta={`${disponibles} de ${total} disponibles`} />
+          ) : null}
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-semibold text-white/80">{sesion.fecha ? fechaCortaTitular(sesion.fecha) : sesion.titulo}</p>
+            <p className="flex items-baseline gap-1.5">
+              <span className="font-mono text-3xl font-bold leading-none tabular-nums text-white">{disponibles}</span>
+              <span className="font-mono text-[12px] text-white/55">{disponibles === 1 ? "disponible" : "disponibles"}</span>
+            </p>
+            <p className="truncate text-[11px] text-white/55">
+              de {total} en la lista
+              {tareas.length ? ` · ${tareas.length} ${tareas.length === 1 ? "tarea con equipos" : "tareas con equipos"}` : ""}
+            </p>
+          </div>
+        </div>
+        {bajas.length ? (
+          <p className="mt-3 flex flex-wrap items-center gap-1.5 text-[12px]">
+            <Pastilla color={ESTADO.mal}>{`${bajas.length} de baja`}</Pastilla>
+            {bajas.map((j) => (
+              <a key={j.id} href={hrefJugador("seguimiento", { nombre: j.nombre })} className="rounded-md border border-white/12 px-1.5 py-0.5 font-medium text-white/80 hover:border-[#C8A96B]/50" title={`${j.nombre} · ${j.baja} · su seguimiento`}>
+                {j.nombre}
+              </a>
+            ))}
+          </p>
+        ) : null}
+        {tareas.length ? (
+          <ul className="mt-3 space-y-2.5">
+            {tareas.slice(0, 5).map((t, i) => {
+              const equipos = t.equipos.filter((e) => e.jugadores.length);
+              const suma = equipos.reduce((n, e) => n + e.jugadores.length, 0) || 1;
+              return (
+                <li key={`${t.nombre}-${i}`} className="min-w-0 text-[12px]">
+                  <p className="truncate font-semibold text-white/85">{t.nombre || `Tarea ${i + 1}`}</p>
+                  <div className="mt-1 flex h-2 w-full overflow-hidden rounded-full bg-white/[0.06]" role="img" aria-label={equipos.map((e) => `${e.nombre} ${e.jugadores.length}`).join(", ")}>
+                    {equipos.map((e) => (
+                      <span key={e.nombre + e.color} className="h-full border-r border-[#0B0F14]/40 last:border-r-0" style={{ width: `${(e.jugadores.length / suma) * 100}%`, background: e.color }} title={`${e.nombre} ${e.jugadores.length}: ${e.jugadores.join(", ")}`} />
+                    ))}
+                  </div>
+                  <p className="mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] text-white/60">
+                    {equipos.map((e) => (
+                      <span key={e.nombre + e.color} className="inline-flex items-center gap-1" title={e.jugadores.join(", ")}>
+                        <span aria-hidden className="h-2 w-2 shrink-0 rounded-full border border-white/20" style={{ background: e.color }} />
+                        <span className="capitalize">{e.nombre.toLowerCase()}</span>
+                        <b className="font-mono tabular-nums text-white/85">{e.jugadores.length}</b>
+                      </span>
+                    ))}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+        <button
+          type="button"
+          onClick={onAbrir}
+          className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#C8A96B]/40 px-3 text-[12px] font-semibold text-[var(--rmcf-gold-ink)] hover:bg-[#C8A96B]/10"
+        >
+          <History size={13} aria-hidden />
+          Abrirla
+        </button>
+      </section>
+    </Bloque>
   );
+}
+
+/*
+| EL COLOR DE CADA FASE (17/12/2026, estilo común): los de /micro_calendar
+| (verde ofensiva, rojo defensiva, azul y naranja las transiciones, violeta
+| ABP, amarillo global), para que la ficha de una tarea se lea igual en las
+| dos pantallas. Las transiciones antes que ofensiva/defensiva («TR OFENSIVA»
+| contiene las dos palabras).
+*/
+function colorDeFase(fase: string): string {
+  const v = fase.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+  if (!v) return "#8A94A3";
+  const tr = /\bTR\b|TRANSICION/.test(v);
+  if (tr && v.includes("OFENS")) return "#38BDF8";
+  if (tr && v.includes("DEFENS")) return "#FB923C";
+  if (v.includes("ABP")) return "#A78BFA";
+  if (v.includes("GLOBAL")) return "#FACC15";
+  if (v.includes("OFENS")) return "#34D399";
+  if (v.includes("DEFENS")) return "#F87171";
+  return "#8A94A3";
 }

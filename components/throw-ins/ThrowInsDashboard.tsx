@@ -633,7 +633,8 @@ function conclusionesDe(
       if (retencionDe(peorRobo) < favorables / total) {
         zonaDebilDef = peorRobo;
         /* 27/11/2026 (jueces, ronda 11): la base de la zona, dicha («una zona de 49 saques»). */
-        titular = `${mayuscula(nombre(peorRobo.key, peorRobo.valor))}, ${peorRobo.n} saques del rival: sólo recuperamos ${peorRobo.favorables} (${pctTexto(peorRobo.favorables, peorRobo.n)}), frente al ${pctTexto(favorables, total)} de todos sus saques → salto al receptor y vigilancia a la espalda del lateral${
+        /* 17/12/2026 (estilo visual común, 2.ª vuelta, análisis): una frase con la cifra; la orden («salto al receptor…») va en «Qué entrenamos», debajo. */
+        titular = `${mayuscula(nombre(peorRobo.key, peorRobo.valor))}: recuperamos ${peorRobo.favorables} de ${peorRobo.n} (${pctTexto(peorRobo.favorables, peorRobo.n)}), frente al ${pctTexto(favorables, total)} general${
           peorRobo.n < MUESTRA_BANDA ? " · tendencia" : ""
         }`;
       }
@@ -2235,7 +2236,8 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
       <main className="laminas-quietas min-w-0 flex-1">
         <Topbar />
 
-        <div className="px-4 py-7 md:px-8 md:py-10">
+        {/* 17/12/2026 (estilo visual común, 2.ª vuelta, jueces): margen derecho reservado para el ⋮ flotante de herramientas, que tapaba leyendas y filtros. */}
+        <div className="py-7 pl-4 pr-12 sm:pr-[72px] md:py-10 md:pl-8">
           <div className="mx-auto min-w-0 max-w-[1600px]">
             <AbpHeader
               area="RMCF Castilla · Colectivo"
@@ -2253,7 +2255,8 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
             />
             {/* 01/12/2026 (S23): en el móvil la descarga va aquí, como botón normal; el redondo flotante, sólo desde sm. */}
             <button type="button" onClick={exportPng} disabled={exportandoPng || loading} className="mt-3 inline-flex items-center gap-1.5 disabled:opacity-50 sm:hidden rounded-full border border-[#C8A96B]/50 bg-[#C8A96B]/15 px-4 py-2 text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] transition hover:bg-[#C8A96B]/25">
-              <FileDown size={14} aria-hidden /> {exportandoPng ? "Generando…" : "Descargar PNG"}
+              {/* 17/12/2026 (estilo visual común, 2.ª vuelta): el mismo nombre en las cuatro pantallas de ABP y banda. */}
+              <FileDown size={14} aria-hidden /> {exportandoPng ? "Generando…" : "Exportar · PNG"}
             </button>
 
             {/* 17/11/2026: las jornadas de lo que se ve que salen de Opta (aún sin etiquetar en la hoja). */}
@@ -2268,8 +2271,8 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
               type="button"
               onClick={exportPng}
               disabled={exportandoPng || loading}
-              aria-label={exportandoPng ? "Generando el PNG" : "Descargar PNG"}
-              title={exportandoPng ? "Generando…" : "Descargar PNG"}
+              aria-label={exportandoPng ? "Generando el PNG" : "Exportar · PNG"}
+              title={exportandoPng ? "Generando…" : "Exportar · PNG"}
               className="fixed right-5 top-24 z-50 hidden h-12 w-12 sm:flex items-center justify-center rounded-full bg-[#C8A96B] text-black shadow-xl transition-all hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <FileDown size={18} />
@@ -2295,11 +2298,13 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                         {/* 14/12/2026 (jueces, tercera vuelta): la fuente y la base, en el titular del bloque. */}
                         ¿Cómo acaban? · {filters.JORNADA ? `${filters.JORNADA}, ${filtered.length} saques del vídeo` : `la temporada, ${filtered.length} saques del vídeo`}
                       </p>
-                      <BarraReparto filas={filasVisual} categorias={categoriasVisual} />
+                      {/* 17/12/2026 (estilo visual común, 2.ª vuelta): leyenda en una línea (la cifra va en la barra), no cuatro filas con %. */}
+                      <BarraReparto filas={filasVisual} categorias={categoriasVisual} compacta />
                       {/* 27/11/2026 (jueces, ronda 10): qué cuenta cada palabra; desde el 17/12/2026 (estilo visual común), en el ⓘ de la conclusión. */}
-                      {/* 27/11/2026 (jueces, ronda 11): la hoja y Opta, dichas aquí arriba en una línea (antes sólo al final). */}
-                      {!filters.JORNADA ? <NotaBasesBanda lado={isOffensive ? "favor" : "contra"} hoja={saquesHoja} /> : null}
+                      {/* 27/11/2026 (jueces, ronda 11): la hoja y Opta; desde el 17/12/2026 (2.ª vuelta), también al ⓘ de la conclusión. */}
                       {/* 14/12/2026 (jueces, tercera vuelta): la zona de la conclusión, a un toque: abre sus saques con su vídeo bajo el mapa. */}
+                      {/* 17/12/2026 (2.ª vuelta, análisis): el botón y Temporada · Último partido, en una sola fila. */}
+                      <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
                       {conclusiones.zona != null && enVisual ? (
                         <button
                           type="button"
@@ -2311,7 +2316,7 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                             });
                             window.setTimeout(() => document.getElementById("saques-de-la-zona")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
                           }}
-                          className="mt-2 mr-2 inline-flex min-h-9 items-center rounded-full border border-[#C8A96B]/45 bg-[#C8A96B]/10 px-3 py-1.5 text-[12px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:bg-[#C8A96B]/20"
+                          className="inline-flex min-h-9 items-center rounded-full border border-[#C8A96B]/45 bg-[#C8A96B]/10 px-3 py-1.5 text-[12px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:bg-[#C8A96B]/20"
                         >
                           Ver los saques de {LUGAR_ZONA[mode][String(conclusiones.zona)] ?? `la zona ${conclusiones.zona}`} con su vídeo ›
                         </button>
@@ -2319,7 +2324,7 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                       {/* 05/12/2026 (jueces): un solo conmutador temporada / último partido, que también sirve para volver. */}
                       {jornadaPorDefecto && (!filters.JORNADA || filters.JORNADA === jornadaPorDefecto) ? (
                         /* 17/12/2026 (estilo visual común): con Segmentos del kit. */
-                        <div className="mt-2">
+                        <div>
                           <Segmentos
                             etiqueta="Qué se mira"
                             valor={filters.JORNADA ? "ultimo" : "temporada"}
@@ -2331,6 +2336,7 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                           />
                         </div>
                       ) : null}
+                      </div>
                     </>
                   ) : null
                 }
@@ -2340,15 +2346,18 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                   isOffensive ? "ofensivo" : "defensivo",
                 )}
                 info={
-                  isOffensive ? (
-                    <>
-                      <b>Conservamos</b>: la jugada del saque acaba con el balón para nosotros (llegue o no arriba). <b>Llegan a último tercio</b>: acaba cerca de su área, en ocasión o en gol.
-                    </>
-                  ) : (
-                    <>
-                      <b>Recuperamos</b>: la jugada del saque rival acaba con el balón para nosotros. <b>Le llega a último tercio</b>: su jugada acaba cerca de nuestra área, en ocasión o en gol.
-                    </>
-                  )
+                  <>
+                    {isOffensive ? (
+                      <>
+                        <b>Conservamos</b>: la jugada del saque acaba con el balón para nosotros (llegue o no arriba). <b>Llegan a último tercio</b>: acaba cerca de su área, en ocasión o en gol.
+                      </>
+                    ) : (
+                      <>
+                        <b>Recuperamos</b>: la jugada del saque rival acaba con el balón para nosotros. <b>Le llega a último tercio</b>: su jugada acaba cerca de nuestra área, en ocasión o en gol.
+                      </>
+                    )}
+                    {!filters.JORNADA ? <NotaBasesBanda lado={isOffensive ? "favor" : "contra"} hoja={saquesHoja} enLinea /> : null}
+                  </>
                 }
                 /* 05/12/2026 (jueces): la conclusión a dos líneas (qué pasa y qué entrenamos); las demás lecturas, plegadas. */
                 aLaVista={0}
@@ -2533,6 +2542,8 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                           rivalPartido={comparativa?.rival ?? ""}
                           /* 14/12/2026 (jueces, tercera vuelta, análisis): por qué esta base no es la de arriba. */
                           notaBase={`Base distinta de la de arriba: Opta registra todos los saques de cada partido y sólo mira si el primero llega a un compañero; los bloques de arriba usan los ${saquesHoja?.acciones ?? filtered.length} saques etiquetados en el vídeo y cómo acaba la jugada.`}
+                          /* 17/12/2026 (estilo visual común, 2.ª vuelta): titular de una línea con una sola comparación; bases y lecturas, al ⓘ. */
+                          compacto
                         />
                       }
                       filas={filasVisual}
@@ -2541,11 +2552,13 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                       repartoArriba
                       /* 28/11/2026 (jueces, estilo): «¿Va a mejor?» en % del partido (el titular habla de %), con la raya en la media. */
                       tendenciaEnPorcentaje
+                      /* 17/12/2026 (estilo visual común, 2.ª vuelta): fuentes y notas al ⓘ, «¿Va a mejor?» en una línea, 8 partidos en el móvil. */
+                      compacto
                       unidad={isOffensive ? { uno: "saque", varios: "saques", genero: "m" } : { uno: "saque del rival", varios: "saques del rival", genero: "m" }}
                       exito={
                         isOffensive
-                          ? { uno: "acaba con el balón para nosotros", varios: "acaban con el balón para nosotros", mejorAlto: true }
-                          : { uno: "le llega a último tercio, ocasión o gol", varios: "le llegan a último tercio, ocasión o gol", mejorAlto: false }
+                          ? { uno: "acaba con el balón para nosotros", varios: "acaban con el balón para nosotros", mejorAlto: true, corto: "conservamos" }
+                          : { uno: "le llega a último tercio, ocasión o gol", varios: "le llegan a último tercio, ocasión o gol", mejorAlto: false, corto: "le llegan arriba" }
                       }
                       fuente={`Hoja de saque de banda ${isOffensive ? "ofensivo" : "defensivo"} · con los filtros de arriba`}
                       mapa={{

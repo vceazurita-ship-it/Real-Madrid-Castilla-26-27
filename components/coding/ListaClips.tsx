@@ -19,7 +19,7 @@
  * hay quien lo haga—. Ver `mueveClip` en `lib/coding/modelo.ts`.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useMiniatura } from "@/lib/coding/miniaturas";
 import { nombreVideo } from "@/lib/coding/nombres";
@@ -28,6 +28,7 @@ import {
   ChevronUp,
   Copy,
   GripVertical,
+  MoreHorizontal,
   Pencil,
   Play,
   Scissors,
@@ -255,53 +256,58 @@ export function ListaClips({
   }
 
   /* Los botones de cada clip, los mismos en la tabla y en la tarjeta. */
-  const acciones = (fila: (typeof filas)[number]) => (
-    <>
-      <Icono
-        titulo="Subir: sale antes en el vídeo"
-        desactivado={!fila.anterior}
-        onClick={() =>
-          fila.anterior && onMover(fila.clip.id, fila.anterior.id, "antes")
-        }
-      >
-        <ChevronUp size={13} />
-      </Icono>
+  /*
+  | 17/12/2026 (estilo visual común, jueces de partido): las siete acciones
+  | con icono de cada fila eran ruido repetido. A la vista quedan ▷ (reproducir)
+  | y ✎ (corregir); subir, bajar, exportar, duplicar y borrar van al menú «⋯»
+  | (Desplegable del kit). Las mismas acciones, con su nombre escrito.
+  */
+  const acciones = (fila: (typeof filas)[number]) => {
+    const enMenu: { titulo: string; icono: React.ReactNode; onClick: () => void; desactivado?: boolean; peligro?: boolean }[] = [
+      { titulo: "Subir: sale antes en el vídeo", icono: <ChevronUp size={14} />, desactivado: !fila.anterior, onClick: () => fila.anterior && onMover(fila.clip.id, fila.anterior.id, "antes") },
+      { titulo: "Bajar: sale después en el vídeo", icono: <ChevronDown size={14} />, desactivado: !fila.siguiente, onClick: () => fila.siguiente && onMover(fila.clip.id, fila.siguiente.id, "despues") },
+      { titulo: "Exportar este corte", icono: <Scissors size={14} />, desactivado: exportando, onClick: () => onExportar(fila.clip) },
+      { titulo: "Duplicar el corte", icono: <Copy size={14} />, onClick: () => onDuplicar(fila.clip.id) },
+      { titulo: tituloBorrar, icono: <Trash2 size={14} />, peligro: true, onClick: () => onBorrar(fila.clip.id) },
+    ];
+    return (
+      <>
+        <Icono titulo="Reproducir el corte" onClick={() => onReproducir(fila.clip)}>
+          <Play size={13} />
+        </Icono>
 
-      <Icono
-        titulo="Bajar: sale después en el vídeo"
-        desactivado={!fila.siguiente}
-        onClick={() =>
-          fila.siguiente && onMover(fila.clip.id, fila.siguiente.id, "despues")
-        }
-      >
-        <ChevronDown size={13} />
-      </Icono>
+        <Icono titulo="Corregir el corte" onClick={() => onEditar(fila.clip)}>
+          <Pencil size={13} />
+        </Icono>
 
-      <Icono titulo="Reproducir el corte" onClick={() => onReproducir(fila.clip)}>
-        <Play size={13} />
-      </Icono>
-
-      <Icono titulo="Corregir el corte" onClick={() => onEditar(fila.clip)}>
-        <Pencil size={13} />
-      </Icono>
-
-      <Icono
-        titulo="Exportar este corte"
-        onClick={() => onExportar(fila.clip)}
-        desactivado={exportando}
-      >
-        <Scissors size={13} />
-      </Icono>
-
-      <Icono titulo="Duplicar el corte" onClick={() => onDuplicar(fila.clip.id)}>
-        <Copy size={13} />
-      </Icono>
-
-      <Icono titulo={tituloBorrar} tono="peligro" onClick={() => onBorrar(fila.clip.id)}>
-        <Trash2 size={13} />
-      </Icono>
-    </>
-  );
+        <MenuFila etiqueta={`Más acciones del corte ${String(fila.clip.numero).padStart(3, "0")}`}>
+          {(cierra) => (
+            <ul className="grid gap-0.5">
+              {enMenu.map((a) => (
+                <li key={a.titulo}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={a.desactivado}
+                    onClick={() => {
+                      a.onClick();
+                      cierra();
+                    }}
+                    className={`flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] transition disabled:opacity-35 ${a.peligro ? "text-white/85 hover:bg-red-500/10" : "text-white/85 hover:bg-white/[0.06] hover:text-white"}`}
+                  >
+                    <span className={`shrink-0 ${a.peligro ? "text-red-400" : "text-white/55"}`} aria-hidden>
+                      {a.icono}
+                    </span>
+                    <span className="min-w-0">{a.titulo}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </MenuFila>
+      </>
+    );
+  };
 
   /* Quién es el corte: lo colectivo se distingue de un vistazo, y en una
      tabla de doscientas filas «Presión alta» entre nombres propios se lee
@@ -449,7 +455,7 @@ export function ListaClips({
                   {conQuien ? <span className="min-w-0">{quien(fila.clip)}</span> : null}
                   <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-[11px] tabular-nums">
                     <span className="text-white/35">{String(indice + 1).padStart(3, "0")}</span>
-                    <span className="text-white/50">
+                    <span className="font-mono text-white/75">
                       {formateaDuracion(duracionClip(fila.clip))}
                       {esCompleto(fila.clip) ? <span className="ml-1 rounded bg-white/[0.06] px-1 text-[9px] uppercase tracking-[0.1em] text-white/45">vídeo entero</span> : null}
                       {chapaPizarras(fila.pizarras)}
@@ -459,7 +465,7 @@ export function ListaClips({
               </div>
 
               <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
-                <span className="font-mono text-[11px] tabular-nums text-white/45">
+                <span className="font-mono text-[12px] tabular-nums text-white/75">
                   {formateaMs(fila.clip.codingInicioMs)}
                   <span className="text-white/20"> → </span>
                   {formateaMs(fila.clip.codingFinMs)}
@@ -510,7 +516,7 @@ export function ListaClips({
       <div className="hidden min-w-0 overflow-x-auto sm:block">
         <table className="w-full min-w-[720px] border-collapse text-left">
           <thead>
-            <tr className="text-[10px] uppercase tracking-[0.16em] text-white/30">
+            <tr className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.16em] text-white/50">
               <th className="w-6 px-1 py-1.5 font-medium" aria-label="Orden" />
               <th className="w-[84px] px-1 py-1.5 font-medium" aria-label="Imagen" />
               <th className="px-2 py-1.5 font-medium">#</th>
@@ -521,7 +527,7 @@ export function ListaClips({
               <th className="px-2 py-1.5 text-right font-medium">In</th>
               <th className="px-2 py-1.5 text-right font-medium">Out</th>
               <th className="min-w-[4.5rem] whitespace-nowrap px-2 py-1.5 text-right font-medium">Dur.</th>
-              <th className="px-2 py-1.5 text-right font-medium">Acciones</th>
+              <th className="px-2 py-1.5 text-right font-medium"><span className="sr-only">Acciones</span></th>
             </tr>
           </thead>
 
@@ -643,7 +649,7 @@ export function ListaClips({
                     />
                   </td>
 
-                  <td className="px-2 py-1.5 text-[11px] tabular-nums text-white/35">
+                  <td className="px-2 py-1.5 font-mono text-[11px] tabular-nums text-white/45">
                     {String(posicion + 1).padStart(3, "0")}
                   </td>
 
@@ -670,15 +676,15 @@ export function ListaClips({
                     </span>
                   </td>
 
-                  <td className="px-2 py-1.5 text-right text-[11px] tabular-nums text-white/50">
+                  <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono text-[12px] tabular-nums text-white/75">
                     {formateaMs(clip.codingInicioMs)}
                   </td>
 
-                  <td className="px-2 py-1.5 text-right text-[11px] tabular-nums text-white/50">
+                  <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono text-[12px] tabular-nums text-white/75">
                     {formateaMs(clip.codingFinMs)}
                   </td>
 
-                  <td className="min-w-[4.5rem] whitespace-nowrap px-2 py-1.5 text-right text-[11px] tabular-nums text-white/40">
+                  <td className="min-w-[4.5rem] whitespace-nowrap px-2 py-1.5 text-right font-mono text-[12px] font-semibold tabular-nums text-white/85">
                     {formateaDuracion(duracionClip(clip))}
                     {chapaPizarras(fila.pizarras)}
                   </td>
@@ -697,6 +703,71 @@ export function ListaClips({
           </tbody>
         </table>
       </div>
+    </>
+  );
+}
+
+/*
+| «⋯» de cada fila (17/12/2026, estilo visual común). Es el Desplegable del kit
+| con el panel en `position: fixed`: la tabla va dentro de un contenedor con
+| desplazamiento horizontal, que recortaba un menú absoluto en las últimas filas.
+| Esc, tocar fuera, desplazar la página o elegir, cierra.
+*/
+function MenuFila({ etiqueta, children }: { etiqueta: string; children: (cierra: () => void) => React.ReactNode }) {
+  const [sitio, setSitio] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
+  const boton = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!sitio) return;
+    const cierra = () => setSitio(null);
+    const fuera = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!panel.current?.contains(t) && !boton.current?.contains(t)) cierra();
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") cierra();
+    };
+    document.addEventListener("pointerdown", fuera);
+    document.addEventListener("keydown", esc);
+    window.addEventListener("scroll", cierra, true);
+    window.addEventListener("resize", cierra);
+    return () => {
+      document.removeEventListener("pointerdown", fuera);
+      document.removeEventListener("keydown", esc);
+      window.removeEventListener("scroll", cierra, true);
+      window.removeEventListener("resize", cierra);
+    };
+  }, [sitio]);
+  return (
+    <>
+      <button
+        ref={boton}
+        type="button"
+        title={etiqueta}
+        aria-label={etiqueta}
+        aria-haspopup="menu"
+        aria-expanded={Boolean(sitio)}
+        onClick={() => {
+          if (sitio) return setSitio(null);
+          const r = boton.current?.getBoundingClientRect();
+          if (!r) return;
+          const arriba = window.innerHeight - r.bottom < 240;
+          setSitio({ top: arriba ? undefined : r.bottom + 6, bottom: arriba ? window.innerHeight - r.top + 6 : undefined, right: Math.max(8, window.innerWidth - r.right) });
+        }}
+        className={`rounded-lg p-1.5 transition hover:bg-white/[0.08] hover:text-white ${sitio ? "bg-white/[0.08] text-white" : "text-white/45"}`}
+      >
+        <MoreHorizontal size={14} aria-hidden />
+      </button>
+      {sitio && (
+        <div
+          ref={panel}
+          role="menu"
+          style={{ position: "fixed", right: sitio.right, top: sitio.top, bottom: sitio.bottom, width: "min(260px, calc(100vw - 24px))" }}
+          className="z-50 rounded-xl border border-white/15 bg-[#121820] p-1.5 text-sm shadow-2xl"
+        >
+          {children(() => setSitio(null))}
+        </div>
+      )}
     </>
   );
 }

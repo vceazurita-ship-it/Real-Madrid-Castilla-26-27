@@ -13,7 +13,7 @@
 */
 
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { CircleCheck, Clock, Crosshair, Goal, Home, LayoutDashboard, Lightbulb, ListOrdered, Microscope, Shapes, SlidersHorizontal, Trophy } from "lucide-react";
+import { CircleCheck, Clock, Crosshair, Goal, Home, LayoutDashboard, Lightbulb, ListOrdered, Microscope, Shapes, Trophy } from "lucide-react";
 
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
@@ -24,7 +24,8 @@ import { DOC_TECNICO_MANUAL, fichaCoherente, fichaDe, nombreAccion, nombreCampo,
 import { MEJOR, ORO, PEOR, tinta, type Punto } from "@/components/data/graficas";
 import { urlGolesDelEquipo } from "@/lib/rivals/goles-en-video";
 import { urlPostDelPartido } from "@/lib/post-partido";
-import { Lamina, TituloConclusion, VistaVisualDetalle } from "@/components/ui/VistaVisual";
+import { VistaVisualDetalle } from "@/components/ui/VistaVisual";
+import { Bloque, Desplegable, Segmentos } from "@/components/ui/kit";
 import { Lectura } from "@/components/data/formas";
 import { Pestanas, usePestanaUrl } from "@/components/analisis/Pestanas";
 import { Explicativo, useTextosExplicativos } from "@/components/ui/textos-analisis";
@@ -111,7 +112,10 @@ const pct = (n: number, d: number) => (d > 0 ? `${Math.round((n / d) * 100)} %` 
 function GraficaFranjas({
   filas,
   alVideo,
+  conLeyenda = true,
 }: {
+  /** 17/12/2026 (estilo común): sin la leyenda de texto bajo el gráfico (va al ⓘ del Bloque: `leyendaFranjas`). */
+  conLeyenda?: boolean;
   filas: { franja: Franja; gf: number; gc: number; ligaPP: number; ligaContraPP: number; partidos: number }[];
   /** «Ver en vídeo» los goles de un tramo (a favor o en contra), en el bloque del campo y el vídeo de arriba. */
   alVideo?: (f: Franja, lado: "favor" | "contra") => void;
@@ -127,9 +131,6 @@ function GraficaFranjas({
   | titular.
   */
   /* 14/12/2026 (jueces, segunda vuelta): toda franja con goles pero menos de 5 se marca en la barra (borde discontinuo y «*»), no sólo la que más pesa. */
-  const hayTendencia = filas.some((f) => (f.gf > 0 && f.gf < 5) || (f.gc > 0 && f.gc < 5));
-  const hayDescuento = filas.some((f) => f.franja.descuento);
-
   const fila = (aFavor: boolean) => (
     <div className={`flex h-24 gap-1 sm:gap-2 ${aFavor ? "items-end" : "items-start"}`}>
       {filas.map((f, i) => {
@@ -156,9 +157,8 @@ function GraficaFranjas({
               {/* 05/12/2026 (jueces, análisis): sin los «0» repetidos; la franja sin goles se queda en la raya de la liga. */}
               {/* 14/12/2026 (jueces, tercera vuelta): «2* de 18» se leía como una fracción rara. Ahora «2 goles» (en el móvil, la cifra);
                   la base («de 18») va en el título de cada mitad y la tendencia es el borde discontinuo, explicado en la leyenda. */}
-              {goles || ""}
-              {goles ? <span className="hidden font-normal text-white/55 sm:inline"> {goles === 1 ? "gol" : "goles"}</span> : null}
-              {goles && alVideo ? <span className="hidden text-[9px] sm:inline" aria-hidden> ▶</span> : null}
+              {/* 17/12/2026 (estilo común, fútbol): sólo la cifra, en Geist Mono; «goles ▶» se quita de las 16 barras (la base y el ▶ van al ⓘ). */}
+              <span className="font-mono">{goles || ""}</span>
             </span>
             {alVideo && goles > 0 ? (
               <button
@@ -201,6 +201,16 @@ function GraficaFranjas({
         Goles en contra <span className="normal-case tracking-normal text-white/55">· {totalC} en {partidosBase} {partidosBase === 1 ? "partido" : "partidos"}</span>
       </p>
 
+      {conLeyenda ? <LeyendaFranjas filas={filas} alVideo={Boolean(alVideo)} /> : null}
+    </div>
+  );
+}
+
+/** La leyenda de las franjas: bajo el gráfico en Detalle, al ⓘ del Bloque en Visual (17/12/2026). */
+function LeyendaFranjas({ filas, alVideo }: { filas: { franja: Franja; gf: number; gc: number }[]; alVideo: boolean }) {
+  const hayTendencia = filas.some((f) => (f.gf > 0 && f.gf < 5) || (f.gc > 0 && f.gc < 5));
+  const hayDescuento = filas.some((f) => f.franja.descuento);
+  return (
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-white/60">
         <span>La altura es por partido; el número, los goles (sin número: ninguno).</span>
         {/* 20/11/2026 (ronda 4, marketing): qué son las columnas del añadido, en el gráfico. */}
@@ -214,7 +224,6 @@ function GraficaFranjas({
           <span className="h-3 border-l border-dashed border-white/40" /> Raya del descanso: a la izquierda la 1.ª parte, a la derecha la 2.ª
         </span>
       </div>
-    </div>
   );
 }
 
@@ -382,8 +391,7 @@ export function PantallaGoles() {
 
     return () => clearTimeout(reloj);
   }, [status, sinPartidos]);
-  /* En el móvil los filtros van plegados tras un botón, para que el resumen salga en la primera pantalla. */
-  const [verFiltros, setVerFiltros] = useState(false);
+  /* 17/12/2026 (estilo común): sin el botón «Filtros» del móvil; los mandos son ya una sola fila (equipo ▾, condición, jornadas ▾). */
   const manual = useRemoteDoc<TipologiaManual>({ key: DOC_TIPOLOGIA_MANUAL, kind: "goles", fallback: {} });
   /* 03/11/2026: la ficha técnica de cada gol nuestro, lo que corrige o añade el cuerpo técnico (lib/goles/tecnico.ts). Se guarda sola. */
   const tecnicoManual = useRemoteDoc<FichasManuales>({ key: DOC_TECNICO_MANUAL, kind: "goles", fallback: {}, debounce: 1200 });
@@ -980,6 +988,17 @@ export function PantallaGoles() {
       ? `${corto}: ningún tramo destaca (ninguno pasa de ${Math.max(masGoleadora?.goles ?? 0, masEncajada?.goles ?? 0)} ${Math.max(masGoleadora?.goles ?? 0, masEncajada?.goles ?? 0) === 1 ? "gol" : "goles"})`
       : "")
   ).replace(/.+/, (t) => `${t}${baseMinuto}${yoSinCobertura ? ` · BeSoccer sólo trae ${partidosDelEquipo} de sus partidos (los demás equipos, hasta ${maxPartidosLiga})` : ""}${delEquipo.length < 20 ? ` · tendencia, ${delEquipo.length} ${delEquipo.length === 1 ? "partido" : "partidos"}` : ""}`);
+  /*
+  | 17/12/2026 (estilo visual común, los tres jueces): el titular del bloque de
+  | franjas, en una línea y con una cifra por lado («4 de 17 a favor en
+  | 16-30′»); la frase entera (con la base y «tendencia») va al ⓘ.
+  */
+  const fraseFranjas = (() => {
+    const trozo = (t: typeof masGoleadora, total: number, lado: string) =>
+      t && t.goles >= TRAMO_MINIMO && t.tramos.length <= 2 ? `${t.goles}${t.tramos.length === 2 ? " y " + t.goles : ""} de ${total} ${lado} en ${t.tramos.map(tramoLargo).join(" y ")}` : "";
+    const partes = [trozo(masGoleadora, totalFranjasGf, "a favor"), trozo(masEncajada, totalFranjasGc, "en contra")].filter(Boolean);
+    return partes.length ? partes.join(" · ") : tituloFranjas.split(" · ")[0];
+  })();
   /* 16/11/2026 (expertos, ronda 18): a un toque, lo que completa a este equipo. */
   const esElProximo = Boolean(proximoRival && !esNuestro && mismoEquipo(equipo, proximoRival));
   /* «Ver en vídeo» un tramo: se filtra el bloque del campo y el vídeo y se sube a él. */
@@ -1020,39 +1039,58 @@ export function PantallaGoles() {
     <div className="space-y-4">
       {/* 28/11/2026 (estilo, análisis y marketing): las dos láminas a ancho completo, una bajo otra; a medio ancho la nube de la liga se leía pequeña y la conclusión quedaba fuera. */}
       <div className="grid min-w-0 gap-4">
+        {/*
+        | 17/12/2026 (estilo visual común, los tres jueces): Bloques del kit. Una
+        | cifra clave por titular (la base, la fuente y la leyenda, al ⓘ); en la
+        | liga, el párrafo que repetía el titular y el más parecido van al ⓘ.
+        */}
         {tituloFranjas ? (
-          <Lamina>
-            <TituloConclusion pregunta="¿Cuándo marca y cuándo encaja?" fuente={`BeSoccer y Opta · ${poblacion}`}>
-              {tituloFranjas}
-            </TituloConclusion>
-            <GraficaFranjas filas={filasFranja} alVideo={abreTramo} />
-          </Lamina>
+          <Bloque
+            titulo="¿Cuándo marca y cuándo encaja?"
+            frase={fraseFranjas}
+            info={
+              <>
+                <span className="block">{tituloFranjas}.</span>
+                <span className="mt-1.5 block">BeSoccer y Opta · {poblacion}.</span>
+                <span className="mt-1.5 block">
+                  <LeyendaFranjas filas={filasFranja} alVideo />
+                </span>
+              </>
+            }
+          >
+            <GraficaFranjas filas={filasFranja} alVideo={abreTramo} conLeyenda={false} />
+          </Bloque>
         ) : null}
         {tituloNube || (yoSinCobertura && nubeLiga.length >= 4) ? (
-          <Lamina>
-            <TituloConclusion
-              pregunta="¿Dónde está en la liga?"
-              fuente={`BeSoccer y Opta · ${nubeLiga.length} equipos con sus partidos, J${jDesde}–J${jHasta}${condicion === "todos" ? "" : `, ${rotuloLugar(condicion)}`}${fueraDelMapa.length ? ` · ${fueraDelMapa.length} fuera del mapa por partidos incompletos` : ""}`}
-            >
-              {tituloNube || `${nombreEquipo(equipo)} no se pinta en el mapa: BeSoccer sólo trae ${partidosDelEquipo} de sus partidos (los demás, hasta ${maxPartidosLiga}), y su media no se compara con la liga`}
-            </TituloConclusion>
+          <Bloque
+            titulo="¿Dónde está en la liga?"
+            frase={
+              tituloNube && nube && yoEnNube
+                ? `${corto}: ${fmt(yoEnNube.x)} a favor y ${fmt(yoEnNube.y)} en contra por partido`
+                : tituloNube || `${nombreEquipo(equipo)} no se pinta en el mapa: BeSoccer sólo trae ${partidosDelEquipo} de sus partidos`
+            }
+            info={
+              <>
+                {tituloNube ? <span className="block">{tituloNube}.</span> : <span className="block">BeSoccer sólo trae {partidosDelEquipo} de sus partidos (los demás, hasta {maxPartidosLiga}), y su media no se compara con la liga.</span>}
+                {fraseAbre ? <span className="mt-1.5 block">{fraseAbre}</span> : null}
+                {nube?.vecino ? <span className="mt-1.5 block">{nube.vecino}</span> : null}
+                <span className="mt-1.5 block">
+                  Cada escudo (o punto) es un equipo; las rayas, las medias de la liga. Tócalo para verlo. «La liga»: media por partido de los {nubeLiga.length} equipos, J{jDesde}–J{jHasta}. BeSoccer y Opta
+                  {condicion === "todos" ? "" : `, ${rotuloLugar(condicion)}`}
+                  {fueraDelMapa.length ? ` · ${fueraDelMapa.length} fuera del mapa por partidos incompletos` : ""}.
+                </span>
+              </>
+            }
+          >
             <NubeGoles
               puntos={nubeLiga}
               destacado={equipo}
               comparado={rivalEnLista && rivalEnLista !== equipo ? rivalEnLista : undefined}
               alPulsar={(e) => setEquipo(e)}
             />
-            {/* 28/11/2026 (estilo): la frase del resumen, dentro de la tarjeta de la liga. */}
-            {fraseAbre ? (
-              <p className="mt-3 text-[14px] font-semibold leading-snug text-white">
-                {fraseAbre}
-                {nubeLiga.length >= 4 ? <span className="font-normal text-white/65"> «La liga»: media por partido de los {nubeLiga.length} equipos, J{jDesde}–J{jHasta}.</span> : null}
-              </p>
-            ) : null}
-            {nube?.vecino ? <p className="mt-2 text-[12px] text-white/60">{nube.vecino}</p> : null}
             {/* 20/11/2026 (ronda 4, marketing): en el campo sólo llevan nombre el elegido, el comparado y los extremos; la lista entera, aquí. */}
             <details className="mt-2">
-              <summary className="cursor-pointer text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55 hover:text-white/75">Los {nubeTodos.length} equipos, uno a uno</summary>
+              <summary className="cursor-pointer font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/55 hover:text-white/75">Los {nubeTodos.length} equipos, uno a uno</summary>
               <ol className="mt-2 grid gap-x-4 gap-y-0.5 text-[12px] tabular-nums text-white/70 sm:grid-cols-2">
                 {[...nubeLiga]
                   .sort((a, b) => b.x - b.y - (a.x - a.y) || a.equipo.localeCompare(b.equipo, "es"))
@@ -1061,7 +1099,7 @@ export function PantallaGoles() {
                       <button type="button" onClick={() => setEquipo(p.equipo)} className="inline-flex max-w-full items-center align-middle text-left hover:underline">
                         <EtiquetaEquipo nombre={nombreEquipo(p.equipo)} lado={14} />
                       </button>
-                      : {fmt(p.x)} a favor y {fmt(p.y)} en contra por partido
+                      : <span className="font-mono">{fmt(p.x)}</span> a favor y <span className="font-mono">{fmt(p.y)}</span> en contra por partido
                     </li>
                   ))}
                 {fueraDelMapa.map((p) => (
@@ -1074,7 +1112,7 @@ export function PantallaGoles() {
                 ))}
               </ol>
             </details>
-          </Lamina>
+          </Bloque>
         ) : null}
       </div>
       {/* 17/11/2026 (ronda 20, marketing): el gráfico primero y el resumen debajo, con la base de la liga. */}
@@ -1085,14 +1123,13 @@ export function PantallaGoles() {
         </p>
       ) : null}
       {esNuestro && conTipo.length ? (
-        <Lamina>
-          <TituloConclusion pregunta="¿Cómo llegan los goles?" fuente="Hudl, nuestros partidos (con la corrección a mano)">
-            {deTipologia[0] ?? "Nuestros goles y los que encajamos, por cómo llegan"}
-            {/* 17/11/2026 (ronda 20, análisis): la base de la dona en el titular, y que es tendencia. */}
-            {` · ${conTipo.length} de ${gf + gc} goles con su tipo${delEquipo.length < 20 ? `, tendencia (${delEquipo.length} ${delEquipo.length === 1 ? "partido" : "partidos"})` : ""}`}
-          </TituloConclusion>
+        <Bloque
+          titulo="¿Cómo llegan los goles?"
+          frase={deTipologia[0] ?? "Nuestros goles y los que encajamos, por cómo llegan"}
+          info={`${conTipo.length} de ${gf + gc} goles con su tipo${delEquipo.length < 20 ? `, tendencia (${delEquipo.length} ${delEquipo.length === 1 ? "partido" : "partidos"})` : ""} · Hudl, nuestros partidos (con la corrección a mano).`}
+        >
           <GraficasTipologia goles={conTipo} colorFavor={ORO} colorContra={PEOR} onGol={alPincharGol} totales={{ favor: gf, contra: gc, partidos: delEquipo.length }} />
-        </Lamina>
+        </Bloque>
       ) : null}
       {/* 18/11/2026: los goles en vídeo se fueron arriba del todo, con el campo (GolesCampoVideo). */}
     </div>
@@ -1224,101 +1261,105 @@ export function PantallaGoles() {
       />
 
       {/* ---------------- mandos ---------------- */}
-      {/* 30/10/2026: a 390 px los mandos ocupaban la primera pantalla entera; se pliegan tras «Filtros» (análisis y marketing). */}
-      <button
-        type="button"
-        onClick={() => setVerFiltros((v) => !v)}
-        aria-expanded={verFiltros}
-        className="mt-5 inline-flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left text-sm text-white/80 sm:hidden"
-      >
-        <span className="inline-flex min-w-0 items-center gap-2">
-          <SlidersHorizontal size={15} className="shrink-0 text-[#C8A96B]" />
-          <span className="truncate">
-            Filtros · {nombreEquipo(equipo)}{hayBeSoccer ? ` · J${jDesde}–J${jHasta}` : ""}
-            {condicion === "todos" ? "" : ` · ${rotuloLugar(condicion)}`}
-          </span>
-        </span>
-        <span className="shrink-0 text-xs text-white/50">{verFiltros ? "Ocultar" : "Cambiar"}</span>
-      </button>
-      <div className={`${verFiltros ? "" : "max-sm:hidden"}`}>
-      {/* 10/11/2026: a la vista, sólo equipo y condición; jornadas, franjas y
-          tramos a medida, en «Más opciones» (ocupaban la primera pantalla). */}
-      {/* 14/12/2026 (jueces, segunda vuelta): el equipo, en fichas con escudo (EtiquetaEquipo) y nombre corto; el Castilla y el próximo rival, primero. */}
-      <div className="mt-6 min-w-0">
-        <span className="mb-1.5 block text-[11px] uppercase tracking-[0.16em] text-white/40">Equipo</span>
-        <div className="flex min-w-0 flex-wrap gap-1.5" role="group" aria-label="Equipo">
-          {(equiposEnOrden.includes(equipo) ? equiposEnOrden : [equipo, ...equiposEnOrden]).map((e, i) => {
-            const activo = e === equipo;
-            const esProx = Boolean(proximoRival && !mismoEquipo(e, CASTILLA) && mismoEquipo(e, proximoRival));
-            return (
-              <button
-                key={e}
-                type="button"
-                onClick={() => setEquipo(e)}
-                aria-pressed={activo}
-                title={`${nombreEquipo(e)}${esProx ? " (próximo rival)" : ""}`}
-                className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] transition ${activo ? "border-[#C8A96B] bg-[#C8A96B]/15 font-semibold text-white" : "border-white/10 text-white/75 hover:bg-white/[0.06] hover:text-white"} ${i === 1 && esProx ? "mr-2" : ""}`}
-              >
-                <EtiquetaEquipo nombre={e} lado={16} corto />
-                {esProx && <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-white/55">próximo</span>}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">
-        <div className="min-w-0">
-          <span className="mb-1.5 block text-[11px] uppercase tracking-[0.16em] text-white/40">Condición</span>
-          <Segmented<Lugar> ariaLabel="Condición" value={lugar} onChange={setLugar} options={OPCIONES_LUGAR} />
-        </div>
-      </div>
+      {/*
+      | 17/12/2026 (estilo visual común, los tres jueces): una sola fila. El
+      | equipo, en un desplegable con escudo (las 20 fichas siguen dentro, el
+      | Castilla y el próximo rival primero); la condición, con Segmentos del
+      | kit; jornadas, franjas, tramos a medida y descuentos, en «Jornadas ▾».
+      */}
+      <div className="mt-5 flex min-w-0 flex-wrap items-center gap-2">
+        <Desplegable
+          etiqueta={`Equipo: ${nombreEquipo(equipo)}. Cambiar de equipo`}
+          lado="izquierda"
+          ancho={420}
+          className="min-h-[38px] px-2.5"
+          boton={
+            <>
+              <EtiquetaEquipo nombre={equipo} lado={18} corto modo="ambos" />
+              {esElProximo ? <span className="font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-white/55">próximo</span> : null}
+              <span aria-hidden>▾</span>
+            </>
+          }
+        >
+          {(cierra) => (
+            <div className="flex min-w-0 flex-wrap gap-1.5 p-1" role="group" aria-label="Equipo">
+              {(equiposEnOrden.includes(equipo) ? equiposEnOrden : [equipo, ...equiposEnOrden]).map((e) => {
+                const activo = e === equipo;
+                const esProx = Boolean(proximoRival && !mismoEquipo(e, CASTILLA) && mismoEquipo(e, proximoRival));
+                return (
+                  <button
+                    key={e}
+                    type="button"
+                    onClick={() => {
+                      setEquipo(e);
+                      cierra();
+                    }}
+                    aria-pressed={activo}
+                    title={`${nombreEquipo(e)}${esProx ? " (próximo rival)" : ""}`}
+                    className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] transition ${activo ? "border-[#C8A96B] bg-[#C8A96B]/15 font-semibold text-white" : "border-white/10 text-white/75 hover:bg-white/[0.06] hover:text-white"}`}
+                  >
+                    <EtiquetaEquipo nombre={e} lado={16} corto />
+                    {esProx && <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-white/55">próximo</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </Desplegable>
+        <Segmentos<Lugar> etiqueta="Condición" valor={lugar} onCambia={setLugar} opciones={OPCIONES_LUGAR.map((o) => ({ k: o.key, t: o.label }))} />
 
-      {cargandoBeSoccer ? <span className="mt-3 inline-block h-8 w-72 max-w-full animate-pulse rounded-xl bg-white/[0.06]" role="status" aria-label="Cargando las jornadas" /> : null}
-      {hayBeSoccer ? (
-      <details className="group mt-3 min-w-0">
-        <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-white/70 hover:text-white [&::-webkit-details-marker]:hidden">
-          {/* 16/11/2026 (expertos, ronda 17): «Más opciones» no decía qué había dentro. */}
-          Cambiar jornadas y franjas · ahora J{jDesde}–J{jHasta} · franjas de {cortes.trim() ? "a medida" : `${tamano}'`}
-          {descuentos ? " · descuentos aparte" : ""} <span aria-hidden className="inline-block transition-transform group-open:rotate-180">▾</span>
-        </summary>
-      <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Select label="Desde la jornada" value={String(jDesde)} options={jornadasJugadas.map((j) => ({ value: String(j), label: `Jornada ${j}` }))} onChange={(v) => setDesde(Number(v))} />
-        <Select label="Hasta la jornada" value={String(jHasta)} options={jornadasJugadas.map((j) => ({ value: String(j), label: `Jornada ${j}` }))} onChange={(v) => setHasta(Number(v))} />
-      </div>
-
-      <div className="mt-3 flex min-w-0 flex-wrap items-end gap-3">
-        <div className="min-w-0">
-          <span className="mb-1.5 block text-[11px] uppercase tracking-[0.16em] text-white/40">Franjas de</span>
-          <Segmented<string>
-            ariaLabel="Tamaño de las franjas"
-            value={cortes.trim() ? "" : String(tamano)}
-            onChange={(v) => {
-              setCortes("");
-              setTamano(Number(v));
-            }}
-            options={TAMANOS.map((t) => ({ key: String(t), label: `${t}'` }))}
-          />
-        </div>
-        {/* 07/11/2026: franjas de 15′ por defecto; los cortes a medida y los
-            descuentos, que un entrenador casi nunca toca, aquí dentro. */}
-          <div className="flex min-w-0 flex-wrap items-end gap-3">
-            <label className="block min-w-0">
-              <span className="mb-1.5 block text-[11px] uppercase tracking-[0.16em] text-white/40">Tramos a medida (minutos de corte)</span>
-              <input
-                value={cortes}
-                onChange={(e) => setCortes(e.target.value)}
-                placeholder="20, 45, 70"
-                className="w-40 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white outline-none transition placeholder:text-white/25 focus:border-[#C8A96B]/50"
-              />
-            </label>
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-white/70">
-              <input type="checkbox" checked={descuentos} onChange={(e) => setDescuentos(e.target.checked)} className="accent-[#C8A96B]" />
-              Descuentos aparte
-            </label>
-          </div>
-      </div>
-      </details>
-      ) : null}
+        {cargandoBeSoccer ? <span className="inline-block h-8 w-40 max-w-full animate-pulse rounded-xl bg-white/[0.06]" role="status" aria-label="Cargando las jornadas" /> : null}
+        {hayBeSoccer ? (
+          <Desplegable
+            etiqueta="Cambiar jornadas y franjas"
+            ancho={380}
+            boton={
+              <>
+                <span className="font-mono tabular-nums">J{jDesde}–J{jHasta}</span>
+                <span className="text-white/55">· {cortes.trim() ? "a medida" : `${tamano}′`}{descuentos ? " · desc." : ""}</span>
+                <span aria-hidden>▾</span>
+              </>
+            }
+          >
+            {() => (
+              <div className="grid min-w-0 gap-3 p-1.5">
+                <div className="grid min-w-0 grid-cols-2 gap-2">
+                  <Select label="Desde la jornada" value={String(jDesde)} options={jornadasJugadas.map((j) => ({ value: String(j), label: `Jornada ${j}` }))} onChange={(v) => setDesde(Number(v))} />
+                  <Select label="Hasta la jornada" value={String(jHasta)} options={jornadasJugadas.map((j) => ({ value: String(j), label: `Jornada ${j}` }))} onChange={(v) => setHasta(Number(v))} />
+                </div>
+                <div className="grid min-w-0 gap-1">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">Franjas de</span>
+                  <Segmentos<string>
+                    etiqueta="Tamaño de las franjas"
+                    valor={cortes.trim() ? "" : String(tamano)}
+                    pequeño
+                    onCambia={(v) => {
+                      setCortes("");
+                      setTamano(Number(v));
+                    }}
+                    opciones={TAMANOS.map((t) => ({ k: String(t), t: `${t}′` }))}
+                  />
+                </div>
+                {/* 07/11/2026: franjas de 15′ por defecto; los cortes a medida y los descuentos, que un entrenador casi nunca toca, aquí dentro. */}
+                <div className="flex min-w-0 flex-wrap items-end gap-3">
+                  <label className="block min-w-0">
+                    <span className="mb-1.5 block font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">Tramos a medida (minutos de corte)</span>
+                    <input
+                      value={cortes}
+                      onChange={(e) => setCortes(e.target.value)}
+                      placeholder="20, 45, 70"
+                      className="w-40 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white outline-none transition placeholder:text-white/25 focus:border-[#C8A96B]/50"
+                    />
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-white/70">
+                    <input type="checkbox" checked={descuentos} onChange={(e) => setDescuentos(e.target.checked)} className="accent-[#C8A96B]" />
+                    Descuentos aparte
+                  </label>
+                </div>
+              </div>
+            )}
+          </Desplegable>
+        ) : null}
       </div>
 
       {/*

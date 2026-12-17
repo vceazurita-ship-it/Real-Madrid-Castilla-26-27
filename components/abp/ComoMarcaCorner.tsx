@@ -183,16 +183,26 @@ function Cuerpo({ equipo, nombres }: { equipo: string; nombres: string[] }) {
               <div className="min-w-0">
                 <div className="flex items-center gap-1">
                   <p className="truncate font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-white/60">{rotulo}</p>
-                  <InfoTip etiqueta={`Qué es: ${rotulo}`}>{detalle}. La cifra del anillo es la parte de sus remates de córner; la de la liga, la de todos los equipos de {nombreLiga}.</InfoTip>
+                  {/* 17/12/2026 (2.ª vuelta, análisis y marketing): «liga 20 % · 0 goles · xG 0,17» sale del flujo al ⓘ; a la vista, la barra frente a la liga. */}
+                  <InfoTip etiqueta={`Qué es: ${rotulo}`}>
+                    <span className="block">{detalle}.</span>
+                    <span className="mt-1 block">
+                      {g.remates} {g.remates === 1 ? "remate" : "remates"} ({parte != null ? pct(parte) : "—"} de sus remates de córner){deLiga != null ? `; la liga, ${pct(deLiga)}` : ""} · {g.goles} {g.goles === 1 ? "gol" : "goles"} · xG {coma(g.xG, 2)}.
+                    </span>
+                    <span className="mt-1 block">En la barra, la raya es la parte de la liga ({nombreLiga}). Con menos de 15 remates, tendencia.</span>
+                  </InfoTip>
+                  {g.remates < 15 && <Pastilla color={ESTADO.neutro} titulo="Menos de 15 remates: tendencia, no patrón">tendencia</Pastilla>}
                 </div>
                 <p className="font-mono text-2xl font-bold leading-tight tabular-nums text-white">
                   {g.remates}
                   <span className="ml-1 font-sans text-[12px] font-normal text-white/55">{g.remates === 1 ? "remate" : "remates"}</span>
                 </p>
-                <p className="font-mono text-[11px] tabular-nums text-white/60">
-                  {deLiga != null ? `liga ${pct(deLiga)} · ` : ""}
-                  {g.goles} {g.goles === 1 ? "gol" : "goles"} · xG {coma(g.xG, 2)}
-                </p>
+                {parte != null && (
+                  <span className="relative mt-1 block h-1.5 w-full max-w-[9rem] rounded-full bg-white/[0.08]" aria-hidden>
+                    <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.min(100, parte * 100)}%`, background: destaca || arma?.grupo === clave ? ESTADO.medio : ORO_CP }} />
+                    {deLiga != null && <span className="absolute -inset-y-0.5 w-px bg-white/70" style={{ left: `${Math.min(100, deLiga * 100)}%` }} />}
+                  </span>
+                )}
               </div>
             </div>
           );
@@ -295,8 +305,9 @@ function Cuerpo({ equipo, nombres }: { equipo: string; nombres: string[] }) {
         </div>
       )}
 
-      <p className="text-[11px] text-white/55">
-        Fuente: Opta, liga{hasta ? ` hasta el ${fechaCorta(hasta)}` : ""}. Remates del mismo equipo atados a su córner (misma jugada o rechace).
+      <p className="flex items-center gap-1 text-[12px] text-white/55">
+        Fuente
+        <InfoTip etiqueta="Fuente" lado="arriba">Opta, liga{hasta ? ` hasta el ${fechaCorta(hasta)}` : ""}. Remates del mismo equipo atados a su córner (misma jugada o rechace).</InfoTip>
       </p>
     </div>
   );

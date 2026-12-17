@@ -17,6 +17,8 @@ import Link from "next/link";
 import { useMemo, type ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 
+import { Delta, InfoTip, Micro, type PuntoMini } from "@/components/ui/kit";
+
 import { COMPARADO, MEJOR, ORO, PEOR } from "@/components/data/graficas";
 import { esPretemporada } from "@/components/faltas/FiltrosCruzados";
 import { anterioresPorFecha } from "@/lib/abp/ultimo-partido";
@@ -106,6 +108,12 @@ type Clave = {
   jugador?: { nombre: string; texto: string };
   /** Una línea más bajo el detalle (p. ej. de qué ocasión salió el gol). */
   extra?: ReactNode;
+  /** 17/12/2026 (estilo visual común): la cifra protagonista, grande en Geist Mono. */
+  cifra?: string;
+  /** Su cambio frente a la media de los anteriores (Delta del kit). */
+  delta?: ReactNode;
+  /** La temporada partido a partido (Micro del kit), con la media. */
+  serie?: { puntos: PuntoMini[]; media: number | null };
 };
 
 /*
@@ -123,7 +131,7 @@ function CalidadDeNuestrosGoles({ datos, partido }: { datos: DatosOpta; partido:
     goles.length === 1
       ? `El gol salió de una ocasión ${calidad(goles[0].xG)} (xG ${xg(goles[0].xG)}).`
       : `Los ${goles.length} goles salieron de ocasiones de ${goles.map((g) => `${xg(g.xG)}`).join(", ")} de xG${goles.every((g) => g.xG < 0.1) ? ": todas de baja calidad" : ""}.`;
-  return <p className="mt-1.5 text-[12.5px] leading-snug text-white/70">{texto}</p>;
+  return <p className="mt-1.5 truncate text-[12px] leading-snug text-white/65" title={texto}>{texto}</p>;
 }
 
 const COLOR_TONO = { bien: MEJOR, mal: PEOR, neutro: ORO } as const;
@@ -256,8 +264,16 @@ export function ClavesDelPartido({
     const mediaXg = otrosXg.length ? otrosXg.reduce((a, v) => a + v, 0) / otrosXg.length : null;
     const frenteMedia =
       mediaXg != null ? ` Nuestra media de goles esperados: ${coma(mediaXg)} en los otros ${otrosXg.length} partidos${otrosXg.length < 15 ? " (tendencia)" : ""}.` : "";
+    /* 17/12/2026 (estilo visual común): nuestro xG partido a partido (la misma fila de Opta), éste en oro. */
+    const serieXg: PuntoMini[] = (datos?.partidos ?? [])
+      .filter((x) => x.teamId === CASTILLA_OPTA && typeof x.ExpG === "number" && Number.isFinite(x.ExpG))
+      .sort((a, b) => String(a.fecha ?? "").localeCompare(String(b.fecha ?? "")))
+      .map((x) => ({ v: x.ExpG as number, actual: String(x.partido ?? "") === visto.clave, titulo: `${String(x.fecha ?? "").slice(0, 10)} · xG ${coma(x.ExpG as number)}` }));
     claves.push({
       id: "ocasiones",
+      cifra: `${coma(x1)} – ${coma(x2)}`,
+      delta: mediaXg ? <Delta pct={((x1 - mediaXg) / mediaXg) * 100} sentido="mas" sufijo=" vs su media" /> : undefined,
+      serie: serieXg.length > 1 ? { puntos: serieXg, media: mediaXg } : undefined,
       /* 05/12/2026 (jueces, análisis): la fuente en el mismo sitio en las tres claves («· Opta», «· del vídeo»). */
       rotulo: "Ocasiones · Opta",
       titular,
@@ -279,6 +295,8 @@ export function ClavesDelPartido({
     const mejor = r.media != null && r.clave > r.media;
     claves.push({
       id: "robos",
+      cifra: `${r.clave} de ${r.total}`,
+      delta: r.media ? <Delta pct={((r.clave - r.media) / r.media) * 100} sentido="mas" sufijo=" vs su media" /> : undefined,
       rotulo: r.deOpta ? "Robos · desde Opta" : "Robos · del vídeo",
       titular: `${r.clave} de ${r.total} robos en campo rival (${pc(r.clave, r.total)})`,
       detalle: baseMedia(r, "Robos en campo rival"),
@@ -296,6 +314,8 @@ export function ClavesDelPartido({
     const peor = p.media != null && p.clave > p.media;
     claves.push({
       id: "perdidas",
+      cifra: `${p.clave} de ${p.total}`,
+      delta: p.media ? <Delta pct={((p.clave - p.media) / p.media) * 100} sentido="menos" sufijo=" vs su media" /> : undefined,
       rotulo: p.deOpta ? "Pérdidas · desde Opta" : "Pérdidas · del vídeo",
       titular: `${p.clave} de ${p.total} pérdidas en campo propio (${pc(p.clave, p.total)})`,
       /* 30/11/2026: el cara a cara da 31 en el mismo partido porque cuenta todas
@@ -317,6 +337,7 @@ export function ClavesDelPartido({
     const v = a1 <= 1 ? a1 * 100 : a1;
     claves.push({
       id: "aereo",
+      cifra: `${coma(v)} %`,
       rotulo: "Duelo aéreo · Opta",
       titular: `Ganamos el ${coma(v)} % de los duelos aéreos`,
       tono: v >= 55 ? "bien" : v <= 45 ? "mal" : "neutro",
@@ -330,7 +351,7 @@ export function ClavesDelPartido({
   return (
     <div className="mt-4" aria-label="Las tres claves del partido">
       <div className="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-        <p className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/50">
+        <p className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">
           Las tres claves del partido
           {sello}
         </p>
@@ -343,22 +364,32 @@ export function ClavesDelPartido({
             className="flex min-w-0 flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-4"
             style={{ borderTopWidth: 3, borderTopColor: COLOR_TONO[c.tono] }}
           >
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">{c.rotulo}</p>
-            <p className="mt-1 text-[15px] font-semibold leading-snug text-white">{c.titular}</p>
+            {/* 17/12/2026 (estilo visual común, jueces): la cifra en grande (Heroe), el titular en una línea y el detalle al ⓘ. */}
+            <div className="flex items-center gap-1">
+              <p className="truncate font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">{c.rotulo}</p>
+              {c.detalle && <InfoTip etiqueta={`Cómo se lee: ${c.rotulo}`}>{c.detalle}</InfoTip>}
+            </div>
+            {c.cifra && (
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-mono text-4xl font-bold leading-none tabular-nums tracking-tight text-white">{c.cifra}</span>
+                {c.delta}
+              </div>
+            )}
+            <p className="mt-1.5 text-[14px] font-semibold leading-snug text-white">{c.titular}</p>
             <div className="mt-2.5">{c.dibujo}</div>
-            {c.detalle && <p className="mt-2 text-[12.5px] leading-snug text-white/65">{c.detalle}</p>}
+            {c.serie && (
+              <div className="mt-2" title="La temporada, partido a partido: éste en oro; la raya, la media de los otros">
+                <Micro serie={c.serie.puntos} media={c.serie.media} ancho={160} alto={24} etiqueta="Nuestros goles esperados, partido a partido" />
+              </div>
+            )}
             {c.extra}
             {c.jugador && (
-              <p className="mt-1.5 text-[12.5px] leading-snug text-white/70">
+              <p className="mt-1.5 text-[12px] leading-snug text-white/65">
                 {/* 20/11/2026 (ronda 4, marketing): que se vea que el nombre abre su ficha completa. */}
                 <Link href={fichaJugador(c.jugador.nombre)} title={`Ficha completa de ${c.jugador.nombre} en Individual`} className="font-semibold text-[#C8A96B] underline decoration-[#C8A96B]/50 underline-offset-2 hover:decoration-[#C8A96B]">
                   {c.jugador.nombre}
                 </Link>
                 : {c.jugador.texto} ·{" "}
-                <Link href={fichaJugador(c.jugador.nombre)} className="underline underline-offset-2 hover:text-white">
-                  su ficha
-                </Link>{" "}
-                ·{" "}
                 <Link href={`${fichaJugador(c.jugador.nombre)}&pestana=seguimiento`} className="underline underline-offset-2 hover:text-white">
                   su seguimiento
                 </Link>

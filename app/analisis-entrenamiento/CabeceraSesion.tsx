@@ -13,11 +13,15 @@
  * Sólo pinta: el estado lo decide la página (./page.tsx, `pasoSiguiente`).
  */
 
-import type { ComponentType, ReactNode } from "react";
+import { useCallback, useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
-import { Check, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { BarChart3, CalendarRange, Check, ChevronDown, ChevronLeft, ChevronRight, Loader2, Users } from "lucide-react";
 
-import { EnlacesDelRival } from "@/components/rivals/EnlacesDelRival";
+import { enlacesDelRival, useJornadasRivales } from "@/components/rivals/EnlacesDelRival";
+import { ModalGolesEnVideo, type GolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
+import { Desplegable, ESTADO, InfoTip, ORO_CP, Pastilla } from "@/components/ui/kit";
+import { urlGolesDelEquipo } from "@/lib/rivals/goles-en-video";
+import { trackModuleVisit } from "@/lib/module-usage";
 
 const FOCO = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C8A96B]";
 const DIAS = ["L", "M", "X", "J", "V", "S", "D"];
@@ -62,8 +66,9 @@ export function SelectorDia({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {/* En el móvil la tira se desliza, con un degradado que avisa de que sigue, y el día elegido se centra solo (30/10/2026). */}
-      <div className="flex min-w-0 max-w-full items-center gap-1 overflow-x-auto scrollbar-none max-sm:[mask-image:linear-gradient(to_right,#000_88%,transparent)] max-sm:pr-6">
-        <button type="button" onClick={() => onFecha(mueve(fecha, -7))} aria-label="Semana anterior" title="Semana anterior" className={`shrink-0 rounded-lg border border-white/12 p-2 text-white/60 hover:text-white ${FOCO}`}>
+      {/* 17/12/2026 (estilo visual común): la tira, con la forma de Segmentos del kit (components/ui/kit.tsx). */}
+      <div className="flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-white/10 bg-white/[0.03] p-0.5 scrollbar-none max-sm:[mask-image:linear-gradient(to_right,#000_88%,transparent)] max-sm:pr-6">
+        <button type="button" onClick={() => onFecha(mueve(fecha, -7))} aria-label="Semana anterior" title="Semana anterior" className={`shrink-0 rounded-[10px] p-2 text-white/60 hover:text-white ${FOCO}`}>
           <ChevronLeft size={14} />
         </button>
         {semana.map((d, i) => (
@@ -83,17 +88,17 @@ export function SelectorDia({
             }
             aria-label={`${fechaLarga(d)}${pendientes?.has(d) ? ", entrenado y sin analizar" : conObjetivos?.has(d) ? ", con objetivos" : ""}`}
             title={`${fechaLarga(d)}${pendientes?.has(d) ? " · entrenado y sin analizar" : conObjetivos?.has(d) ? " · con objetivos" : ""}`}
-            className={`flex w-10 shrink-0 flex-col items-center rounded-lg py-1 text-xs leading-tight ${FOCO} ${d === fecha ? "bg-[#C8A96B] font-semibold text-black" : d === hoy ? "border border-[#C8A96B]/40 text-white/85" : "border border-white/12 text-white/60 hover:text-white"}`}
+            className={`flex w-10 shrink-0 flex-col items-center rounded-[10px] py-1 text-xs leading-tight ${FOCO} ${d === fecha ? "bg-[#C8A96B]/20 font-semibold text-white shadow-[inset_0_0_0_1px_rgba(200,169,107,0.55)]" : d === hoy ? "text-white/85 underline decoration-[#C8A96B] underline-offset-2" : "text-white/60 hover:text-white"}`}
           >
             <span className="text-[10px] opacity-80">{DIAS[i]}</span>
-            <span className="tabular-nums">{Number(d.slice(8))}</span>
+            <span className="font-mono tabular-nums">{Number(d.slice(8))}</span>
             <span
               aria-hidden
-              className={`mt-0.5 h-1.5 w-1.5 rounded-full ${pendientes?.has(d) ? (d === fecha ? "border border-black/70" : "border border-[#C8A96B]") : conObjetivos?.has(d) ? (d === fecha ? "bg-black/70" : "bg-[#C8A96B]") : "bg-transparent"}`}
+              className={`mt-0.5 h-1.5 w-1.5 rounded-full ${pendientes?.has(d) ? "border border-[#C8A96B]" : conObjetivos?.has(d) ? "bg-[#C8A96B]" : "bg-transparent"}`}
             />
           </button>
         ))}
-        <button type="button" onClick={() => onFecha(mueve(fecha, 7))} aria-label="Semana siguiente" title="Semana siguiente" className={`shrink-0 rounded-lg border border-white/12 p-2 text-white/60 hover:text-white ${FOCO}`}>
+        <button type="button" onClick={() => onFecha(mueve(fecha, 7))} aria-label="Semana siguiente" title="Semana siguiente" className={`shrink-0 rounded-[10px] p-2 text-white/60 hover:text-white ${FOCO}`}>
           <ChevronRight size={14} />
         </button>
       </div>
@@ -137,106 +142,171 @@ export function CabeceraSesion({
   /** El progreso del análisis o lo que haya que avisar. */
   children?: ReactNode;
 }) {
-  const tono = {
-    neutro: "bg-white/[0.06] text-white/75",
-    oro: "bg-[#C8A96B]/15 text-[#C8A96B]",
-    aviso: "bg-amber-400/15 text-amber-300",
-    bien: "bg-emerald-400/15 text-emerald-300",
-  }[estado?.tono ?? "neutro"];
+  /* 17/12/2026 (estilo visual común): el estado, en Pastilla (punto de color + texto en tinta). */
+  const colorEstado = { neutro: ESTADO.neutro, oro: ORO_CP, aviso: ESTADO.medio, bien: ESTADO.bien }[estado?.tono ?? "neutro"];
   const Icono = siguiente?.ocupado ? Loader2 : siguiente?.icono;
 
   return (
-    <section aria-labelledby="cabecera-sesion" className="min-w-0 space-y-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
-      <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+    <section aria-labelledby="cabecera-sesion" className="min-w-0 space-y-4 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5">
+      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="cabecera-sesion" className="text-xl font-semibold leading-tight text-white sm:text-2xl">
               {fechaTitulo(fecha)}
             </h2>
-            {estado ? <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${tono}`}>{estado.texto}</span> : null}
+            {estado ? <Pastilla color={colorEstado}>{estado.texto}</Pastilla> : null}
           </div>
           {sesion ? <p className="text-sm text-white/70">{sesion}</p> : null}
-          {fuente ? <p className="text-xs text-white/50">{fuente}</p> : null}
-          {enlaces?.length ? (
-            <p className="flex flex-wrap gap-x-3 gap-y-1 pt-0.5 text-xs">
-              {enlaces.map((e) => (
-                <Link key={e.href} href={e.href} className={`rounded font-semibold text-[#C8A96B] underline-offset-2 hover:underline ${FOCO}`}>
-                  {e.texto} →
-                </Link>
-              ))}
-            </p>
-          ) : null}
-          {/* 14/12/2026 (2.ª vuelta, marketing): también sus goles en vídeo. */}
-          {rival ? <EnlacesDelRival className="pt-1" rival={rival} fecha={fecha} solo={["Plan de partido", "Su balón parado", "Sus goles en vídeo"]} conNombre /> : null}
+          {fuente ? <p className="font-mono text-[11px] tabular-nums text-white/50">{fuente}</p> : null}
         </div>
 
-        {siguiente ? (
-          <div className="flex min-w-0 shrink-0 flex-col gap-1.5 lg:items-end">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">Siguiente paso</p>
-            <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-              {secundario}
-              {siguiente.onClick ? (
-                <button
-                  type="button"
-                  onClick={siguiente.onClick}
-                  disabled={siguiente.disabled || siguiente.ocupado}
-                  className={`inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#C8A96B] bg-[#C8A96B] px-4 text-sm font-semibold text-black transition hover:bg-[#d8bc82] disabled:cursor-not-allowed disabled:opacity-50 ${FOCO}`}
-                >
-                  {Icono ? <Icono size={16} className={siguiente.ocupado ? "animate-spin" : ""} /> : null}
-                  {siguiente.texto}
-                </button>
-              ) : (
-                <p className="inline-flex items-center gap-2 text-sm font-semibold text-white/85">
-                  {Icono ? <Icono size={16} className={`text-[#C8A96B] ${siguiente.ocupado ? "animate-spin" : ""}`} /> : null}
-                  {siguiente.texto}
-                </p>
-              )}
-            </div>
-            {siguiente.detalle ? <p className="max-w-sm text-xs text-white/55 lg:text-right">{siguiente.detalle}</p> : null}
-          </div>
-        ) : null}
+        <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-2 lg:justify-end">
+          {/* 17/12/2026 (jueces de fútbol): el micro, los equipos y los accesos del rival, en un solo «Ir a ▾». */}
+          <IrA enlaces={enlaces ?? []} rival={rival} fecha={fecha} />
+          {secundario}
+          {siguiente ? (
+            siguiente.onClick ? (
+              <button
+                type="button"
+                onClick={siguiente.onClick}
+                disabled={siguiente.disabled || siguiente.ocupado}
+                className={`inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#C8A96B] bg-[#C8A96B] px-4 text-sm font-semibold text-black transition hover:bg-[#d8bc82] disabled:cursor-not-allowed disabled:opacity-50 ${FOCO}`}
+              >
+                {Icono ? <Icono size={16} className={siguiente.ocupado ? "animate-spin" : ""} /> : null}
+                {siguiente.texto}
+              </button>
+            ) : (
+              <p className="inline-flex items-center gap-2 text-sm font-semibold text-white/85">
+                {Icono ? <Icono size={16} className={`text-[#C8A96B] ${siguiente.ocupado ? "animate-spin" : ""}`} /> : null}
+                {siguiente.texto}
+              </p>
+            )
+          ) : null}
+          {siguiente?.detalle ? <InfoTip etiqueta="Siguiente paso: cómo se hace">{siguiente.detalle}</InfoTip> : null}
+        </div>
       </div>
 
-      {/* Los cuatro pasos: lo hecho, lo de ahora y lo que falta, con su cuenta. */}
-      {/* Sin pasos (día vacío, 30/10/2026) no se pinta la rejilla de «Sin objetivos / Sin pedir». */}
+      {/* Los cuatro pasos, en una tira de segmentos (17/12/2026): lo hecho con ✓, el de ahora en oro, lo que falta apagado. */}
+      {/* Sin pasos (día vacío, 30/10/2026) no se pinta la tira. */}
       {pasos.length ? (
-      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="En qué punto está la sesión">
-        {pasos.map((p, i) => {
-          const contenido = (
-            <>
-              <span
-                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
-                  p.estado === "hecho" ? "bg-[#C8A96B] text-black" : p.estado === "ahora" ? "bg-[#C8A96B]/15 text-[#C8A96B]" : p.estado === "error" ? "bg-amber-400/20 text-amber-300" : "bg-white/[0.06] text-white/50"
-                }`}
-                aria-hidden
-              >
-                {p.estado === "hecho" ? <Check size={13} /> : i + 1}
-              </span>
-              <span className="min-w-0">
-                <span className={`block text-xs font-semibold ${p.estado === "pendiente" ? "text-white/55" : "text-white/90"}`}>{p.nombre}</span>
-                {p.detalle ? <span className="block truncate text-[11px] text-white/50">{p.detalle}</span> : null}
-              </span>
-            </>
-          );
-          /* 20/11/2026 (jueces): el paso de ahora resaltado; los hechos, apagados para que no compitan. */
-          const clase = `flex min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2 text-left ${p.estado === "ahora" ? "border-[#C8A96B]/60 bg-[#C8A96B]/[0.10] ring-1 ring-[#C8A96B]/30" : p.estado === "hecho" ? "border-white/[0.06] opacity-60" : "border-white/[0.08]"}`;
+        <ol className="grid min-w-0 grid-cols-2 gap-0.5 rounded-xl border border-white/10 bg-white/[0.03] p-0.5 sm:grid-cols-4" aria-label="En qué punto está la sesión">
+          {pasos.map((p, i) => {
+            const contenido = (
+              <>
+                <span
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10px] font-bold ${
+                    p.estado === "hecho" ? "bg-[#C8A96B] text-black" : p.estado === "ahora" ? "border border-[#C8A96B] text-white" : "bg-white/[0.06] text-white/50"
+                  }`}
+                  aria-hidden
+                >
+                  {p.estado === "hecho" ? <Check size={11} /> : i + 1}
+                </span>
+                <span className="min-w-0">
+                  <span className={`flex items-center gap-1 text-xs font-semibold ${p.estado === "pendiente" ? "text-white/55" : "text-white/90"}`}>
+                    {p.nombre}
+                    {p.estado === "error" ? <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: ESTADO.alto }} aria-label="con aviso" /> : null}
+                  </span>
+                  {p.detalle ? <span className="block truncate font-mono text-[10px] tabular-nums text-white/50">{p.detalle}</span> : null}
+                </span>
+              </>
+            );
+            const clase = `flex min-h-[40px] w-full min-w-0 items-center gap-2 rounded-[10px] px-2.5 py-1 text-left ${p.estado === "ahora" ? "bg-[#C8A96B]/20 shadow-[inset_0_0_0_1px_rgba(200,169,107,0.55)]" : p.estado === "hecho" ? "opacity-70" : ""}`;
 
-          return (
-            <li key={p.nombre} className="min-w-0" aria-current={p.estado === "ahora" ? "step" : undefined}>
-              {p.onClick ? (
-                <button type="button" onClick={p.onClick} className={`${clase} w-full transition hover:bg-white/[0.04] ${FOCO}`}>
-                  {contenido}
-                </button>
-              ) : (
-                <div className={clase}>{contenido}</div>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+            return (
+              <li key={p.nombre} className="min-w-0" aria-current={p.estado === "ahora" ? "step" : undefined}>
+                {p.onClick ? (
+                  <button type="button" onClick={p.onClick} className={`${clase} transition hover:bg-white/[0.05] ${FOCO}`}>
+                    {contenido}
+                  </button>
+                ) : (
+                  <div className={clase}>{contenido}</div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
       ) : null}
 
       {children}
     </section>
+  );
+}
+
+const ITEM = "flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-[13px] text-white/85 hover:bg-white/[0.06] hover:text-white";
+const IC = "shrink-0 text-white/50";
+
+/**
+ * «Ir a ▾» (17/12/2026, estilo visual común): el micro y los equipos del día,
+ * y el plan, el balón parado y los goles del rival de la semana, con él ya
+ * elegido. Los mismos destinos que antes iban en dos filas de enlaces
+ * (`enlacesDelRival`, components/rivals/EnlacesDelRival.tsx); sus goles en
+ * vídeo siguen abriendo el pop-up.
+ */
+function IrA({ enlaces, rival, fecha }: { enlaces: { href: string; texto: string }[]; rival?: string; fecha: string }) {
+  const jornadas = useJornadasRivales();
+  const delRival = rival ? enlacesDelRival(jornadas, rival, fecha).filter((e) => ["Plan de partido", "Su balón parado", "Sus goles en vídeo"].includes(e.texto)) : [];
+  const [goles, setGoles] = useState<GolesEnVideo | null>(null);
+  const cierraGoles = useCallback(() => setGoles(null), []);
+
+  if (!enlaces.length && !delRival.length) return null;
+  const equipo = delRival[0]?.equipo;
+
+  return (
+    <>
+      <Desplegable
+        etiqueta="Ir a: esta sesión en el resto de la plataforma"
+        boton={
+          <>
+            Ir a <ChevronDown size={14} aria-hidden />
+          </>
+        }
+        ancho={300}
+      >
+        {(cierra) => (
+          <nav aria-label="Esta sesión en el resto de la plataforma" className="grid gap-0.5">
+            {enlaces.length ? <span className="px-2.5 pb-1 pt-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">La semana</span> : null}
+            {enlaces.map((e) => (
+              <Link key={e.href} href={e.href} className={ITEM} onClick={cierra}>
+                {e.href.startsWith("/microcycles") ? <CalendarRange size={14} className={IC} aria-hidden /> : <Users size={14} className={IC} aria-hidden />}
+                {e.texto}
+              </Link>
+            ))}
+            {delRival.length ? (
+              <span className={`px-2.5 pb-1 pt-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/45 ${enlaces.length ? "mt-1 border-t border-white/10" : ""}`}>Rival · {equipo}</span>
+            ) : null}
+            {delRival.map(({ href, texto, title, Icono, golesEnVideo }) =>
+              golesEnVideo ? (
+                <button
+                  key={texto}
+                  type="button"
+                  title={title}
+                  className={ITEM}
+                  onClick={() => {
+                    trackModuleVisit("/analisis-goles");
+                    setGoles(golesEnVideo);
+                    cierra();
+                  }}
+                >
+                  <Icono size={14} className={IC} aria-hidden />
+                  {texto}
+                </button>
+              ) : (
+                <Link key={texto} href={href} title={title} className={ITEM} onClick={cierra}>
+                  <Icono size={14} className={IC} aria-hidden />
+                  {texto}
+                </Link>
+              ),
+            )}
+            {equipo && delRival.some((e) => e.golesEnVideo) ? (
+              <Link href={urlGolesDelEquipo(equipo)} className={ITEM} onClick={cierra} title={`Todos los goles de ${equipo}, en el campo: de dónde, cómo y cuándo`}>
+                <BarChart3 size={14} className={IC} aria-hidden />
+                Análisis de sus goles
+              </Link>
+            ) : null}
+          </nav>
+        )}
+      </Desplegable>
+      {goles ? <ModalGolesEnVideo {...goles} lado={goles.lado ?? "favor"} alCerrar={cierraGoles} alVacio={cierraGoles} /> : null}
+    </>
   );
 }

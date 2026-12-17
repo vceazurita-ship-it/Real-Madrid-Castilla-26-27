@@ -213,6 +213,8 @@ export type JugadorPlantilla = {
   rol?: string;
   /** Sus minutos en Wyscout: con menos de 450′ su fila lleva «tendencia» (18/11/2026, ronda 23). */
   minutosWyscout?: number;
+  /** De dónde salen partidos, titularidades y minutos: «Opta» (como /rivals) o «BeSoccer» de reserva (17/12/2026). Se dice una vez, en el ⓘ. */
+  fuenteTemporada?: string;
 };
 
 /** Una cifra de Wyscout lista para la tarjeta: «Acciones de ataque exitosas 2,7 · P91», con la base entera aparte. */
@@ -411,10 +413,10 @@ export function resumenDeTemporada(jugador: (Pick<JugadorPlantilla, "partidos" |
   const conWyscout = /wyscout/i.test(jugador.poblacion ?? "");
 
   /* Muestra corta (16/11/2026, análisis): con menos de 10 partidos se dice. */
-  const partes = [`titular en ${jugador.titularidades ?? 0} de ${jugador.partidos}${jugador.partidos < 10 ? " (muestra corta)" : ""}${conWyscout ? " en BeSoccer" : ""}`];
+  /* 17/12/2026 (2.ª vuelta del estilo común, fútbol): la fuente (Opta, o BeSoccer de reserva) va una vez, en el ⓘ de las fichas; aquí sólo la cifra. */
+  const partes = [`titular en ${jugador.titularidades ?? 0} de ${jugador.partidos}${jugador.partidos < 10 ? " (muestra corta)" : ""}`];
 
-  /* Con la fuente (08/11/2026, jueces): no chocan con los minutos de Wyscout de /duelos. */
-  if (jugador.minutos && !conWyscout) partes.push(`${jugador.minutos.toLocaleString("es-ES")}′ en BeSoccer`);
+  if (jugador.minutos && !conWyscout) partes.push(`${jugador.minutos.toLocaleString("es-ES")}′`);
 
   return partes.join(" · ");
 }

@@ -163,8 +163,9 @@ export function ChipP({ p, grande = false }: { p: number; grande?: boolean }) {
   const color = colorPercentil(p);
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-md font-bold tabular-nums ${grande ? "px-2 py-0.5 text-sm" : "px-1.5 py-0.5 text-[11px]"}`}
-      style={{ background: mezcla(color, 20), color }}
+      /* 17/12/2026 (estilo visual común, regla 5): el color en el fondo, el texto en tinta (antes, texto de color sobre pastel). */
+      className={`inline-flex shrink-0 items-center rounded-md font-mono font-bold tabular-nums text-white ${grande ? "px-2 py-0.5 text-sm" : "px-1.5 py-0.5 text-[11px]"}`}
+      style={{ background: mezcla(color, 34) }}
     >
       P{p}
     </span>
@@ -182,7 +183,7 @@ export function Anillo({ valor, tam = 46, rotulo }: { valor: number; tam?: numbe
         <circle cx={tam / 2} cy={tam / 2} r={r} fill="none" strokeWidth={4} style={{ stroke: tinta(0.12) }} />
         <circle cx={tam / 2} cy={tam / 2} r={r} fill="none" strokeWidth={4} strokeLinecap="round" strokeDasharray={`${(c * valor) / 100} ${c}`} style={{ stroke: color }} />
       </svg>
-      <span className="absolute text-[13px] font-bold tabular-nums text-white">{valor}</span>
+      <span className="absolute font-mono text-[13px] font-bold tabular-nums text-white">{valor}</span>
     </span>
   );
 }

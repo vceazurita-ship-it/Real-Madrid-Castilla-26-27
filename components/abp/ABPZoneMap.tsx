@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { InfoTip } from "@/components/ui/kit";
 import { useTheme } from "@/components/theme-provider";
 
 import BoardViewport from "@/components/board/BoardViewport";
@@ -776,40 +777,36 @@ export default function ABPZoneMap({
         ) : (
         /* Balance ocupación vs. peligro concedido */
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-          <p className="text-xs uppercase tracking-wide text-zinc-400">
-            {def ? "Ocupación frente a goles esperados concedidos, por zona" : "Ocupación frente a goles esperados, por zona"}
-          </p>
-
-          <p className="mt-1 text-[12px] leading-snug text-zinc-500">
-            {def
-              ? "Reparto de jugadores frente al reparto de goles esperados que el rival genera en cada zona."
-              : "Reparto de jugadores frente al reparto de goles esperados de cada zona."}
-            {/* 27/11/2026 (jueces, ronda 10): por qué este panel puede señalar otra zona que el titular del campo. */}
-            {" "}Mide la calidad de los remates; el titular del campo cuenta las acciones que acaban en gol u ocasión, por eso pueden señalar zonas distintas.
-          </p>
-          {conOcupacion > 0 || rematesConZona > 0 ? (
-            /* 20/11/2026 (jueces, ronda 5): la base en una línea; el detalle, desplegable. */
-            <details className="group mt-1 text-[12px] leading-snug text-white/60">
-              <summary className="cursor-pointer list-none">
-                {/* 30/11/2026 (jueces): «91 acciones · 29 remates de 107» no cuadraba con el campo; cada base dice de qué es. */}
-                Base:{" "}
-                {[
-                  conOcupacion > 0 ? `ocupación, ${conOcupacion}${rows.length > conOcupacion ? ` de ${rows.length}` : ""} ${rows.length === 1 ? "acción" : "acciones"} (las que la tienen apuntada)` : "",
-                  rematesConZona > 0 ? `goles esperados, ${rematesConZona} ${rematesConZona === 1 ? "remate" : "remates"} con zona` : "",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}{" "}
-                <span aria-hidden className="text-white/40 group-open:hidden">ⓘ</span>
-              </summary>
-              <p className="mt-1 text-white/50">
-                {conOcupacion > 0 ? `${conOcupacion} ${conOcupacion === 1 ? "acción" : "acciones"} con ocupación apuntada. ` : ""}
-                Las cuatro zonas son las tres del área (primer palo, 6 m / penalti, segundo palo) y la frontal; lo de fuera, bajo el campo. No es la misma base que el titular del campo, que cuenta dónde cae el envío.
-                {/* 20/11/2026 (jueces, ronda 4): «28 acciones con remate» y «29 remates» no son un error. */}
-                {/* 27/11/2026 (ronda 10): el código cuenta UN remate por fila (la zona de remate apuntada); la frase del rechace no cuadraba. */}
-                {rematesConZona > 0 ? " Remates: uno por acción, el de la zona de remate apuntada en la hoja; si la hoja apunta zona de remate en una acción cuyo desenlace no es remate (o al revés), esta base y la de las acciones con remate no coinciden." : ""}
-              </p>
-            </details>
-          ) : null}
+          {/* 17/12/2026 (estilo visual común, 2.ª vuelta, análisis): el título y las barras; la explicación y la base, al ⓘ. */}
+          <div className="flex items-center gap-1">
+            <p className="text-xs uppercase tracking-wide text-zinc-400">
+              {def ? "Ocupación frente a goles esperados concedidos, por zona" : "Ocupación frente a goles esperados, por zona"}
+            </p>
+            <InfoTip etiqueta="Cómo se lee: ocupación frente a goles esperados">
+              <span className="block">
+                {def
+                  ? "Reparto de jugadores frente al reparto de goles esperados que el rival genera en cada zona."
+                  : "Reparto de jugadores frente al reparto de goles esperados de cada zona."}
+                {/* 27/11/2026 (jueces, ronda 10): por qué este panel puede señalar otra zona que el titular del campo. */}
+                {" "}Mide la calidad de los remates; el titular del campo cuenta las acciones que acaban en gol u ocasión, por eso pueden señalar zonas distintas. Barra azul: ocupación; barra {def ? "rosada" : "oro"}: goles esperados.
+              </span>
+              {conOcupacion > 0 || rematesConZona > 0 ? (
+                <span className="mt-1.5 block">
+                  {/* 30/11/2026 (jueces): «91 acciones · 29 remates de 107» no cuadraba con el campo; cada base dice de qué es. */}
+                  Base:{" "}
+                  {[
+                    conOcupacion > 0 ? `ocupación, ${conOcupacion}${rows.length > conOcupacion ? ` de ${rows.length}` : ""} ${rows.length === 1 ? "acción" : "acciones"} (las que la tienen apuntada)` : "",
+                    rematesConZona > 0 ? `goles esperados, ${rematesConZona} ${rematesConZona === 1 ? "remate" : "remates"} con zona` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  . Las cuatro zonas son las tres del área (primer palo, 6 m / penalti, segundo palo) y la frontal; lo de fuera, bajo el campo. No es la misma base que el titular del campo, que cuenta dónde cae el envío.
+                  {/* 27/11/2026 (ronda 10): el código cuenta UN remate por fila (la zona de remate apuntada). */}
+                  {rematesConZona > 0 ? " Remates: uno por acción, el de la zona de remate apuntada en la hoja; si la hoja apunta zona de remate en una acción cuyo desenlace no es remate (o al revés), esta base y la de las acciones con remate no coinciden." : ""}
+                </span>
+              ) : null}
+            </InfoTip>
+          </div>
 
           <div className="mt-4 space-y-4">
             {ZONES.map((z) => {

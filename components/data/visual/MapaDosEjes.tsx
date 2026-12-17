@@ -20,12 +20,14 @@
 */
 
 import { useEffect, useRef, useState } from "react";
+import { MoreHorizontal } from "lucide-react";
 
 import { chipInk } from "@/lib/theme";
 import { declara } from "@/lib/export/vista-sencilla";
 import { EscudoPunto, ladoEscudo, useEscudos } from "@/components/data/graficas";
 import { InterruptorNombres, useEscudosVisibles } from "@/components/data/visual/InterruptorNombres";
 import { useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { Desplegable, InfoTip } from "@/components/ui/kit";
 
 export type PuntoMapa = {
   id: string;
@@ -54,6 +56,7 @@ export function MapaDosEjes({
   detallePropios = true,
   mandoEquipos = true,
   sinEscudos = false,
+  compacto = false,
 }: {
   puntos: PuntoMapa[];
   ejeX: string;
@@ -68,6 +71,11 @@ export function MapaDosEjes({
   mandoEquipos?: boolean;
   /** Los puntos no son equipos (temporadas): ni escudos ni mando. */
   sinEscudos?: boolean;
+  /**
+   * 17/12/2026 (estilo visual común, Área del rival): a la vista sólo «Destacados · Todos»;
+   * escudos y «Escudo · Nombre · Ambos», en un «⋯»; la leyenda de debajo, al ⓘ. Opcional: el resto, igual.
+   */
+  compacto?: boolean;
 }) {
   const [encima, setEncima] = useState<string | null>(null);
   const [todos, setTodos] = useState(false);
@@ -203,7 +211,22 @@ export function MapaDosEjes({
 
   return (
     <div ref={caja} className="space-y-2" data-grafico-datos={declara({ columnas: [ejeX, ejeY], filas: puntos.map((p) => ({ nombre: p.nombre, valores: [Math.round(p.x), Math.round(p.y)] })) })}>
-      <InterruptorNombres todos={todos} onCambia={setTodos} cuantos={puntos.length} equipos={sonEquipos && mandoEquipos} {...(sonEquipos && modo !== "nombre" ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
+      {compacto ? (
+        <div className="flex flex-wrap items-center justify-end gap-2" data-export-hide>
+          <InterruptorNombres todos={todos} onCambia={setTodos} cuantos={puntos.length} />
+          {sonEquipos && (mandoEquipos || modo !== "nombre") && (
+            <Desplegable boton={<MoreHorizontal size={16} aria-hidden />} etiqueta="Escudos y nombres del mapa" ancho={300}>
+              {() => (
+                <div className="p-1.5">
+                  <InterruptorNombres equipos={mandoEquipos} {...(modo !== "nombre" ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
+                </div>
+              )}
+            </Desplegable>
+          )}
+        </div>
+      ) : (
+        <InterruptorNombres todos={todos} onCambia={setTodos} cuantos={puntos.length} equipos={sonEquipos && mandoEquipos} {...(sonEquipos && modo !== "nombre" ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
+      )}
       <svg viewBox={`0 0 ${W} ${H}`} className="grafico-cabe-alto mx-auto h-auto w-full max-w-[860px]" role="img" aria-label={`${ejeY} frente a ${ejeX}`} onMouseLeave={() => setEncima(null)}>
         <polygon points={`${px(umbral - 100)},${py(100)} ${px(100)},${py(100)} ${px(100)},${py(umbral - 100)}`} fill={acento} fillOpacity={0.14} />
         <line {...diagonal(umbral)} stroke={acento} strokeWidth={2} />
@@ -273,7 +296,23 @@ export function MapaDosEjes({
         </p>
       ))}
 
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-white/60">
+{compacto ? (
+        <p className="flex items-center gap-1 text-[12px] text-white/55">
+          Cómo se lee el mapa
+          <InfoTip etiqueta="Cómo se lee el mapa">
+            <span className="flex flex-col gap-1">
+        {/* Tinta con chipInk (16/11/2026, jueces): el dorado a pelo daba 1,98 de contraste en modo día. */}
+        <span><span style={{ color: chipInk(acento) }}>◥</span> Zona sombreada: <b style={{ color: chipInk(acento) }}>{rotulos.ambos.toLowerCase()}</b> (suma ≥ {umbral})</span>
+        <span><b style={{ color: chipInk(acento) }}>Mejor en ambas:</b> {mejorAmbos.nombre} ({Math.round(mejorAmbos.x)} / {Math.round(mejorAmbos.y)})</span>
+        <span><b className="text-white/80">Más «{rotulos.soloX.toLowerCase()}»:</b> {mejorX.nombre}</span>
+        <span><b className="text-white/80">Más «{rotulos.soloY.toLowerCase()}»:</b> {mejorY.nombre}</span>
+        <span>{elite.length} de {puntos.length} en la zona de {rotulos.ambos.toLowerCase()} (suma ≥ {umbral})</span>
+        <span className="text-white/45">Más es mejor en los dos ejes · toca o pasa por un punto para ver quién es{puntos.some((p) => p.hueco) ? " · punto hueco: menos partidos que el resto" : ""}.</span>
+      </span>
+          </InfoTip>
+        </p>
+      ) : (
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-white/60">
         {/* Tinta con chipInk (16/11/2026, jueces): el dorado a pelo daba 1,98 de contraste en modo día. */}
         <span><span style={{ color: chipInk(acento) }}>◥</span> Zona sombreada: <b style={{ color: chipInk(acento) }}>{rotulos.ambos.toLowerCase()}</b> (suma ≥ {umbral})</span>
         <span><b style={{ color: chipInk(acento) }}>Mejor en ambas:</b> {mejorAmbos.nombre} ({Math.round(mejorAmbos.x)} / {Math.round(mejorAmbos.y)})</span>
@@ -282,6 +321,7 @@ export function MapaDosEjes({
         <span>{elite.length} de {puntos.length} en la zona de {rotulos.ambos.toLowerCase()} (suma ≥ {umbral})</span>
         <span className="text-white/45">Más es mejor en los dos ejes · toca o pasa por un punto para ver quién es{puntos.some((p) => p.hueco) ? " · punto hueco: menos partidos que el resto" : ""}.</span>
       </div>
+      )}
       {activo && !activo.propio && <p className="text-[12px] text-white/75">{activo.nombre}{activo.detalle ? ` · ${activo.detalle}` : ""} · {Math.round(activo.x)} / {Math.round(activo.y)}</p>}
 
       <style>{`.md-punto{animation:md-entra .5s ease-out both;cursor:pointer}.md-rotulo{paint-order:stroke;stroke:var(--background);stroke-width:2.5px;stroke-linejoin:round;text-rendering:geometricPrecision}@keyframes md-entra{from{opacity:0}to{opacity:1}}`}</style>

@@ -718,6 +718,28 @@ export function consignaDelDuelo(d: ResultadoDuelo, sentido: "con" | "sin"): str
   return `${plantilla(nombre(n), nombre(s))} (${elegida.titulo.toLowerCase()}: P${elegida.nuestro} frente a P${elegida.suyo}).${tarea ? ` Tarea: ${tarea}${columna ? `, contando ${columna}` : ""}.` : ""} Objetivo: ${objetivo}.`;
 }
 
+/*
+| LA ORDEN AL VESTUARIO, UNA SOLA FUNCIÓN (17/12/2026, 2.ª vuelta del estilo
+| común, fútbol): el Plan decía «Mario Rivas: no ir al choque…» y Duelos «Joan y
+| Mario Rivas, no ir al choque…». La orden corta (sin la cifra, la tarea ni el
+| objetivo) y quién la recibe salen de aquí en las dos pantallas.
+*/
+/** «Mario Rivas: no ir al choque con Collado; …» → la orden sin «(…)» ni la tarea. */
+export const ordenCortaDelDuelo = (consigna: string) => consigna.split(" (")[0].replace(/\.$/, "");
+
+/** Lo que se le dice, sin el nombre de delante: «no ir al choque con Collado; …». */
+export const queDelDuelo = (consigna: string) => {
+  const orden = ordenCortaDelDuelo(consigna);
+  return orden.includes(": ") ? orden.slice(orden.indexOf(": ") + 2) : orden;
+};
+
+/** «Joan y Mario Rivas: no ir al choque con Collado; …»: todos los nuestros del duelo, como en Duelos. */
+export function ordenDelDuelo(nuestros: string[], consigna: string): string {
+  const que = queDelDuelo(consigna);
+  const quien = nuestros.filter(Boolean).join(" y ");
+  return quien && que ? `${quien}: ${que}` : ordenCortaDelDuelo(consigna);
+}
+
 const TAREA_DEFENDER: Record<string, string> = {
   [E.regate.titulo]: "1 contra 1 defensivo en banda con la ayuda del interior",
   [E.cuerpo.titulo]: "duelos de contacto en espacio reducido",

@@ -36,7 +36,8 @@ import { useAdmin } from "@/hooks/useAdmin";
 import { useSemanaDeHoy } from "@/hooks/useSemanaDeHoy";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { BotonGolesEnVideo, EnlaceComoSonSusGoles } from "@/components/rivals/BotonGolesEnVideo";
+import { EnlaceComoSonSusGoles, ModalGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
+import { Desplegable, InfoTip, Pastilla, ESTADO, ORO_CP } from "@/components/ui/kit";
 import {
   Binoculars,
   Clapperboard,
@@ -396,61 +397,68 @@ type AccionesAviso = {
 | aquí, nunca en el dossier ni en el PDF.
 */
 /* 14/12/2026 (jueces de marketing): la marca «falta el tiempo de viaje» lleva a su campo (`onFalta`). */
-function LineaDelDia({ viaje, propuesta = false, faltaSalida = "", onFalta }: { viaje: Desplazamiento; propuesta?: boolean; faltaSalida?: string; onFalta?: () => void }) {
+/*
+| 17/12/2026 (estilo visual común, jueces de fútbol y marketing): el nodo «¿?» ya
+| no ocupa el centro del eje. El eje sólo lleva horas con dato; lo que falta va
+| en una `Pastilla` ámbar «falta el tiempo de viaje» encima (con «ponerlo»), y
+| mientras falte, la línea se pinta en gris: no se lee como horario cerrado. La
+| nota de la propuesta (cursiva y punto discontinuo) pasa al ⓘ. Horas en Geist
+| Mono tabular. Sólo cambia la vista: la propuesta, el dossier y el PDF, igual.
+*/
+function LineaDelDia({ viaje, propuesta = false, faltaSalida = "", sinTrayecto = false, onFalta }: { viaje: Desplazamiento; propuesta?: boolean; faltaSalida?: string; sinTrayecto?: boolean; onFalta?: () => void }) {
   const dia = viaje.dias.find((d) => d.fecha === viaje.fecha);
-  const reales: Array<CitaHorario & { falta?: boolean }> = (dia?.citas ?? []).filter(tieneHora).sort((a, b) => a.minuto - b.minuto);
-  const llegada = reales.find((c) => /^llegada estadio/i.test(c.texto.trim()));
-  const citas = faltaSalida && llegada ? [...reales, { id: "falta-salida", minuto: Math.max(0, llegada.minuto - 1), texto: faltaSalida, tipo: "viaje" as const, falta: true }].sort((a, b) => a.minuto - b.minuto) : reales;
+  const citas: CitaHorario[] = (dia?.citas ?? []).filter(tieneHora).sort((a, b) => a.minuto - b.minuto);
 
   if (citas.length < 2) return null;
 
   const desde = citas[0].minuto;
   const hasta = citas[citas.length - 1].minuto;
   const tramo = Math.max(hasta - desde, 1);
+  /* Sin el tiempo de viaje, el horario no está cerrado: la línea y los puntos, en gris. */
+  const gris = sinTrayecto;
 
   return (
     /* 20/11/2026 (jueces): a 390 px sólo se veían las dos primeras citas (había que deslizar); en estrecho, rejilla de dos columnas. */
     <div className="mt-4 min-w-0 pb-1" aria-label="El día del partido, cita a cita">
+      {(propuesta || faltaSalida || sinTrayecto) && (
+        <div className="mb-2 flex min-w-0 flex-wrap items-center gap-1.5">
+          {sinTrayecto ? (
+            onFalta && faltaSalida ? (
+              <button type="button" onClick={onFalta} className="max-w-full rounded-full" title={`${faltaSalida}: con él, la salida es la llegada menos el trayecto`}>
+                <Pastilla color={ESTADO.medio}>
+                  falta el tiempo de viaje · <span className="underline underline-offset-2">ponerlo</span>
+                </Pastilla>
+              </button>
+            ) : (
+              <Pastilla color={ESTADO.medio} titulo="Sin el tiempo de viaje al estadio no se sabe a qué hora sale el autobús">
+                falta el tiempo de viaje
+              </Pastilla>
+            )
+          ) : null}
+          {propuesta ? <Pastilla color={ESTADO.neutro}>propuesta</Pastilla> : null}
+          <InfoTip etiqueta="Cómo se lee la línea del día">
+            Cada cita con hora, de la primera a la última, en su sitio del reloj; el partido, en oro.
+            {propuesta ? " En cursiva y con el punto discontinuo: propuesta por la hora del partido, sin confirmar por el cuerpo técnico. Se guarda en cuanto se cambie una cita." : ""}
+            {sinTrayecto ? " En gris mientras falte el tiempo de viaje al estadio: sin él no se sabe la hora de salida y el horario no está cerrado." : ""}
+          </InfoTip>
+        </div>
+      )}
       {/* 01/12/2026 (S23): en el móvil, lista vertical (la rejilla 2+2+1 dejaba una cita huérfana). */}
-      <ol className="relative flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-2 sm:pt-5">
+      <ol className={`relative flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-2 sm:pt-5 ${gris ? "opacity-60 grayscale" : ""}`}>
         <span aria-hidden className="absolute bottom-2 left-[5px] top-2 w-0.5 rounded-full bg-white/15 sm:hidden" />
         <span aria-hidden className="absolute left-2 right-2 top-[26px] hidden h-0.5 rounded-full bg-white/15 sm:block" />
         {citas.map((c) => {
           const partido = c.tipo === "partido";
 
-          if (c.falta)
-            return (
-              <li key={c.id} className="relative flex min-w-0 flex-1 items-baseline gap-2.5 text-left sm:flex-col sm:items-center sm:gap-0 sm:text-center" title="Falta el tiempo de viaje al estadio: con él, la salida es la llegada menos el trayecto">
-                <span className="relative z-10 h-3 w-3 shrink-0 self-center rounded-full border-2 border-dashed border-amber-300/80 bg-[#0B0F14] sm:self-auto" />
-                <span className="w-11 shrink-0 text-[14px] font-semibold tabular-nums text-amber-200 sm:mt-1.5 sm:w-auto sm:text-[13px]">¿?</span>
-                {onFalta ? (
-                  <button
-                    type="button"
-                    onClick={onFalta}
-                    className="min-w-0 rounded border border-dashed border-amber-300/60 px-1 text-left text-[14px] italic leading-snug text-amber-100 hover:bg-amber-300/10 sm:mt-0.5 sm:text-center sm:text-[12px] sm:leading-tight"
-                  >
-                    {c.texto} · <span className="not-italic font-semibold underline underline-offset-2">ponerlo</span>
-                  </button>
-                ) : (
-                  <span className="min-w-0 rounded border border-dashed border-amber-300/60 px-1 text-[14px] italic leading-snug text-amber-100 sm:mt-0.5 sm:text-[12px] sm:leading-tight">{c.texto}</span>
-                )}
-              </li>
-            );
-
           return (
             <li key={c.id} className="relative flex min-w-0 flex-1 items-baseline gap-2.5 text-left sm:flex-col sm:items-center sm:gap-0 sm:text-center" title={`${aHora(c.minuto)} · ${c.texto} (${Math.round((100 * (c.minuto - desde)) / tramo)} % del día)${propuesta ? " · propuesta" : ""}`}>
               <span className={`relative z-10 h-3 w-3 shrink-0 self-center rounded-full border-2 sm:self-auto ${propuesta && !partido ? "border-dashed" : ""} ${partido ? "border-[#C8A96B] bg-[#C8A96B]" : "border-white/50 bg-[#0B0F14]"}`} />
-              <span className={`w-11 shrink-0 text-[14px] font-semibold tabular-nums sm:mt-1.5 sm:w-auto sm:text-[13px] ${partido ? "text-[#C8A96B]" : "text-white"}`}>{aHora(c.minuto)}</span>
+              <span className={`w-11 shrink-0 font-mono text-[14px] font-semibold tabular-nums sm:mt-1.5 sm:w-auto sm:text-[13px] ${partido ? "text-[#C8A96B]" : "text-white"}`}>{aHora(c.minuto)}</span>
               <span className={`min-w-0 text-[14px] leading-snug sm:mt-0.5 sm:text-[12px] sm:leading-tight ${partido ? "font-semibold text-white" : "text-white/70"} ${propuesta && !partido ? "italic" : ""}`}>{c.texto}</span>
             </li>
           );
         })}
       </ol>
-      {propuesta ? (
-        <p className="mt-2 text-[12px] italic text-white/60">
-          En cursiva y con el punto discontinuo: propuesta por la hora del partido, sin confirmar por el cuerpo técnico. Se guarda en cuanto se cambie una cita.
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -476,7 +484,10 @@ type TareaExtra = {
 type DatoViaje = { que: string; valor: string; motivo?: string };
 
 const BOTON_FILA = "shrink-0 rounded-full border border-[#C8A96B]/45 px-2.5 py-0.5 text-[12px] font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/10";
-const BOTON_FILA_PRIMARIO = "shrink-0 rounded-full bg-[#C8A96B] px-2.5 py-0.5 text-[12px] font-semibold text-[#0B0F14] transition hover:brightness-110";
+/* 17/12/2026 (estilo visual común): las filas del menú «Ir a ▾», como en el Condicional. */
+const ITEM_MENU = "flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-[13px] text-white/85 hover:bg-white/[0.06] hover:text-white";
+const ICONO_MENU = "shrink-0 text-[#C8A96B]";
+const BOTON_FILA_PRIMARIO ="shrink-0 rounded-full bg-[#C8A96B] px-2.5 py-0.5 text-[12px] font-semibold text-[#0B0F14] transition hover:brightness-110";
 
 /**
  * Una fila de la lista única de «Cómo va el viaje» (12/11/2026, expertos):
@@ -710,21 +721,15 @@ function ListaPendiente({
     if (porCompletar === 0) return null;
 
     return (
-      <div id="viaje-estado" className="mt-3 scroll-mt-20">
-        <button
-          type="button"
-          onClick={() => onAbierta(true)}
-          aria-expanded={false}
-          title={`Falta: ${nombresFalta.join(", ")}`}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#C8A96B]/40 px-3 py-1 text-[13px] font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/10"
-        >
-          <Circle size={10} className="shrink-0" aria-hidden />
-          {porCompletar === 1 ? "1 dato por poner" : `${porCompletar} datos por poner`}
+      <div id="viaje-estado" className="mt-3 flex scroll-mt-20 flex-wrap items-center gap-1">
+        {/* 17/12/2026 (estilo visual común): la cuenta, como `Pastilla` (texto en tinta); cuáles faltan, al ⓘ. */}
+        <button type="button" onClick={() => onAbierta(true)} aria-expanded={false} title={`Falta: ${nombresFalta.join(", ")}`} className="max-w-full rounded-full transition hover:brightness-110">
+          <Pastilla color={ORO_CP}>{porCompletar === 1 ? "1 dato por poner" : `${porCompletar} datos por poner`}</Pastilla>
         </button>
-        {/* 27/11/2026 (marketing, ronda 9): cuáles, a la vista y con su aviso de que es trabajo de quien monta el viaje (el resto del cuerpo técnico no lo ve). */}
-        <p className="mt-1 text-[12px] leading-snug text-white/60">
-          Sólo lo ves tú, como administrador: {nombresFalta.join(", ")}. Pulsa para rellenarlos.
-        </p>
+        {/* 27/11/2026 (marketing, ronda 9): cuáles, con su aviso de que es trabajo de quien monta el viaje (el resto del cuerpo técnico no lo ve). */}
+        <InfoTip etiqueta="Qué datos faltan">
+          Sólo lo ves tú, como administrador: {nombresFalta.join(", ")}. Pulsa la pastilla para rellenarlos.
+        </InfoTip>
       </div>
     );
   }
@@ -1076,8 +1081,9 @@ function SeccionMovil({
         className={`flex w-full min-w-0 items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] py-3 pl-4 pr-12 text-left transition hover:border-white/20 ${escritorio ? "sm:pr-14" : "sm:hidden"}`}
       >
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-white">{titulo}</span>
-          {resumen ? <span className="block truncate text-[12px] text-white/50 sm:text-[13px]">{resumen}</span> : null}
+          {/* 17/12/2026 (estilo visual común, marketing): título de tarjeta del kit (versalitas mono oro) y resumen con más contraste en modo día. */}
+          <span className="block font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">{titulo}</span>
+          {resumen ? <span className="mt-0.5 block truncate text-[12px] text-white/65 sm:text-[13px]">{resumen}</span> : null}
         </span>
         {escritorio && (
           <span className="hidden shrink-0 rounded-full border border-[#C8A96B]/45 px-3 py-1 text-[12px] font-semibold text-[#C8A96B] sm:inline">
@@ -2147,7 +2153,16 @@ export default function DesplazamientoPage() {
     */
     const partidoCuando = [viaje.fecha ? diaCorto(viaje.fecha).toLowerCase() : "", viaje.hora].filter(Boolean).join(", ");
 
-    return rival ? `Viaje a ${rival}${partidoCuando ? ` · ${partidoCuando}` : ""}` : "Desplazamiento de Partido";
+    /*
+    | 17/12/2026 (estilo visual común, jueces de fútbol y marketing): la cifra clave
+    | del viaje en el mismo titular: la hora de salida (si ya se sabe) y las citas.
+    */
+    const salida = salidaDelViaje(viaje);
+    const horaSalida = salida && tieneHora(salida.cita) ? aHora(salida.cita.minuto) : "";
+    const nCitas = viaje.dias.reduce((n, d) => n + d.citas.length, 0);
+    const cifras = [horaSalida ? `salida ${horaSalida}` : "", nCitas ? `${nCitas} ${nCitas === 1 ? "cita" : "citas"}` : ""].filter(Boolean).join(" · ");
+
+    return rival ? `Viaje a ${rival}${partidoCuando ? ` · ${partidoCuando}` : ""}${cifras ? ` · ${cifras}` : ""}` : "Desplazamiento de Partido";
   }, [viaje, partido]);
 
   /* La chapa del estado, con los mismos recuentos que «Cómo va el viaje». */
@@ -2355,6 +2370,9 @@ export default function DesplazamientoPage() {
   const { semana: semanaHoy } = useSemanaDeHoy();
   /* 14/12/2026 (2.ª vuelta, marketing): el tiempo de viaje que falta, escrito en línea bajo la línea del día; se aplica al pulsar «Poner» o Intro. */
   const [tiempoEnLinea, setTiempoEnLinea] = useState("");
+  /* 17/12/2026 (estilo visual común): «Sus goles en vídeo» va en el menú «Ir a ▾»; el pop-up vive aquí, fuera del menú, para que no se cierre con él. */
+  const [golesEnVideo, setGolesEnVideo] = useState(false);
+  const cierraGolesEnVideo = useCallback(() => setGolesEnVideo(false), [setGolesEnVideo]);
   /*
   | 14/12/2026 (2.ª vuelta, marketing): «Cómo va a quedar» abre a todo el ancho,
   | encima del editor (a media columna la hoja no se leía). «Al lado del
@@ -2809,84 +2827,100 @@ export default function DesplazamientoPage() {
                 )}
 
                 {/*
-                | 16/11/2026 (jueces): siempre con el rival de este viaje ya
-                | elegido (por su fila de la hoja RIVALES o, sin ella, por su
-                | nombre) y con sus goles en vídeo.
+                | 17/12/2026 (estilo visual común, jueces de fútbol y marketing): la fila de
+                | nueve botones (plan, micro, convocatoria, informe, ABP, goles, duelos y
+                | «Más del rival») pasa a UN `Desplegable` «Ir a ▾», con el rival de este
+                | viaje ya elegido. Están todos los enlaces de antes; sólo cambia la forma.
                 */}
                 {partido && (
-                  <>
-                    {/* El plan de partido es del cuerpo técnico: los jugadores no lo ven (18/11/2026). */}
-                    {!esJugador && (
-                      <Link href={enlacePlanDePartido(jornada)}>
-                        <Button icon={ClipboardList}>Plan de partido</Button>
-                      </Link>
-                    )}
-                    {!esJugador && semanaHoy && semanaHoy.dias.some((d) => d.fecha === partido.date) ? (
-                      <Link href={`/microcycles?micro=${semanaHoy.micro}`}>
-                        <Button icon={CalendarRange}>{`Micro ${semanaHoy.etiqueta} · la semana`}</Button>
-                      </Link>
-                    ) : null}
-                    {/* 14/12/2026 (2.ª vuelta, marketing): la convocatoria del partido (los onces y convocados de la semana viven en la pizarra táctica); sólo con el partido de esta semana. */}
-                    {!esJugador && semanaHoy && semanaHoy.dias.some((d) => d.fecha === partido.date) ? (
-                      <Link href="/pizarra">
-                        <Button icon={Users}>Convocatoria</Button>
-                      </Link>
-                    ) : null}
-
-                    <Link href={jornada ? enlaceAnalisisRival(jornada) : `/rivals?equipo=${encodeURIComponent(partido.opponent)}`}>
-                      <Button icon={Binoculars}>Informe del rival</Button>
-                    </Link>
-
-                    {/* 20/11/2026 (marketing, ronda 5): su ABP y el análisis de sus goles, a un toque y con el rival ya elegido. */}
-                    <Link href={`/scout-rival-abp?equipo=${encodeURIComponent(jornada?.equipo || partido.opponent)}`}>
-                      <Button icon={Goal}>Su balón parado</Button>
-                    </Link>
-                    <EnlaceComoSonSusGoles
-                      equipo={jornada?.equipo || partido.opponent}
-                      texto="Análisis de sus goles"
-                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/12 px-3 py-1.5 text-xs font-medium text-white/70 transition hover:border-white/25 hover:text-white max-sm:min-h-[44px]"
-                    />
-                    {/* 11/12/2026 (jueces): su once contra el nuestro, puesto a puesto, como en el editor del micro. */}
-                    <Link href={`/duelos?equipo=${encodeURIComponent(jornada?.equipo || partido.opponent)}`}>
-                      <Button icon={ShieldHalf}>Duelos · su once</Button>
-                    </Link>
-
-                    {/* 20/11/2026 (marketing): seis botones en una fila saturaban; el resto en «Más del rival». */}
-                    <details className="group relative">
-                      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-xl border border-white/12 px-3 py-1.5 text-xs font-medium text-white/70 transition hover:border-white/25 hover:text-white max-sm:min-h-[44px] [&::-webkit-details-marker]:hidden">
-                        Más del rival
-                        <ChevronDown size={13} className="transition group-open:rotate-180" aria-hidden />
-                      </summary>
-                      <div className="absolute left-0 z-30 mt-1 flex w-56 flex-col gap-1.5 rounded-xl border border-white/12 bg-[#0B0F14] p-2 shadow-xl">
-                    {/* 18/11/2026: sus goles, en el pop-up de la portada (sin salir del viaje); aparte, «Cómo son sus goles ›». */}
-                    <BotonGolesEnVideo
-                      equipo={jornada?.equipo || partido.opponent}
-                      /* Las mismas clases que el `Button` de components/abp/ui.tsx (los botones de al lado). */
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/12 px-3 py-1.5 text-xs font-medium text-white/70 transition hover:border-white/25 hover:text-white max-sm:min-h-[44px]"
-                    >
-                      <Clapperboard size={13} aria-hidden />
-                      Sus goles en vídeo
-                    </BotonGolesEnVideo>
-
-
-                    <Link href={`/rivals?equipo=${encodeURIComponent(jornada?.equipo || partido.opponent)}`}>
-                      <Button icon={ShieldHalf}>Su plantilla</Button>
-                    </Link>
-                    {/* 10/12/2026 (jueces de marketing): el calendario del mes del partido y la sesión de la víspera (MD-1), que es lo que se busca antes de salir. */}
-                    {/^\d{4}-\d{2}-\d{2}$/.test(partido.date) ? (
+                  <Desplegable
+                    etiqueta="Ir a: este partido y su rival en el resto de la plataforma"
+                    boton={
                       <>
-                        <Link href={`/calendar_general?mes=${partido.date.slice(0, 7)}`}>
-                          <Button icon={ClipboardList}>Calendario del mes</Button>
-                        </Link>
-                        <Link href={`/jugadores-sesion?fecha=${new Date(Date.parse(`${partido.date}T12:00:00Z`) - 86400000).toISOString().slice(0, 10)}`}>
-                          <Button icon={ClipboardList}>Sesión del MD-1</Button>
-                        </Link>
+                        Ir a <ChevronDown size={14} aria-hidden />
                       </>
-                    ) : null}
-                      </div>
-                    </details>
-                  </>
+                    }
+                    ancho={290}
+                  >
+                    {(cierra) => {
+                      const equipoRival = jornada?.equipo || partido.opponent;
+                      const esta = Boolean(semanaHoy && semanaHoy.dias.some((d) => d.fecha === partido.date));
+                      const conFecha = /^\d{4}-\d{2}-\d{2}$/.test(partido.date);
+                      return (
+                        <nav aria-label="Este partido en el resto de la plataforma" className="grid gap-0.5">
+                          <span className="px-2.5 pb-1 pt-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">Nuestra semana</span>
+                          {/* El plan de partido es del cuerpo técnico: los jugadores no lo ven (18/11/2026). */}
+                          {!esJugador && (
+                            <Link href={enlacePlanDePartido(jornada)} className={ITEM_MENU} onClick={cierra}>
+                              <ClipboardList size={14} className={ICONO_MENU} aria-hidden /> Plan de partido
+                            </Link>
+                          )}
+                          {!esJugador && esta && semanaHoy ? (
+                            <Link href={`/microcycles?micro=${semanaHoy.micro}`} className={ITEM_MENU} onClick={cierra}>
+                              <CalendarRange size={14} className={ICONO_MENU} aria-hidden /> {`Micro ${semanaHoy.etiqueta} · la semana`}
+                            </Link>
+                          ) : null}
+                          {/* 14/12/2026 (2.ª vuelta, marketing): la convocatoria del partido; sólo con el partido de esta semana. */}
+                          {!esJugador && esta ? (
+                            <Link href="/pizarra" className={ITEM_MENU} onClick={cierra}>
+                              <Users size={14} className={ICONO_MENU} aria-hidden /> Convocatoria
+                            </Link>
+                          ) : null}
+                          {/* 10/12/2026 (jueces de marketing): el calendario del mes del partido y la sesión de la víspera (MD-1). */}
+                          {conFecha ? (
+                            <>
+                              <Link href={`/calendar_general?mes=${partido.date.slice(0, 7)}`} className={ITEM_MENU} onClick={cierra}>
+                                <CalendarRange size={14} className={ICONO_MENU} aria-hidden /> Calendario del mes
+                              </Link>
+                              <Link href={`/jugadores-sesion?fecha=${new Date(Date.parse(`${partido.date}T12:00:00Z`) - 86400000).toISOString().slice(0, 10)}`} className={ITEM_MENU} onClick={cierra}>
+                                <Users size={14} className={ICONO_MENU} aria-hidden /> Sesión del MD-1
+                              </Link>
+                            </>
+                          ) : null}
+                          <span className="mt-1 border-t border-white/10 px-2.5 pb-1 pt-2 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">{rivalCorto(equipoRival)}</span>
+                          <Link href={jornada ? enlaceAnalisisRival(jornada) : `/rivals?equipo=${encodeURIComponent(partido.opponent)}`} className={ITEM_MENU} onClick={cierra}>
+                            <Binoculars size={14} className={ICONO_MENU} aria-hidden /> Informe del rival
+                          </Link>
+                          {/* 20/11/2026 (marketing, ronda 5): su ABP y el análisis de sus goles, a un toque y con el rival ya elegido. */}
+                          <Link href={`/scout-rival-abp?equipo=${encodeURIComponent(equipoRival)}`} className={ITEM_MENU} onClick={cierra}>
+                            <Goal size={14} className={ICONO_MENU} aria-hidden /> Su balón parado
+                          </Link>
+                          <span onClickCapture={cierra} className="contents">
+                            <EnlaceComoSonSusGoles equipo={equipoRival} texto="Análisis de sus goles" className={ITEM_MENU} />
+                          </span>
+                          {/* 18/11/2026: sus goles, en el pop-up de la portada (sin salir del viaje). El pop-up vive en la página: el menú se cierra al abrirlo. */}
+                          <button
+                            type="button"
+                            className={ITEM_MENU}
+                            aria-haspopup="dialog"
+                            onClick={() => {
+                              cierra();
+                              setGolesEnVideo(true);
+                            }}
+                          >
+                            <Clapperboard size={14} className={ICONO_MENU} aria-hidden /> Sus goles en vídeo
+                          </button>
+                          {/* 11/12/2026 (jueces): su once contra el nuestro, puesto a puesto. */}
+                          <Link href={`/duelos?equipo=${encodeURIComponent(equipoRival)}`} className={ITEM_MENU} onClick={cierra}>
+                            <ShieldHalf size={14} className={ICONO_MENU} aria-hidden /> Duelos · su once
+                          </Link>
+                          <Link href={`/rivals?equipo=${encodeURIComponent(equipoRival)}`} className={ITEM_MENU} onClick={cierra}>
+                            <Shield size={14} className={ICONO_MENU} aria-hidden /> Su plantilla
+                          </Link>
+                        </nav>
+                      );
+                    }}
+                  </Desplegable>
                 )}
+                {partido && golesEnVideo ? (
+                  <ModalGolesEnVideo
+                    equipo={jornada?.equipo || partido.opponent}
+                    lado="favor"
+                    etiqueta={`${jornada?.equipo || partido.opponent} · vídeo`}
+                    alCerrar={cierraGolesEnVideo}
+                    alVacio={cierraGolesEnVideo}
+                  />
+                ) : null}
               </div>
             </div>
 
@@ -2973,10 +3007,11 @@ export default function DesplazamientoPage() {
                       <div className="scroll-mt-20 rounded-2xl border border-white/10 bg-white/[0.03] py-3 pl-4 pr-12 sm:pr-14" id="viaje-datos">
                         <div className="flex min-w-0 items-start gap-2">
                           <span className="min-w-0 flex-1">
-                            <span className="block text-[15px] font-semibold text-white">
+                            {/* 17/12/2026 (estilo visual común): el título de la tarjeta, en versalitas mono oro como el `Bloque` del kit. */}
+                            <span className="block font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">
                               {claves.length === 3 ? "Partido · estadio · hotel" : "Partido · estadio"}
                             </span>
-                            {resumen ? <span className="block break-words text-[13px] text-white/55 sm:text-[14px]">{resumen}</span> : null}
+                            {resumen ? <span className="mt-1 block break-words text-[13px] text-white/60 sm:text-[14px]">{resumen}</span> : null}
                           </span>
                           <button
                             type="button"
@@ -2995,15 +3030,14 @@ export default function DesplazamientoPage() {
                           <dl className="mt-3 grid min-w-0 gap-x-6 gap-y-2 sm:grid-cols-2">
                             {datosViaje.map((dato) => (
                               <div key={dato.que} className="min-w-0">
-                                <dt className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">
+                                <dt className="flex flex-wrap items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">
                                   {dato.que}
-                                  {dato.motivo && (
-                                    <span className="ml-2 rounded-full border border-amber-400/50 px-1.5 py-px text-[11px] tracking-[0.12em] text-amber-300">revisar</span>
-                                  )}
+                                  {/* 17/12/2026 (estilo visual común): «revisar» como `Pastilla` (texto en tinta, legible en modo día). */}
+                                  {dato.motivo && <Pastilla color={ESTADO.medio}>revisar</Pastilla>}
                                 </dt>
-                                <dd className="mt-0.5 break-words text-sm font-semibold text-white">{dato.valor}</dd>
+                                <dd className="mt-0.5 break-words text-sm font-semibold tabular-nums text-white">{dato.valor}</dd>
                                 {/* El porqué del «revisar», en una línea (quinta vuelta). */}
-                                {dato.motivo && <dd className="mt-0.5 break-words text-[12px] text-amber-200/80">Revisar: {dato.motivo}.</dd>}
+                                {dato.motivo && <dd className="mt-0.5 break-words text-[12px] text-white/60">Revisar: {dato.motivo}.</dd>}
                               </div>
                             ))}
                           </dl>
@@ -3013,6 +3047,8 @@ export default function DesplazamientoPage() {
                         <LineaDelDia
                           viaje={viaje}
                           propuesta={!guardado}
+                          /* 17/12/2026 (estilo visual común, fútbol): sin salida de ida, la línea en gris y la pastilla «falta el tiempo de viaje» (todos la ven; «ponerlo», sólo el administrador). */
+                          sinTrayecto={!enCasa && !salidaDelViaje(viaje)}
                           /* 11/12/2026 (jueces de fútbol): la cita sin hora es un dato por poner; sólo la ve el administrador, junto a «N datos por poner». */
                           faltaSalida={admin === true && !enCasa && !salidaDelViaje(viaje) ? `Salida desde ${(viaje.origen || "Valdebebas").split(",")[0].trim()} · falta el tiempo de viaje` : ""}
                           onFalta={() => irACampo({ clave: "tiempo", rotulo: "Tiempo de viaje", nombre: "tiempo de viaje al estadio", etiqueta: "Tiempo de viaje", hecho: false, seccion: "viaje-estadio" })}
@@ -3020,7 +3056,7 @@ export default function DesplazamientoPage() {
                         {/* 14/12/2026 (2.ª vuelta, marketing): el dato que falta se pone aquí mismo; con él, la salida sale sola (llegada menos trayecto). */}
                         {admin === true && !enCasa && !salidaDelViaje(viaje) && !viaje.estadio.tiempo.trim() ? (
                           <form
-                            className="mt-2 flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-dashed border-amber-300/50 bg-amber-300/[0.05] px-3 py-2 text-[13px] text-amber-100"
+                            className="mt-2 flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-dashed border-amber-300/50 bg-amber-300/[0.05] px-3 py-2 text-[13px] text-white/85"
                             onSubmit={(e) => {
                               e.preventDefault();
                               const valor = tiempoEnLinea.trim();
@@ -3615,8 +3651,9 @@ export default function DesplazamientoPage() {
                     <summary className="flex cursor-pointer select-none list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
                       <ChevronRight size={16} className="shrink-0 text-white/60 transition group-open/mas:rotate-90" aria-hidden />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[15px] font-semibold text-white">Más datos</span>
-                        <span className="block text-[13px] text-white/55">
+                        {/* 17/12/2026 (estilo visual común, marketing): título de tarjeta del kit (versalitas mono oro). */}
+                        <span className="block font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">Más datos</span>
+                        <span className="mt-0.5 block text-[13px] text-white/65">
                           {[
                             estadioEnFaltan && "cómo se llega al estadio",
                             hotelEnFaltan && "el hotel",
@@ -3721,7 +3758,8 @@ export default function DesplazamientoPage() {
                   <div className="scroll-mt-20" id="viaje-vista">
                     <Panel
                       title="Cómo va a quedar"
-                      subtitle="Es el documento de verdad, a escala: lo que se ve aquí es exactamente lo que se exporta"
+                      /* 17/12/2026 (estilo visual común): una línea; el porqué, en la ayuda de la pantalla. */
+                      subtitle="A escala: es lo que se exporta"
                       icon={Eye}
                     >
                       {/*

@@ -35,6 +35,7 @@ import { hoyMadrid } from "@/lib/apuestas/modelo";
 import {
   CalendarDays,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -46,7 +47,6 @@ import {
   Quote,
   Save,
   Smile,
-  Trophy,
   UtensilsCrossed,
   Users,
 } from "lucide-react";
@@ -61,10 +61,12 @@ import {
   Notice,
   Panel,
   SaveState,
-  Segmented,
   TextArea,
   sePuedeDescartar,
 } from "@/components/abp/ui";
+/* 17/12/2026 (estilo visual común): Bloque, Heroe, Delta, ⓘ, Pastilla, Segmentos y «Ir a ▾» del kit. */
+import { Bloque, Delta, Desplegable, Heroe, InfoTip, Segmentos, type PuntoMini } from "@/components/ui/kit";
+import { tinta } from "@/components/data/graficas";
 import { EnviarMiQuiniela } from "@/components/quiniela/EnviarMiQuiniela";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
@@ -536,7 +538,8 @@ function Quiniela() {
 
     /* 20/11/2026 (ronda 4, marketing): la barra empieza en 0; de 30 a 60 % exageraba diferencias pequeñas. */
     const suelo = 0;
-    const techo = Math.min(100, Math.max(suelo + 10, Math.ceil(Math.max(...pcts) / 10) * 10));
+    /* 17/12/2026 (estilo visual común; guionista): la misma escala que «La comida», de 0 a 100 %. */
+    const techo = 100;
 
     return { suelo, techo };
   }, [tabla]);
@@ -558,8 +561,10 @@ function Quiniela() {
     };
     const segundo = tabla.find((f) => f !== liderTabla && f.total.jugados > 0 && !pocasApuestas(f));
     /* 01/12/2026 (móvil): la cifra va sola y grande; el nombre debajo, en dos renglones si hace falta. */
-    const salida: { rotulo: string; valor: string; nombre?: string; base: string }[] = [
+    const salida: { rotulo: string; valor: string; nombre?: string; base: string; slug?: string; pct?: number }[] = [
       {
+        slug: liderTabla.slug,
+        pct: liderTabla.total.porcentaje,
         rotulo: "Líder",
         valor: `${liderTabla.total.porcentaje.toFixed(0)} %`,
         nombre: nombre(liderTabla.slug),
@@ -569,6 +574,8 @@ function Quiniela() {
     if (segundo) {
       const dif = distanciaEntre(cifrasLider, { jugados: segundo.total.jugados, porcentaje: segundo.total.porcentaje, aciertos: segundo.total.aciertos });
       salida.push({
+        slug: segundo.slug,
+        pct: segundo.total.porcentaje,
         rotulo: "Al segundo",
         valor: dif.d > 0 ? dif.corto : "Empatados",
         nombre: `${nombre(segundo.slug)} · ${segundo.total.porcentaje.toFixed(0)} %`,
@@ -958,17 +965,17 @@ function Quiniela() {
 
   const reglas = (
     <div className="text-[13px] leading-relaxed text-white/70">
-      <p>
-        <strong className="font-semibold text-white/85">Cómo se cuenta.</strong>{" "}
-        Acierto = acertados / jugados desde tu primera apuesta (el que no pones es fallo).
-        «=» es puesto compartido.
-      </p>
-      <details id="reglas-quiniela" className="mt-1 scroll-mt-24 text-white/60">
+      {/* 17/12/2026 (estilo visual común): «Cómo se cuenta» también plegado; a la vista, sólo el rótulo. */}
+      <details id="reglas-quiniela" className="scroll-mt-24 text-white/70">
         {/* 21/11/2026 (jueces): «Reglas completas» salía dos veces seguidas; el
             botón de la cabecera de «La comida» es el que se queda y abre esto. */}
-        <summary className="cursor-pointer select-none text-[#C8A96B]">
-          Ver el detalle
+        <summary className="cursor-pointer select-none text-[12px] font-semibold text-white/60 hover:text-white">
+          Cómo se cuenta y reglas ▾
         </summary>
+        <p className="mt-1">
+          Acierto = acertados / jugados desde tu primera apuesta (el que no pones es fallo).
+          «=» es puesto compartido.
+        </p>
         <p className="mt-1">
           A igual porcentaje, manda quien más acierta; con los dos
           iguales, el puesto se comparte y lleva «=» (=8: empatados
@@ -1011,19 +1018,27 @@ function Quiniela() {
             )}
             {hayRanking && (
             <div className="mt-5">
-              <Panel
+              {/*
+              | 17/12/2026 (estilo visual común; marketing y guionista): Bloque del kit. La
+              | leyenda (media, oro, «Ganadas», fuente) y el «=» van al ⓘ; las tres cifras,
+              | en Heroe con su serie por jornada y su diferencia con la media del grupo.
+              */}
+              <Bloque
                 /* 14/12/2026 (marketing, 2.ª vuelta): la base de la temporada en el título. */
-                title={`Ranking de acierto · toda la temporada${maxJugados > 0 ? ` · ${maxJugados} ${maxJugados === 1 ? "partido" : "partidos"}` : ""}`}
-                /* La regla va una sola vez, al pie de la tabla (11/11/2026, marketing). */
-                subtitle={
-                  /* 07/12/2026 (jueces): la fuente de los resultados y su hora, a la vista. */
-                  (mediaGrupo !== null
-                    ? `Media del grupo ${mediaGrupo.toFixed(0)} % (raya azul) · ${
-                        tabla.filter((f) => f.total.jugados > 0 && !pocasApuestas(f) && f.total.porcentaje > mediaGrupo).length
-                      } por encima, en oro. «Ganadas»: jornadas en que acertó más que nadie.`
-                    : "Ordenado por porcentaje de acierto. «Ganadas»: jornadas en que acertó más que nadie.") + (lineaFuente ? ` ${lineaFuente}.` : "")
+                titulo={`Ranking de acierto · temporada${maxJugados > 0 ? ` · ${maxJugados} ${maxJugados === 1 ? "partido" : "partidos"}` : ""}`}
+                info={
+                  <>
+                    {/* 07/12/2026 (jueces): la fuente de los resultados y su hora. */}
+                    {mediaGrupo !== null
+                      ? `Media del grupo ${mediaGrupo.toFixed(0)} % (raya vertical en cada barra) · ${
+                          tabla.filter((f) => f.total.jugados > 0 && !pocasApuestas(f) && f.total.porcentaje > mediaGrupo).length
+                        } por encima, en oro. Barra de ${escala.suelo} a ${escala.techo} %. «Ganadas»: jornadas en que acertó más que nadie.`
+                      : "Ordenado por porcentaje de acierto. «Ganadas»: jornadas en que acertó más que nadie."}
+                    {lineaFuente ? ` ${lineaFuente}.` : ""}
+                    {/* 20/11/2026 (ronda 5, marketing): qué es «=2». */}
+                    {" «=» delante del puesto: compartido, mismo porcentaje y mismos aciertos."}
+                  </>
                 }
-                icon={Trophy}
               >
                 {/*
                   20/11/2026 (ronda 4, marketing): lo que se busca al abrir el
@@ -1032,31 +1047,30 @@ function Quiniela() {
                 */}
                 {cifrasRanking.length > 0 ? (
                   <div className="mb-4 grid w-full grid-cols-1 items-stretch gap-2 sm:grid-cols-3 sm:pr-14">
-                    {cifrasRanking.map((c) => (
-                      <div key={c.rotulo} className="w-full min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
-                        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-white/55">{c.rotulo}</p>
-                        <p className="mt-0.5 whitespace-nowrap text-[24px] font-bold leading-tight tabular-nums text-white">{c.valor}</p>
-                        {c.nombre ? (
-                          <p className="line-clamp-2 break-words text-[14px] font-semibold leading-snug text-white/85">{c.nombre}</p>
-                        ) : null}
-                        <p className="text-[12.5px] leading-snug text-white/65">{c.base}</p>
-                      </div>
-                    ))}
+                    {cifrasRanking.map((c) => {
+                      /* Su acierto jornada a jornada (la última, en oro), con la raya en la media del grupo. */
+                      const serie: PuntoMini[] | undefined = c.slug
+                        ? lineasTop3.series
+                            .find((s) => s.slug === c.slug)
+                            ?.puntos.map((p, i, xs) => ({ v: p.pct, actual: i === xs.length - 1, titulo: `J${p.jornada}: ${p.aciertos} de ${p.jugados}` }))
+                        : undefined;
+                      return (
+                        <Heroe
+                          key={c.rotulo}
+                          etiqueta={c.rotulo}
+                          valor={c.valor}
+                          serie={serie}
+                          media={c.slug ? mediaGrupo : undefined}
+                          delta={c.slug && c.pct != null && mediaGrupo != null ? <Delta puntos={c.pct - mediaGrupo} sentido="mas" sufijo=" vs media" /> : undefined}
+                          pie={c.nombre}
+                          info={c.base}
+                        />
+                      );
+                    })}
                   </div>
                 ) : null}
                 {lineasTop3.jornadas.length >= 2 && lineasTop3.series.length > 0 && <AciertoTop3 datos={lineasTop3} />}
-                {/* 20/11/2026 (ronda 5, marketing): qué es «=2», junto a la tabla y no sólo en «Cómo se cuenta». */}
-                {tabla.some(
-                  (f, i) =>
-                    i > 0 &&
-                    !pocasApuestas(f) &&
-                    Math.round(f.total.porcentaje) === Math.round(tabla[i - 1].total.porcentaje) &&
-                    f.total.aciertos === tabla[i - 1].total.aciertos,
-                ) ? (
-                  <p className="mb-2 pr-8 text-[12px] text-white/60 sm:pr-14">
-                    <span className="font-semibold text-white/80">«=»</span> delante del puesto: compartido, mismo porcentaje y mismos aciertos.
-                  </p>
-                ) : null}
+                {/* «=» delante del puesto: al ⓘ del bloque (17/12/2026). */}
                 {(
                   <div className="min-w-0 overflow-x-auto overscroll-x-contain sm:pr-14">
                     {/* 13-14 px (11/11/2026, marketing): a 12 px no se leía en escritorio. */}
@@ -1198,7 +1212,7 @@ function Quiniela() {
                                         acierto, aciertos y jornadas: van aquí (07/12/2026: también el % y la distancia al líder). */}
                                     {fila.total.jugados > 0 && (
                                       <span className="mt-0.5 block text-[13px] tabular-nums sm:hidden">
-                                        <span className={lider ? "font-semibold text-[#C8A96B]" : "font-semibold text-white/85"}>{`${fila.total.porcentaje.toFixed(0)} %`}</span>
+                                        <span className={lider ? "font-mono font-bold text-white" : "font-mono font-semibold text-white/85"}>{`${fila.total.porcentaje.toFixed(0)} %`}</span>
                                         {!pocasApuestas(fila) && liderTabla && (
                                           <span className="text-white/60">
                                             {" · "}
@@ -1214,7 +1228,7 @@ function Quiniela() {
                                               className={`absolute inset-y-0 left-0 rounded-full ${pocasApuestas(fila) ? "bg-white/20" : fila.total.porcentaje > mediaGrupo ? "bg-[#C8A96B]" : "bg-slate-400/60"}`}
                                               style={{ width: `${anchoBarra(fila.total.porcentaje)}%` }}
                                             />
-                                            <span className="absolute -inset-y-0.5 w-0.5 bg-sky-500" style={{ left: `${anchoBarra(mediaGrupo)}%` }} />
+                                            <span className="absolute -inset-y-0.5 w-0.5 bg-white/70" style={{ left: `${anchoBarra(mediaGrupo)}%` }} />
                                           </span>
                                         )}
                                       </span>
@@ -1237,7 +1251,7 @@ function Quiniela() {
                                 {/* 17/11/2026 (guionista): sin partir «53 %» ni «−1 acierto»; en el
                                     móvil la distancia va debajo y corta («−1»), con el texto largo para el lector. */}
                                 <span className="flex flex-col text-[13px] sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
-                                  <span className={`whitespace-nowrap ${lider ? "font-semibold text-[#C8A96B]" : "font-semibold text-white/85"}`}>
+                                  <span className={`whitespace-nowrap font-mono ${lider ? "font-bold text-white" : "font-semibold text-white/85"}`}>
                                     {`${fila.total.porcentaje.toFixed(0)} %`}
                                   </span>
                                   {!pocasApuestas(fila) && liderTabla && fila.total.jugados > 0 ? (
@@ -1262,14 +1276,14 @@ function Quiniela() {
                                       style={{ width: `${anchoBarra(fila.total.porcentaje)}%` }}
                                     />
                                     <span
-                                      className="absolute -inset-y-1 w-0.5 bg-sky-500"
+                                      className="absolute -inset-y-1 w-0.5 bg-white/70"
                                       style={{ left: `${anchoBarra(mediaGrupo)}%` }}
                                     />
                                   </span>
                                 )}
                               </td>
 
-                              <td className="hidden py-1.5 text-right tabular-nums text-white/55 md:table-cell">
+                              <td className="hidden py-1.5 text-right font-mono tabular-nums text-white/70 md:table-cell">
                                 {fila.total.aciertos}
                                 <span className="text-white/40">
                                   /{fila.total.jugados}
@@ -1277,13 +1291,13 @@ function Quiniela() {
                               </td>
 
                               {tabla.some((otra) => otra.semana.jugados > 0) && (
-                                <td className="hidden py-1.5 text-right tabular-nums text-white/55 lg:table-cell">
+                                <td className="hidden py-1.5 text-right font-mono tabular-nums text-white/70 lg:table-cell">
                                   {`${fila.semana.aciertos}/${fila.semana.jugados}`}
                                 </td>
                               )}
 
                               {ultimaCerrada && (
-                                <td className="hidden py-1.5 text-right tabular-nums text-white/55 lg:table-cell">
+                                <td className="hidden py-1.5 text-right font-mono tabular-nums text-white/70 lg:table-cell">
                                   {(() => {
                                     const m = ultimaCerrada.de.get(fila.slug);
                                     const desde = primeraDe.get(fila.slug) ?? Infinity;
@@ -1292,7 +1306,7 @@ function Quiniela() {
                                 </td>
                               )}
 
-                              <td className="hidden py-1.5 text-right tabular-nums text-white/45 sm:table-cell">
+                              <td className="hidden py-1.5 text-right font-mono tabular-nums text-white/70 sm:table-cell">
                                 {fila.jornadasGanadas}
                               </td>
                             </tr>
@@ -1306,7 +1320,7 @@ function Quiniela() {
 
                 {/* «Cómo se cuenta» y el pie del ranking, en un solo texto (11/11/2026, marketing). */}
                 <div className="mt-4 border-t border-white/10 pt-3">{reglas}</div>
-              </Panel>
+              </Bloque>
             </div>
             )}
     </>
@@ -1478,7 +1492,6 @@ function Quiniela() {
             <AbpHeader
               area="RMCF Castilla · Entre nosotros"
               title="La Quiniela de la Semana"
-              lead="Los nueve partidos de la jornada (la liga sin el Castilla), el 1-X-2 de cada uno y el ranking de acierto de la temporada."
               aside={
                 /* El «error» de aquí es siempre de LEER: un guardado fallido
                    se cuenta en su aviso y deja el estado en «listo». El
@@ -1532,13 +1545,21 @@ function Quiniela() {
             {/* Quién va ganando, lo primero (08/11/2026, guionista y
                 marketing): sale del ranking ya calculado, y el botón «Entrar»
                 sube a esta franja para no buscarlo tres pantallas abajo. */}
-            {gancho && (
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                <p className="min-w-0 flex-1 text-[14px] font-semibold leading-snug text-white">
-                  {gancho}
-                </p>
-              </div>
-            )}
+            {/* 17/12/2026 (estilo visual común; guionista): sin entradilla; el titular, una línea con la cifra, y lo que es la quiniela al ⓘ. */}
+            <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <p className="min-w-0 text-base font-semibold leading-snug text-white sm:text-lg">
+                {gancho || "La quiniela del staff: el 1-X-2 de la jornada y el ranking de la temporada"}
+                {gancho && liderTabla ? (
+                  <span className="ml-2 whitespace-nowrap font-mono text-[13px] font-normal tabular-nums text-white/60">
+                    {liderTabla.total.aciertos} de {liderTabla.total.jugados}
+                  </span>
+                ) : null}
+              </p>
+              <InfoTip etiqueta="Qué es la quiniela">
+                Los nueve partidos de la jornada (la liga sin el Castilla), el 1-X-2 de cada uno y el ranking de acierto de la temporada.
+                {lineaFuente ? ` ${lineaFuente}.` : ""}
+              </InfoTip>
+            </div>
 
             {/* ---------------------- LA JORNADA ---------------------- */}
 
@@ -1554,7 +1575,7 @@ function Quiniela() {
                   <ChevronLeft size={15} />
                 </button>
 
-                <span className="min-w-[92px] text-center text-sm font-semibold tabular-nums text-[#C8A96B]">
+                <span className="min-w-[92px] text-center font-mono text-sm font-semibold tabular-nums text-white">
                   Jornada {jornada}
                 </span>
 
@@ -1573,20 +1594,21 @@ function Quiniela() {
                 </button>
               </div>
 
-              <span className="inline-flex items-center gap-1.5 text-[11px] text-white/35">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-white/60">
                 <CalendarDays size={12} />
                 {fechaCorta(partidos[0]?.fecha ?? "")} · {partidos.length} partidos
                 {jugados > 0 && ` · ${jugados} con resultado`}
               </span>
 
               <div className="ml-auto flex flex-wrap items-center gap-2">
-                <Segmented
-                  options={[
-                    { key: "jornada" as const, label: "La jornada" },
-                    { key: "historico" as const, label: "Jornadas anteriores" },
+                <Segmentos
+                  etiqueta="Qué ver"
+                  opciones={[
+                    { k: "jornada" as const, t: "La jornada" },
+                    { k: "historico" as const, t: "Jornadas anteriores" },
                   ]}
-                  value={vista}
-                  onChange={setVista}
+                  valor={vista}
+                  onCambia={setVista}
                 />
 
                 <Button
@@ -2148,8 +2170,9 @@ function Quiniela() {
                 return (
               <Panel
                 title={`La comida · jornadas ${bloque.desde} a ${bloque.hasta}${base ? ` · ${base} ${base === 1 ? "partido" : "partidos"}` : ""}`}
-                /* 14/12/2026 (marketing): la base del bloque, en la cabecera y no sólo al pie. */
-                subtitle={`Los dos primeros comen invitados · cuenta sólo este bloque, no la temporada${cerrado ? " · bloque cerrado" : ""}`}
+                /* 14/12/2026 (marketing): la base del bloque, en la cabecera y no sólo al pie.
+                   17/12/2026 (guionista): con la regla del empate en la misma frase («comen tres» no la contradice). */
+                subtitle={`Comen invitados los dos primeros (con los empatados en el segundo, si alguien paga) · sólo este bloque${cerrado ? " · cerrado" : ""}`}
                 icon={UtensilsCrossed}
                 action={
                   <button
@@ -2160,16 +2183,20 @@ function Quiniela() {
                       if (reglasQ instanceof HTMLDetailsElement) reglasQ.open = true;
                       reglasQ?.scrollIntoView({ behavior: "smooth", block: "center" });
                     }}
-                    className="text-[13px] font-semibold text-[#C8A96B] hover:underline"
+                    className="text-[13px] font-semibold text-white/70 underline-offset-2 hover:text-white hover:underline"
                   >
                     Reglas completas
                   </button>
                 }
               >
-                {/* 17/11/2026 (marketing): de dónde sale el bloque. */}
-                <p className="mb-2 text-[12px] leading-relaxed text-white/55">
-                  La temporada se juega en bloques de diez jornadas y cada bloque acaba en una comida; este cuenta sólo lo
-                  acertado de la jornada {bloque.desde} a la {bloque.hasta}.
+                {/* 17/11/2026 (marketing): de dónde sale el bloque. 17/12/2026: al ⓘ. */}
+                <p className="mb-1 flex items-center gap-1 text-[12px] text-white/55">
+                  Bloque de la J{bloque.desde} a la J{bloque.hasta}
+                  <InfoTip etiqueta="Cómo funciona la comida">
+                    La temporada se juega en bloques de diez jornadas y cada bloque acaba en una comida; este cuenta sólo lo acertado de la jornada {bloque.desde} a la{" "}
+                    {bloque.hasta}. Si hay empate en el segundo puesto no paga ninguno de los empatados, salvo que así no pagase nadie. Barra de acierto del bloque, de 0 a 100 %
+                    (raya en el 50 %); la raya de puntos marca el corte entre los que comen y los que pagan.
+                  </InfoTip>
                 </p>
                 {base > 0 && invitados.length > 0 ? (
                   <p className="mb-3 text-[15px] font-semibold leading-snug text-white">
@@ -2248,7 +2275,7 @@ function Quiniela() {
                           <a
                             href={`#ranking-${fila.slug}`}
                             title={`${persona.nombre} en el ranking de la temporada`}
-                            className={`truncate text-[13px] underline decoration-white/20 underline-offset-2 hover:decoration-current ${fila.invitado ? "font-semibold text-[#C8A96B]" : "text-white/85"}`}
+                            className={`truncate text-[13px] underline decoration-white/20 underline-offset-2 hover:decoration-current ${fila.invitado ? "font-semibold text-white" : "text-white/80"}`}
                           >
                             {nombreCorto(persona)}
                           </a>
@@ -2260,7 +2287,7 @@ function Quiniela() {
                             />
                             <span className="absolute inset-y-0 left-1/2 w-px bg-white/25" />
                           </span>
-                          <span className="whitespace-nowrap text-right text-[13px] tabular-nums text-white/75">
+                          <span className="whitespace-nowrap text-right font-mono text-[13px] tabular-nums text-white/75">
                             {fila.jugados > 0 ? `${fila.aciertos}/${fila.jugados} · ${fila.porcentaje.toFixed(0)} %` : ""}
                             {fila.invitado ? <UtensilsCrossed size={12} className="ml-1 inline text-[#C8A96B]" aria-label="No paga" /> : null}
                           </span>
@@ -2270,7 +2297,6 @@ function Quiniela() {
 
                   return (
                     <>
-                      <p className="mb-1.5 text-right text-[11.5px] text-white/50">Acierto del bloque · barra de 0 a 100 % (raya en el 50 %)</p>
                       <ol className="space-y-1.5">{tablaBloque.map((f, i) => pintaFila(f, i))}</ol>
                     </>
                   );
@@ -2334,19 +2360,28 @@ function Quiniela() {
 /** Las últimas jornadas del líder en barras: aciertos sobre jugados de cada una. */
 /** El acierto por jornada de los tres primeros (07/12/2026): una línea por persona, de 0 a 100 %. */
 function AciertoTop3({ datos }: { datos: { jornadas: number[]; series: { slug: string; puntos: { jornada: number; pct: number; aciertos: number; jugados: number }[] }[] } }) {
-  const COLORES = ["#C8A96B", "#38BDF8", "#A78BFA"];
-  const W = 640, H = 170, M = { l: 34, r: 12, t: 10, b: 24 };
+  /*
+  | 17/12/2026 (estilo visual común; guionista): el oro es «lo nuestro»; los tres
+  | primeros van en tres tintas neutras con trazo distinto (lleno, rayas, puntos).
+  | En el móvil, su propio dibujo de 180 px con ejes a 11 px (antes se encogía a ~100 px).
+  */
+  const TRAZOS = [
+    { color: tinta(0.92), raya: undefined },
+    { color: tinta(0.6), raya: "6 4" },
+    { color: tinta(0.38), raya: "2 3" },
+  ];
   const { jornadas, series } = datos;
-  const x = (j: number) => M.l + ((jornadas.indexOf(j) || 0) / Math.max(1, jornadas.length - 1)) * (W - M.l - M.r);
-  const y = (pct: number) => M.t + (1 - pct / 100) * (H - M.t - M.b);
   const nombre = (slug: string) => {
     const p = PERSONA_POR_SLUG.get(slug);
     return p ? nombreCorto(p) : slug;
   };
-  return (
-    <figure className="mb-4 min-w-0 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5">
-      <figcaption className="text-[12px] font-semibold uppercase tracking-[0.12em] text-white/55">Acierto por jornada · los tres primeros</figcaption>
+  const dibujo = (W: number, H: number, cada: number) => {
+    const M = { l: 34, r: 12, t: 10, b: 24 };
+    const x = (j: number) => M.l + ((jornadas.indexOf(j) || 0) / Math.max(1, jornadas.length - 1)) * (W - M.l - M.r);
+    const y = (pct: number) => M.t + (1 - pct / 100) * (H - M.t - M.b);
+    return (
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 block h-auto w-full" role="img" aria-label={series.map((s) => `${nombre(s.slug)}: ${s.puntos.map((p) => `J${p.jornada} ${p.aciertos} de ${p.jugados}`).join(", ")}`).join(". ")}>
+        <title>Acierto por jornada de los tres primeros, de 0 a 100 %; raya discontinua: 50 %</title>
         {[0, 50, 100].map((v) => (
           <g key={v}>
             <line x1={M.l} x2={W - M.r} y1={y(v)} y2={y(v)} stroke="currentColor" strokeOpacity={0.15} strokeDasharray={v === 50 ? "4 4" : undefined} />
@@ -2354,33 +2389,41 @@ function AciertoTop3({ datos }: { datos: { jornadas: number[]; series: { slug: s
           </g>
         ))}
         {jornadas.map((j, i) =>
-          jornadas.length <= 12 || i % 2 === 0 || i === jornadas.length - 1 ? (
+          i % cada === 0 || i === jornadas.length - 1 ? (
             <text key={j} x={x(j)} y={H - 6} textAnchor="middle" fontSize={11} fill="currentColor" fillOpacity={0.6}>J{j}</text>
           ) : null,
         )}
         {series.map((s, k) => (
           <g key={s.slug}>
-            <polyline points={s.puntos.map((p) => `${x(p.jornada)},${y(p.pct)}`).join(" ")} fill="none" stroke={COLORES[k]} strokeWidth={2.2} strokeLinejoin="round" />
+            <polyline points={s.puntos.map((p) => `${x(p.jornada)},${y(p.pct)}`).join(" ")} fill="none" stroke={TRAZOS[k].color} strokeDasharray={TRAZOS[k].raya} strokeWidth={2.2} strokeLinejoin="round" />
             {s.puntos.map((p) => (
-              <circle key={p.jornada} cx={x(p.jornada)} cy={y(p.pct)} r={2.8} fill={COLORES[k]}>
+              <circle key={p.jornada} cx={x(p.jornada)} cy={y(p.pct)} r={2.8} fill={TRAZOS[k].color}>
                 <title>{`${nombre(s.slug)} · J${p.jornada}: ${p.aciertos} de ${p.jugados}`}</title>
               </circle>
             ))}
           </g>
         ))}
       </svg>
-      <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-white/70">
+    );
+  };
+  return (
+    <figure className="mb-4 min-w-0 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5">
+      <figcaption className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/55">Acierto por jornada · los tres primeros</figcaption>
+      <div className="sm:hidden">{dibujo(360, 180, Math.max(1, Math.ceil(jornadas.length / 5)))}</div>
+      <div className="hidden sm:block">{dibujo(640, 170, jornadas.length <= 12 ? 1 : 2)}</div>
+      <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-white/75">
         {series.map((s, k) => {
           const ultimo = s.puntos[s.puntos.length - 1];
           return (
             <span key={s.slug} className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="inline-block h-0.5 w-4 rounded" style={{ background: COLORES[k] }} />
+              <svg aria-hidden width={18} height={4} className="shrink-0">
+                <line x1={0} x2={18} y1={2} y2={2} stroke={TRAZOS[k].color} strokeWidth={2.2} strokeDasharray={TRAZOS[k].raya} />
+              </svg>
               {nombre(s.slug)}
-              {ultimo ? <span className="tabular-nums text-white/55">{`· J${ultimo.jornada}: ${ultimo.aciertos} de ${ultimo.jugados}`}</span> : null}
+              {ultimo ? <span className="font-mono tabular-nums text-white/55">{`· J${ultimo.jornada}: ${ultimo.aciertos} de ${ultimo.jugados}`}</span> : null}
             </span>
           );
         })}
-        <span className="text-white/50">raya discontinua: 50 %</span>
       </p>
     </figure>
   );
@@ -2737,8 +2780,8 @@ function Tripleta({
 | su análisis y el plan, con el rival ya elegido (?rival=ID de la hoja
 | RIVALES cuando lo hay; si no, por el nombre).
 */
-const CHIP_EQUIPO =
-  "inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/15 px-2.5 text-[12px] font-semibold text-white/75 transition hover:border-[#C8A96B]/60 hover:text-white";
+/** Una fila del menú «Ir a ▾» de cada equipo (17/12/2026). */
+const ITEM_MENU_EQUIPO = "flex min-h-9 w-full items-center rounded-lg px-2.5 text-left text-[13px] text-white/85 transition hover:bg-white/[0.07] hover:text-white";
 
 /** «5V 6E 1D» → { v: 5, e: 6, d: 1 }; null si no se entiende. */
 function balanceVed(texto?: string) {
@@ -2822,21 +2865,40 @@ function Equipo({ nombre, hoy }: { nombre: string; hoy: string }) {
         Uno solo, «Rival ›», a su ficha con el rival ya elegido (?rival=ID); goles, ABP,
         análisis y plan están dentro, en su tira de accesos.
       */}
-      <div className={`mt-1.5 flex flex-wrap gap-1.5 ${escudo ? "sm:pl-9" : ""}`}>
-        <Link href={conRivalEnUrl("/rivals", llaves)} title={`La ficha de ${nombre}: forma, plantilla, goles en vídeo, balón parado y plan`} className={CHIP_EQUIPO}>
-          {/* 10/12/2026 (marketing): que diga a qué lleva. */}
-          Ficha, goles y ABP ›
-        </Link>
-        {/* 14/12/2026 (marketing): su plan de partido, como en Escudos y Apuestas; sólo
-            los de nuestro grupo (con fila en RIVALES y su ?rival=ID). */}
-        {(() => {
-          const plan = enlacesDelRival(jornadasRivales, nombre, hoy).find((e) => e.texto === "Plan de partido")?.href ?? "";
-          return plan.includes("?rival=") ? (
-            <Link href={plan} title={`Plan de partido contra ${nombre}`} className={CHIP_EQUIPO}>
-              Plan ›
-            </Link>
-          ) : null;
-        })()}
+      {/*
+        17/12/2026 (estilo visual común; marketing y guionista): los dos enlaces de cada
+        equipo («Ficha, goles y ABP ›» y «Plan ›», 36 botones con texto en la jornada)
+        van en un menú «Ir a ▾» por equipo.
+      */}
+      <div className={`mt-1.5 ${escudo ? "sm:pl-9" : ""}`}>
+        <Desplegable
+          etiqueta={`Ir a: ficha, goles, ABP y plan de ${nombre}`}
+          lado="izquierda"
+          ancho={240}
+          boton={
+            <>
+              Ir a <ChevronDown size={13} aria-hidden />
+            </>
+          }
+        >
+          {(cierra) => {
+            const plan = enlacesDelRival(jornadasRivales, nombre, hoy).find((e) => e.texto === "Plan de partido")?.href ?? "";
+            return (
+              <div role="none" className="flex flex-col gap-0.5">
+                <Link role="menuitem" href={conRivalEnUrl("/rivals", llaves)} onClick={cierra} title={`La ficha de ${nombre}: forma, plantilla, goles en vídeo, balón parado y plan`} className={ITEM_MENU_EQUIPO}>
+                  {/* 10/12/2026 (marketing): que diga a qué lleva. */}
+                  Ficha, goles y ABP
+                </Link>
+                {/* 14/12/2026 (marketing): su plan de partido; sólo los de nuestro grupo (con fila en RIVALES y su ?rival=ID). */}
+                {plan.includes("?rival=") ? (
+                  <Link role="menuitem" href={plan} onClick={cierra} title={`Plan de partido contra ${nombre}`} className={ITEM_MENU_EQUIPO}>
+                    Plan de partido
+                  </Link>
+                ) : null}
+              </div>
+            );
+          }}
+        </Desplegable>
       </div>
     </div>
   );

@@ -30,6 +30,7 @@ import { BotonImagen } from "@/components/data/visual/BotonImagen";
 import { CampoOpta, SOBRE_CESPED } from "@/components/campo/CampoOpta";
 import { ORDEN_ZONAS, zonaCaida } from "@/components/abp-lab/OptaAbpEventos";
 import { Panel, Segmented } from "@/components/abp/ui";
+import { InfoTip } from "@/components/ui/kit";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { useAdmin } from "@/hooks/useAdmin";
 import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
@@ -256,7 +257,8 @@ function ContextoOpta({ area, lado, hoja }: { area: AreaDia; lado: LadoDia; hoja
     <div ref={foto} className="min-w-0">
     <Panel
       title={area === "abp" ? (lado === "favor" ? "Opta · nuestro balón parado en la categoría" : "Opta · el balón parado que nos hacen, en la categoría") : lado === "favor" ? "Opta · nuestros saques de banda en la categoría" : "Opta · los saques de banda del rival, en la categoría"}
-      subtitle={`${quien} en ${ctx.partidos} partidos frente a ${ctx.nGrupo ? `los ${ctx.nGrupo} equipos de su grupo y ` : ""}los ${ctx.nTotal} de Primera RFEF. El puesto va del mejor al peor${lado === "contra" ? " (aquí, menos es mejor)" : ""}; en las de volumen, del que más al que menos.`}
+      /* 17/12/2026 (estilo visual común, 2.ª vuelta, análisis): una línea; cómo se lee el puesto y las bases que no cuadran, al ⓘ de debajo. */
+      subtitle={`${quien} en ${ctx.partidos} partidos, frente a ${ctx.nGrupo ? `su grupo (${ctx.nGrupo}) y ` : ""}la categoría (${ctx.nTotal})`}
       icon={Database}
       action={
         <span className="flex flex-wrap items-center gap-2" data-sin-captura>
@@ -266,7 +268,17 @@ function ContextoOpta({ area, lado, hoja }: { area: AreaDia; lado: LadoDia; hoja
       }
     >
       {/* 11/12/2026: son las cifras de temporada que da Opta por equipo; los filtros de arriba no las cambian. */}
-      <p className="mb-3 text-[11px] text-white/45">Cifras de temporada de Opta por equipo: los filtros de arriba no las cambian (sí todo lo de debajo).</p>
+      {/* 17/12/2026 (estilo visual común, 2.ª vuelta): esa nota y los cuadres hoja/Opta (córners, goles, saques), al ⓘ: el gráfico ya no va detrás de cuatro párrafos. */}
+      <p className="mb-3 flex items-center gap-1 text-[11px] text-white/50">
+        Cifras de temporada de Opta · bases
+        <InfoTip etiqueta="Bases de Opta y por qué no cuadran con la hoja">
+          <span className="block">Cifras de temporada de Opta por equipo: los filtros de arriba no las cambian (sí todo lo de debajo). El puesto va del mejor al peor{lado === "contra" ? " (aquí, menos es mejor)" : ""}; en las de volumen, del que más al que menos.</span>
+          {cuadreSaques ? <span className="mt-1.5 block">{cuadreSaques}</span> : null}
+          {cuadreCorner ? <span className="mt-1.5 block">{cuadreCorner}</span> : null}
+          {cuadreGoles ? <span className="mt-1.5 block">{cuadreGoles}</span> : null}
+          {mismoPuesto ? <span className="mt-1.5 block">{mismoPuesto}</span> : null}
+        </InfoTip>
+      </p>
       {mejor && peor && mejor !== peor && (
         <div className="mb-4 space-y-1 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-[13px] leading-relaxed text-white/85">
           <p>
@@ -280,9 +292,6 @@ function ContextoOpta({ area, lado, hoja }: { area: AreaDia; lado: LadoDia; hoja
         </div>
       )}
 
-      {cuadreSaques && <p className="mb-4 rounded-xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.06] p-3 text-[12px] leading-relaxed text-white/80">{cuadreSaques}</p>}
-      {cuadreCorner && <p className="mb-4 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-[12px] leading-relaxed text-white/80">{cuadreCorner}</p>}
-      {cuadreGoles && <p className="mb-4 rounded-xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.06] p-3 text-[12px] leading-relaxed text-white/80">{cuadreGoles}</p>}
 
       <ul className="divide-y divide-white/[0.06]">
         {lineasOrdenadas.map((l) => {
@@ -329,7 +338,6 @@ function ContextoOpta({ area, lado, hoja }: { area: AreaDia; lado: LadoDia; hoja
           );
         })}
       </ul>
-      {mismoPuesto && <p className="mt-2 text-[12px] leading-snug text-white/60">{mismoPuesto}</p>}
       <Fuente>
         Fuente: Opta{hasta ? ` · ${hasta}` : ""}.{area === "abp" ? " Goles en la temporada; el resto, por partido o en porcentaje." : ""}
       </Fuente>
@@ -777,7 +785,8 @@ export function OptaAbpDia({ lado, hoja }: { lado: LadoDia; hoja?: GolesHoja | n
 | bloque (opta:equipos y opta:partidos, compartidos: no se bajan dos veces).
 | Si Opta no ha llegado o cuenta lo mismo, no sale nada.
 */
-export function NotaBasesBanda({ lado, hoja }: { lado: LadoDia; hoja?: GolesHoja | null }) {
+/** `enLinea` (17/12/2026, estilo visual común): el texto suelto, para ir dentro de un ⓘ. */
+export function NotaBasesBanda({ lado, hoja, enLinea = false }: { lado: LadoDia; hoja?: GolesHoja | null; enLinea?: boolean }) {
   const { docs } = useDocsOpta<[TablaOpta, TablaOpta]>(DOCS_OPTA.equipos, DOCS_OPTA.partidos);
   const [equiposT, partidosT] = docs;
   const ctx = useMemo(() => contextoDia(equiposT, partidosT, "banda", lado), [equiposT, partidosT, lado]);
@@ -785,6 +794,14 @@ export function NotaBasesBanda({ lado, hoja }: { lado: LadoDia; hoja?: GolesHoja
   if (!hoja || !linea || linea.casos == null) return null;
   const saquesOpta = Math.round(linea.casos);
   const llegan = `${coma(linea.valor * 100, 0)} %`;
+  if (enLinea) {
+    return (
+      <span className="mt-1.5 block">
+        Cifras del vídeo: {hoja.acciones} saques {lado === "favor" ? "" : "del rival "}etiquetados y cómo acaba la jugada. Opta registra {saquesOpta} en {ctx?.partidos ?? hoja.jornadas} partidos y sólo mira el primer toque
+        («llegan a {lado === "favor" ? "un compañero" : "uno de los suyos"}», {llegan}); sus cifras, sólo en «¿Y frente al rival?» y «¿Y frente a la categoría?».
+      </span>
+    );
+  }
   /* 05/12/2026 (jueces): para el entrenador, una frase; el detalle técnico, tras la «i». */
   return (
     <details className="mt-2 text-[12px] leading-snug text-white/65">
@@ -819,6 +836,28 @@ export function useReferenciaGrupoAbp(lado: LadoDia) {
       if (pos.mediana == null) return "";
       const unidad = UNIDAD[l.m.modo];
       return `Referencia Opta, ${que ?? l.m.nombre.toLowerCase()}${unidad ? ` ${unidad}` : ""}: el Castilla ${textoAbp(l.m, l.valor)}, mediana ${l.grupo ? "de su grupo" : "de la categoría"} ${textoAbp(l.m, pos.mediana)} (${pos.puesto}.º de ${pos.de}${l.m.mejorAlto === false ? "; 1.º, el que menos concede" : ""}).`;
+    },
+    [ctx],
+  );
+}
+
+/**
+ * 17/12/2026 (estilo visual común, 2.ª vuelta, fútbol y marketing): el `Delta` de
+ * una tarjeta de ABP frente a la mediana del grupo, con las DOS cifras de Opta (el
+ * Castilla y la mediana, por partido: misma fuente y misma regla). Devuelve el %
+ * de diferencia y si en esa cifra más es mejor; null sin dato.
+ */
+export function useDeltaGrupoAbp(lado: LadoDia) {
+  const { docs } = useDocsOpta<[TablaOpta, TablaOpta]>(DOCS_OPTA.equipos, DOCS_OPTA.partidos);
+  const [equiposT, partidosT] = docs;
+  const ctx = useMemo(() => contextoDia(equiposT, partidosT, "abp", lado), [equiposT, partidosT, lado]);
+  return useCallback(
+    (clave: string): { pct: number; mejorAlto: boolean | null } | null => {
+      const l = ctx?.lineas.find((x) => x.m.clave === clave);
+      if (!l || l.valor == null) return null;
+      const pos = l.grupo ?? l.categoria;
+      if (pos.mediana == null || !pos.mediana) return null;
+      return { pct: (l.valor / pos.mediana - 1) * 100, mejorAlto: l.m.mejorAlto ?? null };
     },
     [ctx],
   );

@@ -5,6 +5,7 @@ import { ResponsiveConVistas } from "@/components/data/visual/ResponsiveConVista
 import { EstadoError, Hueso } from "@/components/ui/estados";
 
 import { chipInk } from "@/lib/theme";
+import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -436,7 +437,12 @@ export default function EmotionPage() {
 
     /* 14/12/2026 (análisis): con la valoración caducada, la frase va en pasado
        y con su fecha; no se presenta como una orden de hoy. */
-    return `${caducada && fechaCorta ? `El ${fechaCorta}, más bajos del once` : "Más bajos del once"}: ${lista.length > 1 ? `${lista.slice(0, -1).join(", ")} y ${lista.at(-1)}` : lista[0]} · ${caducada ? "eje más bajo" : "a trabajar"}: ${flojo.axis.corto.toLowerCase()} (${coma(flojo.v)} de media en ${flojo.axis.corto.toLowerCase()}; la media del once, ${coma(mediaOnce)}, con los ${todos.length} titulares valorados).`;
+    /* 17/12/2026 (estilo visual común, los tres jueces: «titular de tres líneas»): a la vista, una línea
+       con la cifra («Once 7,5 · eje más bajo: controlar 7,0»); la frase entera, al ⓘ. */
+    return {
+      corto: `Once ${coma(mediaOnce)} · ${caducada ? "eje más bajo" : "a trabajar"}: ${flojo.axis.corto.toLowerCase()} ${coma(flojo.v)}`,
+      largo: `${caducada && fechaCorta ? `El ${fechaCorta}, más bajos del once` : "Más bajos del once"}: ${lista.length > 1 ? `${lista.slice(0, -1).join(", ")} y ${lista.at(-1)}` : lista[0]} · ${caducada ? "eje más bajo" : "a trabajar"}: ${flojo.axis.corto.toLowerCase()} (${coma(flojo.v)} de media en ${flojo.axis.corto.toLowerCase()}; la media del once, ${coma(mediaOnce)}, con los ${todos.length} titulares valorados).`,
+    };
   }, [groups, getPlayer, plantilla, caducada, fechaCorta]);
 
   const setGroup = useCallback((key: GroupKey, value: string[]) => {
@@ -573,82 +579,62 @@ export default function EmotionPage() {
 
               <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                 <div className="min-w-0">
-                  <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-                    Emocional
-                  </h1>
+                  {/* 17/12/2026 (estilo visual común): título con su ⓘ (qué es, cómo leerlo, la base), el aviso de
+                      la valoración como Pastilla «desfasada» y la conclusión en una línea con la cifra. */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+                      Emocional
+                    </h1>
+                    <InfoTip etiqueta="Cómo leer Emocional">
+                      <span className="block">El estado emocional del once de la pizarra táctica, línea a línea, de 0 a 10. Pulsa un jugador para ver su perfil.</span>
+                      <span className="mt-1.5 block">Cada línea tiene su radar en su zona del campo, con los jugadores que hay en la pizarra. En «Fichas del once», el aro es la media de las cuatro dimensiones y la flecha, cómo ha cambiado desde la evaluación anterior. Más abajo se cambia quién entra en cada radar.</span>
+                      {caducada && (
+                        <span className="mt-1.5 block">Con la valoración de hace 14 días o más, el resumen de la plantilla y los perfiles por línea van atenuados y sus cifras se leen como referencia; el once del campo sigue en color para leerlo de un vistazo.</span>
+                      )}
+                      {rows.length > 0 && (
+                        <span className="mt-1.5 block">
+                          {`Base: los ${rows.length} con valoración emocional${titularesValorados > 0 ? ` = ${titularesValorados} del once + ${Math.max(0, rows.length - titularesValorados)} fuera del once` : ""}. El campo y su lectura cuentan al once; el resumen de la plantilla y la raya de referencia, a los ${rows.length}. No es la plantilla con licencia de Ficha o Dashboard: aquí cuenta quien tiene valoración emocional.`}
+                          {rows.length < VALORACIONES_FIRMES ? " Una valoración por jugador: cada línea suma de 2 a 5, así que sus medias son tendencia." : ""}
+                        </span>
+                      )}
+                    </InfoTip>
+                  </div>
 
-                  {/* 07/11/2026: dos frases; el resto, plegado en «Cómo leerlo». */}
-                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/60">
-                    El estado emocional del once de la pizarra táctica, línea a
-                    línea, de 0 a 10. Pulsa un jugador para ver su perfil.
-                  </p>
-
-                  <details className="mt-1.5 max-w-2xl text-xs text-white/55" data-export-hide>
-                    <summary className="cursor-pointer select-none font-medium text-[#C8A96B]">Cómo leerlo</summary>
-                    <p className="mt-1.5 leading-relaxed">
-                      Cada línea tiene su radar en su zona del campo, con los
-                      jugadores que hay en la pizarra. En «Fichas del once», el
-                      aro es la media de las cuatro dimensiones y la flecha,
-                      cómo ha cambiado desde la evaluación anterior. Más abajo
-                      se cambia quién entra en cada radar.
-                    </p>
-                    {caducada && (
-                      <p className="mt-1.5 leading-relaxed">
-                        Con la valoración de hace 14 días o más, el resumen de la plantilla
-                        y los perfiles por línea van atenuados y sus cifras se leen como
-                        referencia; el once del campo sigue en color para leerlo de un vistazo.
-                      </p>
-                    )}
-                  </details>
-
-                  {/* 10/11/2026: la conclusión antes de los radares: línea más alta,
-                      más baja y el titular más bajo, con la media real (sin
-                      los que llevan la media de la plantilla). */}
-                  {/* 16/11/2026 (jueces): la fecha de la valoración en el
-                      titular, con aviso «a revisar» pasados 14 días, y la base
-                      (una valoración por jugador: menos de 25, tendencia). */}
-                  {/* 27/11/2026 (ronda 9, los tres jueces): con la valoración
-                      caducada, un banner arriba con el día límite y «Valorar
-                      ahora» como acción principal. */}
-                  {/* 05/12/2026 (análisis y marketing): una franja fina, no un
-                      bloque rojo que domina el primer pantallazo; el detalle de
-                      la base va en «Cómo leerlo» y el once sigue en color. */}
-                  {caducada && (
-                    <div className={`mt-3 flex max-w-2xl flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl border-l-4 px-3 py-1.5 ${limiteValorar?.vencida ? "border-red-500/70 bg-red-500/[.07]" : "border-amber-500/70 bg-amber-500/[.07]"}`}>
-                      <p className={`min-w-0 flex-1 text-xs leading-snug [overflow-wrap:anywhere] ${limiteValorar?.vencida ? "text-red-200 [:root[data-theme=light]_&]:text-red-900" : "text-amber-200 [:root[data-theme=light]_&]:text-amber-900"}`}>
-                        <span className="font-semibold">Valoración del {fechaCorta}, hace {diasDesdeValoracion} días:</span>{" "}
-                        {limiteValorar ? limiteValorar.texto : "valorar de nuevo antes del próximo partido."}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setEditando(true)}
-                        disabled={loading || estadoDoc === "loading"}
-                        data-export-hide
-                        className="inline-flex min-h-[32px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#C8A96B] px-3 py-1 text-xs font-bold text-black transition hover:bg-[#d8bc82] disabled:opacity-50"
-                      >
-                        <Pencil size={13} />
-                        Valorar ahora →
-                      </button>
+                  {(fechaCorta || conclusion) && (
+                    <div className="mt-3 flex max-w-3xl flex-wrap items-center gap-2">
+                      {caducada ? (
+                        <Pastilla color={limiteValorar?.vencida ? ESTADO.mal : ESTADO.medio} titulo={limiteValorar ? limiteValorar.texto : "Valorar de nuevo antes del próximo partido."}>
+                          desfasada · {fechaCorta}, hace {diasDesdeValoracion} días
+                        </Pastilla>
+                      ) : fechaCorta ? (
+                        <Pastilla color={ESTADO.bien}>valoración del {fechaCorta}</Pastilla>
+                      ) : null}
+                      {caducada && (
+                        <InfoTip etiqueta="Cuándo valorar de nuevo">
+                          Valoración del {fechaCorta}, hace {diasDesdeValoracion} días: {limiteValorar ? limiteValorar.texto : "valorar de nuevo antes del próximo partido."}
+                        </InfoTip>
+                      )}
+                      {caducada && (
+                        <button
+                          type="button"
+                          onClick={() => setEditando(true)}
+                          disabled={loading || estadoDoc === "loading"}
+                          data-export-hide
+                          className="inline-flex min-h-[32px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#C8A96B] px-3 py-1 text-xs font-bold text-black transition hover:bg-[#d8bc82] disabled:opacity-50"
+                        >
+                          <Pencil size={13} />
+                          Valorar ahora →
+                        </button>
+                      )}
                     </div>
                   )}
-                  {fechaCorta && !caducada && (
-                    <p className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[.14em] text-white/60">
-                      Estado del once según la valoración del {fechaCorta}
-                    </p>
-                  )}
                   {conclusion && (
-                    <p className={`mt-1.5 max-w-2xl text-base font-medium leading-snug ${caducada ? "text-white/70" : "text-white"}`}>
-                      {conclusion}
-                    </p>
-                  )}
-                  {/* 27/11/2026 (los dos jueces, ronda 11): las dos bases de la
-                      pantalla y por qué difieren, dichas una vez. */}
-                  {rows.length > 0 && (
-                    <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-white/60">
-                      {/* 14/12/2026 (2.ª vuelta, análisis): una población, desglosada, y por qué no son los 22 con licencia de las otras pantallas. */}
-                      {`Base: los ${rows.length} con valoración emocional${titularesValorados > 0 ? ` = ${titularesValorados} del once + ${Math.max(0, rows.length - titularesValorados)} fuera del once` : ""}. El campo y su lectura cuentan al once; el resumen de la plantilla y la raya de referencia, a los ${rows.length}. No es la plantilla con licencia de Ficha o Dashboard: aquí cuenta quien tiene valoración emocional.`}
-                      {rows.length < VALORACIONES_FIRMES ? " Una valoración por jugador: cada línea suma de 2 a 5, así que sus medias son tendencia." : ""}
-                    </p>
+                    <div className="mt-2 flex max-w-3xl flex-wrap items-center gap-2">
+                      <p className={`font-mono text-lg font-semibold leading-snug tabular-nums sm:text-xl ${caducada ? "text-white/80" : "text-white"}`}>
+                        {conclusion.corto}
+                      </p>
+                      <InfoTip etiqueta="Quiénes y con qué base">{conclusion.largo}</InfoTip>
+                    </div>
                   )}
 
                   {/* Una línea discreta: qué parte de lo que se ve no sale de la hoja. */}
@@ -825,11 +811,12 @@ export default function EmotionPage() {
                     className="rounded-2xl border border-white/10 bg-[#08131F]/85 [:root[data-theme=light]_&]:border-slate-300 [:root[data-theme=light]_&]:bg-white px-4 py-4 transition hover:border-[#E1C77B]/30"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="text-[11px] uppercase tracking-[.15em] text-[#E1C77B]">
+                      {/* 17/12/2026 (estilo visual común): rótulo del kit y la sigla en tinta (el oro claro no se leía en modo día). */}
+                      <div className="font-mono text-[11px] font-bold uppercase tracking-[.2em] text-[#C8A96B]">
                         {axis.label}
                       </div>
 
-                      <span className="rounded-md border border-[#E1C77B]/30 px-1.5 py-0.5 text-[11px] font-bold text-[#E1C77B]">
+                      <span className="rounded-md border border-[#C8A96B]/40 px-1.5 py-0.5 font-mono text-[11px] font-bold text-white/85">
                         {axis.corto}
                       </span>
                     </div>
@@ -842,7 +829,7 @@ export default function EmotionPage() {
                       <span>{axis.moment}</span>
 
                       {value !== null && (
-                        <span className="tabular-nums text-white/70">
+                        <span className="font-mono text-sm font-bold tabular-nums text-white">
                           {coma(value)}
                         </span>
                       )}
@@ -1032,33 +1019,22 @@ function SummaryTile({
   tone?: string;
   icon?: React.ElementType;
 }) {
+  /* 17/12/2026 (estilo visual común, los tres jueces: «nombre de dimensión en verde/naranja sobre fondo
+     claro»): la forma del Heroe del kit; cifra y nombre en tinta, el color sólo en el punto; el pie, al ⓘ. */
   return (
-    <div
-      className="min-w-0 rounded-2xl border border-white/10 bg-[#08131F]/70 px-3 py-3 sm:px-4 sm:py-4"
-      style={tone ? { borderColor: `${tone}45` } : undefined}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold uppercase tracking-[.14em] text-white/75">
-          {label}
-        </p>
-
-        {/* 06/12/2026 (marketing): el icono con el color de su cifra, no apagado. */}
-        {Icon && <Icon size={16} aria-hidden className={`shrink-0 ${tone ? "" : "text-[color:var(--rmcf-gold-ink,#C8A96B)]"}`} style={tone ? { color: chipInk(tone) } : undefined} />}
+    <div className="relative flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4">
+      <div className="flex min-w-0 items-center gap-1">
+        {tone && <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: tone }} />}
+        {Icon && !tone && <Icon size={13} aria-hidden className="shrink-0 text-[color:var(--rmcf-gold-ink,#C8A96B)]" />}
+        <span className="truncate font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/55">{label}</span>
+        <InfoTip etiqueta={`Cómo se lee: ${label}`}>{caption}</InfoTip>
       </div>
 
       {value === null ? (
-        <Hueso className="mt-2 h-7 w-20" />
+        <Hueso className="mt-1 h-7 w-20" />
       ) : (
-        <p
-          className="mt-2 break-words text-lg font-semibold leading-tight tabular-nums sm:text-2xl"
-          style={tone ? { color: chipInk(tone) } : undefined}
-        >
-          {value}
-        </p>
+        <p className="break-words font-mono text-2xl font-bold leading-tight tabular-nums tracking-tight text-white sm:text-3xl">{value}</p>
       )}
-
-      {/* 27/11/2026 (marketing, ronda 10): más contraste en el pie de cada cifra. */}
-      <p className="mt-1 text-xs text-white/70">{caption}</p>
     </div>
   );
 }

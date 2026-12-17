@@ -130,6 +130,8 @@ import { Topbar } from "@/components/ui/topbar";
 import { loadRegistro, type RegistroDataset } from "@/lib/abp/registro";
 import { DiaConectado } from "@/components/sesion-dia/DiaConectado";
 import { EnlacesDelRival } from "@/components/rivals/EnlacesDelRival";
+import { Bloque, Desplegable, ESTADO, Heroe, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
+import { FASES_CANON } from "@/lib/microciclo/carencia";
 import { nombreCorto } from "@/lib/abp/informe-graficos";
 import { mismoEquipo } from "@/lib/abp/jornada";
 import { useDiasConectados } from "@/hooks/useDiasConectados";
@@ -269,9 +271,16 @@ function BarrasSemana({
 
   return (
     <figure className="mb-3 min-w-0 rounded-xl border border-white/10 bg-white/[0.02] p-3" aria-label="Carga de la semana propuesta">
-      <figcaption className="text-[13px] font-semibold text-white">
-        Más carga el {etiquetaDia(pico.fecha).split(" ")[0]} ({pico.md}): ≈ {pico.ua} UA
-        <span className="ml-1 font-normal text-white/55">· media de {pico.n} {pico.md} de la temporada · UA = unidades de carga (minutos × intensidad)</span>
+      {/* 17/12/2026 (estilo visual común): el titular en una línea con su cifra; la base y la leyenda larga, al ⓘ. */}
+      <figcaption className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-semibold text-white">
+        <span className="min-w-0">
+          Más carga el {etiquetaDia(pico.fecha).split(" ")[0]} ({pico.md}): <span className="font-mono tabular-nums">≈ {pico.ua} UA</span>
+        </span>
+        <InfoTip etiqueta="Cómo se lee: carga de la semana">
+          UA = unidades de carga (minutos × intensidad). Cada barra es la carga media de su MD en la temporada ({pico.md}: media de {pico.n} días). La media de cada MD sale de los {diasBase} días ya entrenados esta temporada con carga apuntada; la raya discontinua es la media de un día de entreno. Oro: por encima de esa media; gris: por debajo.
+          {onCambia ? " Pulsa una barra para pasar el día a entreno o libre." : ""}
+          {lejanos.length >= 2 ? ` Los ${lejanos.length} días libres anteriores (${etiquetaDia(lejanos[0].fecha)} a ${etiquetaDia(lejanos[lejanos.length - 1].fecha)}) no se dibujan.` : ""}
+        </InfoTip>
       </figcaption>
 
       <div className="mt-2 flex min-w-0 gap-1.5">
@@ -285,7 +294,7 @@ function BarrasSemana({
           <div className="relative h-28 border-b border-l border-white/15">
             {media > 0 ? (
               <div className="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-white/45" style={{ bottom: alto(media) }} aria-hidden>
-                <span className="absolute -top-5 right-0 whitespace-nowrap rounded bg-[#11161C] px-1 text-[12px] tabular-nums text-white/75">
+                <span className="absolute -top-5 right-0 whitespace-nowrap rounded bg-[#11161C] px-1 font-mono text-[12px] tabular-nums text-white/75">
                   media día de entreno ≈ {media} UA
                 </span>
               </div>
@@ -305,10 +314,11 @@ function BarrasSemana({
                   <span className="block h-1.5 w-full max-w-[40px] rounded-t-sm border border-dashed border-white/30" />
                 ) : (
                   <>
-                    <span className="text-[12px] font-semibold tabular-nums text-white/80">{f.ua}</span>
+                    <span className="font-mono text-[12px] font-semibold tabular-nums text-white/80">{f.ua}</span>
+                    {/* 17/12/2026 (estilo visual común): oro por encima de la media, gris tinta por debajo (antes ámbar y verde inventados). */}
                     <span
-                      className={`block w-full max-w-[40px] rounded-t-md ${sobre ? "bg-amber-400/80" : "bg-emerald-400/70"}`}
-                      style={{ height: alto(f.ua) }}
+                      className={`block w-full max-w-[40px] rounded-t-md ${sobre ? "" : "bg-white/25"}`}
+                      style={{ height: alto(f.ua), background: sobre ? ORO_CP : undefined }}
                     />
                   </>
                 );
@@ -349,19 +359,15 @@ function BarrasSemana({
       </div>
 
       {media > 0 ? (
+        /* 17/12/2026 (estilo visual común): la leyenda en una línea; la base, al ⓘ del titular. */
         <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/60">
           <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-sm bg-amber-400/80" aria-hidden /> por encima de la media
+            <span className="h-2.5 w-2.5 rounded-sm" style={{ background: ORO_CP }} aria-hidden /> por encima de la media
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-sm bg-emerald-400/70" aria-hidden /> por debajo
+            <span className="h-2.5 w-2.5 rounded-sm bg-white/25" aria-hidden /> por debajo
           </span>
-          <span>
-            {/* 14/12/2026 (jueces de marketing): qué es la base, dicho entero. */}
-            Base: la media de cada MD sale de los {diasBase} días ya entrenados esta temporada con carga apuntada (minutos × intensidad).
-            {onCambia ? " Pulsa una barra para pasar el día a entreno o libre." : ""}
-            {lejanos.length >= 2 ? ` Los ${lejanos.length} días libres anteriores (${etiquetaDia(lejanos[0].fecha)} a ${etiquetaDia(lejanos[lejanos.length - 1].fecha)}) no se dibujan.` : ""}
-          </span>
+          <span className="font-mono tabular-nums text-white/50">base: {diasBase} días</span>
         </p>
       ) : null}
     </figure>
@@ -569,7 +575,7 @@ function TiraDias({
                 ? "border-[#C8A96B]/50 bg-[#C8A96B]/10"
                 : libre
                   ? "border-white/10 bg-white/[0.02]"
-                  : "border-emerald-400/30 bg-emerald-400/[0.06]"
+                  : "border-white/20 bg-white/[0.05]"
             }`}
           >
             <p className="text-[14px] font-semibold capitalize text-white/90">{etiquetaDia(uno.fecha)}</p>
@@ -579,10 +585,11 @@ function TiraDias({
             | se entrena, la fila de la hoja lleva su MD de siempre.
             */}
             {/* 14/12/2026 (2.ª vuelta, marketing): la letra de la tarjeta, de 11-12 a 13 px. */}
-            <p className="text-[13px] text-white/60">
+            <p className="text-[13px] text-white/60" title={!uno.esPartido && uso ? `Se entrena en ${uso.veces.get(normalizaMd(uno.md)) ?? 0} de ${uso.base} semanas de liga de la temporada` : undefined}>
               {uno.fecha === fechaPost ? <span title={`En la hoja: ${uno.md}`}>MD+1 · recuperación</span> : mdVisto(uno.fecha, uno.md, fechaPost) !== uno.md ? <span title={`En la hoja: ${uno.md}`}>{mdVisto(uno.fecha, uno.md, fechaPost)}</span> : uno.md}
+              {/* 17/12/2026 (estilo visual común, fútbol): una sola base por tarjeta, la de la carga (la del gráfico); las semanas de liga que entrenan este MD, al pasar el ratón (y al ⓘ del bloque). */}
               {!uno.esPartido && uso ? (
-                <span className="tabular-nums" title={`Semanas de liga de la temporada con entreno en ${uno.md}`}>
+                <span className="sr-only">
                   {" "}
                   · {uso.veces.get(normalizaMd(uno.md)) ?? 0} de {uso.base} semanas de liga
                 </span>
@@ -598,7 +605,12 @@ function TiraDias({
                 <p className="mt-0.5 text-[13px] tabular-nums text-white/70">
                   {/* 27/11/2026 (jueces): «19 de 19» y «media de 20 MD-1» no son la misma población; se dice cuál es cada una. */}
                   {/* 27/11/2026 (marketing, ronda 9): la base, una vez debajo de la rejilla; aquí sólo la cifra y cuántos días. */}
-                  ≈ {carga.ua} UA <span className="text-white/50">· {carga.n} {mdCarga}{carga.n < 5 ? " · tendencia" : ""}</span>
+                  <span className="font-mono">≈ {carga.ua} UA</span> <span className="text-white/50">· {carga.n} {mdCarga}</span>
+                  {carga.n < 5 ? (
+                    <span className="ml-1.5 align-middle">
+                      <Pastilla color={ESTADO.neutro} titulo={`Sólo ${carga.n} días de base`}>tendencia</Pastilla>
+                    </span>
+                  ) : null}
                 </p>
               </div>
             ) : null}
@@ -608,39 +620,24 @@ function TiraDias({
                 <Trophy size={13} aria-hidden /> Partido
               </p>
             ) : (
-              /* 16/11/2026 (jueces): área táctil de 44 px en el móvil; en el ordenador, compacta. */
-              <div className="mt-2 flex rounded-lg border border-white/10 p-0.5 text-[13px]" role="group" aria-label={`${etiquetaDia(uno.fecha)}: entreno o libre`}>
-                <button
-                  type="button"
-                  onClick={() => onCambia(uno.fecha, false)}
-                  aria-pressed={!libre}
-                  className={`flex min-h-11 flex-1 items-center justify-center gap-1 rounded-md px-1.5 py-1 transition sm:min-h-0 ${
-                    !libre ? "bg-emerald-400/20 text-emerald-200" : "text-white/45 hover:text-white/80"
-                  }`}
-                >
-                  <Dumbbell size={11} aria-hidden /> Entreno
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onCambia(uno.fecha, true)}
-                  aria-pressed={libre}
-                  className={`flex min-h-11 flex-1 items-center justify-center gap-1 rounded-md px-1.5 py-1 transition sm:min-h-0 ${
-                    libre ? "bg-white/15 text-white" : "text-white/45 hover:text-white/80"
-                  }`}
-                >
-                  <Moon size={11} aria-hidden /> Libre
-                </button>
+              /* 17/12/2026 (estilo visual común): Entreno / Libre con el selector del kit (Segmentos), a todo el ancho de la tarjeta. */
+              <div className="mt-2 [&>div]:flex [&>div]:w-full [&_button]:flex-1 [&_button]:justify-center">
+                <Segmentos
+                  etiqueta={`${etiquetaDia(uno.fecha)}: entreno o libre`}
+                  valor={libre ? "libre" : "entreno"}
+                  onCambia={(v) => onCambia(uno.fecha, v === "libre")}
+                  opciones={[
+                    { k: "entreno", t: <><Dumbbell size={11} aria-hidden /> Entreno</> },
+                    { k: "libre", t: <><Moon size={11} aria-hidden /> Libre</> },
+                  ]}
+                />
               </div>
             )}
           </div>
         );
       })}
     </div>
-    {cargaMd && cargaMd.size > 0 ? (
-      <p className={`${plegadas ? "hidden sm:block" : ""} text-[13px] text-white/60`}>
-        La barra de cada día es la carga media de su MD (UA = minutos × intensidad), con los días ya entrenados de toda la temporada que tienen carga apuntada (también fuera de liga); la misma cuenta que el calendario de contenidos.
-      </p>
-    ) : null}
+    {/* 17/12/2026 (estilo visual común): la nota de la barra de cada día pasa al ⓘ del bloque B. */}
     </div>
   );
 }
@@ -684,7 +681,7 @@ function Pasos({ actual }: { actual: 1 | 2 | 3 }) {
               <span
                 className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
                   hecho
-                    ? "bg-emerald-400/20 text-emerald-200"
+                    ? "bg-white/10 text-white/80"
                     : ahora
                       ? "bg-[#C8A96B] text-black"
                       : "border border-dashed border-white/20 text-white/40"
@@ -694,7 +691,7 @@ function Pasos({ actual }: { actual: 1 | 2 | 3 }) {
                 {hecho ? <CheckCircle2 size={13} aria-hidden /> : n}
               </span>
               <div className="min-w-0">
-                <p className={`text-[13px] font-semibold ${ahora ? "text-[#E9D5A8]" : hecho ? "text-white/75" : "text-white/45"}`}>
+                <p className={`text-[13px] font-semibold ${ahora ? "text-white" : hecho ? "text-white/75" : "text-white/45"}`}>
                   {paso.titulo}
                   <span className="sr-only">{hecho ? " (hecho)" : ahora ? " (ahora)" : " (después)"}</span>
                 </p>
@@ -1108,6 +1105,37 @@ const minutosLegibles = (n: number) => {
 | total frente a la media de la temporada (sin el partido, en los micros con
 | tareas). Lo que no tiene minutos no enseña minutos.
 */
+/** Colores de las fases en la barra de lo que se copia (17/12/2026): oro el ataque, tintas para el resto. */
+const COLOR_FASE = [ORO_CP, "#4F8FE8", "#1B9E77", "#E8772E"] as const;
+
+/** Barra de fases de un micro (17/12/2026, estilo visual común): ofensiva, defensiva, transiciones y el resto (ABP, sin fase). */
+function BarraFases({ porFase, otras, total }: { porFase: number[]; otras: number; total: number }) {
+  if (!total) return null;
+  const trozos = [
+    ...FASES_CANON.map((f, i) => ({ nombre: f.nombre, n: porFase[i] ?? 0, color: COLOR_FASE[i] })),
+    { nombre: "ABP y otras", n: otras, color: "" },
+  ].filter((t) => t.n > 0);
+  const cifra = (n: number) => (Number.isInteger(n) ? String(n) : comaDecimal(n));
+
+  return (
+    <div className="mt-2 min-w-0">
+      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-white/[0.06]" role="img" aria-label={`Por fase: ${trozos.map((t) => `${t.nombre} ${cifra(t.n)}`).join(", ")}`}>
+        {trozos.map((t) => (
+          <span key={t.nombre} className={`h-full ${t.color ? "" : "bg-white/25"}`} style={{ width: `${(100 * t.n) / total}%`, background: t.color || undefined }} title={`${t.nombre}: ${cifra(t.n)} de ${total}`} />
+        ))}
+      </div>
+      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-white/60">
+        {trozos.map((t) => (
+          <span key={t.nombre} className="inline-flex items-center gap-1">
+            <span className={`h-2 w-2 rounded-full ${t.color ? "" : "bg-white/25"}`} style={{ background: t.color || undefined }} aria-hidden />
+            {t.nombre} <span className="font-mono tabular-nums text-white/80">{cifra(t.n)}</span>
+          </span>
+        ))}
+      </p>
+    </div>
+  );
+}
+
 function ResumenOrigen({
   micro,
   todas,
@@ -1210,7 +1238,29 @@ function ResumenOrigen({
         .filter((par): par is readonly [string, SesionTipo] => par[1] !== null),
     );
 
+    /*
+    | 17/12/2026 (estilo visual común, fútbol): lo que se copia, por fase, en
+    | una barra (como el anillo de /microcycles). Sólo presentación: la misma
+    | regla que la carencia (una tarea con dos fases cuenta media en cada una).
+    */
+    const porFase = FASES_CANON.map(() => 0);
+    let otras = 0;
+    for (const t of suyas) {
+      const partes = String(t.fase ?? "").split(/[,;/+]|\sy\s/).map((x) => x.trim()).filter(Boolean);
+      if (!partes.length) {
+        otras += 1;
+        continue;
+      }
+      for (const parte of partes) {
+        const i = FASES_CANON.findIndex((c) => c.re.test(parte));
+        if (i >= 0) porFase[i] += 1 / partes.length;
+        else otras += 1 / partes.length;
+      }
+    }
+
     return {
+      porFase,
+      otras,
       tipos,
       conTiempo: suyas.filter((t) => (t.tiempo || 0) > 0).length,
       faltan,
@@ -1322,6 +1372,9 @@ function ResumenOrigen({
         </a>
       </div>
 
+      {/* 17/12/2026 (estilo visual común, fútbol): la barra de fases de lo que se copia, a la vista. */}
+      <BarraFases porFase={datos.porFase} otras={datos.otras} total={datos.tareas} />
+
       {/* 11/12/2026 (marketing): plegado por defecto; el resumen en una línea y las cifras, al abrir. */}
       <details className="mt-1.5 group/copia">
         <summary className="cursor-pointer text-[12px] text-white/60 hover:text-white/85">
@@ -1409,11 +1462,11 @@ function ResumenOrigen({
         return (
           <div
             /* 16/11/2026 (jueces): en el móvil, el texto arriba y el botón debajo a todo el ancho (salía una palabra por línea). */
-            className={`mt-2.5 flex flex-col gap-2 rounded-lg border px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 [&>button]:w-full sm:[&>button]:w-auto ${
-              enBlanco.length ? "border-amber-400/30 bg-amber-400/[0.06]" : "border-emerald-400/30 bg-emerald-400/[0.06]"
-            }`}
+            /* 17/12/2026 (estilo visual común): el estado en una Pastilla y el texto en tinta (antes texto ámbar/verde sobre fondo claro). */
+            className="mt-2.5 flex flex-col gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 [&>button]:w-full sm:[&>button]:w-auto"
           >
-            <p className={`min-w-0 flex-1 text-[13px] ${enBlanco.length ? "text-amber-200/90" : "text-emerald-200"}`}>
+            <Pastilla color={enBlanco.length ? ESTADO.medio : ESTADO.bien}>{enBlanco.length ? `${plural(enBlanco.length, "día en blanco", "días en blanco")}` : "días completos"}</Pastilla>
+            <p className="min-w-0 flex-1 text-[13px] text-white/80">
               {rellenos.length > 0
                 ? `${listaMd(rellenos)} ${rellenos.length === 1 ? "entra" : "entran"} con su sesión tipo (lo más repetido en la hoja).${
                     enBlanco.length ? ` ${listaMd(enBlanco)} ${enBlanco.length === 1 ? "entra" : "entran"} en blanco.` : ""
@@ -1451,7 +1504,11 @@ function ResumenOrigen({
         <details className="mt-3">
           <summary className="cursor-pointer text-[12px] font-semibold uppercase tracking-[0.14em] text-white/55 hover:text-white/80">
             Así empieza el paso 2
-            {faltaDefensa.length ? <span className="ml-1.5 normal-case tracking-normal text-amber-300">· falta defensa o transición</span> : null}
+            {faltaDefensa.length ? (
+              <span className="ml-1.5 align-middle normal-case tracking-normal">
+                <Pastilla color={ESTADO.medio}>falta defensa o transición</Pastilla>
+              </span>
+            ) : null}
           </summary>
           <ul className="mt-1.5 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
             {diasSemana.map((dia) => {
@@ -1491,8 +1548,8 @@ function ResumenOrigen({
                     </p>
                   ) : null}
                   {faltaDefensa.length && (md === "MD-4" || md === "MD-3") ? (
-                    <p className="mt-0.5 text-[11px] font-semibold text-amber-300" title={`El micro ${micro} no tiene ${nombreCarencia(faltaDefensa)}`}>
-                      + añadir una tarea de defensa o transición
+                    <p className="mt-1" title={`El micro ${micro} no tiene ${nombreCarencia(faltaDefensa)}`}>
+                      <Pastilla color={ESTADO.medio}>+ añadir una tarea de defensa o transición</Pastilla>
                     </p>
                   ) : null}
                 </li>
@@ -3130,6 +3187,25 @@ export default function EditorMicrocicloPage() {
 
   const listo = Boolean(micro) && problemas.length === 0 && (!yaEnLaHoja || reemplazar);
 
+  /*
+  | 17/12/2026 (estilo visual común, marketing): el titular con el dato, no
+  | «Editar microciclo»: «Micro 27 · CE Europa · 4 días de entreno · ≈ 943 UA».
+  | Sólo presentación: las mismas cifras del paso 1 y del resumen de la semana.
+  */
+  const enPaso1 = !micro && Boolean(proximo) && !cargando && !sinHoja;
+  const tituloPagina = micro
+    ? titularSemana || "Editar microciclo"
+    : enPaso1 && proximo
+      ? [
+          `Micro ${ultimoMicro + 1}`,
+          proximo.rival,
+          plural(diasPlan.length - libresMarcados.size - 1, "día de entreno", "días de entreno"),
+          cargaSemana ? `≈ ${cargaSemana.ua.toLocaleString("es-ES")} UA` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "Editar microciclo";
+
   return (
     <div className="flex min-h-screen bg-[#0B0F14] text-white">
       <Sidebar />
@@ -3140,13 +3216,17 @@ export default function EditorMicrocicloPage() {
         <div id="editor-microciclo" className="mx-auto min-w-0 max-w-[1500px] px-4 py-6 md:px-8 md:py-8">
           <AbpHeader
             area="RMCF Castilla · Metodología"
-            title="Editar microciclo"
-            lead="Prepara la semana que viene o retoca una que ya está en la hoja."
+            title={tituloPagina}
+            lead={
+              <span className="inline-flex items-center gap-1">
+                Editar microciclo
+                <InfoTip etiqueta="Qué es esta pantalla">Prepara la semana que viene o retoca una que ya está en la hoja. Tres pasos: la semana (días libres y de qué micro parte), el contenido de cada día y revisar y escribir en la hoja.</InfoTip>
+              </span>
+            }
             aside={
               micro ? (
                 <div className="text-right text-[11px] leading-relaxed text-white/45">
-                  {/* El resumen fijo de la semana: se rehace solo al marcar un día como libre. */}
-                  <p className="text-[13px] font-semibold text-white/90">{titularSemana}</p>
+                  {/* El resumen fijo de la semana: se rehace solo al marcar un día como libre. 17/12/2026: el titular de la semana ya es el de la página. */}
                   <p className="text-white/75">{textoDeCuentas(semana)}</p>
 
                   {semana.sinMinutos > 0 && (
@@ -3221,21 +3301,14 @@ export default function EditorMicrocicloPage() {
                 subtitle={`Microciclo ${ultimoMicro + 1} · contra ${proximo.rival} · J${proximo.jornada}, ${diaLargoDelCalendario(proximo.cuando)}`}
                 icon={CalendarClock}
               >
-                {carenciaAnterior ? (
-                  <p className="mb-2 rounded-lg border border-amber-400/30 bg-amber-400/[0.06] px-2.5 py-1.5 text-[12px] text-amber-100">{carenciaAnterior}</p>
-                ) : null}
-                {/* El resumen de la semana arriba, junto al rival y la fecha (30/10/2026): antes iba tras los botones. */}
-                <p className="mb-2 flex flex-wrap gap-1.5 text-[12px] font-semibold">
-                  <span className="rounded-lg border border-emerald-400/30 bg-emerald-400/[0.08] px-2 py-0.5 text-emerald-200">
-                    {plural(diasPlan.length - libresMarcados.size - 1, "día de entreno", "días de entreno")}
-                  </span>
+                {/* El resumen de la semana arriba, junto al rival y la fecha (30/10/2026). 17/12/2026 (estilo visual común): en Pastilla. */}
+                <p className="mb-3 flex flex-wrap gap-1.5">
+                  <Pastilla color={ORO_CP} fuerte>{plural(diasPlan.length - libresMarcados.size - 1, "día de entreno", "días de entreno")}</Pastilla>
                   {libresMarcados.size > 0 && (
-                    <span className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-0.5 text-white/75">
-                      {/* 16/11/2026 (jueces): «MD+1» ya lo dicen la casilla del día y la propuesta; aquí sólo la cuenta. */}
-                      {plural(libresMarcados.size, "libre", "libres")}
-                    </span>
+                    /* 16/11/2026 (jueces): «MD+1» ya lo dicen la casilla del día y la propuesta; aquí sólo la cuenta. */
+                    <Pastilla color={ESTADO.neutro}>{plural(libresMarcados.size, "libre", "libres")}</Pastilla>
                   )}
-                  <span className="rounded-lg border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-2 py-0.5 text-[#E9D5A8]">Partido</span>
+                  <Pastilla color={ORO_CP}>Partido</Pastilla>
                 </p>
                 {/*
                 | 14/12/2026 (jueces de marketing): el paso 1 mezclaba enlaces,
@@ -3249,50 +3322,98 @@ export default function EditorMicrocicloPage() {
                 | para que el paso 1 tenga jerarquía; el único botón principal sigue
                 | al pie y los atajos pasan a enlaces de texto.
                 */}
-                <section aria-labelledby="paso1-rival" className="rounded-xl border border-white/10 bg-white/[0.02] p-3 sm:p-4">
-                <h3 id="paso1-rival" className="mb-2 flex items-center gap-2 text-[14px] font-semibold text-white/90"><span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#C8A96B]/15 text-[12px] font-bold text-[#C8A96B]">A</span>El rival y lo que corrige la semana</h3>
-                {/* 16/11/2026 (jueces, segunda vuelta): el rival del micro, con su plan, su ABP, sus goles y su plantilla. */}
-                <EnlacesDelRival rival={proximo.rival} fecha={proximo.cuando.slice(0, 10)} className="mb-2" conNombre />
-                {/* 17/11/2026 (jueces): lo que corrige la semana —el post del micro anterior— y el calendario, ya elegidos. */}
-                <nav aria-label="Antes de crear" className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
-                  {ultimoMicro > 0 ? (
-                    <Link href={`/microcycles?micro=${ultimoMicro}`} className="font-semibold text-[#C8A96B] underline-offset-4 hover:underline">
-                      Informe del micro {ultimoMicro}
-                      {anterior?.rival ? ` · ${rivalLegible(anterior.rival)}` : ""} →
-                    </Link>
+                {/*
+                | 17/12/2026 (estilo visual común, fútbol y marketing): el bloque A
+                | en una línea: lo que corrige la semana (Pastilla + una línea en
+                | tinta) y los 5 accesos del rival + 4 enlaces en un «Ir a ▾» con
+                | el rival ya elegido. No se pierde ningún enlace.
+                */}
+                <Bloque
+                  id="paso1-rival"
+                  titulo={`A · El rival: ${proximo.rival}`}
+                  info="Lo que corrige la semana sale del Registro de tareas: las fases que le faltaron al último micro, con la media de los micros anteriores (la misma cuenta que /microcycles). En «Ir a» están su plan de partido, su balón parado, sus goles, su ficha, el informe del micro anterior, Duelos y el calendario, con el rival ya elegido."
+                  accion={
+                    <Desplegable
+                      etiqueta={`Ir a: ${proximo.rival} en el resto de la plataforma`}
+                      boton={
+                        <>
+                          Ir a <ChevronDown size={14} aria-hidden />
+                        </>
+                      }
+                      ancho={300}
+                    >
+                      {(cierra) => (
+                        <div className="grid gap-1.5 p-1" onClickCapture={(e) => (e.target as HTMLElement).closest("a") && cierra()}>
+                          <span className="px-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">{proximo.rival}</span>
+                          {/* 16/11/2026 (jueces, segunda vuelta): el rival del micro, con su plan, su ABP, sus goles y su plantilla. */}
+                          <EnlacesDelRival rival={proximo.rival} fecha={proximo.cuando.slice(0, 10)} className="flex-col [&>*]:w-full" conNombre golesComoChip />
+                          <span className="mt-1 px-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">La semana</span>
+                          {/* 17/11/2026 (jueces): lo que corrige la semana —el post del micro anterior— y el calendario, ya elegidos. */}
+                          <nav aria-label="Antes de crear" className="grid gap-0.5 text-[13px]">
+                            {ultimoMicro > 0 ? (
+                              <Link href={`/microcycles?micro=${ultimoMicro}`} className="rounded-lg px-2 py-1.5 font-semibold text-white/85 hover:bg-white/[0.06]">
+                                Informe del micro {ultimoMicro}
+                                {anterior?.rival ? ` · ${rivalLegible(anterior.rival)}` : ""} →
+                              </Link>
+                            ) : null}
+                            {/* 28/11/2026 (jueces, estilo): nuestro último partido contra él (su análisis) y Duelos, con el rival ya elegido. */}
+                            {microContraRival && microContraRival.micro !== ultimoMicro ? (
+                              <Link href={`/microcycles?micro=${microContraRival.micro}`} className="rounded-lg px-2 py-1.5 font-semibold text-white/85 hover:bg-white/[0.06]">
+                                Su análisis · micro {microContraRival.micro} →
+                              </Link>
+                            ) : null}
+                            <Link href={`/duelos?equipo=${encodeURIComponent(proximo.rival)}`} className="rounded-lg px-2 py-1.5 font-semibold text-white/85 hover:bg-white/[0.06]">
+                              Duelos · {proximo.rival} →
+                            </Link>
+                            <Link href="/calendar_general" className="rounded-lg px-2 py-1.5 font-semibold text-white/85 hover:bg-white/[0.06]">
+                              Calendario operativo →
+                            </Link>
+                          </nav>
+                        </div>
+                      )}
+                    </Desplegable>
+                  }
+                >
+                  {carenciaAnterior ? (
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                      <Pastilla color={ESTADO.medio}>Corrige la semana</Pastilla>
+                      <p className="min-w-0 flex-1 text-[13px] text-white/80">{carenciaAnterior}</p>
+                    </div>
                   ) : null}
-                  {/* 28/11/2026 (jueces, estilo): nuestro último partido contra él (su análisis) y Duelos, con el rival ya elegido. */}
-                  {microContraRival && microContraRival.micro !== ultimoMicro ? (
-                    <Link href={`/microcycles?micro=${microContraRival.micro}`} className="font-semibold text-[#C8A96B] underline-offset-4 hover:underline">
-                      Su análisis · micro {microContraRival.micro} →
-                    </Link>
+                </Bloque>
+                {/*
+                | 17/12/2026 (estilo visual común): el bloque B con el kit. La frase
+                | es la propuesta de días; la carga de la semana, en Heroe; la base
+                | de las medias y la nota de las tarjetas, al ⓘ.
+                */}
+                <Bloque
+                  id="paso1-dias"
+                  className="mt-4"
+                  titulo="B · Qué días se entrena y cuánta carga"
+                  frase={propuestaDias ?? "Libre el MD+1 (el día después del partido); el resto, entreno."}
+                  info={
+                    <>
+                      La propuesta de días sale de las semanas de liga de la temporada: se entrena un MD si se entrena en la mitad o más de ellas (cada tarjeta lo dice al pasar el ratón). La barra de cada día es la carga media de su MD (UA = minutos × intensidad), con los días ya entrenados de toda la temporada que tienen carga apuntada (también fuera de liga); la misma cuenta que el calendario de contenidos.
+                      {cargaSemana && cargaSemana.dias < cargaSemana.de ? ` ${cargaSemana.de - cargaSemana.dias} de los días de entreno no tienen base y no suman.` : ""}
+                    </>
+                  }
+                >
+                <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_220px]">
+                  <div className="min-w-0">
+                    <BarrasSemana dias={diasPlan} cargaMd={cargaMd} libres={libresMarcados} fechaPost={fechaPost} onCambia={cambiaLibrePlan} />
+                  </div>
+                  {cargaSemana ? (
+                    <div className="mb-3 min-w-0">
+                      <Heroe
+                        etiqueta="Carga física de la semana"
+                        valor={`≈ ${cargaSemana.ua.toLocaleString("es-ES")}`}
+                        unidad="UA"
+                        pie={`${plural(cargaSemana.de, "día de entreno", "días de entreno")}${diasBaseCarga ? ` · base ${diasBaseCarga} días` : ""}`}
+                        info={`Suma de la carga media de la temporada de cada MD que se entrena${diasBaseCarga ? `, sobre ${diasBaseCarga} días entrenados con carga apuntada` : ""}${cargaSemana.dias < cargaSemana.de ? `; ${cargaSemana.de - cargaSemana.dias} sin base` : ""}.`}
+                      />
+                    </div>
                   ) : null}
-                  <Link href={`/duelos?equipo=${encodeURIComponent(proximo.rival)}`} className="font-semibold text-[#C8A96B] underline-offset-4 hover:underline">
-                    Duelos · {proximo.rival} →
-                  </Link>
-                  <Link href="/calendar_general" className="font-semibold text-[#C8A96B] underline-offset-4 hover:underline">
-                    Calendario operativo →
-                  </Link>
-                </nav>
-                </section>
-                <section aria-labelledby="paso1-dias" className="mt-4 rounded-xl border border-white/10 bg-white/[0.02] p-3 sm:p-4">
-                <h3 id="paso1-dias" className="mb-2 flex items-center gap-2 text-[14px] font-semibold text-white/90"><span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#C8A96B]/15 text-[12px] font-bold text-[#C8A96B]">B</span>Qué días se entrena y cuánta carga</h3>
-                {/* 16/11/2026 (jueces): de dónde sale la propuesta, en una línea y junto a los días. */}
-                <p className="mb-2 text-[13px] text-white/55">
-                  {propuestaDias ?? "Libre el MD+1 (el día después del partido); el resto, entreno."}
-                </p>
-
-                <BarrasSemana dias={diasPlan} cargaMd={cargaMd} libres={libresMarcados} fechaPost={fechaPost} onCambia={cambiaLibrePlan} />
-
-                {cargaSemana ? (
-                  <p className="mb-2 text-[13px] text-white/75">
-                    <span className="font-semibold text-[#C8A96B]">≈ {cargaSemana.ua.toLocaleString("es-ES")} UA</span> de carga física en la semana con estos días
-                    <span className="text-white/55">
-                      {" "}
-                      (media de la temporada de cada MD{diasBaseCarga ? `, sobre ${diasBaseCarga} días entrenados con carga apuntada` : ""}{cargaSemana.dias < cargaSemana.de ? `; ${cargaSemana.de - cargaSemana.dias} sin base` : ""})
-                    </span>
-                  </p>
-                ) : null}
+                </div>
 
                 <TiraDias
                   dias={diasPlan}
@@ -3303,10 +3424,15 @@ export default function EditorMicrocicloPage() {
                   onCambia={cambiaLibrePlan}
                   plegableEnMovil={Boolean(cargaMd && cargaMd.size > 0)}
                 />
-                </section>
+                </Bloque>
 
-                <section aria-labelledby="paso1-origen" className="mt-4 rounded-xl border border-white/10 bg-white/[0.02] p-3 sm:p-4">
-                <h3 id="paso1-origen" className="mb-2 flex items-center gap-2 text-[14px] font-semibold text-white/90"><span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#C8A96B]/15 text-[12px] font-bold text-[#C8A96B]">C</span>De qué semana parte (copiar un micro)</h3>
+                {/* 17/12/2026 (estilo visual común): el bloque C con el kit; cómo entran las tareas, al ⓘ. */}
+                <Bloque
+                  id="paso1-origen"
+                  className="mt-4"
+                  titulo="C · De qué semana parte (copiar un micro)"
+                  info="Sus tareas entran atadas por MD —el MD-2 de aquella semana al MD-2 de ésta— y luego se cambia lo que toque. La barra de fases cuenta una tarea con dos fases como media en cada una (la misma regla que /microcycles)."
+                >
                 <div className="max-w-3xl">
                   <Select
                     label="Partir de lo que ya está en la hoja"
@@ -3343,9 +3469,6 @@ export default function EditorMicrocicloPage() {
                         : etiquetaMicroHoja(microsDeLaHoja.find((uno) => String(uno.micro) === partirDe) ?? { micro: Number(partirDe), rival: "", tareas: 1 }, registro?.tareas ?? [])}
                     </p>
                   ) : null}
-                  <p className="mt-1 text-[11px] text-white/35">
-                    Sus tareas entran atadas por MD —el MD-2 de aquella semana al MD-2 de ésta— y luego se cambia lo que toque.
-                  </p>
 
                   <ResumenOrigen
                     micro={microOrigen}
@@ -3367,19 +3490,19 @@ export default function EditorMicrocicloPage() {
                       onChange={(event) => setConTiempos(event.target.checked)}
                       className="mt-0.5 h-4 w-4 shrink-0 accent-[#C8A96B]"
                     />
-                    <span className="min-w-0">
+                    <span className="inline-flex min-w-0 items-center gap-1">
                     Copiar también el tiempo y la intensidad de cada tarea
-                    {/* 14/12/2026 (2.ª vuelta, marketing): qué hace, en una línea y con qué se compara. */}
-                    <span className="block text-[12px] leading-snug text-white/60">
+                    {/* 14/12/2026 (2.ª vuelta, marketing): qué hace y con qué se compara. 17/12/2026 (estilo visual común): al ⓘ. */}
+                    <InfoTip etiqueta="Qué copia esta casilla" lado="arriba">
                       {conTiempos
                         ? `Marcada: cada tarea trae sus minutos e intensidad${microOrigen ? ` del micro ${microOrigen}` : " de la semana de origen"}, y con ellos la carga de la semana (UA = minutos × intensidad) sale ya hecha.`
                         : `Sin marcar: cada tarea entra con su tipo y contenidos, sin minutos ni intensidad; la carga se pone en el paso 2. Mientras, la carga de arriba es la media de cada MD en la temporada${diasBaseCarga ? ` (${diasBaseCarga} días entrenados con carga apuntada)` : ""}.`}
-                    </span>
+                    </InfoTip>
                   </span>
                   </label>
                   )}
                 </div>
-                </section>
+                </Bloque>
 
                 {/*
                 | Un solo botón principal (30/10/2026): «Semana tipo» y «Todos los
@@ -3393,7 +3516,8 @@ export default function EditorMicrocicloPage() {
                 | de las tarjetas de días. Ahora va al pie del editor, opaca y con su
                 | margen; fija al bajar sólo en el móvil, donde el paso 1 es largo.
                 */}
-                <div className="sticky bottom-0 z-20 -mx-4 -mb-4 mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-b-2xl border-t border-white/10 bg-[#11161C] px-4 py-2.5 shadow-[0_-14px_28px_rgba(0,0,0,.35)] sm:static sm:-mx-5 sm:-mb-5 sm:px-5 sm:py-4 sm:shadow-none">
+                {/* 17/12/2026 (estilo visual común, fútbol): en el móvil la barra fija tapaba el bloque A; ahora va al final del paso también en el móvil, como en el ordenador. */}
+                <div className="-mx-4 -mb-4 mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-b-2xl border-t border-white/10 bg-[#11161C] px-4 py-2.5 sm:-mx-5 sm:-mb-5 sm:px-5 sm:py-4">
                   <div className="w-full sm:w-auto max-sm:[&>button]:w-full max-sm:[&>button]:justify-center">
                     <Button tone="primary" icon={Sparkles} onClick={creaMicro}>
                       Crear el microciclo {ultimoMicro + 1}
@@ -3978,7 +4102,7 @@ export default function EditorMicrocicloPage() {
                             <button
                               type="button"
                               onClick={() => ponMinutosHabituales(indice)}
-                              className="rounded-lg border border-emerald-400/30 bg-emerald-400/[0.08] px-2 py-0.5 font-semibold text-emerald-200 transition hover:bg-emerald-400/15"
+                              className="rounded-lg border border-white/15 bg-white/[0.04] px-2 py-0.5 font-semibold text-white/85 transition hover:bg-white/[0.08]"
                               title="Rellena los minutos vacíos con lo que suele durar cada ejercicio"
                             >
                               Poner los minutos habituales ({sinMinutosConHabitual})
@@ -4171,10 +4295,11 @@ export default function EditorMicrocicloPage() {
                   )}
 
                   {escrito && (
-                    <div className="mt-3 flex items-start gap-2 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.06] px-3 py-2.5">
+                    <div className="mt-3 flex items-start gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
                       <CheckCircle2
                         size={14}
-                        className="mt-0.5 shrink-0 text-emerald-300"
+                        style={{ color: ESTADO.bien }}
+                        className="mt-0.5 shrink-0"
                         aria-hidden
                       />
 

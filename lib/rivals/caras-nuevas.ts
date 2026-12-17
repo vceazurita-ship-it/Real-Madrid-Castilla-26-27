@@ -215,7 +215,8 @@ export function textoMotivo(c: CaraNueva): string {
 | jugador del equipo, sus minutos y partidos jugados en `opta:jugadores-partidos`,
 | y la fecha del último partido del equipo que entra en la cuenta.
 */
-export type MinutosOpta = { playerId: string; jugador: string; minutos: number; partidos: number };
+/** `titular`: partidos en que salió de titular (GS = 1); 17/12/2026, para que Scout individual cuente las titularidades con Opta, como /rivals. */
+export type MinutosOpta = { playerId: string; jugador: string; minutos: number; partidos: number; titular: number };
 
 export function minutosTemporada(teamId: string, partidos: Fila[], jugPartidos: Fila[]): { lista: MinutosOpta[]; ultimo: string } {
   const porId = new Map<string, MinutosOpta>();
@@ -226,10 +227,11 @@ export function minutosTemporada(teamId: string, partidos: Fila[], jugPartidos: 
     const min = num(f.Min) ?? 0;
     if (!id || !(min > 0)) continue;
     contados.add(String(f.partido ?? ""));
-    const a = porId.get(id) ?? { playerId: id, jugador: "", minutos: 0, partidos: 0 };
+    const a = porId.get(id) ?? { playerId: id, jugador: "", minutos: 0, partidos: 0, titular: 0 };
     if (f.jugador) a.jugador = String(f.jugador);
     a.minutos += min;
     a.partidos += 1;
+    if (num(f.GS) === 1) a.titular += 1;
     porId.set(id, a);
   }
   let ultimo = "";

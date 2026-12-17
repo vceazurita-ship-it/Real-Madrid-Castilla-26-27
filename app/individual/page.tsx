@@ -79,6 +79,7 @@ import { GolesEnVideo, OptaFicha } from "@/components/individual/OptaFicha";
 import { mediaUltimas, playerEntries, summarizeAll, temporadaQueCuenta } from "@/lib/ratings/compute";
 import { minutosDeValoraciones, partidosDeLiga } from "@/lib/plantilla/dashboard";
 import { EnlacesJugador, hrefJugador, type DestinoJugador } from "@/components/individual/EnlacesJugador";
+import { ESTADO, InfoTip, Pastilla, Segmentos } from "@/components/ui/kit";
 import { getPlayerImage, normalizePlayerName, PLAYER_PHOTO_FALLBACK } from "@/lib/playerImages";
 import { isHiddenPlayer } from "@/lib/hiddenPlayers";
 import { cohorteCastilla, esDelCastilla, idVigente, mismoJugador } from "@/lib/fichajes";
@@ -906,18 +907,17 @@ function StatTile({
   /** Lo que va debajo de la cifra (la leyenda de colores, 07/11/2026). */
   children?: React.ReactNode;
 }) {
+  /* 17/12/2026 (estilo visual común, los tres jueces): la forma del Heroe del kit: rótulo en versalitas
+     mono, cifra grande en Geist Mono y la base (`hint`) al ⓘ. `icon` queda por compatibilidad. */
+  void Icon;
   return (
-    <div className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.025] p-4 transition hover:border-white/20">
-      <div className="flex items-start gap-2 text-[10px] uppercase tracking-[0.08em] text-white/40 sm:tracking-[0.25em]">
-        <Icon size={13} className="mt-px shrink-0 text-[#C8A96B]" />
-        <span className="min-w-0 break-normal leading-snug [hyphens:none]">{label}</span>
+    <div className="relative flex min-w-0 flex-col gap-1.5 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4">
+      <div className="flex min-w-0 items-center gap-1">
+        <span className="min-w-0 truncate font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/55">{label}</span>
+        {hint && <InfoTip etiqueta={`Cómo se lee: ${label}`}>{hint}</InfoTip>}
       </div>
 
-      <p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
-
-      {hint && (
-        <p className="mt-0.5 break-words text-[11px] leading-snug text-white/40">{hint}</p>
-      )}
+      <p className="font-mono text-4xl font-bold leading-none tabular-nums tracking-tight text-white">{value}</p>
 
       {children}
     </div>
@@ -1836,8 +1836,15 @@ function MapaAtender({
 
   return (
     <figure className="min-w-0">
-      <figcaption className="text-[13px] font-semibold text-white/90">{titular}</figcaption>
-      {conclusion && <p className="mt-0.5 text-[12.5px] text-white/75">{conclusion}</p>}
+      {/* 17/12/2026 (estilo visual común): el titular en una línea; la conclusión y la base, al ⓘ. */}
+      <figcaption className="flex min-w-0 flex-wrap items-center gap-x-2 text-[13px] font-semibold text-white/90">
+        <span className="min-w-0">{atender.length === 0 ? titular : <><span className="font-mono tabular-nums">{atender.length}</span> a atender; el mejor valorado, {nombreVisible(mejor.jugador.name)} <span className="font-mono tabular-nums">{coma(mejor.jugador.score)}</span></>}</span>
+        <InfoTip etiqueta="Cómo se lee el mapa nota × días">
+          <span className="block">{titular}.</span>
+          {conclusion && <span className="mt-1 block">{conclusion}</span>}
+          <span className="mt-1 block">{`Base: ${puntos.length} de ${filas.length} de campo con ficha de scout${filas.length > puntos.length ? ` (${filas.length - puntos.length} sin ella, sólo en la lista)` : ""} · nota del scout (0-10) frente a días sin seguimiento; franja dorada, más de ${DIAS_SIN_SEGUIMIENTO} días.${cortado ? ` El eje se corta en ${CORTE} días (//): lo de más allá va pegado al borde con sus días escritos (el que más, ${tope} d).` : ""} Pasa o toca un punto para ver quién es; púlsalo para abrir su ficha. En la lista plegada: nota del scout · seguimientos · días.`}</span>
+        </InfoTip>
+      </figcaption>
       <div className="mt-1.5 max-w-[520px]">
         <InterruptorNombres rotulos={modoRot} onRotulos={setModoRot} cuantos={puntos.length} />
       </div>
@@ -1860,10 +1867,10 @@ function MapaAtender({
         <text x={xRaya} y={H - 8} textAnchor="middle" fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{`${DIAS_SIN_SEGUIMIENTO} d`}</text>
         {cortado ? (
           <>
-            <text x={x(CORTE)} y={H - 8} textAnchor="middle" fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{`${CORTE} d`}</text>
+            <text x={x(CORTE)} y={H - 8} textAnchor="middle" fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{`≥${CORTE} d`}</text>
             {/* La marca de corte del eje: lo de la derecha está más lejos de lo que se pinta. */}
             <text x={(x(CORTE) + x(ejeTope)) / 2} y={H - M.b + 4} textAnchor="middle" fontSize={12} fontWeight={700} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{"//"}</text>
-            <text x={W - M.r} y={H - 8} textAnchor="end" fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{`${tope} d`}</text>
+            {/* 17/12/2026 (fútbol y marketing: «40 d82 d» pegado): tras el corte, sin la cifra del tope; cada punto de más allá ya lleva sus días. */}
           </>
         ) : (
           <text x={W - M.r} y={H - 8} textAnchor="end" fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{`${tope} d`}</text>
@@ -1948,7 +1955,10 @@ function MapaAtender({
           );
         })()}
       </svg>
+      {/* 17/12/2026 (fútbol: «quitar los chips de debajo, el nombre ya sale al tocar el punto»): plegados, no quitados. */}
       {atender.length > 0 && (
+        <details className="mt-1.5 max-w-[520px]">
+        <summary className="cursor-pointer select-none text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]">Los {atender.length} a atender, en lista</summary>
         <ul aria-label="A atender" className="mt-1.5 flex max-w-[520px] min-w-0 flex-wrap gap-1.5">
           {atender.map((f) => (
             <li key={f.jugador.idJugador} className="min-w-0">
@@ -1967,12 +1977,8 @@ function MapaAtender({
             </li>
           ))}
         </ul>
+        </details>
       )}
-      {/* 27/11/2026 (análisis, ronda 9): la base y el umbral, en texto, también en el móvil. */}
-      {/* 27/11/2026 (marketing, ronda 11): una sola línea de base bajo el gráfico. */}
-      <p className="mt-1 text-[12px] text-white/65">
-        {`Base: ${puntos.length} de ${filas.length} de campo con ficha de scout${filas.length > puntos.length ? ` (${filas.length - puntos.length} sin ella, sólo en la lista)` : ""} · nota del scout (0-10) frente a días sin seguimiento; franja dorada, más de ${DIAS_SIN_SEGUIMIENTO} días. Pasa o toca un punto para ver quién es; púlsalo para abrir su ficha. Chip: nota del scout · seguimientos · días.`}
-      </p>
     </figure>
   );
 }
@@ -2151,34 +2157,38 @@ function AccesosFicha({
           Ficha
         </button>
       )}
-      <Link
-        href={hrefJugador("notas", jugador)}
-        title={`${titulo.notas} · ${jugador.nombre}`}
-        onClick={(e) => e.stopPropagation()}
-        className="inline-flex min-h-[30px] items-center px-1.5 text-[12px] font-semibold text-white/70 underline-offset-2 hover:text-white hover:underline"
-      >
-        Valoraciones ›
-      </Link>
-      {!player.externo && (
-        <Link
-          href={hrefJugador("comparativa", jugador)}
-          title={`${titulo.comparativa} · ${jugador.nombre}`}
-          onClick={(e) => e.stopPropagation()}
-          className="inline-flex min-h-[30px] items-center px-1.5 text-[12px] font-semibold text-white/70 underline-offset-2 hover:text-white hover:underline"
-        >
-          Categoría ›
-        </Link>
-      )}
       {/* Abierto, ocupa la fila entera: los accesos caen debajo sin salirse de la ficha. */}
       <details className="group/mas min-w-0 open:basis-full" onClick={(e) => e.stopPropagation()}>
         <summary
           className={`${boton} w-fit cursor-pointer list-none border-white/10 bg-white/[0.03] text-white/75 hover:text-white [&::-webkit-details-marker]:hidden`}
-          title={`${portero ? "" : "Registrar, su seguimiento, "}Vídeos, Data${portero ? "" : ", su calendario"} y Emocional`}
+          title={`Valoraciones, ${player.externo ? "" : "Categoría, "}${portero ? "" : "Registrar, su seguimiento, "}Vídeos, Data${portero ? "" : ", su calendario"} y Emocional`}
         >
-          Más
+          {/* 17/12/2026 (estilo visual común, los tres jueces: «Valoraciones › / Categoría › / Más juntos en un solo
+              Ir a ▾»): todo en el mismo plegable (se abre dentro de la ficha: una capa flotante la recortaría). */}
+          Ir a
           <ChevronDown size={12} className="shrink-0 transition group-open/mas:rotate-180" aria-hidden />
         </summary>
         <div className={`mt-1 grid min-w-0 gap-1 ${enLista ? "grid-cols-3 sm:grid-cols-4 lg:grid-cols-8" : "grid-cols-2"}`}>
+          <Link
+            href={hrefJugador("notas", jugador)}
+            title={`${titulo.notas} · ${jugador.nombre}`}
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex min-h-[30px] min-w-0 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-1.5 text-[12px] font-semibold text-white/75 transition hover:border-[#C8A96B]/50 hover:text-white"
+          >
+            <Star size={12} className="shrink-0 text-[#C8A96B]" aria-hidden />
+            <span className="min-w-0 break-words leading-tight">Valoraciones</span>
+          </Link>
+          {!player.externo && (
+            <Link
+              href={hrefJugador("comparativa", jugador)}
+              title={`${titulo.comparativa} · ${jugador.nombre}`}
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex min-h-[30px] min-w-0 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-1.5 text-[12px] font-semibold text-white/75 transition hover:border-[#C8A96B]/50 hover:text-white"
+            >
+              <Scale size={12} className="shrink-0 text-[#C8A96B]" aria-hidden />
+              <span className="min-w-0 break-words leading-tight">Categoría</span>
+            </Link>
+          )}
           {onRegistrar && !portero && (
             <button
               type="button"
@@ -2428,11 +2438,14 @@ function InsigniaSinSeguir({ player }: { player: MergedPlayer }) {
   const diasSinSeguir = diasDesdeSeguimiento(player);
   if (!estaSinSeguir(player)) return null;
   return (
-    <span
-      className={`shrink-0 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${diasSinSeguir === null || diasSinSeguir >= 2 * DIAS_SIN_SEGUIMIENTO ? "bg-[#F87171]/15 text-[#F87171]" : "bg-[#C8A96B]/20 text-[#C8A96B]"}`}
-      title={`Más de ${DIAS_SIN_SEGUIMIENTO} días sin un registro de seguimiento`}
-    >
-      {diasSinSeguir !== null ? `Sin seguir · ${diasSinSeguir} d` : "Sin seguimiento"}
+    /* 17/12/2026 (estilo visual común, regla 5): Pastilla del kit, punto de color y texto en tinta. */
+    <span className="shrink-0">
+      <Pastilla
+        color={diasSinSeguir === null || diasSinSeguir >= 2 * DIAS_SIN_SEGUIMIENTO ? ESTADO.mal : ESTADO.alto}
+        titulo={`Más de ${DIAS_SIN_SEGUIMIENTO} días sin un registro de seguimiento`}
+      >
+        {diasSinSeguir !== null ? `Sin seguir · ${diasSinSeguir} d` : "Sin seguimiento"}
+      </Pastilla>
     </span>
   );
 }
@@ -2448,12 +2461,12 @@ function PieFicha({ player, sinInsignia = false }: { player: MergedPlayer; sinIn
   return (
     <>
       {sinSeguir && !sinInsignia && (
-        <span
-          className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${diasSinSeguir === null || diasSinSeguir >= 2 * DIAS_SIN_SEGUIMIENTO ? "bg-[#F87171]/15 text-[#F87171]" : "bg-[#C8A96B]/20 text-[#C8A96B]"}`}
-          title={`Más de ${DIAS_SIN_SEGUIMIENTO} días sin un registro de seguimiento`}
+        <Pastilla
+          color={diasSinSeguir === null || diasSinSeguir >= 2 * DIAS_SIN_SEGUIMIENTO ? ESTADO.mal : ESTADO.alto}
+          titulo={`Más de ${DIAS_SIN_SEGUIMIENTO} días sin un registro de seguimiento`}
         >
           {diasSinSeguir !== null ? `Sin seguir · ${diasSinSeguir} días` : "Sin seguimiento"}
-        </span>
+        </Pastilla>
       )}
       {/* 08/11/2026: los porteros no entran en el aviso (llevan su propia
           planificación), pero su fila no puede quedarse sin señal. */}
@@ -4471,26 +4484,26 @@ export default function IndividualPage() {
               {diasCampo && (
                 <section
                   aria-label="Días desde el último seguimiento"
-                  className={`mt-6 rounded-2xl border px-4 py-3 ${sinSeguimiento.length > 0 ? "border-[#C8A96B]/30 bg-[#C8A96B]/[0.06]" : "border-white/10 bg-white/[0.025]"}`}
+                  className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5"
                 >
-                  <h2 className="text-sm font-semibold text-white/90">
+                  {/* 17/12/2026 (estilo visual común, los tres jueces): titular de una línea con la cifra; la partida,
+                      el sentido de la barra, la raya, la mediana y los porteros, al ⓘ. */}
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">A quién toca seguir</h2>
+                    <InfoTip etiqueta="Cómo se lee: a quién toca seguir">
+                      {!pendiente.seguimiento && (
+                        <span className="block">{`Partida: ${stats.players} jugadores = ${stats.deCampo} de campo + ${stats.players - stats.deCampo} porteros. Seguimiento y mapa, sobre los ${stats.deCampo} de campo; cada bloque dice su base en el título.`}</span>
+                      )}
+                      <span className="mt-1 block">Días desde su último seguimiento: menos es mejor; la raya, {DIAS_SIN_SEGUIMIENTO} días. En oro, por encima de la raya; en rojo, el doble o ninguno. Los porteros, en su registro.</span>
+                      {diasCampo.mediana !== null && (
+                        <span className="mt-1 block">Mediana: {diasCampo.mediana} {diasCampo.mediana === 1 ? "día" : "días"} desde el último seguimiento.</span>
+                      )}
+                    </InfoTip>
+                  </div>
+                  <p className="mt-1 text-base font-semibold leading-snug text-white sm:text-lg">
                     {sinSeguimiento.length > 0
-                      ? <>A quién toca seguir · {diasCampo.filas.length} de campo: <span className="text-[#C8A96B]">{sinSeguimiento.length}</span> llevan más de {DIAS_SIN_SEGUIMIENTO} días sin seguimiento</>
-                      : <>Todos los {diasCampo.filas.length} con seguimiento en los últimos {DIAS_SIN_SEGUIMIENTO} días</>}
-                    {diasCampo.mediana !== null && (
-                      <span className="font-normal text-white/60"> · mediana {diasCampo.mediana} {diasCampo.mediana === 1 ? "día" : "días"} desde el último</span>
-                    )}
-                  </h2>
-                  {/* 14/12/2026 (2.ª vuelta, análisis: «13 de 18», «16 de 18», «11» y «22» convivían sin
-                      decir de dónde salían): una cifra de partida con su desglose, en una línea. */}
-                  {!pendiente.seguimiento && (
-                    <p className="mt-0.5 text-xs font-medium text-white/75">
-                      {`Partida: ${stats.players} jugadores = ${stats.deCampo} de campo + ${stats.players - stats.deCampo} porteros. Seguimiento y mapa, sobre los ${stats.deCampo} de campo; cada bloque dice su base en el título.`}
-                    </p>
-                  )}
-                  <p className="mt-0.5 text-[11px] text-white/55">
-                    {/* 27/11/2026 (los dos jueces, ronda 11): una línea, con el sentido de la barra. */}
-                    Días desde su último seguimiento: menos es mejor; la raya, {DIAS_SIN_SEGUIMIENTO} días. Los porteros, en su registro.
+                      ? <><span className="font-mono tabular-nums">{sinSeguimiento.length}</span> de <span className="font-mono tabular-nums">{diasCampo.filas.length}</span> llevan más de {DIAS_SIN_SEGUIMIENTO} días sin seguimiento</>
+                      : <>Todos los <span className="font-mono tabular-nums">{diasCampo.filas.length}</span> con seguimiento en los últimos {DIAS_SIN_SEGUIMIENTO} días</>}
                   </p>
 
                   <div className="mt-3 grid min-w-0 items-start gap-x-6 gap-y-4 lg:grid-cols-2">
@@ -4504,7 +4517,7 @@ export default function IndividualPage() {
                     {(verTodosSeguir || diasCampo.fuera === 0 ? diasCampo.filas : diasCampo.filas.filter((f) => f.dias === null || f.dias > DIAS_SIN_SEGUIMIENTO)).map(({ jugador, dias }) => {
                       const pasa = dias === null || dias > DIAS_SIN_SEGUIMIENTO;
                       const ancho = dias === null ? 100 : Math.max(2, (dias / diasCampo.tope) * 100);
-                      const color = dias === null || dias >= 2 * DIAS_SIN_SEGUIMIENTO ? "#F87171" : pasa ? "#C8A96B" : "rgb(var(--rmcf-ink-rgb) / .28)";
+                      const color = dias === null || dias >= 2 * DIAS_SIN_SEGUIMIENTO ? ESTADO.mal : pasa ? "#C8A96B" : "rgb(var(--rmcf-ink-rgb) / .28)";
                       return (
                         <li key={jugador.idJugador} className="grid min-w-0 grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_auto] items-center gap-2 text-[11px] sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto]">
                           <button
@@ -4523,7 +4536,7 @@ export default function IndividualPage() {
                               style={{ left: `${(DIAS_SIN_SEGUIMIENTO / diasCampo.tope) * 100}%`, background: "rgb(var(--rmcf-ink-rgb) / .55)" }}
                             />
                           </span>
-                          <span className="flex items-center justify-end gap-1.5 tabular-nums">
+                          <span className="flex items-center justify-end gap-1.5 font-mono tabular-nums">
                             <span className={pasa ? "font-semibold text-white/90" : "text-white/60"}>
                               {dias === null ? "ninguno" : dias === 0 ? "hoy" : `${dias} d`}
                             </span>
@@ -4684,6 +4697,18 @@ export default function IndividualPage() {
                   >
                     {/* La leyenda del distintivo de las fichas, dentro de su tarjeta (07/11/2026),
                         con cuántos de campo hay en cada color (ronda 11). */}
+                    {/* 17/12/2026 (estilo visual común, fútbol): el reparto por tramos, en una barra apilada (cuántos de campo en cada color). */}
+                    {(() => {
+                      const tramos = ([8, 6.5, 5, 0] as const).map((v, i) => ({ v, n: stats.scoutCampo.bandas[i] ?? 0 }));
+                      const total = tramos.reduce((a, t) => a + t.n, 0);
+                      return total > 0 ? (
+                        <span className="mt-1 flex h-2.5 w-full overflow-hidden rounded-full bg-white/10" role="img" aria-label={`Reparto de la nota del scout: ${tramos.map((t) => t.n).join(", ")}`}>
+                          {tramos.filter((t) => t.n > 0).map((t) => (
+                            <span key={t.v} className="h-full" style={{ width: `${(t.n / total) * 100}%`, background: scoreColorHex(t.v) }} />
+                          ))}
+                        </span>
+                      ) : null;
+                    })()}
                     <p className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-white/60">
                       {([[8, "8 o más"], [6.5, "6,5 a 8"], [5, "5 a 6,5"], [0, "menos de 5"]] as const).map(([v, t], i) => (
                         <span key={t} className="inline-flex items-center gap-1">
@@ -4725,27 +4750,17 @@ export default function IndividualPage() {
                 </div>
 
                 <div className="flex min-w-0 flex-wrap items-center gap-3">
-                  <div className="flex shrink-0 rounded-2xl border border-white/10 bg-white/[0.025] p-1">
-                    {[
-                      { key: "todos", label: "Todos" },
-                      { key: "castilla", label: "Castilla" },
-                      { key: "externos", label: "Otros" },
-                    ].map((option) => (
-                      <button
-                        key={option.key}
-                        onClick={() =>
-                          setTeamFilter(option.key as typeof teamFilter)
-                        }
-                        className={`rounded-xl px-3 py-2 text-xs transition ${
-                          teamFilter === option.key
-                            ? "bg-[#C8A96B] text-black"
-                            : "text-white/50 hover:text-white"
-                        }`}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
+                  {/* 17/12/2026 (estilo visual común): el ámbito con Segmentos del kit. */}
+                  <Segmentos
+                    etiqueta="Qué jugadores"
+                    valor={teamFilter}
+                    onCambia={(k) => setTeamFilter(k)}
+                    opciones={[
+                      { k: "todos", t: "Todos" },
+                      { k: "castilla", t: "Castilla" },
+                      { k: "externos", t: "Otros" },
+                    ]}
+                  />
 
                   <select
                     value={sortBy}
@@ -4767,18 +4782,17 @@ export default function IndividualPage() {
                     ? ([["lista", "flex sm:hidden"], ["fichas", "hidden sm:flex"]] as const)
                     : ([[vista, "flex"]] as const)
                   ).map(([marcada, clases]) => (
-                    <div key={clases} className={`${clases} shrink-0 rounded-2xl border border-white/10 bg-white/[0.025] p-1`} role="group" aria-label="Cómo ver la plantilla">
-                      {(["fichas", "lista"] as const).map((v) => (
-                        <button
-                          key={v}
-                          type="button"
-                          aria-pressed={marcada === v}
-                          onClick={() => guardaVista(v)}
-                          className={`rounded-xl px-3 py-2 text-xs transition ${marcada === v ? "bg-[#C8A96B] text-black" : "text-white/50 hover:text-white"}`}
-                        >
-                          {v === "fichas" ? "Fichas" : "Lista"}
-                        </button>
-                      ))}
+                    /* 17/12/2026 (estilo visual común): Fichas / Lista con Segmentos del kit. */
+                    <div key={clases} className={`${clases} shrink-0`}>
+                      <Segmentos
+                        etiqueta="Cómo ver la plantilla"
+                        valor={marcada}
+                        onCambia={(v) => guardaVista(v)}
+                        opciones={[
+                          { k: "fichas", t: "Fichas" },
+                          { k: "lista", t: "Lista" },
+                        ]}
+                      />
                     </div>
                   ))}
                 </div>

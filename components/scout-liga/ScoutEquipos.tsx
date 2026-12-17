@@ -22,10 +22,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { BellRing, ExternalLink, Grid3x3, Map as MapaIcono, Shield, Zap } from "lucide-react";
+import { BellRing, ChevronDown, ExternalLink, Grid3x3, Map as MapaIcono, MoreHorizontal, Shield, Zap } from "lucide-react";
 
-import { AbpHeader, Dialog, Notice, Segmented, Select } from "@/components/abp/ui";
+import { AbpHeader, Dialog, Segmented, Select } from "@/components/abp/ui";
 import { EsqueletoPantalla, EstadoError } from "@/components/ui/estados";
+import { Anillo as AnilloKit, Desplegable, ESTADO, FilaConFundido, Heroe, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
 import { COMPARADO, MEJOR, ORO, PEOR, colorPercentil, tinta } from "@/components/data/graficas";
 import { agrupaFamilias, balanceContra, envolvente, pearson, type BalanceFamilia, type Familia, type PartidoCastilla } from "@/lib/scout-liga/familias";
 import { CORTO_GRUPO, NOMBRE_GRUPO, pasaGrupo, type FiltroGrupo } from "@/lib/scout-liga/fuentes";
@@ -45,7 +46,7 @@ import { InterruptorNombres, cabeCaja, useEscudosVisibles, type CajaTexto, type 
 import { useProximoRival } from "@/hooks/useAbpLigas";
 import { mismoEquipo } from "@/lib/data-analisis/nombres";
 
-import { BarraNota, ChipP, Cifra, Escudo, Marco, MenosEsMejor, Radar, SelloFuente, fechaCorta, useAncho, useScout } from "./comun";
+import { BarraNota, ChipP, Escudo, Marco, MenosEsMejor, Radar, SelloFuente, fechaCorta, useAncho, useScout } from "./comun";
 
 /** ¿Es el próximo rival del Castilla? (calendario de BeSoccer; nombre cruzado palabra a palabra). */
 const esProximo = (f: FichaEquipo, proximo: string) => Boolean(proximo) && !f.equipo.esCastilla && [f.equipo.nombre, f.equipo.nombreWy, f.equipo.nombreOpta].some((n) => n && mismoEquipo(n, proximo));
@@ -89,68 +90,74 @@ export function ScoutEquipos() {
 
   return (
     <Marco>
+      {/* 17/12/2026 (estilo visual común, los tres jueces): una línea con el ⓘ (ahí van el párrafo de entrada y el aviso «Wyscout, sólo en nuestro grupo»); un único `Heroe` con los avisos y su base; filtros en `Segmentos`. */}
       <AbpHeader
         area="RMCF Castilla · Datos y liga"
         title="Equipos de la liga"
-        lead="Los comportamientos colectivos que más destacan en los dos grupos de Primera RFEF —presión, salida, juego directo, centros, transiciones, balón parado…— con Wyscout y Opta, y el percentil de cada equipo frente a su grupo."
+        lead={
+          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>Qué equipos de Primera RFEF destacan y en qué, con Wyscout y Opta.</span>
+            <InfoTip etiqueta="Qué hay en esta pantalla">
+              Los comportamientos colectivos que más destacan en los dos grupos de Primera RFEF —presión, salida, juego directo, centros, transiciones, balón parado…— con Wyscout y Opta, y el percentil de cada equipo frente a su grupo.
+              {conWy > 0 && conWy < scout.fichasEquipo.length ? ` Wyscout, sólo en nuestro grupo: los informes de equipo de Wyscout están bajados para los ${conWy} del grupo del Castilla; en el otro grupo cada comportamiento sale sólo con Opta. El percentil es siempre contra los de su grupo.` : ""}
+            </InfoTip>
+            <Pastilla color={ESTADO.neutro} titulo="Hasta dónde llega cada fuente">
+              {[scout.optaHasta && `Opta ${fechaCorta(scout.optaHasta)}`, scout.wyHasta && `Wyscout ${fechaCorta(scout.wyHasta)}`].filter(Boolean).join(" · ")}
+            </Pastilla>
+            {conWy > 0 && conWy < scout.fichasEquipo.length && (
+              <Pastilla color={ESTADO.medio} titulo="Los informes de equipo de Wyscout, bajados sólo para nuestro grupo; en el otro, sólo Opta">
+                Wyscout, sólo en nuestro grupo
+              </Pastilla>
+            )}
+          </span>
+        }
       />
 
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Cifra valor={scout.fichasEquipo.length} texto="equipos de los dos grupos" />
-        <Cifra valor={COMPORTAMIENTOS.length} texto="comportamientos colectivos" />
-        <Cifra valor={alertas.length} texto="avisos con los filtros de ahora" />
-        <Cifra
-          valor={<span className="text-base sm:text-lg">{[scout.optaHasta && `Opta ${fechaCorta(scout.optaHasta)}`, scout.wyHasta && `Wyscout ${fechaCorta(scout.wyHasta)}`].filter(Boolean).join(" · ")}</span>}
-          texto="hasta dónde llega cada fuente"
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:max-w-md">
+        <Heroe
+          etiqueta="Avisos con los filtros de ahora"
+          valor={alertas.length}
+          pie={`${scout.fichasEquipo.length} equipos de los dos grupos · ${COMPORTAMIENTOS.length} comportamientos`}
+          info="Líder: el primero de su grupo en ese comportamiento, con nota 75 o más. Extremo: una métrica en P95 o más de su grupo."
         />
       </div>
 
-      {conWy > 0 && conWy < scout.fichasEquipo.length && (
-        <div className="mt-4">
-          <Notice title="Wyscout, sólo en nuestro grupo">
-            Los informes de equipo de Wyscout están bajados para los {conWy} del grupo del Castilla; en el otro grupo cada comportamiento sale sólo con Opta. El percentil es siempre contra los de su grupo.
-          </Notice>
-        </div>
-      )}
-
-      <section className="mt-5 flex flex-wrap items-end gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4" aria-label="Filtros">
-        <div className="min-w-0">
-          <span className="mb-1.5 block text-[10px] uppercase tracking-[0.16em] text-white/40">Grupo</span>
-          <Segmented<FiltroGrupo>
-            ariaLabel="Grupo"
-            value={grupo}
-            onChange={(g) => {
-              setGrupo(g);
-              setVerTodas(false);
-            }}
-            options={[
-              { key: "nuestro", label: CORTO_GRUPO[0] },
-              { key: "otro", label: CORTO_GRUPO[1] },
-              { key: "ambos", label: "Los dos" },
-            ]}
-          />
-        </div>
-        {/* 30/11/2026: en el móvil, el selector en su propia fila (con flex-1 se encogía a nada y se cortaba «COMPORT…»). */}
-        <div className="w-full min-w-0 sm:w-auto sm:flex-1 sm:max-w-xs">
-          <Select
-            label="Comportamiento"
-            value={solo}
-            onChange={(v) => {
+      <section className="mt-5 flex min-w-0 flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4" aria-label="Filtros">
+        <Segmentos<FiltroGrupo>
+          etiqueta="Grupo"
+          valor={grupo}
+          onCambia={(g) => {
+            setGrupo(g);
+            setVerTodas(false);
+          }}
+          opciones={[
+            { k: "nuestro", t: CORTO_GRUPO[0] },
+            { k: "otro", t: CORTO_GRUPO[1] },
+            { k: "ambos", t: "Los dos" },
+          ]}
+        />
+        {/* Comportamiento: de desplegable a `Segmentos` que se desliza (con fundido en el móvil). */}
+        <FilaConFundido etiqueta="Comportamiento">
+          <Segmentos<string>
+            etiqueta="Comportamiento"
+            pequeño
+            valor={solo}
+            onCambia={(v) => {
               setSolo(v);
               if (v !== "todos") setOrden(v);
               setVerTodas(false);
             }}
-            options={[{ value: "todos", label: "Todos" }, ...COMPORTAMIENTOS.map((c) => ({ value: c.clave, label: c.nombre }))]}
+            opciones={[{ k: "todos", t: "Todos" }, ...COMPORTAMIENTOS.map((c) => ({ k: c.clave, t: c.nombre }))]}
           />
-        </div>
+        </FilaConFundido>
       </section>
 
       {/* AVISOS */}
       <section className="mt-6" aria-labelledby="titulo-avisos-eq">
         <h2 id="titulo-avisos-eq" className="flex items-center gap-2 text-lg font-semibold text-white">
           <BellRing size={17} className="text-[#C8A96B]" aria-hidden /> Qué equipos destacan y en qué
+          <InfoTip etiqueta="Cómo se dan los avisos">Líder: el primero de su grupo en ese comportamiento, con nota 75 o más. Extremo: una métrica en P95 o más de su grupo.</InfoTip>
         </h2>
-        <p className="mt-1 text-[12px] text-white/50">Líder: el primero de su grupo en ese comportamiento, con nota 75 o más. Extremo: una métrica en P95 o más de su grupo.</p>
         {mostradas.length > 0 ? (
           <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {mostradas.map((a) => (
@@ -281,16 +288,15 @@ function TarjetaEquipo({ alerta, onAbre }: { alerta: AlertaEquipo; onAbre: () =>
           <button type="button" onClick={onAbre} className="block max-w-full text-left text-sm font-semibold leading-snug text-white underline-offset-2 hover:underline">
             {alerta.titulo}
           </button>
-          <p className="mt-0.5 text-[11px] text-white/50">{alerta.comportamiento.que}</p>
+          <p className="mt-0.5 line-clamp-2 text-[11px] text-white/50" title={alerta.comportamiento.que}>{alerta.comportamiento.que}</p>
         </div>
+        {/* 17/12/2026 (estilo visual común, regla 5): la nota en tinta dentro de un anillo oro, y el puesto en `Pastilla` (antes, verde sobre blanco). */}
         {n && (
-          <span className="shrink-0 text-right">
-            <span className="block text-lg font-bold tabular-nums" style={{ color: colorPercentil(n.nota) }}>
-              {n.nota}
-            </span>
-            <span className="block text-[10px] text-white/45">
-              {n.puesto}.º de {n.de}
-            </span>
+          <span className="flex shrink-0 flex-col items-center gap-1">
+            <AnilloKit pct={n.nota} color={ORO_CP} tam={52} grosor={5} dentro={n.nota} etiqueta={`Nota ${n.nota} de 100 en ${alerta.comportamiento.nombre}`} />
+            <Pastilla color={colorPercentil(n.nota)} titulo={`${n.puesto}.º de ${n.de} de su grupo`}>
+              <span className="font-mono tabular-nums">{n.puesto}.º/{n.de}</span>
+            </Pastilla>
           </span>
         )}
       </div>
@@ -298,10 +304,12 @@ function TarjetaEquipo({ alerta, onAbre }: { alerta: AlertaEquipo; onAbre: () =>
         <MotivosEq motivos={alerta.motivos} />
       </ul>
       {/* 14/12/2026 (jueces, tercera vuelta): los enlaces a un toque también en la tarjeta, con el equipo ya elegido. */}
+      {/* 17/12/2026 (regla 6): los cuatro enlaces, en «⋯» con el equipo ya elegido (antes repetidos en cada tarjeta). */}
       {!e.esCastilla && (
-        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/10 pt-2.5">
-          <span className="text-[10px] uppercase tracking-[0.14em] text-white/40">A un toque</span>
-          <EnlacesFila f={alerta.ficha} />
+        <div className="mt-auto flex items-center justify-end border-t border-white/10 pt-2">
+          <Desplegable etiqueta={`Ir a: ${e.nombre}`} ancho={220} boton={<><span>Ir a</span><ChevronDown size={13} aria-hidden /></>}>
+            {(cierra) => <EnlacesFila f={alerta.ficha} menu cierra={cierra} />}
+          </Desplegable>
         </div>
       )}
     </article>
@@ -320,13 +328,15 @@ function Huella({ fichas, orden, onOrden, onAbre, proximo }: { fichas: FichaEqui
     <section className="mt-8 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03]" aria-labelledby="titulo-huella">
       <header className="flex flex-wrap items-start justify-between gap-2 border-b border-white/10 px-4 py-3 sm:px-5">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">¿Cómo es cada equipo?</p>
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">¿Cómo es cada equipo?</p>
           <h2 id="titulo-huella" className="mt-0.5 flex items-center gap-2 text-base font-bold text-white">
             <Grid3x3 size={15} className="text-[#C8A96B]" aria-hidden /> Huella colectiva, ordenada por {ordenado?.nombre.toLowerCase()}
           </h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-[11px] text-white/45">Pulsa una columna para ordenar; un equipo, para su ficha, sus goles y su balón parado.</p>
+          <InfoTip etiqueta="Cómo se lee la huella">
+            Pulsa una columna para ordenar; un equipo, para su ficha, sus goles y su balón parado. Nota 0-100 = media de los percentiles de sus métricas frente a su grupo (una media por fuente y la de las dos), orientada al comportamiento: 90 es que lo hace más que el 90 % de su grupo. En el otro grupo la nota sale sólo de Opta (Wyscout está bajado para nuestro grupo); las cifras llevan su fuente (Wyscout u Opta).
+          </InfoTip>
           <SelectorModoEquipo />
         </div>
       </header>
@@ -379,13 +389,13 @@ function Huella({ fichas, orden, onOrden, onAbre, proximo }: { fichas: FichaEqui
                     onClick={() => onOrden(c.clave)}
                     title={c.que}
                     aria-pressed={c.clave === orden}
-                    className={`w-full rounded-md px-1 py-1 text-[10px] font-semibold leading-tight transition ${c.clave === orden ? "bg-[#C8A96B] text-black" : "text-white/55 hover:bg-white/[0.06] hover:text-white"}`}
+                    className={`w-full rounded-md px-1 py-1 text-[10px] font-semibold leading-tight transition ${c.clave === orden ? "bg-[#C8A96B]/20 text-white shadow-[inset_0_0_0_1px_rgba(200,169,107,0.55)]" : "text-white/55 hover:bg-white/[0.06] hover:text-white"}`}
                   >
                     {c.nombre}
                   </button>
                 </th>
               ))}
-              <th className="px-2 py-2 text-left align-bottom text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">A un toque</th>
+              <th className="px-2 py-2 text-left align-bottom text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">Ir a</th>
             </tr>
           </thead>
           <tbody>
@@ -416,7 +426,15 @@ function Huella({ fichas, orden, onOrden, onAbre, proximo }: { fichas: FichaEqui
                   );
                 })}
                 <td className="px-2 py-0.5">
-                  <EnlacesFila f={f} />
+                  {/* 17/12/2026 (regla 6): «⋯» plegado en línea (un menú flotante lo recortaría la tabla que se desliza). */}
+                  {!f.equipo.esCastilla && (
+                    <details className="group">
+                      <summary className="inline-flex min-h-[28px] min-w-[28px] cursor-pointer list-none items-center justify-center rounded-md border border-white/10 text-white/60 hover:text-white [&::-webkit-details-marker]:hidden" aria-label={`Ir a: ${f.equipo.nombre}`} title="Ficha, goles, balón parado y plan">
+                        <MoreHorizontal size={14} aria-hidden />
+                      </summary>
+                      <EnlacesFila f={f} />
+                    </details>
+                  )}
                 </td>
               </tr>
               );
@@ -424,12 +442,6 @@ function Huella({ fichas, orden, onOrden, onAbre, proximo }: { fichas: FichaEqui
           </tbody>
         </table>
       </div>
-      <p
-        className="border-t border-white/10 px-4 py-2 text-[11px] text-white/45"
-        title="Nota 0-100 = media de los percentiles de sus métricas frente a su grupo (una media por fuente y la de las dos), orientada al comportamiento: 90 es que lo hace más que el 90 % de su grupo. En el otro grupo la nota sale sólo de Opta (Wyscout está bajado para nuestro grupo); las cifras llevan su fuente (Wyscout u Opta)."
-      >
-        Nota 0-100 frente a su grupo: 90 = lo hace más que el 90 % de su grupo. En el otro grupo, sólo Opta. <span className="underline decoration-dotted underline-offset-2">Más detalle al pasar el ratón</span>.
-      </p>
     </section>
   );
 }
@@ -440,11 +452,29 @@ function Huella({ fichas, orden, onOrden, onAbre, proximo }: { fichas: FichaEqui
  * partido con el equipo ya elegido (las cuatro leen ?equipo=). Del otro grupo
  * no hay pantallas propias: sus jugadores en el scout.
  */
-function EnlacesFila({ f }: { f: FichaEquipo }) {
+function EnlacesFila({ f, menu = false, cierra }: { f: FichaEquipo; menu?: boolean; cierra?: () => void }) {
   const e = f.equipo;
   const q = encodeURIComponent(e.nombre);
-  const cls = "whitespace-nowrap text-[12px] font-semibold text-white/65 underline-offset-2 hover:text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline";
+  /* 17/12/2026: `menu`, los mismos enlaces como filas de un menú «Ir a ▾» / «⋯». */
+  const cls = menu
+    ? "flex min-h-[36px] items-center rounded-lg px-2 text-[13px] text-white/85 hover:bg-white/[0.06] hover:text-white"
+    : "whitespace-nowrap text-[12px] font-semibold text-white/65 underline-offset-2 hover:text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline";
   if (e.esCastilla) return null;
+  if (menu)
+    return (
+      <div role="none" onClick={cierra}>
+        {e.grupo !== 0 ? (
+          <Link role="menuitem" href={`/scout-liga?equipo=${q}`} className={cls}>Sus jugadores</Link>
+        ) : (
+          <>
+            <Link role="menuitem" href={`/rivals?equipo=${q}`} className={cls}>Ficha en Plantillas rivales</Link>
+            <Link role="menuitem" href={`/analisis-goles?vista=campo&equipo=${q}`} className={cls}>Sus goles</Link>
+            <Link role="menuitem" href={`/scout-rival-abp?equipo=${q}`} className={cls}>Su balón parado</Link>
+            <Link role="menuitem" href={`/match-preparation?equipo=${q}`} className={cls}>Plan de partido</Link>
+          </>
+        )}
+      </div>
+    );
   if (e.grupo !== 0)
     return (
       <Link href={`/scout-liga?equipo=${q}`} className={cls} title={`Los jugadores de ${e.nombre} en el scout de la liga`}>

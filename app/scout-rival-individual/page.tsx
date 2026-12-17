@@ -20,6 +20,8 @@ import { Antetitulo } from "@/components/ui/Migas";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Eye, ListVideo, Users, Video as IconoVideo } from "lucide-react";
 import { RadiografiaDelOnce } from "@/components/rivals/RadiografiaDelOnce";
+import { useMinutosOpta } from "@/components/rivals/CarasNuevas";
+import { normalizePlayerName } from "@/lib/playerImages";
 import { useCalendario } from "@/hooks/useCalendario";
 import { comoNuestro } from "@/lib/castilla/calendario";
 import { nombreEquipo } from "@/lib/equipos";
@@ -158,6 +160,9 @@ function poblacionDe(perfil: PerfilWyscout | undefined, origen: string, enElOnce
 
   return `${contra} (en Wyscout juega sobre todo de ${perfil.posicionTexto.toLowerCase()}) · ${minutos}`;
 }
+
+/** La clave de cada ficha para casarla con Opta (estable: fuera del componente). */
+const claveOpta = (f: { __k: string }) => f.__k;
 
 const conMayuscula = (t: string) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 
@@ -452,6 +457,22 @@ export default function ScoutRivalIndividual() {
   }, [perfilesRival, filasDe, equipo]);
 
   /*
+  | TITULARIDADES DE OPTA, COMO /rivals (17/12/2026, 2.ª vuelta del estilo
+  | común, fútbol): «titular en 15 de 16 en BeSoccer» chocaba con la base de
+  | Opta de la Ficha. Ahora partidos, titularidades (GS = 1) y minutos salen de
+  | Opta; BeSoccer queda de reserva para quien Opta no casa. La fuente va una
+  | vez, en el ⓘ de las fichas.
+  */
+  const fichasParaOpta = useMemo(
+    () =>
+      Object.entries(filasDe)
+        .filter(([k]) => k.startsWith(`${equipo}|`))
+        .map(([k, fila]) => ({ JUGADOR: fila.JUGADOR, "NOMBRE DEPORTIVO": fila["NOMBRE DEPORTIVO"], __k: k })),
+    [filasDe, equipo],
+  );
+  const minutosOpta = useMinutosOpta(equipo, fichasParaOpta, claveOpta);
+
+  /*
   | EL MISMO ONCE QUE PLANTILLAS RIVALES Y DUELOS (17/11/2026, ronda 21): el
   | marcado en Plantillas si tiene siete o más; si no, su último once de
   | BeSoccer. Fuera los lesionados y sancionados de su ficha, y se dice.
@@ -549,11 +570,15 @@ export default function ScoutRivalIndividual() {
         /* El puesto de todas las pantallas: «pivote en su once (mediapunta de origen)» sólo en los del once. */
         const enSuOnce = titular ? puestoDelRival(String(jugador.posicion ?? ""), colocacion.get(clave!) ?? null) : null;
         const puesto = rotuloDePuesto(String(jugador.posicion ?? ""));
+        const deOpta =
+          minutosOpta.porFicha.get(`${equipo}|${jugador.nombre}`) ?? (perfil?.jugador ? minutosOpta.porNombre.get(normalizePlayerName(perfil.jugador).toLowerCase()) : undefined);
+        const conOpta = Boolean(deOpta && deOpta.partidos > 0);
 
         return {
-        partidos: temporada?.partidos,
-        titularidades: temporada?.titular,
-        minutos: temporada?.minutos,
+        partidos: conOpta ? deOpta!.partidos : temporada?.partidos,
+        titularidades: conOpta ? deOpta!.titular : temporada?.titular,
+        minutos: conOpta ? deOpta!.minutos : temporada?.minutos,
+        fuenteTemporada: conOpta ? "Opta" : temporada?.partidos ? "BeSoccer" : "",
         clave: clavesDe[`${equipo}|${jugador.nombre}`],
         amarillas: temporada?.amarillas,
         goles: temporada?.goles,
@@ -572,7 +597,7 @@ export default function ScoutRivalIndividual() {
         titular,
         };
       }),
-    [squads, equipo, etiquetasDe, clavesDe, once, colocacion, filasDe, statsDoc, dorsalesRepetidos, perfilPorFicha],
+    [squads, equipo, etiquetasDe, clavesDe, once, colocacion, filasDe, statsDoc, dorsalesRepetidos, perfilPorFicha, minutosOpta],
   );
 
   const titulares = useMemo(() => plantilla.filter((j) => j.titular), [plantilla]);
@@ -610,7 +635,7 @@ export default function ScoutRivalIndividual() {
             </p>
 
             {/* El resto del área con este rival puesto: sus goles en vídeo, el Plan, el ABP… (16/11/2026, ronda 18). */}
-            {vista !== "visionados" && equipo && <AccesosDelRival equipo={equipo} aqui="/scout-rival-individual" className="mt-4" />}
+            {vista !== "visionados" && equipo && <AccesosDelRival equipo={equipo} aqui="/scout-rival-individual" className="mt-4" principales={[]} todoEnMas />}
           </header>
 
           <div className="mt-5">

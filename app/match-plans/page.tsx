@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -27,7 +28,8 @@ import { SelloDeFechas } from "@/components/data/SelloJornada";
 import { AccesosVideo } from "@/components/video-partido/AccesosVideo";
 import { useOrdenadorPrincipal } from "@/hooks/useOrdenadorPrincipal";
 import { enlacesDelDia } from "@/lib/video-partido/enlaces";
-import { ConmutadorVista, TituloConclusion, useVistaAnalisis } from "@/components/ui/VistaVisual";
+import { ConmutadorVista, useVistaAnalisis } from "@/components/ui/VistaVisual";
+import { Bloque, Delta, Desplegable, ESTADO, Heroe, Pastilla, Segmentos, type PuntoMini } from "@/components/ui/kit";
 import { useEtiquetadoEnVideo, type Etiquetado } from "@/hooks/useEtiquetadoEnVideo";
 import { enlaceConPartido, urlPostDelPartido } from "@/lib/post-partido";
 import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
@@ -43,6 +45,7 @@ import {
   Goal,
   House,
   LoaderCircle,
+  MoreHorizontal,
   Plane,
   Play,
   RotateCcw,
@@ -313,18 +316,22 @@ const OUTCOME = {
   W: {
     short: "V",
     label: "Victoria",
+    /* 17/12/2026 (estilo común): el color va en el punto de la Pastilla; el texto, en tinta. */
+    color: "#1B9E77",
     chip: "border-emerald-400/25 bg-emerald-400/10 text-emerald-300",
     stripe: "bg-emerald-400/70",
   },
   D: {
     short: "E",
     label: "Empate",
+    color: "#E5B23A",
     chip: "border-amber-400/25 bg-amber-400/10 text-amber-300",
     stripe: "bg-amber-400/70",
   },
   L: {
     short: "D",
     label: "Derrota",
+    color: "#D9534F",
     chip: "border-rose-400/25 bg-rose-400/10 text-rose-300",
     stripe: "bg-rose-400/70",
   },
@@ -638,52 +645,65 @@ export default function Page() {
                 <div className="h-px flex-1 bg-gradient-to-r from-[#C8A96B]/30 via-white/10 to-transparent" />
               </div>
 
-              {/* 07/11/2026: un titular con el dato, y el subtítulo sin nombrar
-                  otra pantalla que aquí no se enlaza. */}
-              {metrics.played > 0 ? (
-                /* 10/11/2026: el titular dice lo que no está en las tarjetas (el
-                   reparto) y la racha va aparte, rotulada como tendencia reciente. */
-                /*
-                | 17/11/2026 (ronda 20): el titular de la página son los puntos
-                | con la racha (marketing), y el reparto va debajo en pequeño. El
-                | bloque «Tendencia reciente» y su línea de marcadores se quitan:
-                | repetían lo mismo que la curva, cuyos puntos llevan a cada
-                | tarjeta (fútbol).
-                */
-                /*
-                | 27/11/2026 (jueces, ronda 10): una sola formulación. Los puntos
-                | de la temporada y el reparto V/E/D ya los dicen el titular de la
-                | curva y sus puntos (V, E, D); aquí, sólo lo que la curva no dice
-                | en palabras: la racha de los últimos cinco.
-                */
-                <p className="mt-3 text-lg font-semibold text-white sm:text-xl">
-                  {(() => {
-                    const pts = metrics.todos.reduce((s, m) => s + (m.outcome === "W" ? 3 : m.outcome === "D" ? 1 : 0), 0);
-                    const ult = metrics.lastFive.reduce((s, m) => s + (m.outcome === "W" ? 3 : m.outcome === "D" ? 1 : 0), 0);
-                    return metrics.lastFive.length >= 3
-                      ? `${ult} de ${metrics.lastFive.length * 3} puntos en los últimos ${metrics.lastFive.length} partidos de liga`
-                      : `${pts} de ${metrics.played * 3} puntos en liga`;
-                  })()}
-                  {metrics.lastFive.length >= 3 ? <span className="ml-2 align-middle text-[12px] font-normal text-white/55">tendencia</span> : null}
-                </p>
-              ) : null}
+              {/*
+              | 17/12/2026 (estilo visual común, jueces): la racha de los últimos
+              | cinco como Heroe con su micrográfico (un punto por partido: 3, 1
+              | o 0) y el cambio frente a un equipo medio en los mismos partidos;
+              | «tendencia» es una Pastilla gris y el subtítulo pasa al ⓘ. El
+              | plan del próximo partido es el único botón oro de la pantalla, y
+              | el sello de fechas va en la misma fila.
+              */}
+              <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,320px)_minmax(0,1fr)] sm:items-end">
+                {metrics.played > 0 ? (
+                  (() => {
+                    const ptsDe = (m: Match) => (m.outcome === "W" ? 3 : m.outcome === "D" ? 1 : 0);
+                    const pts = metrics.todos.reduce((s, m) => s + ptsDe(m), 0);
+                    const n5 = metrics.lastFive.length;
+                    const ult = metrics.lastFive.reduce((s, m) => s + ptsDe(m), 0);
+                    const conRacha = n5 >= 3;
+                    const serie: PuntoMini[] = [...metrics.lastFive].reverse().map((m) => ({
+                      v: ptsDe(m),
+                      color: OUTCOME[m.outcome as Outcome].color,
+                      titulo: `${m.microciclo} · ${m.opponent} ${marcadorNuestro(m)} · ${ptsDe(m)} pt`,
+                    }));
+                    const medio = ligaPuntosPP !== null && conRacha ? ligaPuntosPP * n5 : null;
+                    return (
+                      <Heroe
+                        etiqueta={conRacha ? `Puntos · últimos ${n5} de liga` : "Puntos en liga"}
+                        valor={conRacha ? ult : pts}
+                        unidad={`de ${(conRacha ? n5 : metrics.played) * 3}`}
+                        serie={conRacha ? serie : undefined}
+                        media={conRacha ? (ligaPuntosPP ?? null) : null}
+                        delta={
+                          <>
+                            {medio !== null ? <Delta puntos={Math.round((ult - medio) * 10) / 10} sentido="mas" sufijo=" frente a un equipo medio" /> : null}
+                            {conRacha ? <Pastilla color={ESTADO.neutro} titulo={`Muestra de ${n5} partidos`}>tendencia</Pastilla> : null}
+                          </>
+                        }
+                        info={
+                          <>
+                            El vídeo de análisis de cada partido ya jugado, microciclo a microciclo. {conRacha ? `La cifra: puntos de los ${n5} últimos partidos de liga (${pts} de ${metrics.played * 3} en la temporada). Cada barra es un partido, del más antiguo al más reciente, del color de su resultado; la raya, lo que suma por partido un equipo medio de la liga. Con ${n5} partidos es una tendencia, no una conclusión.` : ""}
+                          </>
+                        }
+                      />
+                    );
+                  })()
+                ) : null}
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  {proximoRival ? (
+                    <Link
+                      href={conRivalEnUrl("/match-preparation", { equipo: proximoRival.rival })}
+                      className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full bg-[#C8A96B] px-4 text-sm font-semibold text-black transition hover:brightness-110 sm:min-h-9"
+                    >
+                      <span className="truncate">Plan del próximo partido · J{proximoRival.jornada} {proximoRival.rival}</span>
+                      <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
+                    </Link>
+                  ) : null}
 
-              {/* 17/11/2026 (ronda 20): en el móvil, fuera, para que la curva de puntos se vea sin bajar. */}
-              <p className="mt-2 max-w-2xl text-sm text-white/55 max-sm:hidden">
-                El vídeo de análisis de cada partido ya jugado, microciclo a microciclo.
-              </p>
-              {proximoRival ? (
-                <Link
-                  href={conRivalEnUrl("/match-preparation", { equipo: proximoRival.rival })}
-                  className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#C8A96B] px-4 text-sm font-semibold text-black transition hover:brightness-110 sm:min-h-9"
-                >
-                  Plan del próximo partido · J{proximoRival.jornada} {proximoRival.rival}
-                  <ChevronRight className="h-4 w-4" aria-hidden />
-                </Link>
-              ) : null}
-
-              {/* 16/11/2026 (marketing): sin «Jornada completa», que repetía «Datos hasta la J·». */}
-              <SelloDeFechas fuente="Calendario" fechas={fechasJugadas} queEs="partidos" sinCompleta />
+                  {/* 16/11/2026 (marketing): sin «Jornada completa», que repetía «Datos hasta la J·». */}
+                  <SelloDeFechas fuente="Calendario" fechas={fechasJugadas} queEs="partidos" sinCompleta />
+                </div>
+              </div>
             </header>
 
             {/* MÉTRICAS */}
@@ -691,8 +711,8 @@ export default function Page() {
 
             {/* FILTROS */}
             <div className="sticky top-20 z-20 -mx-4 mt-8 border-y border-white/[0.08] bg-[#0B0F14]/90 px-4 py-4 backdrop-blur-xl sm:-mx-8 sm:px-8 md:top-24">
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-                <div className="relative flex-1">
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                <div className="relative min-w-0 flex-1 sm:min-w-[240px]">
                   <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" />
 
                   <input
@@ -710,7 +730,7 @@ export default function Page() {
                     value={selectedMicro}
                     onChange={(e) => setSelectedMicro(e.target.value)}
                     aria-label="Filtrar por microciclo"
-                    className="w-full appearance-none rounded-xl border border-white/10 bg-white/[0.03] py-3 pl-4 pr-10 text-sm text-white outline-none transition focus:border-[#C8A96B]/50 lg:w-[300px] [&>option]:bg-[#11161C]"
+                    className="w-full appearance-none rounded-xl border border-white/10 bg-white/[0.03] py-3 pl-4 pr-10 text-sm text-white outline-none transition focus:border-[#C8A96B]/50 sm:w-[300px] [&>option]:bg-[#11161C]"
                   >
                     <option value="ALL">{micros.todos}</option>
                     {micros.pretemporada.length > 0 ? (
@@ -756,63 +776,47 @@ export default function Page() {
                 </button>
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                {(
-                  [
-                    ["ALL", "Todos"],
-                    ["W", "Victorias"],
-                    ["D", "Empates"],
-                    ["L", "Derrotas"],
-                  ] as const
-                ).map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setOutcomeFilter(value)}
-                    aria-pressed={outcomeFilter === value}
-                    className={cn(
-                      "rounded-full border px-3.5 py-1.5 text-xs font-medium transition",
-                      outcomeFilter === value
-                        ? value === "ALL"
-                          ? "border-[#C8A96B]/50 bg-[#C8A96B]/15 text-[#C8A96B]"
-                          : OUTCOME[value].chip
-                        : "border-white/10 bg-white/[0.03] text-white/55 hover:border-white/25 hover:text-white"
-                    )}
-                  >
-                    {label}
-                  </button>
-                ))}
+              {/* 17/12/2026 (estilo común): resultado y «con vídeo» con Segmentos del kit, en una fila; «Limpiar» sólo con filtro activo. */}
+              <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
+                <Segmentos
+                  etiqueta="Filtrar por resultado"
+                  valor={outcomeFilter}
+                  onCambia={setOutcomeFilter}
+                  pequeño
+                  opciones={[
+                    { k: "ALL", t: "Todos" },
+                    { k: "W", t: "Victorias" },
+                    { k: "D", t: "Empates" },
+                    { k: "L", t: "Derrotas" },
+                  ]}
+                />
 
                 {algunoSinVideo ? (
-                  <button
-                    type="button"
-                    onClick={() => setOnlyWithVideo((v) => !v)}
-                    aria-pressed={onlyWithVideo}
-                    className={cn(
-                      "flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition",
-                      onlyWithVideo
-                        ? "border-[#C8A96B]/50 bg-[#C8A96B]/15 text-[#C8A96B]"
-                        : "border-white/10 bg-white/[0.03] text-white/55 hover:border-white/25 hover:text-white"
-                    )}
-                  >
-                    <Video className="h-3.5 w-3.5" />
-                    Solo con vídeo
-                  </button>
+                  <Segmentos
+                    etiqueta="Con vídeo o todos"
+                    valor={onlyWithVideo ? "video" : "todos"}
+                    onCambia={(v) => setOnlyWithVideo(v === "video")}
+                    pequeño
+                    opciones={[
+                      { k: "video", t: <><Video className="h-3.5 w-3.5" aria-hidden />Solo con vídeo</> },
+                      { k: "todos", t: "Con y sin vídeo" },
+                    ]}
+                  />
                 ) : null}
 
                 {hasFilters && (
                   <button
                     type="button"
                     onClick={resetFilters}
-                    className="flex items-center gap-1.5 rounded-full border border-white/10 px-3.5 py-1.5 text-xs text-white/50 transition hover:border-white/25 hover:text-white"
+                    className="flex min-h-[30px] items-center gap-1.5 rounded-full border border-white/10 px-3 text-xs text-white/60 transition hover:border-white/25 hover:text-white"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Limpiar
                   </button>
                 )}
 
-                <span className="ml-auto text-xs text-white/45">
-                  <span className="font-semibold text-white">
+                <span className="ml-auto text-xs text-white/60">
+                  <span className="font-mono font-semibold tabular-nums text-white">
                     {filtered.length}
                   </span>{" "}
                   {filtered.length === 1 ? "partido" : "partidos"}
@@ -949,48 +953,41 @@ function MetricsPanel({
     : "";
 
   return (
-    <section className="rounded-[28px] border border-white/10 bg-gradient-to-b from-white/[0.05] to-white/[0.02] p-4 sm:p-6">
-      {/* 11/11/2026 (marketing): fuera la tarjeta «11 partidos», que repetía
-          el titular; la tira ocupa la fila entera. */}
-      {/* 16/11/2026 (ronda 18): Visual (los puntos y la tira) por defecto; «Detalle» añade los goles. */}
-      <div className="mb-3 flex min-w-0 flex-wrap items-start justify-between gap-2">
-        {/* 17/11/2026 (ronda 20): los puntos y la racha ya son el titular de la
-            página; aquí, la conclusión del gráfico: frente a un equipo medio. */}
-        {/*
-        | 27/11/2026 (jueces, ronda 10): titular corto con la conclusión y, en
-        | la línea pequeña, la base entera (los puntos, por partido, qué es la
-        | media y hasta qué jornada). Antes eran tres renglones de titular.
-        */}
-        {(() => {
-          const medio = ligaPuntosPP !== null ? ligaPuntosPP * metrics.played : null;
-          if (medio === null) {
-            return (
-              <TituloConclusion pregunta="¿Cómo va la temporada?" fuente={`Calendario de BeSoccer · ${metrics.played} de liga`}>
-                {`${totalPuntos} de ${metrics.played * 3} puntos (${Math.round((totalPuntos / Math.max(1, metrics.played * 3)) * 100)} %)`}
-              </TituloConclusion>
-            );
-          }
-          /* 14/12/2026 (jueces): la misma cuenta y el mismo redondeo que la Clasificación (lib/equipo-medio): 21,8 − 21 = 0,8. */
-          const fm = frenteAEquipoMedio(totalPuntos, ligaPuntosPP ?? 0, metrics.played);
-          const d = fm.dif;
-          /* 27/11/2026 (ronda 9, análisis): la misma unidad que el Histórico (por partido) junto al total. */
-          /* 10/12/2026 (jueces, análisis): con dos decimales; «1,4 frente a 1,4» parecía un error al lado de «0,7 por encima». */
-          const coma2 = (n: number) => n.toFixed(2).replace(".", ",");
-          const pp = `${coma2(totalPuntos / Math.max(1, metrics.played))} por partido frente a ${coma2(medio / Math.max(1, metrics.played))}`;
-          /* 20/11/2026 (jueces, ronda 5): con menos de 20 partidos, «tendencia», junto a la comparación. */
-          const base = `${totalPuntos} puntos (${pp}) · un equipo medio: ${coma1(fm.medio)}, la media de los ${ligaBase?.equipos ?? 20} equipos${ligaBase ? ` tras la J${ligaBase.jornadas}` : ""}${metrics.played < 20 ? ` · ${metrics.played} ${metrics.played === 1 ? "partido" : "partidos"}, tendencia` : ""} · calendario de BeSoccer`;
-          return (
-            <TituloConclusion pregunta="¿Cómo va la temporada?" fuente={base}>
-              {Math.abs(d) < 0.5
-                ? "Vamos como un equipo medio de la liga"
-                : `Vamos ${coma1(Math.abs(d))} ${Math.abs(d) === 1 ? "punto" : "puntos"} ${d > 0 ? "por encima" : "por debajo"} de un equipo medio`}
-              {/* 14/12/2026 (jueces, partido): el balance de la temporada junto al titular, con su base. */}
-              {` · ${metrics.todos.filter((m) => m.outcome === "W").length}V ${metrics.todos.filter((m) => m.outcome === "D").length}E ${metrics.todos.filter((m) => m.outcome === "L").length}D en ${metrics.played} ${metrics.played === 1 ? "partido" : "partidos"}`}
-            </TituloConclusion>
-          );
-        })()}
-        <ConmutadorVista vista={vista} onCambia={setVista} />
-      </div>
+    /*
+    | 17/12/2026 (estilo visual común, jueces): un Bloque del kit. El titular es
+    | una línea con la conclusión; la base (por partido, qué es la media, hasta
+    | qué jornada, «tendencia») y la leyenda del gráfico van al ⓘ.
+    */
+    (() => {
+      const medio = ligaPuntosPP !== null ? ligaPuntosPP * metrics.played : null;
+      const vde = `${metrics.todos.filter((m) => m.outcome === "W").length}V ${metrics.todos.filter((m) => m.outcome === "D").length}E ${metrics.todos.filter((m) => m.outcome === "L").length}D`;
+      let frase: string;
+      let base: string;
+      if (medio === null) {
+        frase = `${totalPuntos} de ${metrics.played * 3} puntos (${Math.round((totalPuntos / Math.max(1, metrics.played * 3)) * 100)} %) · ${vde}`;
+        base = `Calendario de BeSoccer · ${metrics.played} de liga`;
+      } else {
+        /* 14/12/2026 (jueces): la misma cuenta y el mismo redondeo que la Clasificación (lib/equipo-medio): 21,8 − 21 = 0,8. */
+        const fm = frenteAEquipoMedio(totalPuntos, ligaPuntosPP ?? 0, metrics.played);
+        const d = fm.dif;
+        const coma2 = (n: number) => n.toFixed(2).replace(".", ",");
+        const pp = `${coma2(totalPuntos / Math.max(1, metrics.played))} por partido frente a ${coma2(medio / Math.max(1, metrics.played))}`;
+        base = `${totalPuntos} puntos (${pp}) · un equipo medio: ${coma1(fm.medio)}, la media de los ${ligaBase?.equipos ?? 20} equipos${ligaBase ? ` tras la J${ligaBase.jornadas}` : ""}${metrics.played < 20 ? ` · ${metrics.played} ${metrics.played === 1 ? "partido" : "partidos"}, tendencia` : ""} · calendario de BeSoccer`;
+        frase = `${Math.abs(d) < 0.5 ? "Como un equipo medio" : `${coma1(Math.abs(d))} ${Math.abs(d) === 1 ? "punto" : "puntos"} ${d > 0 ? "por encima" : "por debajo"} de un equipo medio`} · ${vde}`;
+      }
+      return (
+    <Bloque
+      titulo="¿Cómo va la temporada?"
+      frase={frase}
+      accion={<ConmutadorVista vista={vista} onCambia={setVista} />}
+      info={
+        <>
+          <span className="block">{base}.</span>
+          <span className="mt-1.5 block">Línea oro: puntos acumulados del Castilla tras cada partido de liga. Raya discontinua: un equipo medio (media de los {ligaBase?.equipos || 20} equipos{ligaBase ? ` tras la J${ligaBase.jornadas}` : ""}). Cada punto lleva la letra (V, E, D) y el color del resultado; toca uno para ir a su tarjeta.</span>
+          <span className="mt-1.5 block">«Detalle» añade la tira partido a partido y los goles a favor, en contra y la diferencia frente a la liga.</span>
+        </>
+      }
+    >
       {vista === "visual" && puntos.length >= 2 ? <CurvaPuntos puntos={puntos} partidos={metrics.todos} ligaPuntosPP={ligaPuntosPP} equipos={ligaBase?.equipos ?? 0} jornadas={ligaBase?.jornadas ?? 0} /> : null}
       {/* 17/11/2026 (ronda 19, fútbol y marketing): en Visual la tira repetía la curva y las tarjetas; queda en Detalle. */}
       {vista === "detalle" ? (
@@ -1088,7 +1085,9 @@ function MetricsPanel({
           base de la media de la liga, escrita una vez (análisis). */}
       </>
       ) : null}
-    </section>
+    </Bloque>
+      );
+    })()
   );
 }
 
@@ -1097,8 +1096,24 @@ function MetricsPanel({
  * punto del color del resultado. Sin referencia inventada: sólo la nuestra.
  */
 function CurvaPuntos({ puntos, partidos, ligaPuntosPP, equipos, jornadas }: { puntos: number[]; partidos: Match[]; ligaPuntosPP: number | null; equipos: number; jornadas: number }) {
-  const ancho = 640;
-  const alto = 150;
+  /*
+  | 17/12/2026 (estilo común, fútbol): el SVG se dibuja al ancho real de la
+  | caja (antes 640 escalado: en el móvil los ejes salían a 6 px). En el móvil,
+  | 200 px de alto; las etiquetas, siempre a 11 px de verdad.
+  */
+  const caja = useRef<HTMLElement>(null);
+  const [ancho, setAncho] = useState(640);
+  useEffect(() => {
+    const el = caja.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => {
+      const w = Math.round(e.contentRect.width);
+      if (w > 0) setAncho((a) => (a === w ? a : w));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const alto = ancho < 520 ? 200 : 170;
   const m = { izq: 28, der: 12, arr: 10, abj: 22 };
   /* 17/11/2026 (ronda 19, análisis): la raya de un equipo medio de la liga, como en Histórico. */
   const liga = ligaPuntosPP !== null ? puntos.map((_, i) => ligaPuntosPP * (i + 1)) : null;
@@ -1113,8 +1128,8 @@ function CurvaPuntos({ puntos, partidos, ligaPuntosPP, equipos, jornadas }: { pu
   const y = (v: number) => alto - m.abj - (v / max) * (alto - m.arr - m.abj);
   const color = (o: Outcome | null) => (o === "W" ? "#34D399" : o === "D" ? "#FDE68A" : "#FB7185");
   return (
-    <figure id="partido-a-partido" className="mb-3 min-w-0 scroll-mt-28 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3">
-      <svg viewBox={`0 0 ${ancho} ${alto}`} className="h-auto w-full" role="img" aria-label={`Puntos acumulados: ${puntos[puntos.length - 1]} en ${puntos.length} partidos`}>
+    <figure ref={caja} id="partido-a-partido" className="mb-3 min-w-0 scroll-mt-28 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3">
+      <svg width={ancho} height={alto} viewBox={`0 0 ${ancho} ${alto}`} className="block h-auto w-full" role="img" aria-label={`Puntos acumulados: ${puntos[puntos.length - 1]} en ${puntos.length} partidos`}>
         {marcas.map((v) => (
           <g key={v}>
             <line x1={m.izq} x2={ancho - m.der} y1={y(v)} y2={y(v)} stroke="currentColor" strokeOpacity={0.12} />
@@ -1167,7 +1182,7 @@ function CurvaPuntos({ puntos, partidos, ligaPuntosPP, equipos, jornadas }: { pu
                   </text>
                 ) : null}
               </a>
-              {j && (i % Math.ceil(puntos.length / 12) === 0 || i === puntos.length - 1) ? (
+              {j && (i % Math.ceil(puntos.length / Math.max(4, Math.floor(ancho / 52))) === 0 || i === puntos.length - 1) ? (
                 <text x={x(i)} y={alto - 6} textAnchor="middle" fontSize={11} fill="currentColor" fillOpacity={0.6}>
                   J{j}
                 </text>
@@ -1176,20 +1191,19 @@ function CurvaPuntos({ puntos, partidos, ligaPuntosPP, equipos, jornadas }: { pu
           );
         })}
       </svg>
-      {/* 17/11/2026 (ronda 20, análisis y marketing): la leyenda de las dos líneas, con su base, pegada al gráfico. */}
-      <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-white/75">
+      {/* 17/12/2026 (estilo común): la leyenda y el pie, al ⓘ del Bloque; aquí, sólo las dos cifras en una línea. */}
+      <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[12px] tabular-nums text-white/75">
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-[3px] w-5 rounded" style={{ background: "#C8A96B" }} aria-hidden /> RM Castilla, {puntos[puntos.length - 1]}
+          <span className="inline-block h-[3px] w-5 rounded" style={{ background: "#C8A96B" }} aria-hidden /> Castilla {puntos[puntos.length - 1]}
         </span>
         {liga ? (
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block w-5 border-t-2 border-dashed" style={{ borderColor: "rgb(var(--rmcf-ink-rgb) / .5)" }} aria-hidden />
-            {/* 27/11/2026 (jueces, ronda 10): qué es la raya, en puntos acumulados como la nuestra. */}
-            Equipo medio (media de los {equipos || 20} equipos{jornadas ? ` tras la J${jornadas}` : ""}), {liga[liga.length - 1].toFixed(1).replace(".", ",")} puntos
+            Equipo medio {liga[liga.length - 1].toFixed(1).replace(".", ",")}
           </span>
         ) : null}
+        <span className="sr-only">Equipo medio: media de los {equipos || 20} equipos{jornadas ? ` tras la J${jornadas}` : ""}.</span>
       </p>
-      <figcaption className="mt-1 text-[12px] text-white/60">Puntos acumulados tras cada partido de liga; el punto lleva la letra (V, E, D): verde si ganamos, ámbar si empatamos y rojo si perdimos. Toca uno para ir a su tarjeta.</figcaption>
     </figure>
   );
 }
@@ -1309,7 +1323,7 @@ function MatchCard({
     <div
       id={`partido-${match.id}`}
       className={cn(
-        "group relative flex h-full scroll-mt-40 flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] transition",
+        "group relative flex h-full scroll-mt-40 flex-col rounded-2xl border border-white/[0.08] bg-white/[0.03] transition",
         ultimo && "border-[#C8A96B]/55 ring-1 ring-[#C8A96B]/40",
         hasVideo && "hover:border-[#C8A96B]/40 hover:bg-white/[0.06]"
       )}
@@ -1317,7 +1331,8 @@ function MatchCard({
       <span
         aria-hidden
         className={cn(
-          "absolute inset-y-0 left-0 w-[3px]",
+          /* 17/12/2026: sin overflow-hidden en la tarjeta (el menú «⋯» saldría recortado); la franja lleva su propio redondeo. */
+          "absolute inset-y-0 left-0 w-[3px] rounded-l-2xl",
           token ? token.stripe : "bg-white/15"
         )}
       />
@@ -1326,7 +1341,7 @@ function MatchCard({
         {...(hasVideo ? { type: "button" as const, onClick: onOpen } : {})}
         className={cn(
           "relative block w-full text-left",
-          /* El anillo va por dentro: la tarjeta recorta lo que sale (overflow-hidden). */
+          /* El anillo va por dentro (ring-inset). */
           hasVideo &&
             "rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C8A96B]/60"
         )}
@@ -1375,27 +1390,23 @@ function MatchCard({
         </span>
 
         <span className="mt-4 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-4">
-          <span className="flex min-w-0 items-center gap-1.5 text-xs text-white/45">
+          <span className="flex min-w-0 items-center gap-1.5 text-xs text-white/65">
             <CalendarDays className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{formatDate(match)}</span>
+            <span className="truncate font-mono tabular-nums">{formatDate(match)}</span>
           </span>
 
-          {/* Sin resultado, el chip no sale (07/11/2026). */}
+          {/* Sin resultado, el chip no sale (07/11/2026). 17/12/2026 (estilo común): Pastilla del kit, el color en el punto y el texto en tinta. */}
           {token && (
-            <span
-              className={cn(
-                "shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium",
-                token.chip
-              )}
-            >
-              {token.label}
+            <span className="shrink-0">
+              <Pastilla color={token.color}>{token.label}</Pastilla>
             </span>
           )}
         </span>
 
         {hasVideo ? (
-          <span className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#C8A96B] px-4 py-2.5 text-sm font-semibold text-black transition group-hover:opacity-90">
-            <Play className="h-4 w-4" />
+          /* 17/12/2026 (estilo común): un solo botón oro por pantalla (el plan del próximo); aquí, neutro con el icono en oro. */
+          <span className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-[#C8A96B]/45 bg-[#C8A96B]/10 px-4 py-2.5 text-sm font-semibold text-white transition group-hover:bg-[#C8A96B]/20">
+            <Play className="h-4 w-4 text-[#C8A96B]" />
             Ver vídeo análisis
           </span>
         ) : null}
@@ -1428,69 +1439,72 @@ function MatchCard({
           {/* 20/11/2026 (ronda 4, los tres jueces): siempre la misma fila —el post
               del partido y sus goles— y lo etiquetado (robos, pérdidas, faltas)
               plegado en «Análisis», en el mismo orden en todas las tarjetas. */}
-          <Link href={urlPostDelPartido(dia, match.opponent)} className={`${BOTON_TARJETA} border-[#C8A96B]/50 text-[#C8A96B]`} title={`El post del partido contra ${match.opponent} en Análisis de datos, con el partido ya elegido`}>
+          {/*
+          | 17/12/2026 (estilo visual común, los tres jueces): una fila por
+          | tarjeta. A la vista, «Post del partido» y «▶ Goles» (abre un pop-up
+          | y no puede ir dentro del menú); Coding, robos, pérdidas, faltas, el
+          | vídeo y el rival, en el «⋯» del kit, en el mismo orden de siempre.
+          */}
+          <Link href={urlPostDelPartido(dia, match.opponent)} className={`${BOTON_TARJETA} border-[#C8A96B]/50 text-white`} title={`El post del partido contra ${match.opponent} en Análisis de datos, con el partido ya elegido`}>
             Post del partido
           </Link>
           {/* 18/11/2026: los goles de ESE partido (los dos equipos), en el pop-up de la portada. */}
           <BotonGolesEnVideo equipo={match.opponent} fecha={dia} className={BOTON_TARJETA} title="Los goles de este partido en vídeo, de los dos equipos">
             ▶ Goles
           </BotonGolesEnVideo>
-          {/*
-          | 14/12/2026 (jueces, segunda vuelta): robos, pérdidas y faltas, tres
-          | chips directos con el partido ya elegido y siempre en el mismo sitio
-          | (las tres pantallas sacan de Opta lo que aún no está etiquetado),
-          | y el Coding de ese día junto al post y los goles. El vídeo y el
-          | rival, en un «Más» con el mismo rótulo en todas las tarjetas.
-          */}
           {(() => {
             const del = { fecha: dia, rival: match.opponent };
-            return (
-              <>
-                <Link href={`/coding?ambito=partido&dia=${encodeURIComponent(dia)}`} className={BOTON_TARJETA} title="Los cortes de este partido en Coding, con el día ya elegido">
-                  Coding
-                </Link>
-                <Link href={enlaceConPartido("/laboratorio/transiciones", del)} className={BOTON_TARJETA} title={`Robos del partido contra ${match.opponent}${etiquetado?.robos(del) ? "" : " (de Opta mientras no esté etiquetado)"}`}>
-                  Robos
-                </Link>
-                <Link href={enlaceConPartido("/laboratorio/perdidas", del)} className={BOTON_TARJETA} title={`Pérdidas del partido contra ${match.opponent}${etiquetado?.perdidas(del) ? "" : " (de Opta mientras no esté etiquetado)"}`}>
-                  Pérdidas
-                </Link>
-                <Link href={enlaceConPartido("/laboratorio/faltas", del)} className={BOTON_TARJETA} title={`Faltas del partido contra ${match.opponent}${etiquetado?.faltas(del) ? "" : " (de Opta mientras no esté etiquetado)"}`}>
-                  Faltas
-                </Link>
-              </>
-            );
-          })()}
-          {(() => {
+            const analisis = [
+              { href: `/coding?ambito=partido&dia=${encodeURIComponent(dia)}`, texto: "Coding", titulo: "Los cortes de este partido en Coding, con el día ya elegido" },
+              { href: enlaceConPartido("/laboratorio/transiciones", del), texto: "Robos", titulo: `Robos del partido contra ${match.opponent}${etiquetado?.robos(del) ? "" : " (de Opta mientras no esté etiquetado)"}` },
+              { href: enlaceConPartido("/laboratorio/perdidas", del), texto: "Pérdidas", titulo: `Pérdidas del partido contra ${match.opponent}${etiquetado?.perdidas(del) ? "" : " (de Opta mientras no esté etiquetado)"}` },
+              { href: enlaceConPartido("/laboratorio/faltas", del), texto: "Faltas", titulo: `Faltas del partido contra ${match.opponent}${etiquetado?.faltas(del) ? "" : " (de Opta mientras no esté etiquetado)"}` },
+            ];
             const rival = [
               /* 05/12/2026 (jueces, marketing): del partido al rival, ya elegido. */
-              { href: `/rivals?equipo=${encodeURIComponent(match.opponent)}`, texto: "Ficha del rival" },
-              { href: `/scout-rival-abp?equipo=${encodeURIComponent(match.opponent)}`, texto: "Su ABP" },
+              { href: `/rivals?equipo=${encodeURIComponent(match.opponent)}`, texto: "Ficha del rival", titulo: undefined },
+              { href: `/scout-rival-abp?equipo=${encodeURIComponent(match.opponent)}`, texto: "Su ABP", titulo: undefined },
               /* 10/12/2026 (jueces, análisis): y sus goles, con el rival ya elegido. */
-              { href: urlGolesDelEquipo(match.opponent), texto: "Sus goles" },
+              { href: urlGolesDelEquipo(match.opponent), texto: "Sus goles", titulo: undefined },
             ];
+            const item = "flex min-h-10 items-center rounded-lg px-2.5 text-sm text-white/85 hover:bg-white/[0.06] hover:text-white";
+            const rotulo = "px-2.5 pb-1 pt-2 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/45";
             return (
-              <details className="min-w-0 open:basis-full">
-                <summary className={`${BOTON_TARJETA} cursor-pointer list-none`} title={`Dentro: ${deVideo ? `${deVideo} de vídeo y ` : ""}el rival`}>
-                  {deVideo ? `Vídeo (${deVideo}) y rival` : "Rival"} ▾
-                </summary>
-                {deVideo > 0 ? (
-                  <AccesosVideo
-                    dia={dia}
-                    jugado={match.esLiga && match.outcome !== null}
-                    coding={match.enCoding ? "/coding?ambito=partido" : undefined}
-                    completos
-                    className="mt-1.5"
-                  />
-                ) : null}
-                <span className="mt-1.5 flex flex-wrap gap-1.5">
-                  {rival.map((a) => (
-                    <Link key={a.texto} href={a.href} className={BOTON_TARJETA}>
-                      {a.texto}
-                    </Link>
-                  ))}
-                </span>
-              </details>
+              <Desplegable
+                etiqueta={`Más del partido contra ${match.opponent}: análisis${deVideo ? `, ${deVideo} de vídeo` : ""} y rival`}
+                boton={<MoreHorizontal className="h-4 w-4" aria-hidden />}
+                ancho={300}
+                className="min-h-11 sm:min-h-9"
+              >
+                {(cierra) => (
+                  <>
+                    <p className={rotulo}>Análisis del partido</p>
+                    {analisis.map((a) => (
+                      <Link key={a.texto} href={a.href} title={a.titulo} className={item} onClick={cierra}>
+                        {a.texto}
+                      </Link>
+                    ))}
+                    {deVideo > 0 ? (
+                      <>
+                        <p className={rotulo}>Vídeo ({deVideo})</p>
+                        <AccesosVideo
+                          dia={dia}
+                          jugado={match.esLiga && match.outcome !== null}
+                          coding={match.enCoding ? "/coding?ambito=partido" : undefined}
+                          completos
+                          className="px-1.5 pb-1"
+                        />
+                      </>
+                    ) : null}
+                    <p className={rotulo}>{match.opponent}</p>
+                    {rival.map((a) => (
+                      <Link key={a.texto} href={a.href} className={item} onClick={cierra}>
+                        {a.texto}
+                      </Link>
+                    ))}
+                  </>
+                )}
+              </Desplegable>
             );
           })()}
         </nav>
@@ -1543,7 +1557,7 @@ function TeamRow({
 
       <span
         className={cn(
-          "shrink-0 text-lg font-bold tabular-nums",
+          "shrink-0 font-mono text-lg font-bold tabular-nums",
           isWinner ? "text-[#C8A96B]" : "text-white/50"
         )}
       >

@@ -262,8 +262,9 @@ function BloqueZona({ z }: { z: NotaZona }) {
       <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-white/80 sm:text-[11px]">{r.titulo}</p>
       <p className="text-[10px] text-white/65 sm:text-[11px]">({r.que})</p>
       <p className="mt-1 font-mono text-[30px] font-bold leading-none tabular-nums text-white sm:text-[40px]">{Math.round(z.nota)}</p>
-      <p className="mt-1 font-mono text-[12px] font-semibold tabular-nums text-white/85">{conSigno(z.difMediana)}</p>
-      <p className="text-[10px] text-white/55">sobre la mediana</p>
+      {/* 17/12/2026 (2.ª vuelta, fútbol): «+24,6» sin unidad; son puntos de percentil sobre la mediana de su liga. */}
+      <p className="mt-1 font-mono text-[12px] font-semibold tabular-nums text-white/85">{conSigno(z.difMediana)} pts</p>
+      <p className="text-[11px] leading-tight text-white/60">de percentil frente a la mediana</p>
       <div
         role="tooltip"
         className={`pointer-events-none invisible absolute ${ANCLA[z.zona]} top-full z-20 mt-1 w-[min(18rem,80vw)] rounded-lg border border-white/15 bg-[var(--rmcf-surface,#0b0f17)] px-3 py-2 text-left opacity-0 shadow-xl transition-opacity group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100`}

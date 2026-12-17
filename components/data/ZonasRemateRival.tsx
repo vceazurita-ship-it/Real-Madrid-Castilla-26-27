@@ -15,6 +15,7 @@ import { COMPARADO, PEOR, tinta } from "@/components/data/graficas";
 import { CASTILLA_OPTA } from "@/lib/opta";
 import { enArea, type Remate } from "@/lib/opta-eventos";
 import { esPenalti } from "@/lib/data-analisis/ocasiones-concedidas";
+import { InfoTip } from "@/components/ui/kit";
 import { lecturaZonas, ZONAS, zonasDelPartido, type CifraZona } from "@/lib/data-analisis/zonas-remate-rival";
 
 const coma = (v: number, d = 2) => v.toFixed(d).replace(".", ",");
@@ -62,12 +63,18 @@ export function ZonasRemateRival({
 
   return (
     <div id="x-idea-2126405399641231380-1" className="mt-5 min-w-0 rounded-xl border border-white/10 bg-white/[0.02] p-3 sm:p-4">
-      <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-white">
-        <span className="min-w-0">¿Le dejamos rematar cómodo? Los remates de {rival} por zonas</span>
+      {/* 17/12/2026 (estilo visual común, jueces): título en versalitas, el titular en una línea; las partes y la nota de pie, al ⓘ. */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">¿Le dejamos rematar cómodo?</h3>
+        <InfoTip etiqueta="Cómo se lee: remates del rival por zonas">
+          Los remates de {rival} por zonas. {partes ? `${partes} ` : ""}
+          Barras: remates de cada zona, 1.ª parte en azul y 2.ª en naranja; la raya, lo que nos rematan ahí de media.{" "}
+          Área central = dentro del área y entre los postes prolongados. Sin penaltis{z.penaltis ? ` (${z.penaltis} en este partido)` : ""}.
+          {t ? ` «Concedemos»: lo que nos rematan por partido en los otros ${t.partidos} de la temporada${t.partidos < 15 ? " (tendencia)" : ""}; ▲ = remates más claros que los que solemos conceder en esa zona.` : " Aún no hay 3 partidos más de la temporada para comparar."}
+        </InfoTip>
         {sello}
-      </h3>
-      <p className="mt-1 text-[13px] leading-snug text-white/80">{titular}</p>
-      {partes && <p className="mt-0.5 text-[13px] leading-snug text-white/70">{partes}</p>}
+      </div>
+      <p className="mt-1.5 text-base font-semibold leading-snug text-white">{titular}</p>
 
       <div className="mt-3 grid min-w-0 gap-4 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:items-start">
         <figure className="mx-auto w-full max-w-[15rem] min-w-0">
@@ -96,7 +103,41 @@ export function ZonasRemateRival({
           </figcaption>
         </figure>
 
-        <div className="min-w-0 overflow-x-auto">
+        <div className="min-w-0">
+          {/* 17/12/2026 (estilo visual común, jueces): la tabla pasa a barras por zona (1.ª y 2.ª parte frente a lo que concedemos); la tabla, plegada. */}
+          <ul className="space-y-2.5" aria-label={`Remates de ${rival} por zona y parte`}>
+            {(() => {
+              const tope = Math.max(1, ...ZONAS.map((zona) => Math.max(z.partido[zona.clave].remates, t?.porZona[zona.clave]?.porPartido ?? 0)));
+              return ZONAS.map((zona) => {
+                const p1 = z.primera[zona.clave].remates;
+                const p2 = z.segunda[zona.clave].remates;
+                const p = z.partido[zona.clave];
+                const m = t?.porZona[zona.clave];
+                const peor = m?.xGMedio != null && p.xGMedio != null && p.remates >= 2 && p.xGMedio - m.xGMedio >= 0.03;
+                return (
+                  <li key={zona.clave} className="grid grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-2 text-[12px]">
+                    <span className="truncate font-semibold text-white" title={zona.detalle}>{zona.nombre}</span>
+                    <span className="relative h-3.5 rounded-full bg-white/[0.06]" title={`1.ª parte ${p1} · 2.ª parte ${p2}${m ? ` · concedemos ${coma(m.porPartido, 1)} por partido` : ""}`}>
+                      <span className="absolute inset-y-0 left-0 rounded-l-full" style={{ width: `${(p1 / tope) * 100}%`, background: COMPARADO }} />
+                      <span className="absolute inset-y-0" style={{ left: `${(p1 / tope) * 100}%`, width: `${(p2 / tope) * 100}%`, background: PEOR }} />
+                      {m && <span className="absolute -inset-y-1 w-0.5 rounded bg-white/80" style={{ left: `${Math.min(100, (m.porPartido / tope) * 100)}%` }} aria-hidden />}
+                    </span>
+                    <span className="whitespace-nowrap font-mono tabular-nums text-white/85">
+                      {p.remates}
+                      <span className="text-white/50"> · xG {coma(p.xGMedio ?? 0)}</span>
+                      {peor && <span className="ml-1" style={{ color: PEOR }} title="Remates más cómodos que los que solemos conceder ahí" aria-label="más cómodos de lo habitual">▲</span>}
+                    </span>
+                  </li>
+                );
+              });
+            })()}
+          </ul>
+          <details className="group mt-3 min-w-0">
+            <summary className="inline-flex min-h-[32px] cursor-pointer list-none items-center text-[12px] font-medium text-white/60 hover:text-white [&::-webkit-details-marker]:hidden">
+              <span className="group-open:hidden">Ver la tabla por partes ▾</span>
+              <span className="hidden group-open:inline">Plegar la tabla ▴</span>
+            </summary>
+            <div className="mt-1 min-w-0 overflow-x-auto">
           <table className="w-full min-w-[30rem] text-left text-[12.5px]">
             <thead>
               <tr className="text-[11px] uppercase tracking-[0.1em] text-white/50">
@@ -140,10 +181,8 @@ export function ZonasRemateRival({
               </tr>
             </tbody>
           </table>
-          <p className="mt-2 text-[11px] leading-snug text-white/50">
-            Cada celda: remates · xG medio de cada uno. Área central = dentro del área y entre los postes prolongados. Sin penaltis{z.penaltis ? ` (${z.penaltis} en este partido)` : ""}.
-            {t ? ` «Concedemos»: lo que nos rematan por partido en los otros ${t.partidos} de la temporada${t.partidos < 15 ? " (tendencia)" : ""}; ▲ = remates más claros que los que solemos conceder en esa zona.` : " Aún no hay 3 partidos más de la temporada para comparar."}
-          </p>
+            </div>
+          </details>
         </div>
       </div>
     </div>

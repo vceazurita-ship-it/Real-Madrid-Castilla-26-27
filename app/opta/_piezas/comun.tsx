@@ -109,8 +109,9 @@ export function Botonera<T extends string>({
           type="button"
           aria-pressed={valor === o.clave}
           onClick={() => alCambiar(o.clave)}
-          className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
-            valor === o.clave ? "bg-[#C8A96B] text-black" : "text-white/55 hover:text-white"
+          /* 17/12/2026 (estilo visual común): el aspecto de `Segmentos` del kit; sólo cambia la forma (misma API en todas las pantallas que la usan). */
+          className={`min-h-[32px] rounded-[10px] px-2.5 py-1.5 text-xs font-medium transition ${
+            valor === o.clave ? "bg-[#C8A96B]/20 text-white shadow-[inset_0_0_0_1px_rgba(200,169,107,0.55)]" : "text-white/60 hover:text-white"
           }`}
         >
           {o.nombre}

@@ -150,7 +150,7 @@ export default function AreaRivalPage() {
           />
 
           {/* La tira de accesos del rival (16/11/2026, ronda 18): sus goles en vídeo, Plan, ABP, Individual… con este rival puesto. */}
-          {equipo && <AccesosDelRival equipo={equipo} aqui="/scout-rival-area" className="mt-4" />}
+          {equipo && <AccesosDelRival equipo={equipo} aqui="/scout-rival-area" className="mt-4" principales={[]} todoEnMas />}
 
           {/*
             14/12/2026: con el rival ya sabido, lo de Wyscout se pinta aunque la

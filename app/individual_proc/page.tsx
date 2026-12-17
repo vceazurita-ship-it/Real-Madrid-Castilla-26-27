@@ -23,19 +23,17 @@ import { recordDateKey } from "@/lib/calendar";
 import { mismoJugador } from "@/lib/fichajes";
 import { PLAYER_PHOTO_FALLBACK } from "@/lib/playerImages";
 import { descargaEnMarcha, encargaDescarga } from "@/lib/trabajos/descargas";
-import { EnlacesJugador, NombreJugador } from "@/components/individual/EnlacesJugador";
+import { EnlacesJugador, IrAJugador, NombreJugador } from "@/components/individual/EnlacesJugador";
+import { Anillo, ESTADO, FilaConFundido, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
 
 import {
   AlertTriangle,
-  ArrowDown,
-  ArrowUp,
   CalendarDays,
   ChevronDown,
   Clock,
   Download,
   Layers,
   MessageSquareText,
-  Minus,
   Search,
   Sparkles,
   Target,
@@ -1392,7 +1390,7 @@ export default function DashboardSeguimiento() {
                   Calendario de Seguimiento. */}
               <span
                 title="Sólo los jugadores de campo con licencia del Castilla, la misma cuenta que Plantilla y Calendario de Seguimiento. Fuera los del RMC y del juvenil que vienen a entrenar, que llevan su seguimiento en su equipo, y los porteros, que llevan un registro aparte con su entrenador."
-                className="rounded-full border border-[#C8A96B]/30 bg-[#C8A96B]/10 px-3 py-1 text-xs text-[#C8A96B]"
+                className="rounded-full border border-[#C8A96B]/30 bg-[#C8A96B]/10 px-3 py-1 text-xs text-white/85"
               >
                 {players.length} jugadores de campo del Castilla · porteros aparte
               </span>
@@ -1400,7 +1398,7 @@ export default function DashboardSeguimiento() {
               {sinFecha > 0 && (
                 <span
                   title="Registros sin fecha: no entran en las semanas, los meses ni el último registro."
-                  className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs text-amber-300"
+                  className="rounded-full border border-[#E5B23A]/50 bg-[#E5B23A]/10 px-3 py-1 text-xs text-white/85"
                 >
                   {sinFecha} sin fecha
                 </span>
@@ -1419,10 +1417,19 @@ export default function DashboardSeguimiento() {
             {/* 16/11/2026 (jueces): lo que pide trabajo, lo primero; cada
                 nombre abre su ficha y lleva a registrar el seguimiento. */}
             {!loading && insights[0]?.jugadores && insights[0].jugadores.length > 0 && (
-              <div role="status" className="mt-6 rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/10 px-4 py-3">
-                <p className="text-sm font-semibold text-[#C8A96B]">{insights[0].text}</p>
+              /* 17/12/2026 (estilo visual común; análisis: «se repite en /individual y /calendar»): plegado,
+                 con la cifra en una Pastilla en la línea de resumen; la lista entera, al abrirlo. */
+              <details role="status" className="group mt-6 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
+                <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 [&::-webkit-details-marker]:hidden">
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">A quién toca seguir</span>
+                  <Pastilla color={ESTADO.alto}>
+                    <span className="font-mono tabular-nums">{insights[0].jugadores.length}</span> sin seguimiento en {DIAS_SIN_SEGUIMIENTO} días
+                  </Pastilla>
+                  <span aria-hidden className="ml-auto text-xs text-white/55 transition group-open:rotate-180">▾</span>
+                </summary>
+                <p className="mt-2 text-sm text-white/80">{insights[0].text}</p>
                 <JugadoresDeLectura jugadores={insights[0].jugadores} />
-              </div>
+              </details>
             )}
 
             {/* 27/11/2026 (ronda 9): lo primero tras el aviso, el gráfico de la evolución semanal con su lectura (antes, bajo las tarjetas y los filtros). */}
@@ -1437,7 +1444,7 @@ export default function DashboardSeguimiento() {
                             weeklyData[weeklyData.length - 1]?.week === semanaAbierta
                               ? abiertaEsLaDeHoy ? ` · la de esta semana va aparte, día ${diaDeSemana} de 7` : " · la que acaba de cerrar va aparte: aún se apuntan registros"
                               : ""
-                          } · pulsa una barra para filtrar`
+                          } · pulsa una barra para filtrar${notaDelPico ? `. Semana aislada: ${notaDelPico.charAt(0).toLowerCase() + notaDelPico.slice(1)}` : ""}`
                     }
                   >
                     {/* 30/10/2026: con una o dos semanas, una barra por semana y la
@@ -1485,7 +1492,7 @@ export default function DashboardSeguimiento() {
                         activa={filters.week ? `S${filters.week}` : ""}
                         onSelect={(w) => updateFilter("week", filters.week === w.replace("S", "") ? "" : w.replace("S", ""))}
                       />
-                      {notaDelPico && <p className="mt-1 text-xs text-white/60">Semana aislada: {notaDelPico.charAt(0).toLowerCase() + notaDelPico.slice(1)}</p>}
+                      {/* 17/12/2026 (fútbol: el pie hablaba del pico de 69, que en el móvil no se ve): la frase, al ⓘ del panel. */}
                       </div>
                     )}
                   </Panel>
@@ -1771,26 +1778,22 @@ export default function DashboardSeguimiento() {
 
             {/* 07/11/2026: en el móvil, dos por fila y enteras («Metodolo…»
                 se cortaba al deslizar). */}
-            <div className="mt-8 grid grid-cols-2 gap-2 pb-1 sm:flex sm:overflow-x-auto">
-              {TABS.map((t) => {
-                const Icon = t.icon;
-                const active = tab === t.key;
-
-                return (
-                  <button
-                    key={t.key}
-                    onClick={() => setTab(t.key)}
-                    className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl border px-3 py-2.5 text-sm transition sm:justify-start sm:px-4 ${
-                      active
-                        ? "border-[#C8A96B] bg-[#C8A96B] font-semibold text-black"
-                        : "border-white/10 bg-white/[0.03] text-white/70 hover:border-white/25 hover:text-white"
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {t.label}
-                  </button>
-                );
-              })}
+            {/* 17/12/2026 (estilo visual común, fútbol: «en el móvil, cuatro pestañas en dos filas de botones grandes»):
+                Segmentos del kit en una fila que se desliza con fundido. */}
+            <div className="mt-8 min-w-0">
+              <FilaConFundido etiqueta="Pestañas de Seguimiento">
+                <div className="shrink-0">
+                  <Segmentos
+                    etiqueta="Pestaña"
+                    valor={tab}
+                    onCambia={(k) => setTab(k)}
+                    opciones={TABS.map((t) => {
+                      const Icon = t.icon;
+                      return { k: t.key, t: (<><Icon className="h-3.5 w-3.5" aria-hidden />{t.label}</>) };
+                    })}
+                  />
+                </div>
+              </FilaConFundido>
             </div>
 
             {loading && (
@@ -2825,7 +2828,7 @@ function JugadoresDeLectura({ jugadores }: { jugadores: { id: string; nombre: st
   const chip = (j: { id: string; nombre: string; detalle: string }) => (
     <li
       key={j.id}
-      className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl border border-[#C8A96B]/30 bg-white/[0.04] py-1 pl-2.5 pr-1"
+      className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl border border-white/10 bg-white/[0.04] py-1 pl-2.5 pr-1"
     >
       {/* 01/12/2026 (S23): todas las filas iguales; nombre a la izquierda, días y botón a la derecha. */}
       {/* 27/11/2026 (marketing, ronda 9): también su ficha, a un toque.
@@ -2834,7 +2837,7 @@ function JugadoresDeLectura({ jugadores }: { jugadores: { id: string; nombre: st
           su texto, «Registrar seguimiento», con él ya elegido. */}
       {/* 14/12/2026 (2.ª vuelta, marketing: «el nombre debe enlazar a la ficha; hoy sólo iconos»):
           el nombre, con su subrayado a la vista y «›», es el enlace a la ficha; fuera el icono repetido. */}
-      <NombreJugador jugador={{ id: j.id, nombre: j.nombre }} className="min-w-0 truncate text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] underline decoration-[#C8A96B]/60">
+      <NombreJugador jugador={{ id: j.id, nombre: j.nombre }} className="min-w-0 truncate text-xs font-semibold text-white underline decoration-[#C8A96B]/60">
         {j.nombre} ›
       </NombreJugador>
       {/* 04/12/2026 (S23): el detalle largo («ninguno de sus 3 últimos registros…») ensanchaba la página a 547 px: ahora salta de línea. */}
@@ -2842,8 +2845,10 @@ function JugadoresDeLectura({ jugadores }: { jugadores: { id: string; nombre: st
         {!comun && <span className="min-w-0 text-[11px] tabular-nums text-white/60">{j.detalle}</span>}
         {/* 05/12/2026 (análisis y marketing): también su calendario de
             seguimiento, con él ya elegido; el nombre sigue abriendo la ficha. */}
-        <EnlacesJugador jugador={{ id: j.id, nombre: j.nombre }} destinos={["calendario"]} compacto />
+        {/* 17/12/2026 (estilo visual común, fútbol y análisis: «dos botones iguales por ficha»): un solo
+            «Registrar»; el calendario y su seguimiento, en el «⋯». */}
         <EnlacesJugador jugador={{ id: j.id, nombre: j.nombre }} destinos={["registrar"]} />
+        <IrAJugador jugador={{ id: j.id, nombre: j.nombre }} destinos={["calendario", "dashboard", "ficha"]} boton={<span aria-hidden>⋯</span>} />
       </span>
     </li>
   );
@@ -2880,6 +2885,8 @@ type EntradaTooltip = {
   payload?: Record<string, ReactNode>;
 };
 
+/* 17/12/2026 (estilo visual común): el panel con la forma del Bloque del kit: rótulo en
+   versalitas mono oro y la explicación (`subtitle`) al ⓘ, fuera del flujo. */
 function Panel({
   title,
   subtitle,
@@ -2892,23 +2899,17 @@ function Panel({
   children?: ReactNode;
 }) {
   return (
-    <div className="rounded-3xl border border-white/10 bg-[#121922] p-4 md:p-6">
-      <div className="mb-5 flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-base md:text-lg font-semibold leading-tight">
-            {title}
-          </h3>
-
-          {subtitle && (
-            <p className="mt-1 text-xs md:text-sm text-white/40">{subtitle}</p>
-          )}
-        </div>
-
-        {action}
+    <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5">
+      <div className="mb-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <h3 className="min-w-0 font-mono text-[11px] font-bold uppercase leading-snug tracking-[0.2em] text-[#C8A96B]">
+          {title}
+        </h3>
+        {subtitle && <InfoTip etiqueta={typeof title === "string" ? `Cómo se lee: ${title}` : "Cómo se lee"}>{subtitle}</InfoTip>}
+        {action && <div className="ml-auto flex items-center gap-2">{action}</div>}
       </div>
 
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -3069,80 +3070,55 @@ function ChartBox({
   );
 }
 
+/* 17/12/2026 (estilo visual común, los tres jueces: «quitar los colores inventados»): la tarjeta
+   sigue la forma del Heroe del kit: rótulo en versalitas mono, cifra en Geist Mono y en tinta,
+   la base en una línea, la explicación al ⓘ y la proporción (`progress`) como Anillo en oro.
+   `icon` y `accent` se aceptan por compatibilidad, pero ya no pintan la cifra. */
 function StatCard({
-  icon: Icon,
   title,
   value,
   hint,
   base,
-  accent = GOLD,
   progress,
   delta,
 }: {
-  icon: LucideIcon;
+  icon?: LucideIcon;
   title: string;
   value: ReactNode;
   hint?: string;
-  /** 20/11/2026 (ronda 4): una línea con la base; con ella, `hint` pasa al globo. */
+  /** 20/11/2026 (ronda 4): una línea con la base; con ella, `hint` pasa al ⓘ. */
   base?: string;
   accent?: string;
   progress?: number;
   delta?: number;
 }) {
   const showDelta = typeof delta === "number" && delta !== 0;
-
-  const DeltaIcon = !showDelta ? Minus : delta > 0 ? ArrowUp : ArrowDown;
   const visible = base ?? hint;
 
   return (
-    <div className={`rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition hover:border-white/25 ${base && hint ? "cursor-help" : ""}`} title={base && hint ? hint : undefined}>
-      <div className="flex items-start justify-between gap-2">
-        {/* 06/12/2026 (marketing): rótulo a 12 px y con más tinta. */}
-        <p className="min-w-0 break-normal text-xs font-semibold uppercase leading-snug tracking-normal text-white/70 sm:tracking-wide">
-          {title}
-        </p>
-
-        <Icon
-          className="h-4 w-4 shrink-0 opacity-60"
-          style={{ color: chipInk(accent) }}
-        />
+    <div className="relative flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4">
+      <div className="flex min-w-0 items-center gap-1">
+        <span className="min-w-0 font-mono text-[10px] font-bold uppercase leading-snug tracking-[0.16em] text-white/55">{title}</span>
+        {base && hint && <InfoTip etiqueta={`Cómo se lee: ${title}`}>{hint}</InfoTip>}
       </div>
 
-      <p
-        className="mt-2.5 text-2xl md:text-[28px] font-semibold leading-none"
-        style={{ color: chipInk(accent) }}
-      >
-        {value}
-      </p>
-
-      <div className="mt-2.5 flex items-center gap-2">
-        {visible && (
-          <span className="min-w-0 break-words text-xs leading-snug text-white/70">{visible}</span>
-        )}
-
-        {showDelta && (
-          <span
-            className={`inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
-              delta > 0
-                ? "bg-emerald-500/15 text-emerald-400"
-                : "bg-rose-500/15 text-rose-400"
-            }`}
-          >
-            <DeltaIcon className="h-2.5 w-2.5" />
-            {cm(Math.abs(delta))}
-          </span>
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <span className="min-w-0 font-mono text-3xl font-bold leading-none tabular-nums tracking-tight text-white">{value}</span>
+        {typeof progress === "number" && (
+          <Anillo pct={progress} color={ORO_CP} tam={44} grosor={5} dentro={<span className="text-[10px]">{cm(progress)}</span>} etiqueta={`${cm(progress)} %`} />
         )}
       </div>
 
-      {typeof progress === "number" && (
-        <div className="mt-3 h-1.5 rounded-full bg-white/10">
-          <div
-            className="h-full rounded-full transition-all"
-            style={{
-              width: `${Math.min(progress, 100)}%`,
-              background: accent,
-            }}
-          />
+      {(visible || showDelta) && (
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {showDelta && (
+            <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-white/85">
+              <span aria-hidden style={{ color: delta > 0 ? ESTADO.bien : ESTADO.alto }}>{delta > 0 ? "▲" : "▼"}</span>
+              {delta > 0 ? "+" : "−"}
+              {cm(Math.abs(delta))}
+            </span>
+          )}
+          {visible && <span className="min-w-0 break-words text-[11px] leading-snug text-white/60">{visible}</span>}
         </div>
       )}
     </div>

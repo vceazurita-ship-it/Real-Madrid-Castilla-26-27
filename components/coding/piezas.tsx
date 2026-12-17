@@ -537,6 +537,10 @@ export function MarcadorCoding({
   aparte = 0,
   porEtiqueta,
   onElegir,
+  duracion,
+  pie,
+  controles,
+  info,
 }: {
   local: { nombre: string; escudo?: string };
   visitante?: { nombre: string; escudo?: string } | null;
@@ -547,6 +551,14 @@ export function MarcadorCoding({
   aparte?: number;
   porEtiqueta: { id: string; nombre: string; color: string; cuenta: number }[];
   onElegir?: (id: string) => void;
+  /** 17/12/2026: lo cortado del partido («00:22»), junto a la cifra. */
+  duracion?: string;
+  /** 17/12/2026: una línea corta bajo la cifra («2 cortes en este vídeo»). */
+  pie?: string;
+  /** 17/12/2026: los mandos de qué se codifica (Segmentos, rival, «Ir a ▾»), en la misma tarjeta. */
+  controles?: ReactNode;
+  /** 17/12/2026: el ⓘ de la tarjeta (qué cuenta cada cifra). */
+  info?: ReactNode;
 }) {
   const conCortes = porEtiqueta.filter((una) => una.cuenta > 0);
   const suma = conCortes.reduce((acc, una) => acc + una.cuenta, 0);
@@ -567,101 +579,115 @@ export function MarcadorCoding({
       </span>
     );
 
+  /*
+  | 17/12/2026 (estilo visual común, los tres jueces de partido): la franja
+  | negra del rival, «N cortes guardados» de la cabecera y «00:22 cortados»
+  | decían lo mismo tres veces. Ahora es una sola tarjeta del kit: arriba qué se
+  | codifica (los mandos), debajo el partido y una cifra héroe en Geist Mono
+  | («6 cortes · 00:22»), con el reparto por etiqueta en una barra.
+  */
   return (
-    <div className="siempre-oscuro cdg-consola mt-5 grid min-w-0 gap-4 rounded-2xl border p-4 lg:grid-cols-[minmax(0,auto)_minmax(0,1fr)] lg:items-center">
-      <div className="flex min-w-0 items-center gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          {escudo(local)}
-          <span className="truncate font-['Barlow_Condensed',sans-serif] text-lg font-semibold uppercase tracking-wide text-white">
-            {local.nombre}
-          </span>
+    <section className="mt-4 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4" aria-label="Qué se codifica y cuánto va">
+      {controles ? <div className="min-w-0">{controles}</div> : null}
+
+      <div className={`grid min-w-0 gap-3 lg:grid-cols-[minmax(0,auto)_minmax(0,1fr)] lg:items-center ${controles ? "mt-3 border-t border-white/10 pt-3" : ""}`}>
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            {escudo(local)}
+            <span className="truncate text-base font-semibold text-white">{local.nombre}</span>
+          </div>
+
+          {visitante && (
+            <>
+              <span className="shrink-0 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 py-0.5 font-mono text-lg font-bold tabular-nums text-white">
+                {resultado || "vs"}
+              </span>
+
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="truncate text-base font-semibold text-white">{visitante.nombre}</span>
+                {escudo(visitante)}
+              </div>
+            </>
+          )}
         </div>
 
-        {visitante && (
-          <>
-            <span className="shrink-0 rounded-lg border border-[#C8A96B]/40 bg-black/40 px-3 py-1 font-mono text-xl font-bold tabular-nums text-[#C8A96B]">
-              {resultado || "vs"}
+        <div className="min-w-0">
+          <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <span className="flex min-w-0 items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">
+              <span className="truncate">{detalle}</span>
+              {info}
             </span>
-
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="truncate font-['Barlow_Condensed',sans-serif] text-lg font-semibold uppercase tracking-wide text-white">
-                {visitante.nombre}
-              </span>
-              {escudo(visitante)}
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* 10/11/2026: sin cortes no hay resumen por etiqueta que enseñar. */}
-      {total + aparte > 0 ? (
-      <div className="min-w-0">
-        <div className="flex items-baseline justify-between gap-3">
-          <span className="truncate text-[10px] uppercase tracking-[0.18em] text-white/45">
-            {detalle}
-          </span>
-          {/* 17/11/2026 (ronda 20, análisis): el mismo recuento que «N cortes guardados»: los del partido y, aparte, los clips de jugador. */}
-          <span className="shrink-0 text-right text-[11px] text-white/55">
-            <b className="font-mono text-base tabular-nums text-white">{total + aparte}</b>{" "}
-            {total + aparte === 1 ? "corte guardado" : "cortes guardados"}
-            {aparte > 0 ? (
-              /* 20/11/2026 (ronda 4, análisis): qué cuenta cada total. */
-              /* 27/11/2026 (marketing, ronda 11): una frase con verbo y sin el «0 cortes» cuando sólo hay clips de jugador. */
-              <span className="block text-[12px] text-white/65" title="Cortes del partido: acciones marcadas con entrada y salida sobre el vídeo del partido. Clips de jugador: vídeos enteros de un jugador, subidos aparte.">
-                {total > 0
-                  ? /* 14/12/2026 (jueces, segunda vuelta): la misma frase en la barra de arriba, aquí y en la lista. */
-                    `${total} de partido, ${aparte} ${aparte === 1 ? "vídeo entero" : "vídeos enteros"} de jugador`
-                  : aparte === 1
-                    ? "Es un vídeo entero de jugador"
-                    : `Son ${aparte} vídeos enteros de jugador`}
+            {total + aparte > 0 ? (
+              /* 17/11/2026 (ronda 20, análisis): el mismo recuento que la lista: los del partido y, aparte, los clips de jugador. */
+              <span className="flex min-w-0 items-baseline gap-2" title={aparte > 0 ? (total > 0 ? `${total} de partido, ${aparte} ${aparte === 1 ? "vídeo entero" : "vídeos enteros"} de jugador` : aparte === 1 ? "Es un vídeo entero de jugador" : `Son ${aparte} vídeos enteros de jugador`) : undefined}>
+                <b className="font-mono text-2xl font-bold leading-none tabular-nums text-white">{total + aparte}</b>
+                <span className="text-[12px] text-white/60">{total + aparte === 1 ? "corte" : "cortes"}</span>
+                {duracion ? (
+                  <>
+                    <span className="text-white/30" aria-hidden>·</span>
+                    <b className="font-mono text-2xl font-bold leading-none tabular-nums text-white">{duracion}</b>
+                  </>
+                ) : null}
               </span>
             ) : null}
-          </span>
-        </div>
+          </div>
 
-        {suma > 0 ? (
-          <>
-            <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded-full bg-white/10">
-              {conCortes.map((una) => (
-                <span
-                  key={una.id}
-                  title={`${una.nombre} · ${una.cuenta}`}
-                  className="h-full transition-[width] duration-200"
-                  style={{
-                    width: `${(una.cuenta / suma) * 100}%`,
-                    backgroundColor: una.color,
-                  }}
-                />
-              ))}
-            </div>
+          {total + aparte > 0 && (aparte > 0 || pie) ? (
+            <p className="mt-1 truncate text-right text-[11px] text-white/55">
+              {[
+                aparte > 0
+                  ? total > 0
+                    ? `${total} de partido, ${aparte} ${aparte === 1 ? "vídeo entero" : "vídeos enteros"} de jugador`
+                    : aparte === 1
+                      ? "un vídeo entero de jugador"
+                      : `${aparte} vídeos enteros de jugador`
+                  : "",
+                pie ?? "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          ) : null}
 
-            <div className="mt-2 flex min-w-0 flex-wrap gap-x-3 gap-y-1">
-              {conCortes.map((una) => (
-                <button
-                  key={una.id}
-                  type="button"
-                  onClick={onElegir ? () => onElegir(una.id) : undefined}
-                  className="flex min-w-0 items-center gap-1.5 text-[11px] text-white/65 transition hover:text-white"
-                >
+          {suma > 0 ? (
+            <>
+              <div className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-white/10">
+                {conCortes.map((una) => (
                   <span
-                    aria-hidden
-                    className="h-2 w-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: una.color }}
+                    key={una.id}
+                    title={`${una.nombre} · ${una.cuenta}`}
+                    className="h-full transition-[width] duration-200"
+                    style={{
+                      width: `${(una.cuenta / suma) * 100}%`,
+                      backgroundColor: una.color,
+                    }}
                   />
-                  <span className="truncate">{una.nombre}</span>
-                  <b className="font-mono tabular-nums text-white">{una.cuenta}</b>
-                </button>
-              ))}
-            </div>
-          </>
-        ) : null}
+                ))}
+              </div>
+
+              <div className="mt-2 flex min-w-0 flex-wrap gap-x-3 gap-y-1">
+                {conCortes.map((una) => (
+                  <button
+                    key={una.id}
+                    type="button"
+                    onClick={onElegir ? () => onElegir(una.id) : undefined}
+                    className="flex min-w-0 items-center gap-1.5 text-[11px] text-white/70 transition hover:text-white"
+                  >
+                    <span
+                      aria-hidden
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: una.color }}
+                    />
+                    <span className="truncate">{una.nombre}</span>
+                    <b className="font-mono tabular-nums text-white">{una.cuenta}</b>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : null}
+        </div>
       </div>
-      ) : (
-        <span className="text-[10px] uppercase tracking-[0.18em] text-white/45 lg:text-right">
-          {detalle}
-        </span>
-      )}
-    </div>
+    </section>
   );
 }
 
@@ -739,21 +765,28 @@ export function TablaResumen({
     (fila) => fila.valorados.bien + fila.valorados.mal > 0,
   );
 
+  /*
+  | 17/12/2026 (estilo visual común, jueces de partido): de tabla de cifras
+  | grises a barras. Cada fila, una barra de cortes (frente al que más tiene) con
+  | la cifra en Geist Mono; total y media al lado, también en mono.
+  */
+  const tope = Math.max(1, ...filas.map((fila) => fila.clips));
+
   return (
     <ul className="space-y-1">
       <li
         aria-hidden
-        className="flex items-center gap-3 px-2.5 text-[9px] uppercase tracking-[0.14em] text-white/30"
+        className="flex items-center gap-3 px-2.5 font-mono text-[9px] uppercase tracking-[0.14em] text-white/45"
       >
-        <span className="flex-1" />
-        <span className="shrink-0">Cortes</span>
-        {conAcierto && <span className="w-16 shrink-0 text-right">Acierto</span>}
-        <span className="w-14 shrink-0 text-right">Total</span>
-        <span className="w-14 shrink-0 text-right">Media</span>
+        <span className="flex-1">Cortes</span>
+        {conAcierto && <span className="w-14 shrink-0 text-right">Acierto</span>}
+        <span className="w-12 shrink-0 text-right">Total</span>
+        <span className="w-12 shrink-0 text-right">Media</span>
       </li>
 
       {filas.map((fila) => {
         const tasa = tasaDeAcierto(fila.valorados);
+        const on = activa === fila.clave;
 
         return (
         <li key={fila.clave}>
@@ -761,38 +794,41 @@ export function TablaResumen({
             type="button"
             onClick={() => onElegir?.(fila.clave)}
             disabled={!onElegir}
+            aria-pressed={onElegir ? on : undefined}
             className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-left transition ${
-              activa === fila.clave
+              on
                 ? "bg-[#C8A96B]/[0.12]"
                 : onElegir
                   ? "hover:bg-white/[0.04]"
                   : ""
             }`}
           >
-            <span className="min-w-0 flex-1 truncate text-[12px] text-white/70">
-              {fila.etiqueta}
-            </span>
-
-            <span className="shrink-0 text-[11px] tabular-nums text-white/40">
-              {fila.clips}
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="flex min-w-0 items-baseline justify-between gap-2">
+                <span className="min-w-0 truncate text-[12px] text-white/80">{fila.etiqueta}</span>
+                <span className="shrink-0 font-mono text-[12px] font-semibold tabular-nums text-white">{fila.clips}</span>
+              </span>
+              <span className="block h-1.5 w-full rounded-full bg-white/[0.06]" aria-hidden>
+                <span className="block h-1.5 rounded-full" style={{ width: `${(fila.clips / tope) * 100}%`, background: on ? "#C8A96B" : "rgb(200 169 107 / 0.6)" }} />
+              </span>
             </span>
 
             {conAcierto && (
               <span
                 title={tasa?.largo}
-                className={`w-16 shrink-0 text-right text-[11px] tabular-nums ${
-                  tasa?.suficiente ? "text-white/70" : "text-white/35"
+                className={`w-14 shrink-0 text-right font-mono text-[11px] tabular-nums ${
+                  tasa?.suficiente ? "text-white/75" : "text-white/45"
                 }`}
               >
                 {tasa?.texto ?? ""}
               </span>
             )}
 
-            <span className="w-14 shrink-0 text-right text-[11px] tabular-nums text-white/30">
+            <span className="w-12 shrink-0 text-right font-mono text-[11px] tabular-nums text-white/65">
               {formateaTotal(fila.totalMs)}
             </span>
 
-            <span className="w-14 shrink-0 text-right text-[11px] tabular-nums text-white/30">
+            <span className="w-12 shrink-0 text-right font-mono text-[11px] tabular-nums text-white/65">
               {formateaDuracion(fila.mediaMs)}
             </span>
           </button>

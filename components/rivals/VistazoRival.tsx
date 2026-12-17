@@ -388,7 +388,8 @@ function TarjetaDano({ uno, color, equipo, abre, rivalId = "", breve = false }: 
   */
   if (breve)
     return (
-      <li className="min-w-0 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: `${color}44`, background: `${color}0f` }}>
+      /* 17/12/2026 (2.ª vuelta, fútbol): sin la caja rosa; el color, en el filo. */
+      <li className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm" style={{ borderLeft: `3px solid ${color}` }}>
         <p className="min-w-0">
           {abre ? (
             <button type="button" onClick={abre} title={`Abrir la ficha de ${uno.nombre}`} className="font-semibold text-white underline decoration-white/25 underline-offset-2 hover:decoration-[#C8A96B]">
@@ -398,6 +399,23 @@ function TarjetaDano({ uno, color, equipo, abre, rivalId = "", breve = false }: 
             <b className="font-semibold text-white">{uno.nombre}</b>
           )}
           {uno.puesto ? <span className="text-white/55"> · {uno.puesto}</span> : null}
+          {(d || uno.rasgos.length > 0 || uno.base || uno.contraste) && (
+            <span className="ml-1 inline-flex align-middle">
+              <InfoTip etiqueta="De dónde sale">
+                {uno.rasgos.length > 0 && <span className="block">{uno.rasgos.join(" y ").replace(/^./, (c) => c.toUpperCase())}.</span>}
+                {d && (
+                  <span className="mt-1 block">
+                    <ComoSeLeeElDuelo d={d} equipo={equipo} />
+                  </span>
+                )}
+                {d?.tarea && <span className="mt-1 block">Tarea: {d.tarea}.</span>}
+                {d?.objetivo && <span className="mt-1 block">Objetivo: {d.objetivo}.</span>}
+                {uno.base ? <span className="mt-1 block">Base: {uno.base}{(uno.minutos ?? 0) > 0 && (uno.minutos ?? 0) < MUESTRA_CORTA ? " · muestra corta" : ""}</span> : null}
+                {d?.base && <span className="mt-1 block">{d.base}.</span>}
+                {uno.contraste ? <span className="mt-1 block">{uno.contraste}</span> : null}
+              </InfoTip>
+            </span>
+          )}
         </p>
         {accion && <p className="mt-1 font-medium text-white">{accion}.</p>}
         {d ? <ChipDuelo d={d} equipo={equipo} decide={uno.decide} explicacion={false} /> : uno.cifra ? <p className="mt-0.5 text-[13px] tabular-nums text-white/75">{uno.cifra}</p> : null}
@@ -410,20 +428,6 @@ function TarjetaDano({ uno, color, equipo, abre, rivalId = "", breve = false }: 
             <EnlacesTarjeta equipo={equipo} rivalId={rivalId} jugador={uno.nombre} enContra={Boolean(uno.enContra)} />
           )}
         </div>
-        {(d || uno.rasgos.length > 0 || uno.base || uno.contraste) && (
-          <details className="mt-1 min-w-0">
-            <summary className="cursor-pointer text-[13px] font-semibold text-white/60 hover:text-white">De dónde sale</summary>
-            <div className="mt-1 space-y-0.5 text-[13px] text-white/65">
-              {uno.rasgos.length > 0 && <p>{uno.rasgos.join(" y ").replace(/^./, (c) => c.toUpperCase())}.</p>}
-              {d && <p><ComoSeLeeElDuelo d={d} equipo={equipo} /></p>}
-              {d?.tarea && <p><b className="font-semibold text-white/85">Tarea:</b> {d.tarea}.</p>}
-              {d?.objetivo && <p><b className="font-semibold text-white/85">Objetivo:</b> {d.objetivo}.</p>}
-              {uno.base ? <p className="tabular-nums">Base: {uno.base}{(uno.minutos ?? 0) > 0 && (uno.minutos ?? 0) < MUESTRA_CORTA ? " · muestra corta" : ""}</p> : null}
-              {d?.base && <p className="text-white/55">{d.base}.</p>}
-              {uno.contraste ? <p style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>{uno.contraste}</p> : null}
-            </div>
-          </details>
-        )}
       </li>
     );
 
@@ -889,13 +893,79 @@ export function VistazoRival({
                         className="flex min-w-0 flex-col gap-0.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-1.5 text-sm"
                         style={{ borderLeft: `3px solid ${grupo.color}` }}
                       >
-                        <span className="min-w-0 break-words font-medium">{a.aspecto}</span>
-                        {/* Su puesto en una barra (17/11/2026, jueces de marketing): lleno, el 1.º; vacío, el último. */}
-                        {/*
-                          18/11/2026 (jueces de análisis): barra de percentil con la marca del
-                          rival frente a la mediana de los 20 (la raya del centro); el tramo
-                          coloreado es lo que se separa de ella. A la derecha, mejor.
-                        */}
+                        {(() => {
+                          /*
+                          | 17/12/2026 (2.ª vuelta del estilo común, los tres jueces): la tarjeta
+                          | tenía 2-3 líneas de texto bajo la barra. Ahora el nombre, la primera
+                          | cifra con su puesto («2,9 · 2.º de 20») y la barra; todas sus cifras con
+                          | la mediana y la base, al ⓘ.
+                          */
+                          const de = (f: (typeof a.filas)[number]) => f.de ?? equipos;
+                          const punta = (f: (typeof a.filas)[number]) => Math.round(de(f) * 0.3);
+                          const enSuTercio = (f: (typeof a.filas)[number]) =>
+                            equipos <= 0 ||
+                            (grupo.titulo === "Fuerte en" ? puestoDeFila(f, equipos) <= punta(f) : puestoDeFila(f, equipos) > de(f) - punta(f));
+                          const filtradas = a.filas.filter(enSuTercio);
+                          const primera = (filtradas.length > 0 ? filtradas : a.filas)[0];
+
+                          return (
+                            <span className="flex min-w-0 items-baseline justify-between gap-2">
+                              <span className="flex min-w-0 items-center gap-1 font-medium">
+                                <span className="min-w-0 break-words">{a.aspecto}</span>
+                                <InfoTip etiqueta={`Sus cifras: ${a.aspecto}`}>
+                                  <span className="flex flex-col gap-1">
+                        {(() => {
+                                    const de = (f: (typeof a.filas)[number]) => f.de ?? equipos;
+                                    const punta = (f: (typeof a.filas)[number]) => Math.round(de(f) * 0.3);
+                                    const enSuTercio = (f: (typeof a.filas)[number]) =>
+                                      equipos <= 0 ||
+                                      (grupo.titulo === "Fuerte en" ? puestoDeFila(f, equipos) <= punta(f) : puestoDeFila(f, equipos) > de(f) - punta(f));
+                                    const filtradas = a.filas.filter(enSuTercio);
+                                    return filtradas.length > 0 ? filtradas : a.filas.slice(0, 1);
+                                  })().map((f) => (
+                                    /* 17/12/2026 (estilo visual común): a la vista, nombre, cifra, mediana y puesto; la base y el proveedor, al pasar el ratón. */
+                                    <span
+                                      key={f.nombre}
+                                      className="text-[13px] leading-snug text-white/70"
+                                      title={[
+                                        /ppda/i.test(f.nombre) ? "Pases que deja dar antes de presionar; menos es más presión" : "",
+                                        /* La base y el proveedor (16/11/2026, jueces de fútbol): «25 de 56 en 12 partidos», «Opta». */
+                                        esFilaGoles(f.nombre)
+                                          ? `${f.partidos ?? partidosWyscout} partidos · BeSoccer, la misma cuenta de Cómo juega`
+                                          : f.base && f.unidad === "porcentaje"
+                                            ? `${Math.round(f.base.arriba)} de ${Math.round(f.base.abajo)}${f.partidos ? ` en ${f.partidos} partidos` : ""}`
+                                            : partidosWyscout > 0 && porPartido(f.nombre, f.unidad)
+                                              ? `${partidosWyscout} partidos`
+                                              : "",
+                                        f.proveedor === "Opta" ? "Opta" : "Wyscout",
+                                      ]
+                                        .filter(Boolean)
+                                        .join(" · ")}
+                                    >
+                                      {nombreDeFila(a.aspecto, f.nombre)}
+                                      {/ppda/i.test(f.nombre) && f.proveedor === "Opta" ? " de Opta" : ""}: <b className="font-mono font-semibold tabular-nums text-white/85">{cifraAspecto(f.valor, f.unidad, decimalesFila(f))}</b>
+                                      {porPartido(f.nombre, f.unidad)}
+                                      {/* El sentido, si menos es mejor (17/11/2026, jueces de análisis: «pérdidas 120,5» no decía hacia dónde). */}
+                                      {!/ppda/i.test(f.nombre) && ((f.valor > f.mediana && f.percentil < 50) || (f.valor < f.mediana && f.percentil > 50)) ? " (menos es mejor)" : ""}
+                                      <span className="font-mono tabular-nums text-white/55">
+                                        {" "}· mediana {cifraAspecto(f.mediana, f.unidad, decimalesFila(f))}
+                                        {equipos > 0 ? ` · ${puestoDeFila(f, equipos)}.º de ${f.de ?? equipos}` : ""}
+                                      </span>
+                                    </span>
+                                  ))}
+          
+                                  </span>
+                                </InfoTip>
+                              </span>
+                              {primera && (
+                                <span className="shrink-0 font-mono text-[13px] tabular-nums text-white/85">
+                                  <b className="text-white">{cifraAspecto(primera.valor, primera.unidad, decimalesFila(primera))}</b>
+                                  {equipos > 0 ? <span className="text-white/55"> · {puestoDeFila(primera, equipos)}.º de {primera.de ?? equipos}</span> : null}
+                                </span>
+                              )}
+                            </span>
+                          );
+                        })()}
                         {equipos > 0 && a.filas[0] && (() => {
                           const de = a.filas[0].de ?? equipos;
                           const puesto = puestoDeFila(a.filas[0], equipos);
@@ -926,45 +996,6 @@ export function VistazoRival({
                           las cifras de su tercio (los 6 primeros en «Fuerte en», los 6 últimos
                           en «Flojo en»); si ninguna lo está, la primera, para no dejarlo vacío.
                         */}
-                        {(() => {
-                          const de = (f: (typeof a.filas)[number]) => f.de ?? equipos;
-                          const punta = (f: (typeof a.filas)[number]) => Math.round(de(f) * 0.3);
-                          const enSuTercio = (f: (typeof a.filas)[number]) =>
-                            equipos <= 0 ||
-                            (grupo.titulo === "Fuerte en" ? puestoDeFila(f, equipos) <= punta(f) : puestoDeFila(f, equipos) > de(f) - punta(f));
-                          const filtradas = a.filas.filter(enSuTercio);
-                          return filtradas.length > 0 ? filtradas : a.filas.slice(0, 1);
-                        })().map((f) => (
-                          /* 17/12/2026 (estilo visual común): a la vista, nombre, cifra, mediana y puesto; la base y el proveedor, al pasar el ratón. */
-                          <span
-                            key={f.nombre}
-                            className="text-[13px] leading-snug text-white/70"
-                            title={[
-                              /ppda/i.test(f.nombre) ? "Pases que deja dar antes de presionar; menos es más presión" : "",
-                              /* La base y el proveedor (16/11/2026, jueces de fútbol): «25 de 56 en 12 partidos», «Opta». */
-                              esFilaGoles(f.nombre)
-                                ? `${f.partidos ?? partidosWyscout} partidos · BeSoccer, la misma cuenta de Cómo juega`
-                                : f.base && f.unidad === "porcentaje"
-                                  ? `${Math.round(f.base.arriba)} de ${Math.round(f.base.abajo)}${f.partidos ? ` en ${f.partidos} partidos` : ""}`
-                                  : partidosWyscout > 0 && porPartido(f.nombre, f.unidad)
-                                    ? `${partidosWyscout} partidos`
-                                    : "",
-                              f.proveedor === "Opta" ? "Opta" : "Wyscout",
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          >
-                            {nombreDeFila(a.aspecto, f.nombre)}
-                            {/ppda/i.test(f.nombre) && f.proveedor === "Opta" ? " de Opta" : ""}: <b className="font-mono font-semibold tabular-nums text-white/85">{cifraAspecto(f.valor, f.unidad, decimalesFila(f))}</b>
-                            {porPartido(f.nombre, f.unidad)}
-                            {/* El sentido, si menos es mejor (17/11/2026, jueces de análisis: «pérdidas 120,5» no decía hacia dónde). */}
-                            {!/ppda/i.test(f.nombre) && ((f.valor > f.mediana && f.percentil < 50) || (f.valor < f.mediana && f.percentil > 50)) ? " (menos es mejor)" : ""}
-                            <span className="font-mono tabular-nums text-white/55">
-                              {" "}· mediana {cifraAspecto(f.mediana, f.unidad, decimalesFila(f))}
-                              {equipos > 0 ? ` · ${puestoDeFila(f, equipos)}.º de ${f.de ?? equipos}` : ""}
-                            </span>
-                          </span>
-                        ))}
                       </li>
                     ))}
                   </ul>
@@ -1048,7 +1079,23 @@ export function VistazoRival({
 
                     return (
                       <li key={p.clave} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm" style={{ borderLeft: `3px solid ${bloque.color}` }}>
-                        <p className="font-medium text-white">{p.orden.charAt(0).toUpperCase() + p.orden.slice(1)}.</p>
+                        {/* 17/12/2026 (2.ª vuelta, los tres jueces): «De dónde sale» deja de abrirse en la tarjeta: va al ⓘ de la orden. */}
+                        <p className="font-medium text-white">
+                          {p.orden.charAt(0).toUpperCase() + p.orden.slice(1)}.
+                          {((p.barras && p.barras.length > 0) || p.base || delDuelo) && (
+                            <span className="ml-1 inline-flex align-middle">
+                              <InfoTip etiqueta="De dónde sale">
+                                {p.barras && p.barras.length > 0 && <span className="block">{p.dato}.</span>}
+                                {p.base && <span className="mt-1 block">Base: {p.base}</span>}
+                                {delDuelo && (
+                                  <span className="mt-1 block">
+                                    <ComoSeLeeElDuelo d={delDuelo} equipo={equipo} />
+                                  </span>
+                                )}
+                              </InfoTip>
+                            </span>
+                          )}
+                        </p>
                         {delDuelo && <ChipDuelo d={delDuelo} equipo={equipo} decide explicacion={false} />}
                         {/* 20/11/2026 (ronda 7, marketing): el dato en dos renglones, el resto con «Ver más».
                             16/12/2026 (jueces de marketing): orden + dato + enlace; con barras, el párrafo y la base van plegados en «De dónde sale». */}
@@ -1058,17 +1105,6 @@ export function VistazoRival({
                           <DosLineas className="mt-0.5 text-[13px] tabular-nums text-white/70">{p.dato}.</DosLineas>
                         )}
                         <EnlacesAmenaza punto={p} equipo={equipo} rivalId={rivalId} />
-                        {((p.barras && p.barras.length > 0) || p.base || delDuelo) && (
-                          <details className="mt-1 min-w-0">
-                            <summary className="cursor-pointer text-[13px] font-semibold text-white/60 hover:text-white">De dónde sale</summary>
-                            <div className="mt-1 space-y-0.5 text-[13px] tabular-nums text-white/65">
-                              {p.barras && p.barras.length > 0 && <p>{p.dato}.</p>}
-                              {/* La base en el mismo formato que «Dónde hacerles daño» (27/11/2026, ronda 10, análisis). */}
-                              {p.base && <p>Base: {p.base}</p>}
-                              {delDuelo && <p><ComoSeLeeElDuelo d={delDuelo} equipo={equipo} /></p>}
-                            </div>
-                          </details>
-                        )}
                         {/* Su duelo (ya elegido), sus goles en vídeo y su ABP, a un toque (27/11/2026, ronda 11, marketing). */}
                         {/* Con el duelo en la tarjeta, «Su duelo» sobra: lo lleva el chip (15/12/2026, jueces). */}
                         {!delDuelo && <EnlacesTarjeta equipo={equipo} rivalId={rivalId} jugador={p.jugador} enContra />}

@@ -3,13 +3,14 @@ import { traeJson } from "@/lib/hojaCsv";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Brain, CalendarDays, ClipboardCheck, Clock3, Dumbbell, FileText, Users } from "lucide-react";
+import { Brain, CalendarDays, ClipboardCheck, Clock3, Dumbbell, Eye, FileText, Flag, Play, Shield, Target, Users } from "lucide-react";
+import { Bloque, Delta, ESTADO, Heroe, InfoTip, Pastilla } from "@/components/ui/kit";
+import { CLASE_ICONO_CASILLA, FilaIconosCasilla, IconoCasilla } from "@/components/calendario/IconosCasilla";
 import { EnlacesDelRival, enlacesDelRival, useJornadasRivales } from "@/components/rivals/EnlacesDelRival";
 import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { enlaceAnalisis, enlaceSesion } from "@/lib/sesion-dia/conexion";
 import {
   CalendarShell,
-  CalendarStat,
   type CalendarLegendItem,
 } from "@/components/ui/calendar-shell";
 import {
@@ -903,7 +904,6 @@ export default function MicroCalendar() {
     if (monthStats.sesiones === 0) return "Calendario de Microciclo";
     const pctDe = (a: number, b: number) => (comparable && b > 0 && a > 0 ? Math.round(((a - b) / b) * 100) : null);
     const pctCarga = pctDe(monthStats.cargaMedia, mesPrevio.stats.cargaMedia);
-    const pctCog = pctDe(monthStats.cognitivaMedia, mesPrevio.stats.cognitivaMedia);
     const signo = (p: number) => (p === 0 ? "igual" : `${p > 0 ? "+" : "−"}${Math.abs(p)} %`);
     /*
     | Segunda vuelta (16/11/2026): titular corto con la idea («Noviembre: carga
@@ -925,13 +925,16 @@ export default function MicroCalendar() {
       | porcentaje no va de cifra principal: el titular dice la dirección y
       | «tendencia» junto a él; el porcentaje queda en el gráfico de debajo.
       */
-      const pocos = Math.min(monthStats.hechos, mesPrevio.stats.hechos) < 10;
-      const cifra = (p: number) => (pocos ? "" : ` (${signo(p)})`);
-      const parte = (que: string, p: number) => (p === 0 ? `la misma carga ${que}` : `${p > 0 ? "más" : "menos"} carga ${que}${cifra(p)}`);
-      const fisica = parte("física", pctCarga);
-      const cognitiva = pctCog === null ? "" : pctCog === 0 ? " y la misma cognitiva" : ` y ${pctCog > 0 ? "más" : "menos"} cognitiva${cifra(pctCog)}`;
-
-      return `${MONTHS[active.month]}: ${fisica}${cognitiva} que ${mesAntes}${pocos ? " · tendencia" : ""}`;
+      /*
+      | 17/12/2026 (estilo visual común; jueces de fútbol y marketing): una
+      | línea con la cifra («Diciembre: −43 % de carga física por entreno frente
+      | a noviembre»). Con pocos entrenos la cifra se queda y el aviso va en la
+      | pastilla gris «tendencia» de debajo (titleExtra); la cognitiva, en su
+      | tarjeta con su cambio.
+      */
+      return pctCarga === 0
+        ? `${MONTHS[active.month]}: la misma carga física por entreno que ${mesAntes}`
+        : `${MONTHS[active.month]}: ${signo(pctCarga)} de carga física por entreno frente a ${mesAntes}`;
     }
     /* 05/12/2026 (jueces): sin carga que comparar, lo que hay: entrenos hechos, tareas y la fase que más se trabajó. */
     const n = monthStats.hechosVista > 0 ? monthStats.hechosVista : monthStats.sesiones;
@@ -961,6 +964,11 @@ export default function MicroCalendar() {
     const contra = mesPrevio.completo ? `Comparado con ${mesAntes}` : `Comparado con los días 1-${mesPrevio.hasta} de cada mes`;
     return `${contra}: ${monthStats.hechos} ${monthStats.hechos === 1 ? "entreno" : "entrenos"} con minutos frente a ${mesPrevio.stats.hechos}${nMin < 25 ? " · tendencia" : ""}`;
   })();
+  /* 17/12/2026 (estilo visual común): la base del titular, en una pastilla gris «tendencia · 4 frente a 3 entrenos» y el resto al ⓘ. */
+  const tendencia = subtitulo.endsWith(" · tendencia");
+  const pastillaBase = subtitulo
+    ? `${tendencia ? "tendencia · " : ""}${monthStats.hechos} frente a ${mesPrevio.stats.hechos} ${mesPrevio.stats.hechos === 1 ? "entreno" : "entrenos"}`
+    : "";
 
   /*
   | UN SOLO «PLANIFICAR LA SEMANA» (05/12/2026, marketing): salía en cada
@@ -1046,13 +1054,41 @@ export default function MicroCalendar() {
     <CalendarShell
       eyebrow="RMCF CASTILLA · ENTRENAMIENTO"
       title={titular}
-      subtitle={subtitulo}
+      titleExtra={
+        pastillaBase ? (
+          <>
+            <Pastilla color={ESTADO.neutro} titulo={subtitulo.replace(/ · tendencia$/, "")}>{pastillaBase}</Pastilla>
+            <InfoTip etiqueta="Contra qué se compara">{subtitulo.replace(/ · tendencia$/, "")}{tendencia ? ". Con menos de 25 entrenos por lado es una tendencia, no una conclusión." : "."}</InfoTip>
+          </>
+        ) : undefined
+      }
       months={months}
       monthIndex={currentMonth}
       onMonthChange={setCurrentMonth}
       loading={loading}
       keyboardEnabled={!selectedKey}
       legend={leyendaMes}
+      legendInfo={
+        !loading && monthStats.sesiones > 0 ? (
+          <span className="block space-y-1.5">
+            <span className="block">
+              {leyendaMes.length > 0 ? "Fondo del día = fase con más minutos, sin contar Global · " : ""}Barra = minutos de ese contenido sobre los de la sesión.
+            </span>
+            <span className="block">Borde discontinuo y «planificado» = entreno de la hoja que aún no tiene minutos. MD-n = días que faltan para el próximo partido, como en el creador de micros.</span>
+            <span className="block">Iconos de la casilla: ver la sesión, sus equipos (Jugadores sesión) y su análisis; en el día de partido, informe o plan, balón parado, goles y ficha del rival.</span>
+            {monthStats.siglas.size > 0 && (
+              <span className="block">
+                {SIGLAS.filter((x) => monthStats.siglas.has(x.sigla)).map((x, i) => (
+                  <span key={x.sigla}>
+                    {i ? " · " : ""}
+                    <span className="font-semibold text-white">{x.sigla}</span>: {x.es}
+                  </span>
+                ))}
+              </span>
+            )}
+          </span>
+        ) : undefined
+      }
       /*
       | 17/11/2026 (jueces): la decisión de la semana (la lectura de la carga)
       | sube a una tarjeta de aviso bajo el titular, y la carga del mes va en
@@ -1061,11 +1097,12 @@ export default function MicroCalendar() {
       franja={
         lecturaCarga || lecturaCognitiva || cargaDias.delMes.length >= 2 ? (
           <div className="space-y-3">
-            {/* 20/11/2026 (jueces): arriba, una frase de orden; el porqué, al pie del gráfico. */}
-            {ordenCarga ? (
-              <p className="flex items-start gap-2 rounded-2xl border border-amber-400/35 bg-amber-400/[0.07] px-4 py-3 text-[14px] leading-snug text-white/85">
-                <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-300" aria-hidden />
-                <span>{ordenCarga}{cargaDias.delMes.length < 2 && porqueCarga ? ` ${porqueCarga}` : ""}</span>
+            {/* 17/12/2026 (estilo visual común): la orden de la semana es la frase del bloque de carga; sin gráfico, una pastilla y la frase en tinta. */}
+            {ordenCarga && cargaDias.delMes.length < 2 ? (
+              <p className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-[14px] leading-snug text-white/85">
+                <Pastilla color={ESTADO.medio}>carga</Pastilla>
+                <span className="min-w-0">{ordenCarga}</span>
+                {porqueCarga ? <InfoTip etiqueta="Por qué">{porqueCarga}</InfoTip> : null}
               </p>
             ) : null}
             {cargaDias.delMes.length >= 2 ? (
@@ -1078,6 +1115,7 @@ export default function MicroCalendar() {
                     ? { antes: mesPrevio.stats.cargaMedia, ahora: monthStats.cargaMedia, mesAntes: MONTHS[mesPrevio.month].toLowerCase(), base: mesPrevio.completo ? "" : `1-${mesPrevio.hasta}`, nAntes: mesPrevio.stats.hechos, nAhora: monthStats.hechos }
                     : null
                 }
+                orden={ordenCarga}
                 pie={porqueCarga}
                 onElige={setSelectedKey}
               />
@@ -1087,32 +1125,40 @@ export default function MicroCalendar() {
       }
       stats={
         <>
-          <CalendarStat
-            label="Entrenos"
-            value={monthStats.sesiones}
-            hint={`${monthStats.planificados > 0 ? `${monthStats.hechosVista} ${monthStats.hechosVista === 1 ? "hecho" : "hechos"} y ${monthStats.planificados} ${monthStats.planificados === 1 ? "planificado" : "planificados"} · ` : ""}${monthStats.hechosVista > monthStats.hechos && monthStats.hechos > 0 ? `${monthStats.hechos} con minutos en la hoja · ` : ""}${monthStats.partidos ? `+ ${monthStats.partidos} ${monthStats.partidos === 1 ? "partido" : "partidos"} · ` : ""}${monthStats.tareas} tareas de entreno en ${MONTHS[active.month].toLowerCase()}`}
+          {/* 17/12/2026 (estilo visual común; jueces de fútbol): las cuatro cifras del mes en Heroe, con su cambio frente al mes anterior (neutro: más carga no es mejor) y la base al ⓘ. */}
+          <Heroe
+            etiqueta="Entrenos"
+            valor={monthStats.sesiones}
+            pie={monthStats.planificados > 0 ? `${monthStats.hechosVista} hechos · ${monthStats.planificados} planificados` : `${monthStats.tareas} tareas de entreno`}
+            info={`${monthStats.planificados > 0 ? `${monthStats.hechosVista} ${monthStats.hechosVista === 1 ? "hecho" : "hechos"} y ${monthStats.planificados} ${monthStats.planificados === 1 ? "planificado" : "planificados"} · ` : ""}${monthStats.hechosVista > monthStats.hechos && monthStats.hechos > 0 ? `${monthStats.hechos} con minutos en la hoja · ` : ""}${monthStats.partidos ? `+ ${monthStats.partidos} ${monthStats.partidos === 1 ? "partido" : "partidos"} · ` : ""}${monthStats.tareas} tareas de entreno en ${MONTHS[active.month].toLowerCase()}`}
           />
           {/* 05/12/2026 (jueces): sin minutos en la hoja no hay volumen ni carga que enseñar; «0′» y «0 UA» no se pintan. */}
           {monthStats.hechos > 0 ? (
           <>
-          <CalendarStat
-            label="Volumen"
-            value={formatMinutes(monthStats.minutos)}
-            hint={`de entreno en ${MONTHS[active.month].toLowerCase()}, sin los partidos`}
+          <Heroe
+            etiqueta="Volumen"
+            valor={formatMinutes(monthStats.minutos)}
+            /* 17/12/2026 (jueces de fútbol): la base, para que «2h 46'» case con los entrenos del mes. */
+            pie={`en ${monthStats.hechos} de ${monthStats.sesiones} entrenos (los que tienen minutos)`}
+            info={`Minutos de entreno en ${MONTHS[active.month].toLowerCase()}, sin los partidos. Sólo suman los ${monthStats.hechos} entrenos con minutos en la hoja de los ${monthStats.sesiones} del mes.`}
           />
           {/* Las dos cargas son puntos sin unidad: se dice de qué salen
               (19/10/2026), si no un 420 no le dice nada a nadie. 30/10/2026:
               y sobre cuántas sesiones y partidos, porque un mes con más
               partidos baja la media a propósito (bajar no es peor). */}
-          <CalendarStat
-            label="Carga física media / entreno"
-            value={<>{monthStats.cargaMedia} <span className="text-sm font-medium text-white/55">UA</span></>}
-            hint={`UA = minutos × intensidad (1-10) · media de ${baseDelMes}${frente(monthStats.cargaMedia, mesPrevio.stats.cargaMedia)}`}
+          <Heroe
+            etiqueta="Carga física / entreno"
+            valor={monthStats.cargaMedia}
+            unidad="UA"
+            delta={comparable && mesPrevio.stats.cargaMedia > 0 ? <Delta pct={((monthStats.cargaMedia - mesPrevio.stats.cargaMedia) / mesPrevio.stats.cargaMedia) * 100} sufijo={` vs ${MONTHS[mesPrevio.month].toLowerCase().slice(0, 3)}.`} /> : undefined}
+            info={`UA = minutos × intensidad (1-10) · media de ${baseDelMes}${frente(monthStats.cargaMedia, mesPrevio.stats.cargaMedia)}`}
           />
-          <CalendarStat
-            label="Carga cognitiva media / entreno"
-            value={<>{monthStats.cognitivaMedia} <span className="text-sm font-medium text-white/55">UA</span></>}
-            hint={`UA = minutos × demanda cognitiva (1-10) · media de ${baseDelMes}${frente(monthStats.cognitivaMedia, mesPrevio.stats.cognitivaMedia)}`}
+          <Heroe
+            etiqueta="Carga cognitiva / entreno"
+            valor={monthStats.cognitivaMedia}
+            unidad="UA"
+            delta={comparable && mesPrevio.stats.cognitivaMedia > 0 && monthStats.cognitivaMedia > 0 ? <Delta pct={((monthStats.cognitivaMedia - mesPrevio.stats.cognitivaMedia) / mesPrevio.stats.cognitivaMedia) * 100} sufijo={` vs ${MONTHS[mesPrevio.month].toLowerCase().slice(0, 3)}.`} /> : undefined}
+            info={`UA = minutos × demanda cognitiva (1-10) · media de ${baseDelMes}${frente(monthStats.cognitivaMedia, mesPrevio.stats.cognitivaMedia)}`}
           />
           </>
           ) : null}
@@ -1151,16 +1197,7 @@ export default function MicroCalendar() {
                     <span className="min-w-0 truncate text-[10px] font-semibold leading-tight text-white/85 md:text-[11px]" title={nombreBonito(suyo.rival)}>{nombreCorto(nombreBonito(suyo.rival))}</span>
                   </div>
                   {detalle ? <p className="line-clamp-2 break-words text-[11px] font-semibold leading-tight text-[#C8A96B]">{detalle}</p> : null}
-                  {(() => {
-                    const e = enlaceDelPartido(key, suyo.rival);
-
-                    return (
-                      <Link href={e.href} onClick={sinAbrirElDia} className="block text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline">
-                        {e.texto} →
-                      </Link>
-                    );
-                  })()}
-                  <EnlacesRivalCasilla jornadas={jornadasRivales} rival={suyo.rival} fecha={key} onClick={sinAbrirElDia} />
+                  <EnlacesRivalCasilla jornadas={jornadasRivales} rival={suyo.rival} fecha={key} partido={enlaceDelPartido(key, suyo.rival)} />
                 </>
               ),
               crece: true,
@@ -1263,7 +1300,7 @@ export default function MicroCalendar() {
           accentClass: theme === NEUTRAL_THEME ? undefined : theme.cell,
           onClick: () => setSelectedKey(key),
           badges: (
-            <div className="flex items-center gap-1">
+            <div className="flex min-w-0 items-center gap-1">
               {md ? (
                 <span
                   className="whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase"
@@ -1285,7 +1322,7 @@ export default function MicroCalendar() {
               {/* 16/11/2026: el día de partido no lleva duración (el 13/11 no la tenía y
                   los demás sí): el partido no es minutos de entreno, y así salen todos igual. */}
               {minutosHechos > 0 && !esDiaDePartido(dayTasks) && (
-                <span className="rounded-full border border-[#C8A96B]/30 bg-[#C8A96B]/10 px-2 py-0.5 text-[10px] font-semibold text-[#C8A96B]">
+                <span className="rounded-full border border-[#C8A96B]/30 bg-[#C8A96B]/10 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-white/85">
                   {formatMinutes(minutosHechos)}
                 </span>
               )}
@@ -1293,20 +1330,15 @@ export default function MicroCalendar() {
                   un día planificado; se dice, para que el mes se lea igual de
                   principio a fin (la hoja no guarda minutos previstos). */}
               {totalMinutes === 0 && !esDiaDePartido(dayTasks) && estadoDia.hecha && (
-                <span
-                  className="whitespace-nowrap rounded-full border border-emerald-400/30 bg-emerald-400/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300"
-                  title="Sesión hecha: tiene equipos en Jugadores sesión; la hoja aún no tiene sus minutos"
-                >
-                  hecha
-                </span>
+                /* 17/12/2026 (estilo visual común; jueces de fútbol): pastilla gris «sin minutos» en vez de texto verde sobre claro. */
+                <Pastilla color={ESTADO.neutro} titulo="Sesión hecha: tiene equipos en Jugadores sesión; la hoja aún no tiene sus minutos">
+                  hecha · sin min.
+                </Pastilla>
               )}
               {totalMinutes === 0 && !esDiaDePartido(dayTasks) && !estadoDia.hecha && (
-                <span
-                  className="whitespace-nowrap rounded-full border border-white/15 px-1.5 py-0.5 text-[10px] font-semibold text-white/60"
-                  title="Entreno planificado: la hoja aún no tiene sus minutos ni su intensidad"
-                >
+                <Pastilla color={ESTADO.neutro} titulo="Entreno planificado: la hoja aún no tiene sus minutos ni su intensidad">
                   planificado
-                </span>
+                </Pastilla>
               )}
             </div>
           ),
@@ -1336,14 +1368,7 @@ export default function MicroCalendar() {
               {partido ? (() => {
                 const e = enlaceDelPartido(key, partido, String(dayTasks[0]?.Micro ?? ""));
 
-                return (
-                  <>
-                    <Link href={e.href} onClick={sinAbrirElDia} className="block text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline">
-                      {e.texto} →
-                    </Link>
-                    <EnlacesRivalCasilla jornadas={jornadasRivales} rival={nombreBonito(partido)} fecha={key} onClick={sinAbrirElDia} />
-                  </>
-                );
+                return <EnlacesRivalCasilla jornadas={jornadasRivales} rival={nombreBonito(partido)} fecha={key} partido={e} />;
               })() : null}
 
               {/* 16/11/2026 (jueces): la fase escrita, no sólo el color de fondo (daltonismo y móvil). */}
@@ -1399,27 +1424,27 @@ export default function MicroCalendar() {
                 </p>
               ) : null}
 
-              {/* 16/11/2026 (jueces): el día de entreno abre su sesión en Microciclos, con su micro y su MD, desde la propia casilla. */}
-              {!partido && Number(dayTasks[0]?.Micro) > 0 ? (
-                <Link
-                  href={`/microcycles?micro=${Number(dayTasks[0]?.Micro)}${md ? `&md=${encodeURIComponent(md.toUpperCase().replace(/\s+/g, ""))}` : ""}`}
-                  onClick={sinAbrirElDia}
-                  className="block text-[11px] font-semibold text-[#C8A96B] underline-offset-2 hover:underline"
-                >
-                  Ver la sesión →
-                </Link>
-              ) : null}
-              {/* 20/11/2026 (marketing, ronda 5): desde el día, sus equipos y su análisis, con la fecha ya puesta. */}
-              {!partido && key <= (hoyComun || "") ? (
-                <span className="flex flex-wrap gap-x-2 text-[11px] font-semibold">
-                  {/* Ronda 7 (marketing): el rótulo dice adónde lleva («Equipos →» no se entendía). */}
-                  <Link href={`/jugadores-sesion?fecha=${key}`} onClick={sinAbrirElDia} title="Jugadores sesión de este día" className="text-[#C8A96B] underline-offset-2 hover:underline">
-                    Jugadores sesión →
-                  </Link>
-                  <Link href={`/analisis-entrenamiento?fecha=${key}`} onClick={sinAbrirElDia} title="Análisis de entrenamiento de este día" className="text-[#C8A96B] underline-offset-2 hover:underline">
-                    Análisis del entreno →
-                  </Link>
-                </span>
+              {/* 16/11/2026 (jueces): el día de entreno abre su sesión en Microciclos, con su micro y su MD, desde la propia casilla.
+                  20/11/2026: y sus equipos y su análisis con la fecha puesta.
+                  17/12/2026 (estilo visual común; jueces): los tres, en iconos con su nombre al pasar (antes, tres enlaces de texto en cada día). */}
+              {!partido && (Number(dayTasks[0]?.Micro) > 0 || key <= (hoyComun || "")) ? (
+                <FilaIconosCasilla etiqueta="Enlaces de la sesión">
+                  {Number(dayTasks[0]?.Micro) > 0 ? (
+                    <IconoCasilla href={`/microcycles?micro=${Number(dayTasks[0]?.Micro)}${md ? `&md=${encodeURIComponent(md.toUpperCase().replace(/\s+/g, ""))}` : ""}`} titulo="Ver la sesión en Microciclos">
+                      <Eye size={14} aria-hidden />
+                    </IconoCasilla>
+                  ) : null}
+                  {key <= (hoyComun || "") ? (
+                    <>
+                      <IconoCasilla href={`/jugadores-sesion?fecha=${key}`} titulo="Jugadores sesión de este día">
+                        <Users size={14} aria-hidden />
+                      </IconoCasilla>
+                      <IconoCasilla href={`/analisis-entrenamiento?fecha=${key}`} titulo="Análisis del entreno de este día">
+                        <ClipboardCheck size={14} aria-hidden />
+                      </IconoCasilla>
+                    </>
+                  ) : null}
+                </FilaIconosCasilla>
               ) : null}
             </>
           ),
@@ -1444,26 +1469,8 @@ export default function MicroCalendar() {
         </div>
       )}
 
-      {/* 30/10/2026: cómo se lee el calendario —qué es el fondo del día, la
-          lectura de la carga del mes y las siglas que salen este mes—. */}
-      {!loading && monthStats.sesiones > 0 && (
-        <div className="min-w-0 space-y-2 px-4 pb-6 text-[12px] text-white/60 md:px-8">
-          <p>
-            {leyendaMes.length > 0 ? "Fondo del día = fase con más minutos, sin contar Global · " : ""}Barra = minutos de ese contenido sobre los de la sesión.
-          </p>
-          <p>Borde discontinuo y «planificado» = entreno de la hoja que aún no tiene minutos. MD-n = días que faltan para el próximo partido, como en el creador de micros.</p>
-          {monthStats.siglas.size > 0 && (
-            <p>
-              {SIGLAS.filter((s) => monthStats.siglas.has(s.sigla)).map((s, i) => (
-                <span key={s.sigla}>
-                  {i ? " · " : ""}
-                  <span className="font-semibold text-white/80">{s.sigla}</span>: {s.es}
-                </span>
-              ))}
-            </p>
-          )}
-        </div>
-      )}
+      {/* 30/10/2026: cómo se lee el calendario (fondo del día, barra, borde discontinuo, siglas).
+          17/12/2026 (estilo visual común; jueces): ya no es un pie de tres párrafos; va al ⓘ «Cómo se lee» junto a la clave de colores (legendInfo). */}
 
       {selectedDate && (
         <CalendarDayModal
@@ -1698,9 +1705,12 @@ function BarrasCargaMes({
   media,
   mes,
   comparacion,
+  orden,
   pie,
   onElige,
 }: {
+  /** 17/12/2026 (estilo visual común): la orden de la semana es la frase del bloque (antes, un aviso amarillo aparte). */
+  orden?: string;
   /** Ronda 7: pinchar la fila de un entreno abre su día (con sus enlaces a Jugadores sesión y al análisis). */
   onElige?: (key: string) => void;
   dias: { key: string; md: string; ua: number }[];
@@ -1717,13 +1727,21 @@ function BarrasCargaMes({
     : `Carga física por entreno en ${mes}`;
 
   return (
-    <section aria-label="Carga física por entreno del mes" className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-      <h2 className="text-[14px] font-semibold text-white/90">{titulo}</h2>
-      <p className="mt-0.5 text-[12px] text-white/55">
-        Una barra por entreno hecho (UA = minutos × intensidad). Encima, sus UA; debajo, el día y su MD (MD-5 = cinco días antes del partido, MD+2 = dos después); la raya es la media de ese MD en la temporada.
-      </p>
+    /* 17/12/2026 (estilo visual común; jueces): Bloque del kit; la frase es la orden de la semana y la lectura del gráfico y el porqué van al ⓘ. */
+    <Bloque
+      titulo="Carga física por entreno"
+      frase={orden || titulo}
+      className="min-w-0"
+      info={
+        <span className="block space-y-1.5">
+          {orden ? <span className="block font-semibold">{titulo}.</span> : null}
+          <span className="block">Una barra por entreno hecho (UA = minutos × intensidad). Encima, sus UA; debajo, el día y su MD (MD-5 = cinco días antes del partido, MD+2 = dos después); la raya es la media de ese MD en la temporada.</span>
+          {pie ? <span className="block">{pie}</span> : null}
+        </span>
+      }
+    >
 
-      <div className="mt-3 grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_200px]">
+      <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_200px]">
         {/*
         | 20/11/2026 (ronda 7, marketing): «3 / −5» se leía como una diferencia.
         | Ahora cada barra lleva su valor encima y debajo un solo rótulo con el
@@ -1736,7 +1754,7 @@ function BarrasCargaMes({
 
             return (
               <div key={d.key} className="flex min-w-[30px] flex-1 flex-col items-center gap-1" title={`${d.key.slice(8, 10)}/${d.key.slice(5, 7)} · ${d.md || "sin MD"} · ${d.ua} UA${m ? ` (media del ${d.md}: ${m})` : ""}`}>
-                <span className="text-[11px] font-semibold leading-none tabular-nums text-white/75">{d.ua}</span>
+                <span className="font-mono text-[11px] font-semibold leading-none tabular-nums text-white/75">{d.ua}</span>
                 <div className="relative h-20 w-full">
                   <span className="absolute inset-x-0 bottom-0 rounded-t-[3px]" style={{ height: `${(100 * d.ua) / max}%`, background: colorBarra(d.md) }} />
                   {m ? <span className="absolute inset-x-[-2px] h-0.5 rounded-full" style={{ bottom: `${(100 * m) / max}%`, background: "rgb(var(--rmcf-ink-rgb) / .85)" }} /> : null}
@@ -1763,7 +1781,7 @@ function BarrasCargaMes({
                     <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: `${(100 * d.ua) / max}%`, background: colorBarra(d.md) }} />
                     {m ? <span className="absolute inset-y-[-2px] w-0.5 rounded-full" style={{ left: `${(100 * m) / max}%`, background: "rgb(var(--rmcf-ink-rgb) / .85)" }} /> : null}
                   </span>
-                  <span className="text-right font-semibold tabular-nums text-white/80">{d.ua} UA</span>
+                  <span className="text-right font-mono font-semibold tabular-nums text-white/80">{d.ua} UA</span>
                 </button>
               </li>
             );
@@ -1783,7 +1801,7 @@ function BarrasCargaMes({
                       <span className="capitalize">{b.rotulo}</span>
                       {b.n ? <span className="text-white/50"> · {b.n} {b.n === 1 ? "entreno" : "entrenos"}</span> : null}
                     </span>
-                    <span className="tabular-nums font-semibold">{b.ua} UA</span>
+                    <span className="font-mono tabular-nums font-semibold">{b.ua} UA</span>
                   </p>
                   <div className="h-2 overflow-hidden rounded-full bg-white/10">
                     <div className="h-full rounded-full" style={{ width: `${(100 * b.ua) / Math.max(comparacion.antes, comparacion.ahora)}%`, background: b.color }} />
@@ -1810,8 +1828,7 @@ function BarrasCargaMes({
           </p>
         </div>
       </div>
-      {pie ? <p className="mt-3 border-t border-white/10 pt-2 text-[12px] leading-snug text-white/60">{pie}</p> : null}
-    </section>
+    </Bloque>
   );
 }
 
@@ -1866,31 +1883,41 @@ function EnlacesRivalCasilla({
   jornadas,
   rival,
   fecha,
-  onClick,
+  partido,
 }: {
   jornadas: ReturnType<typeof useJornadasRivales>;
   rival: string;
   fecha: string;
-  onClick: (e: { stopPropagation: () => void }) => void;
+  /** 17/12/2026 (estilo visual común): el enlace del partido (informe o plan) va en la misma fila de iconos. */
+  partido?: { href: string; texto: string };
 }) {
   const enlaces = enlacesDelRival(jornadas, rival, fecha).filter((e) => e.texto === "Su balón parado" || e.texto === "Sus goles en vídeo" || e.texto === "Ficha del rival");
 
-  if (!enlaces.length) return null;
+  if (!enlaces.length && !partido) return null;
+
+  /* 17/12/2026 (estilo visual común; jueces de fútbol y marketing): los enlaces del rival, en iconos con su nombre al pasar. */
+  const icono = (texto: string) => (texto === "Su balón parado" ? <Flag size={14} aria-hidden /> : <Shield size={14} aria-hidden />);
 
   return (
-    <span className="flex flex-wrap gap-x-2 gap-y-0.5">
+    <FilaIconosCasilla etiqueta={`Enlaces del partido contra ${rival}`}>
+      {partido ? (
+        <IconoCasilla href={partido.href} titulo={partido.texto}>
+          {/^informe/i.test(partido.texto) ? <FileText size={14} aria-hidden /> : <Target size={14} aria-hidden />}
+        </IconoCasilla>
+      ) : null}
       {enlaces.map((e) =>
         /* 18/11/2026: «Sus goles» abre el pop-up de la portada, sin salir del calendario. */
         e.golesEnVideo ? (
-          <BotonGolesEnVideo key={e.texto} {...e.golesEnVideo} title={e.title} className="text-left text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline">
-            ▶ Sus goles
+          <BotonGolesEnVideo key={e.texto} {...e.golesEnVideo} title={e.title ?? "Sus goles en vídeo"} className={CLASE_ICONO_CASILLA}>
+            <Play size={14} aria-hidden />
+            <span className="sr-only">Sus goles en vídeo</span>
           </BotonGolesEnVideo>
         ) : (
-          <Link key={e.texto} href={e.href} title={e.title} onClick={onClick} className="text-[11px] font-semibold text-sky-300 underline-offset-2 hover:underline">
-            {e.texto}
-          </Link>
+          <IconoCasilla key={e.texto} href={e.href} titulo={e.title || e.texto}>
+            {icono(e.texto)}
+          </IconoCasilla>
         ),
       )}
-    </span>
+    </FilaIconosCasilla>
   );
 }

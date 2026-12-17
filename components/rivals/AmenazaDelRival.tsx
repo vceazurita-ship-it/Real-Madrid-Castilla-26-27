@@ -31,6 +31,7 @@ import { mismoClub } from "@/lib/rivals/mismoClub";
 import { nombrePropio } from "@/lib/rivals/dano";
 import { conTildes } from "@/lib/rivals/tildes";
 import { veredictoCentros, type FilaCentros } from "@/lib/rivals/veredicto-centros";
+import { BarraBanda, ORO_CP } from "@/components/ui/kit";
 
 const coma = (v: number, d = 2) => v.toFixed(d).replace(".", ",");
 
@@ -312,3 +313,54 @@ export function AmenazaDelRival({ equipo, rivalId = "", nombres = [], titulares 
 }
 
 export default AmenazaDelRival;
+
+/*
+| LAS CIFRAS DE LA AMENAZA, DIBUJADAS (17/12/2026, 2.ª vuelta del estilo común,
+| fútbol y análisis): «Cómo nos hacen daño» era un párrafo de 4 líneas. Cada
+| cifra (centros por partido, acierto del centro) en una barra frente a la
+| mediana del grupo (la raya; la banda sombreada, ±20 %), con la cifra en mono.
+*/
+export function BarrasAmenaza({ barras }: { barras: NonNullable<PuntoAmenaza["barras"]> }) {
+  return (
+    <ul className="mt-1.5 space-y-2">
+      {barras.map((b) => {
+        const pct = b.mediana > 0 ? (b.valor / b.mediana) * 100 : null;
+
+        return (
+          <li key={b.nombre} className="min-w-0">
+            <div className="flex items-baseline justify-between gap-2 text-[12px]">
+              <span className="text-white/70">{b.nombre}</span>
+              <span className="font-mono tabular-nums">
+                <b className="text-[15px] text-white">
+                  {coma(b.valor, 1)}
+                  {b.unidad === "%" ? " %" : ""}
+                </b>
+                <span className="ml-1.5 text-[11px] text-white/55">
+                  mediana {coma(b.mediana, 1)}
+                  {b.unidad === "%" ? " %" : ""}
+                </span>
+              </span>
+            </div>
+            <div className="mt-1">
+              <BarraBanda pct={pct} color={ORO_CP} titulo={`${b.nombre}: ${coma(b.valor, 1)} frente a la mediana del grupo ${coma(b.mediana, 1)} (la raya)`} />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** «Centra por la derecha: 16,1 por partido (mediana 14,9)» o «Sergi Enrich: el 34 % de su xG»; vacío si no se sabe decir en una línea. */
+export function titularDeAmenaza(p: PuntoAmenaza): string {
+  const barra = p.barras?.[0];
+  const banda = /por la (izquierda|derecha)/.exec(p.dato)?.[1];
+
+  if (p.clave === "centros" && barra) return `${banda ? `Centra por la ${banda}` : "Su vía es el centro"}: ${coma(barra.valor, 1)} ${barra.nombre.toLowerCase()} (mediana ${coma(barra.mediana, 1)})`;
+
+  const xg = /hace el (\d+) %/.exec(p.dato)?.[1];
+
+  if (p.clave === "xg" && xg && p.jugador) return `Su gol pasa por ${p.jugador}: el ${xg} % de su xG`;
+
+  return "";
+}

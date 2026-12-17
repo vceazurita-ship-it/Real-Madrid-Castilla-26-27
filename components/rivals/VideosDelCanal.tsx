@@ -1190,13 +1190,15 @@ export function VideosDelCanal({
             arriba y una al final, con media pantalla en blanco.
           */}
           {/* En el móvil la rejilla es de dos: el tamaño sólo sirve en pantallas anchas (10/11/2026). */}
-          <div className="hidden shrink-0 sm:block">
-            <Segmentos etiqueta="Tamaño de las fichas" pequeño valor={tamano} onCambia={eligeTamano} opciones={TAMANOS.map((item) => ({ k: item.key, t: item.label }))} />
-          </div>
-
+          {/* 17/12/2026 (2.ª vuelta, análisis): un solo `Segmentos` en la barra; el tamaño pasa al «⋯». */}
           {/* Las acciones de la lista, en un «⋯» (17/12/2026): copiar los enlaces de lo que se ve. */}
           <Desplegable boton={<MoreHorizontal size={16} aria-hidden />} etiqueta="Más acciones de la lista" ancho={240}>
             {(cierra) => (
+              <>
+              <div className="hidden px-2.5 pb-2 pt-1 sm:block">
+                <p className="mb-1 text-[11px] text-white/55">Tamaño de las fichas</p>
+                <Segmentos etiqueta="Tamaño de las fichas" pequeño valor={tamano} onCambia={eligeTamano} opciones={TAMANOS.map((item) => ({ k: item.key, t: item.label }))} />
+              </div>
               <button
                 type="button"
                 role="menuitem"
@@ -1211,6 +1213,7 @@ export function VideosDelCanal({
                 <Link2 size={13} aria-hidden />
                 Copiar enlaces ({mostrados.length})
               </button>
+              </>
             )}
           </Desplegable>
 
@@ -1240,7 +1243,12 @@ export function VideosDelCanal({
             <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: PEOR }} aria-hidden />lo que podemos explotar
           </span>
           <InfoTip etiqueta="Cómo se leen las fichas de vídeo">
-            ▲ verde = lo que hace bien · ▼ naranja = lo que podemos explotar. Es la lectura del analista; con un solo clip suyo va atenuada y dice «tendencia». Las cifras de Wyscout de los del once están en la radiografía de arriba; «Ver base» dice contra cuántos de su puesto y con cuántos minutos.
+            ▲ verde = lo que hace bien · ▼ naranja = lo que podemos explotar. Es la lectura del analista; con un solo clip suyo dice «tendencia». Las cifras de Wyscout de los del once están en la radiografía de arriba; el ⓘ de cada ficha dice contra cuántos de su puesto y con cuántos minutos.
+            {(() => {
+              const fuentes = [...new Set(plantilla.map((j) => j.fuenteTemporada).filter(Boolean))];
+
+              return fuentes.length ? ` «Titular en X de Y»: ${fuentes.length > 1 ? "Opta; BeSoccer para quien Opta no casa" : fuentes[0]}, esta temporada.` : "";
+            })()}
           </InfoTip>
         </p>
       )}
@@ -2146,76 +2154,55 @@ export function LecturaDelJugador({
 
   if (!etiquetas.length && !rasgos.length && !avisos.length) return null;
 
+  /* «sólo usa una pierna: llévalo a la otra» → «sólo usa una pierna»; la frase entera, al pasar. */
+  const corta = (t: string) => t.split(":")[0].trim();
+
+  /*
+  | 17/12/2026 (2.ª vuelta del estilo común, fútbol y marketing): sin párrafos en
+  | la ficha. Lo que enseña, en `Pastilla` (la orden entera al pasar); «tendencia»
+  | si se apoya en un clip; y «Ver base» (contraste, contra quién y sus cifras)
+  | pasa a un ⓘ. Las cifras de los del once ya están en la radiografía de arriba.
+  */
   return (
     <div className="min-w-0">
-      {etiquetas.length > 0 && (
-        /* 17/12/2026 (estilo visual común): el texto en tinta y el color sólo en el punto (en modo día el verde y el naranja sobre blanco no se leían); «tendencia» como pastilla gris. */
-        <p className={`mb-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] leading-snug text-white/80 ${tendencia ? "italic" : ""}`} title={tendencia ? "Lectura del analista sobre un solo clip suyo: tendencia, no patrón" : "Lectura del analista (su ficha)"}>
+      {(etiquetas.length > 0 || rasgos.length > 0 || avisos.length > 0) && (
+        <div className="mb-0.5 flex min-w-0 flex-wrap items-center gap-1">
           {etiquetas.map((e, i) => (
-            <span key={`${e.texto}-${i}`} className="min-w-0">
-              <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: e.debil ? PEOR : MEJOR }} aria-hidden />
+            <Pastilla key={`${e.texto}-${i}`} color={e.debil ? PEOR : MEJOR} titulo={`${e.debil ? "Explotable" : "Hace bien"}: ${e.texto}`}>
               <span className="sr-only">{e.debil ? "Explotable: " : "Hace bien: "}</span>
-              {e.texto}
-            </span>
+              {corta(e.texto)}
+            </Pastilla>
           ))}
-          {tendencia ? <Pastilla color={ESTADO.neutro}>tendencia</Pastilla> : apoyo ? <span className="not-italic text-white/50">· {apoyo}</span> : null}
-        </p>
+          {etiquetas.length > 0 && tendencia && <Pastilla color={ESTADO.neutro} titulo="Lectura del analista sobre un solo clip suyo: tendencia, no patrón">tendencia</Pastilla>}
+          {(poblacion || rasgos.length > 0 || avisos.length > 0 || (apoyo && !tendencia)) && (
+            <InfoTip etiqueta="Base de su lectura">
+              {apoyo && <span className="block">Lectura del analista: {apoyo}.</span>}
+              {avisos.map((a) => (
+                <span key={a} className="mt-1 block">
+                  {a}.
+                </span>
+              ))}
+              {poblacion && <span className="mt-1 block">{poblacion.charAt(0).toUpperCase() + poblacion.slice(1)} (Wyscout, esta temporada).</span>}
+              {rasgos.map((r) => (
+                <span key={r.signo} className="mt-1 block">
+                  {r.signo} {r.corta} · <span className="font-mono tabular-nums">{r.base}</span>
+                </span>
+              ))}
+            </InfoTip>
+          )}
+        </div>
       )}
 
-      {/* Su ▲/▼ en una línea de 12 px (18/11/2026, ronda 23): ninguna tarjeta sin conclusión. */}
+      {/* Su ▲/▼ de Wyscout sólo en quien no sale en la radiografía (los de fuera del once), con su percentil: P92 = mejor que 92 de cada 100 de su puesto. */}
       {conCifras && rasgos.length > 0 && (
         <p className="mb-0.5 flex min-w-0 flex-wrap gap-x-2 text-[12px] leading-snug text-white/80">
           {rasgos.map((r) => (
-            <span key={r.signo} className="min-w-0">
+            <span key={r.signo} className="min-w-0" title={r.base}>
               <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: r.signo === "▲" ? MEJOR : PEOR }} aria-hidden />
-              {r.corta} <span className="font-mono tabular-nums text-white/55">{r.marca}</span>
+              {r.corta} <span className="font-mono tabular-nums text-white/55">P{Math.round(r.percentil)}</span>
             </span>
           ))}
         </p>
-      )}
-
-      {/* El contraste vídeo ↔ Wyscout, dentro de «Ver base» (17/12/2026: los párrafos de color salían del flujo de la ficha). */}
-      {rasgos.length === 0 && avisos.length > 0 && (
-        <details className="mt-0.5 min-w-0">
-          <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1 text-[12px] text-white/55 transition hover:text-white sm:min-h-0">Ver base ▾</summary>
-          {avisos.map((a) => (
-            <p key={a} className="mt-1 text-[12px] leading-snug text-white/65">
-              {a}.
-            </p>
-          ))}
-        </details>
-      )}
-
-      {rasgos.length > 0 && (
-        <details className="mt-0.5 min-w-0">
-          <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1 text-[12px] text-white/55 transition hover:text-white sm:min-h-0">
-            Ver base ▾
-          </summary>
-          {avisos.map((a) => (
-            <p key={a} className="mt-1 text-[12px] leading-snug text-white/65">
-              {a}.
-            </p>
-          ))}
-          {/* Con quién se le compara y con cuántos minutos (Wyscout, esta temporada). */}
-          {poblacion && <p className="mt-1 text-[12px] leading-snug text-white/60">{poblacion.charAt(0).toUpperCase() + poblacion.slice(1)}.</p>}
-          <ul className="mt-1 space-y-1.5 text-[12px] leading-snug text-white/65">
-            {rasgos.map((r) => (
-              <li key={r.signo} className="min-w-0">
-                <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: r.signo === "▲" ? MEJOR : PEOR }} aria-hidden />
-                {r.corta} · <span className="font-mono tabular-nums">{r.base}</span>
-                <span className="relative mt-1 block h-1.5 w-full max-w-[14rem] rounded-full bg-white/10" aria-hidden>
-                  <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.max(3, Math.min(100, r.percentil))}%`, background: r.signo === "▼" ? PEOR : MEJOR }} />
-                  <span className="absolute -top-0.5 bottom-[-2px] left-1/2 w-px bg-white/55" />
-                </span>
-                <span className="mt-0.5 flex w-full max-w-[14rem] justify-between text-[11px] tabular-nums text-white/45" aria-hidden>
-                  <span>el peor</span>
-                  <span>mediana</span>
-                  <span>el mejor</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </details>
       )}
     </div>
   );

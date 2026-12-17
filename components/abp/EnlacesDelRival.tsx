@@ -42,6 +42,7 @@ export function EnlacesDelRival({
   golesComoChip = false,
   sinAnalisisDeGoles = false,
   principales,
+  rotuloMas = "Más",
   neutro = false,
 }: {
   equipo: string;
@@ -62,6 +63,8 @@ export function EnlacesDelRival({
    * `extra` y «Sus goles») se pliegan en «Más». Sin la prop, todos a la vista.
    */
   principales?: EnlaceDelRival[];
+  /** 17/12/2026 (estilo visual común; opcional): el rótulo del plegable («Ir a» en la Pizarra ABP). Sin la prop, «Más», como siempre. */
+  rotuloMas?: string;
   /** 17/12/2026 (estilo visual común): chips en tinta y borde suave en vez del azul. Opcional: sin ella, como siempre. */
   neutro?: boolean;
 }) {
@@ -117,7 +120,7 @@ export function EnlacesDelRival({
           <details className="group relative">
             <summary className={`${CLASE_FILA} cursor-pointer list-none border-white/15 bg-white/[0.04] text-white/70 [&::-webkit-details-marker]:hidden`}>
               <MoreHorizontal size={13} aria-hidden />
-              Más ({cuantosMas})
+              {rotuloMas} ({cuantosMas})
             </summary>
             <div className="absolute right-0 z-30 mt-1.5 flex w-max max-w-[min(20rem,90vw)] flex-col items-stretch gap-1.5 rounded-2xl border border-white/10 bg-[#0B0F14] p-2 shadow-xl max-sm:left-0 max-sm:right-auto">
               {plegados.map(pinta)}

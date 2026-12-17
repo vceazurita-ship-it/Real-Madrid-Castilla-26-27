@@ -25,6 +25,7 @@
 */
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Info } from "lucide-react";
 
 import { tinta } from "@/components/data/graficas";
@@ -309,21 +310,45 @@ export function fondoCalor(pct: number | null, { bajo = 80, alto = 120 } = {}) {
 
 /** Botón que abre un panel flotante (menú de enlaces o acciones). Esc, tocar fuera o elegir, cierra. `children` recibe `cierra`. */
 export function Desplegable({ boton, etiqueta, children, lado = "derecha", ancho = 280, className = "" }: { boton: ReactNode; etiqueta: string; children: (cierra: () => void) => ReactNode; lado?: "derecha" | "izquierda"; ancho?: number; className?: string }) {
-  const [abierto, setAbierto] = useState(false);
+  /* El panel va en position:fixed, colocado junto al botón (17/12/2026): dentro de una tabla
+     con desplazamiento (ranking de Valoraciones, listas) un panel absoluto quedaba recortado.
+     Se cierra al desplazar la página o cambiar el tamaño, que lo dejarían descolocado. */
+  const [sitio, setSitio] = useState<{ top?: number; bottom?: number; left?: number; right?: number } | null>(null);
+  const abierto = sitio != null;
   const ref = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const setAbierto = (v: boolean) => {
+    if (!v) return setSitio(null);
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    const arriba = window.innerHeight - r.bottom < 260 && r.top > window.innerHeight - r.bottom;
+    const ancho_ = Math.min(ancho, window.innerWidth - 24);
+    const v_ = arriba ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 };
+    setSitio(lado === "derecha" ? { ...v_, right: Math.max(12, window.innerWidth - r.right) } : { ...v_, left: Math.min(Math.max(12, r.left), window.innerWidth - ancho_ - 12) });
+  };
   useEffect(() => {
     if (!abierto) return;
+    const cierra = () => setSitio(null);
     const fuera = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setAbierto(false);
+      const t = e.target as Node;
+      if (!ref.current?.contains(t) && !panel.current?.contains(t)) cierra();
     };
     const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setAbierto(false);
+      if (e.key === "Escape") cierra();
+    };
+    const desplaza = (e: Event) => {
+      if (panel.current && e.target instanceof Node && panel.current.contains(e.target)) return;
+      cierra();
     };
     document.addEventListener("pointerdown", fuera);
     document.addEventListener("keydown", esc);
+    window.addEventListener("scroll", desplaza, true);
+    window.addEventListener("resize", cierra);
     return () => {
       document.removeEventListener("pointerdown", fuera);
       document.removeEventListener("keydown", esc);
+      window.removeEventListener("scroll", desplaza, true);
+      window.removeEventListener("resize", cierra);
     };
   }, [abierto]);
   return (
@@ -334,16 +359,19 @@ export function Desplegable({ boton, etiqueta, children, lado = "derecha", ancho
         title={etiqueta}
         aria-expanded={abierto}
         aria-haspopup="menu"
-        onClick={() => setAbierto((x) => !x)}
+        onClick={() => setAbierto(!abierto)}
         className={`inline-flex min-h-[36px] min-w-[36px] items-center justify-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-2 text-xs font-semibold text-white/80 transition hover:bg-white/[0.07] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8A96B] ${abierto ? "border-[#C8A96B]/60" : ""} ${className}`}
       >
         {boton}
       </button>
-      {abierto && (
-        <div role="menu" style={{ width: `min(${ancho}px, calc(100vw - 24px))` }} className={`absolute top-full z-50 mt-1.5 rounded-xl border border-white/15 bg-[#121820] p-1.5 text-sm shadow-2xl ${lado === "derecha" ? "right-0" : "left-0"}`}>
-          {children(() => setAbierto(false))}
-        </div>
-      )}
+      {abierto &&
+        /* Al body: una barra con backdrop-blur o transform haría de marco del position:fixed. */
+        createPortal(
+        <div ref={panel} role="menu" style={{ width: `min(${ancho}px, calc(100vw - 24px))`, ...sitio, maxHeight: "min(70vh, 520px)" }} className="fixed z-[70] overflow-y-auto rounded-xl border border-white/15 bg-[#121820] p-1.5 text-sm shadow-2xl">
+          {children(() => setSitio(null))}
+        </div>,
+          document.body,
+        )}
     </div>
   );
 }

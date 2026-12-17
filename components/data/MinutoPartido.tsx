@@ -24,6 +24,7 @@ import { ArrowLeftRight, Goal, PlayCircle, RotateCcw } from "lucide-react";
 import { COMPARADO, ORO, tinta } from "@/components/data/graficas";
 import { VerTramoSeguido, type SegmentoTramo } from "@/components/data/VideoTramo";
 import { BASE_TRAMO, etiquetaMinuto, marcadorEntre, MUESTRA, normalizaTramo, SOLO_PARTIDO_COMPLETO, type HitoMinuto, type Minutaje } from "@/lib/data-analisis/minuto-a-minuto";
+import { InfoTip } from "@/components/ui/kit";
 
 /* Los pulgares miden 20 px: las marcas, el relleno y los rótulos van sobre su centro. */
 const PULGAR = 20;
@@ -255,8 +256,12 @@ export function MinutoPartido({
 
       {/* 07/12/2026 (jueces, los tres): a la vista, una línea; el método, plegado. */}
       {t.completo ? (
-        <p className="mt-1.5 text-[11px] leading-snug text-white/60">
-          Cifras oficiales de Opta del partido entero. Mueve los dos pulgares (desde y hasta) o elige un tramo para ver sólo esos minutos; un toque en una marca (goles, cambios y tarjetas; las nuestras arriba) abre el tramo desde ahí hasta el final.
+        /* 17/12/2026 (estilo visual común): el método, al ⓘ. */
+        <p className="mt-1.5 flex items-center gap-1 text-[11px] leading-snug text-white/60">
+          Cifras oficiales de Opta del partido entero.
+          <InfoTip etiqueta="Cómo se usa el tramo">
+            Mueve los dos pulgares (desde y hasta) o elige un tramo para ver sólo esos minutos; un toque en una marca (goles, cambios y tarjetas; las nuestras arriba) abre el tramo desde ahí hasta el final.
+          </InfoTip>
         </p>
       ) : (
         <>

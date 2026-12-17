@@ -3786,7 +3786,8 @@ export default function RivalPlayersPage() {
           ? `el centro${arma.jugador ? `, con ${arma.jugador}` : ""}: ${coma(barra.valor)} ${barra.nombre.toLowerCase()} (mediana del grupo ${coma(barra.mediana)})`
           : arma.dato.replace(/\s*\([^()]*\)\s*$/, "");
       claves.push({
-        rotulo: "Su arma",
+        /* 17/12/2026 (2.ª vuelta, fútbol): «Su arma» chocaba con el «su arma es el córner en corto» de ABP; aquí es su vía principal en juego. */
+        rotulo: arma.clave === "centros" && barra ? "Su vía principal: el centro" : "Su vía principal",
         texto,
         fuente: arma.clave === "xg" ? "Opta, temporada" : "Wyscout, temporada",
         color: chipInk("#F87171"),
@@ -3807,7 +3808,27 @@ export default function RivalPlayersPage() {
       flojo ? `su ${flojo.replace(/^(.)/, (c) => c.toLowerCase())}` : "",
       explotable?.veredicto ? `${explotable.nombre}, ${explotable.puesto} (${explotable.veredicto.corto ?? explotable.veredicto.porque})` : "",
     ].filter(Boolean);
-    if (partes.length) claves.push({ rotulo: "Dónde hacerle daño", texto: partes.join(" y "), fuente: "Wyscout", color: chipInk("#34D399") });
+    /*
+    | 17/12/2026 (2.ª vuelta, fútbol): la tercera tarjeta no tenía cifra. Con el
+    | explotable del once, su percentil en grande («P20») y debajo la métrica y
+    | el jugador; la frase entera, al ⓘ.
+    */
+    const corto = explotable?.veredicto?.corto ?? "";
+    const pDelExplotable = /\bP(\d{1,3})\b/.exec(corto)?.[0];
+    if (partes.length)
+      claves.push({
+        rotulo: "Dónde hacerle daño",
+        texto: partes.join(" y "),
+        fuente: "Wyscout",
+        color: chipInk("#34D399"),
+        ...(explotable && pDelExplotable
+          ? {
+              cifra: pDelExplotable,
+              unidad: "de su puesto",
+              pie: `${corto.replace(/\s*·\s*P\d{1,3}\b/, "").replace(/\s*·\s*/g, " · ")} · ${explotable.nombre}, ${explotable.puesto}`,
+            }
+          : {}),
+      });
 
     return claves;
   }, [selectedTeam, vistazoRival, amenazaDelRival, perfilesRival, tablasOpta, resumenDelOnce]);
@@ -5010,14 +5031,8 @@ export default function RivalPlayersPage() {
                   {/* COLUMNA IZQUIERDA — LISTADO DE JUGADORES */}
                   {/* ============================================ */}
 
-                  <div className="order-1 min-w-0 space-y-4 lg:order-none">
-                    {/* EL ONCE DE UN VISTAZO — la conclusión antes de los 25 (17/11/2026, jueces de fútbol). */}
-                    {/* En el móvil, aquí; en el escritorio va encima del campograma (20/11/2026, jueces: sólo se veía en el móvil). */}
-                    {selectedTeam && (
-                      <div className="min-w-0 lg:hidden">
-                        <ResumenDelOnce equipo={selectedTeam} dibujo={dibujoDelResumen} lineas={resumenDelOnce} abrir={abreDelOnce} cargando={onceSugeridoCargando} comoJuega={comoJuegaEstructura} />
-                      </div>
-                    )}
+                  {/* 17/12/2026 (2.ª vuelta, fútbol y análisis): en el móvil la lista va DEBAJO del campograma (antes, encima: el campo aparecía tras ~2.000 px). */}
+                  <div className="order-2 min-w-0 space-y-4 lg:order-none">
 
                     {/* FILTROS */}
 
@@ -5357,8 +5372,13 @@ export default function RivalPlayersPage() {
                   {/* COLUMNA DERECHA — CAMPOGRAMA */}
                   {/* ============================================ */}
 
-                  {/* En el móvil (390 px) va DEBAJO de la lista por línea: ahí las fichas del campo no se leen (18/11/2026, jueces). */}
-                  <div className="order-2 flex min-w-0 flex-col gap-4 lg:order-none">
+                  <div className="order-1 flex min-w-0 flex-col gap-4 lg:order-none">
+                    {/* EL ONCE DE UN VISTAZO — la conclusión antes de los 25 (17/11/2026, jueces de fútbol). En el móvil, justo encima del campograma (17/12/2026). */}
+                    {selectedTeam && (
+                      <div className="min-w-0 lg:hidden">
+                        <ResumenDelOnce equipo={selectedTeam} dibujo={dibujoDelResumen} lineas={resumenDelOnce} abrir={abreDelOnce} cargando={onceSugeridoCargando} comoJuega={comoJuegaEstructura} />
+                      </div>
+                    )}
                     {/* EL ONCE DE UN VISTAZO, en el escritorio: encima del campograma, minicampo y lista lado a lado (20/11/2026, jueces). */}
                     {selectedTeam && (
                       <div className="hidden min-w-0 lg:block">

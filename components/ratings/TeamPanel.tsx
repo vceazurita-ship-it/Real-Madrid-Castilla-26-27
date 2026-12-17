@@ -9,7 +9,7 @@ import { nombreVisible } from "@/lib/nombreJugador";
 import { Fragment, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { EnlacesJugador, NombreJugador, hrefJugador } from "@/components/individual/EnlacesJugador";
+import { EnlacesJugador, IrAJugador, NombreJugador } from "@/components/individual/EnlacesJugador";
 import {
   Area,
   Bar,
@@ -35,7 +35,6 @@ import {
   LineChart as LineChartIcon,
   Medal,
   Trophy,
-  UserRound,
   Users,
 } from "lucide-react";
 
@@ -45,11 +44,21 @@ import {
   formatRating,
   formatSigned,
   ratingColor,
+  ratingColorAlpha,
   ratingColorHex,
   round,
 } from "@/lib/ratings/compute";
 import { formatMatchDateShort, matchLabel } from "@/lib/ratings/matches";
 import { urlPostDelPartido } from "@/lib/post-partido";
+import { ESTADO, Heroe, InfoTip, Pastilla } from "@/components/ui/kit";
+
+/** El apellido; si otro de la lista lo comparte, con la inicial delante. */
+function rotuloCorto(nombre: string, todos: string[]) {
+  const partes = nombre.split(" ").filter(Boolean);
+  const ultimo = partes[partes.length - 1] ?? nombre;
+  const repetido = todos.filter((n) => n.split(" ").filter(Boolean).slice(-1)[0] === ultimo).length > 1;
+  return repetido && partes.length > 1 ? `${partes[0][0]}. ${ultimo}` : ultimo;
+}
 
 /** «vs JUVENTUD DE TORREMOLINOS CF»: el rival siempre en mayúsculas. */
 function rivalEnMayusculas(match: Parameters<typeof matchLabel>[0]) {
@@ -146,8 +155,8 @@ import {
   Panel,
   RatingBadge,
   RatingBar,
+  DeltaNota,
   SegmentedControl,
-  StatCard,
   TrendPill,
 } from "./ui";
 
@@ -415,7 +424,8 @@ export function TeamPanel({
 
       return {
         name: nombre,
-        rotulo: rotular ? nombre.split(" ").slice(-1)[0] : "",
+        /* 17/12/2026 (fútbol): dos «Martínez» en el mapa; con apellido repetido, inicial + apellido (J. Martínez / S. Martínez). */
+        rotulo: rotular ? rotuloCorto(nombre, elegiblesTop.map((e) => nombreVisible(e.player.nombre))) : "",
         value: entry.summary.avg,
         minutes: entry.summary.minutes,
         played: entry.summary.played,
@@ -556,25 +566,43 @@ export function TeamPanel({
       <div
         className="grid min-w-0 gap-3 sm:grid-cols-2"
       >
-        <StatCard
-          label="Media del equipo"
-          value={formatRating(teamAverage)}
-          hint={`${evolution.length} partidos valorados`}
-          accent={ratingColor(teamAverage)}
+        {/* 17/12/2026 (estilo visual común, fútbol y marketing): las dos cifras como Heroe del kit,
+            con la serie de las notas del equipo (último partido en oro), la raya de la media y el
+            cambio del último partido frente a la media; las bases, al ⓘ. */}
+        <Heroe
+          etiqueta="Media del equipo"
+          valor={formatRating(teamAverage)}
+          serie={evolution.map((p, i) => ({ v: p.avg, actual: i === evolution.length - 1, titulo: `${p.label}: ${formatRating(p.avg)}` }))}
+          media={teamAverage}
+          delta={
+            evolution.length > 1 && teamAverage > 0 ? (
+              <DeltaNota valor={evolution[evolution.length - 1].avg - teamAverage} sufijo=" el último partido" />
+            ) : undefined
+          }
+          info={`Media de las notas de los ${evolution.length} partidos valorados (cada partido, la media de sus valorados). La raya discontinua es esa media; la barra en oro, el último partido.`}
+          pie={`${evolution.length} partidos valorados`}
         />
 
-        <StatCard
-          label="Mejor media · de campo"
-          value={best ? <NombreJugador jugador={{ id: best.player.id, nombre: best.player.nombre }}>{nombreVisible(best.player.nombre)}</NombreJugador> : ""}
-          /* 27/11/2026 (fútbol y análisis, ronda 9): la pastilla «11 PJ» quedaba suelta
-             encima del nombre; la base va en la frase, con la media del equipo al lado. */
-          hint={
+        <Heroe
+          etiqueta="Mejor media · de campo"
+          valor={best ? formatRating(best.summary.avg) : "—"}
+          delta={
+            best ? (
+              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <NombreJugador jugador={{ id: best.player.id, nombre: best.player.nombre }} className="truncate text-sm font-semibold text-white">
+                  {nombreVisible(best.player.nombre)}
+                </NombreJugador>
+                {best.summary.played < MIN_FIABLE && <Pastilla color={ESTADO.neutro}>tendencia</Pastilla>}
+                {teamAverage > 0 && <DeltaNota valor={best.summary.avg - teamAverage} sufijo=" sobre el equipo" />}
+              </span>
+            ) : undefined
+          }
+          info={
             best
-              ? /* 07/12/2026 (marketing, 2.ª ronda): corto. */
-                `${formatRating(best.summary.avg)} en ${best.summary.played} PJ${best.summary.played < MIN_FIABLE ? " (tendencia)" : ""} · equipo ${formatRating(teamAverage)} · mejor de ${bestCampo.length} de campo con ${MIN_FIABLE}+ PJ`
+              ? `${formatRating(best.summary.avg)} en ${best.summary.played} PJ · equipo ${formatRating(teamAverage)} · el mejor de ${bestCampo.length} de campo con ${MIN_FIABLE}+ PJ (el portero va en «Media por línea»).`
               : undefined
           }
-          accent="var(--rmcf-gold-ink)"
+          pie={best ? `${best.summary.played} PJ · de ${bestCampo.length} de campo con ${MIN_FIABLE}+ PJ` : undefined}
         />
 
       </div>
@@ -954,7 +982,11 @@ export function TeamPanel({
                     className="inline-block w-5 border-t-2 border-dashed"
                     style={{ borderColor: "rgb(var(--rmcf-ink-rgb) / 0.45)" }}
                   />
-                  media del equipo · en verde, arriba a la derecha (más minutos que la mediana, {Math.round(medianaMinutos)}′, y nota por encima de la media): los referentes; abajo a la derecha, mucho minuto con nota baja: a revisar
+                  media del equipo · en verde, los referentes
+                  {/* 17/12/2026 (estilo visual común): la regla de las zonas, al ⓘ. */}
+                  <InfoTip etiqueta="Cómo se leen las zonas">
+                    En verde, arriba a la derecha (más minutos que la mediana, {Math.round(medianaMinutos)}′, y nota por encima de la media): los referentes; abajo a la derecha, mucho minuto con nota baja: a revisar.
+                  </InfoTip>
                 </p>
               )}
             </>
@@ -1388,7 +1420,8 @@ export function TeamPanel({
                     {formatRating(entry.summary.weighted)}
                   </td>
 
-                  <td className={`px-2 py-2.5 text-center tabular-nums text-white/60`}>
+                  {/* 17/12/2026 (marketing): la forma como celda de mapa de calor (fondo por tramo de nota, cifra en tinta). */}
+                  <td className={`px-2 py-2.5 text-center font-mono tabular-nums text-white/80`} style={entry.summary.form > 0 ? { background: ratingColorAlpha(entry.summary.form, 16) } : undefined}>
                     {formatRating(entry.summary.form)}
                   </td>
 
@@ -1401,11 +1434,11 @@ export function TeamPanel({
                     </span>
                   </td>
 
-                  <td className={`${colSec} px-2 py-2.5 text-center tabular-nums text-emerald-300/80`}>
+                  <td className={`${colSec} px-2 py-2.5 text-center font-mono tabular-nums text-white/70`} style={{ background: ratingColorAlpha(entry.summary.best?.entry.rating ?? 0, 14) }}>
                     {formatRating(entry.summary.best?.entry.rating ?? 0)}
                   </td>
 
-                  <td className={`${colSec} px-2 py-2.5 text-center tabular-nums text-rose-300/70`}>
+                  <td className={`${colSec} px-2 py-2.5 text-center font-mono tabular-nums text-white/70`} style={{ background: ratingColorAlpha(entry.summary.worst?.entry.rating ?? 0, 14) }}>
                     {formatRating(entry.summary.worst?.entry.rating ?? 0)}
                   </td>
 
@@ -1422,40 +1455,12 @@ export function TeamPanel({
                   {/* 17/11/2026 (ronda 19): de cada fila, a un toque, su
                       seguimiento, su fila de Comparativa y sus vídeos. */}
                   <td className="px-2 py-2.5">
-                    {/* 07/12/2026 (marketing, 2.ª ronda): en el móvil, sólo el icono de su ficha; «Más», desde sm. */}
-                    <Link
-                      href={hrefJugador("dashboard", { id: entry.player.id, nombre: entry.player.nombre })}
-                      onClick={(e) => e.stopPropagation()}
-                      aria-label={`Seguimiento de ${nombreVisible(entry.player.nombre)}`}
-                      title={`Seguimiento de ${nombreVisible(entry.player.nombre)} (el nombre abre su ficha)`}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#C8A96B]/50 bg-[#C8A96B]/15 text-[color:var(--rmcf-gold-ink,#C8A96B)] sm:hidden"
-                    >
-                      <UserRound size={15} aria-hidden />
-                    </Link>
-                    <span className="hidden sm:block">
-                    {/* 20/11/2026 (ronda 4, tres jueces): tres botones con rótulo en
-                        las 21 filas ensuciaban la tabla: sólo iconos, con su
-                        nombre al pasar el ratón y para el lector de pantalla. */}
-                    {/* 27/11/2026 (ronda 10, análisis y marketing): con rótulo visible en
-                        pantalla ancha; en el móvil, icono con su nombre al pasar. */}
-                    <EnlacesJugador
-                      compacto
-                      rotuloAncho
-                      className="flex-nowrap"
+                    {/* 17/12/2026 (estilo visual común, los tres jueces): de tres botones por fila a un solo
+                        «Ir a ▾» con el jugador ya elegido (seguimiento, vídeos, ficha, registrar, comparativa). */}
+                    <IrAJugador
                       jugador={{ id: entry.player.id, nombre: entry.player.nombre }}
-                      /* 28/11/2026 (los tres jueces, estilo): uno a la vista y el resto
-                         en «Más», en vez de tres botones en cada una de las 21 filas. */
-                      /* 05/12/2026 (análisis y marketing): a la vista, su ficha y
-                         sus vídeos; seguimiento y comparativa, en «Más». */
-                      /* 06/12/2026 (análisis y marketing): sólo la ficha a la vista; el resto, en «Más». */
-                      /* 14/12/2026 (análisis): sus vídeos a la vista junto a la ficha; su
-                         seguimiento ya filtrado, en «Más». */
-                      /* 14/12/2026 (2.ª vuelta, análisis y marketing): el nombre ya abre la
-                         ficha; a la vista, su seguimiento y sus vídeos; el resto, en «Más». */
-                      destinos={["dashboard", "videos"]}
-                      mas={["ficha", "registrar", "comparativa"]}
+                      destinos={["dashboard", "videos", "ficha", "registrar", "comparativa"]}
                     />
-                    </span>
                   </td>
                 </tr>
                 </Fragment>

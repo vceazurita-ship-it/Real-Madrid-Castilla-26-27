@@ -46,9 +46,9 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { Check, Copy, Monitor, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Copy, Plus, Trash2 } from "lucide-react";
 
-import { ESTADO, Pastilla } from "@/components/ui/kit";
+import { Desplegable, ESTADO, Pastilla } from "@/components/ui/kit";
 import { useTextosExplicativos } from "@/components/ui/textos-analisis";
 import { porqueDe } from "@/lib/abp/semana-revision";
 import { criterioDe } from "@/lib/abp/criterios";
@@ -203,35 +203,24 @@ function TrabajoCuerpo({
         {/* La chapa «Sin tiempo» se quitó el 21/10/2026: el hueco ya lo
             avisa la revisión de la semana, y decirlo tres veces era ruido. */}
         {/* 17/12/2026 (estilo visual común): las etiquetas, en Pastilla (punto de color y texto en tinta), no texto de color sobre fondo claro. */}
-        {lados.map((lado) => (
-          <Pastilla key={lado} color={LADO_COLOR[lado]} titulo={LADO_LABEL[lado]}>
-            {LADO_LABEL[lado]}
+        {/*
+        | 17/12/2026 (2.ª vuelta, marketing): cuatro pastillas de color por ficha
+        | eran ruido. Una sola Pastilla, la del lado (o los dos lados juntos); el
+        | medio (campo o vídeo, con su momento) y «Hoja», en una línea gris al lado.
+        */}
+        {lados.length ? (
+          <Pastilla color={LADO_COLOR[lados[0]]} titulo={lados.map((lado) => LADO_LABEL[lado]).join(" y ")}>
+            {lados.length > 1 ? "Of. + def." : LADO_LABEL[lados[0]]}
           </Pastilla>
-        ))}
-
-        {/* 20/11/2026 (jueces, ronda 4): PRE / INTRA / POST dicen cuándo va el
-            vídeo; en una tarea de campo («OFENSIVO POST CAMPO» en unos
-            penaltis) confundían. Sólo con vídeo. */}
-        {trabajo.medio === "video" && (
-          <Pastilla color={ESTADO.neutro}>{MOMENTO_SHORT[trabajo.momento]}</Pastilla>
-        )}
-
-        {trabajo.medio === "video" ? (
-          <Pastilla color={ESTADO.bajo} titulo="Trabajo en vídeo">
-            <Monitor size={9} className="mr-0.5 inline" aria-hidden />
-            Vídeo
-          </Pastilla>
-        ) : (
-          <Pastilla color={ESTADO.neutro} titulo="En el campo">Campo</Pastilla>
-        )}
-
-        {/* Sin chapas FIJ / REM / SAC en la compacta (07/11/2026): eran otra
-            grafía que sólo salía en los días con tres tareas o más; «Con
-            fijadores…» va en la ficha completa. */}
-
-        {trabajo.origen === "registro" && (
-          <Pastilla color={ESTADO.bien} titulo="Importado de la hoja de registro de tareas">Hoja</Pastilla>
-        )}
+        ) : null}
+        <span className="min-w-0 truncate text-[10.5px] text-white/50">
+          {[
+            trabajo.medio === "video" ? `vídeo ${MOMENTO_SHORT[trabajo.momento].toLowerCase()}` : "campo",
+            trabajo.origen === "registro" ? "hoja" : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
       </div>
 
       {/*
@@ -611,24 +600,43 @@ function DiaColumna({
 
         {/* Un desplegable a 13 px (21/10/2026): los tres botones a 9,5 px no
             se leían, y a 13 px no caben en una columna de 140. */}
-        <select
-          value={plan.tipo}
-          onChange={(event) => onCambiaTipo(event.target.value as TipoDia)}
-          aria-label={`Tipo de día del ${info?.label?.toLowerCase() ?? "día"}`}
-          className={`mt-1.5 w-full rounded-md border px-1.5 py-1 text-[13px] font-semibold outline-none transition focus:border-[#C8A96B]/60 ${
-            plan.tipo === "entreno"
-              ? "border-white/10 bg-white/[0.05] text-white/80"
-              : plan.tipo === "partido"
-                ? "border-emerald-400/30 bg-emerald-400/10 text-white"
-                : "border-white/10 bg-white/[0.02] text-white/45"
-          }`}
-        >
-          {TIPOS_DIA.map((tipo) => (
-            <option key={tipo.key} value={tipo.key}>
-              {ROTULO_TIPO[tipo.key]}
-            </option>
-          ))}
-        </select>
+        {/* 17/12/2026 (estilo visual común, 2.ª vuelta, fútbol): el <select> nativo (gris y distinto en modo día) pasa a un Desplegable del kit; las mismas tres opciones. */}
+        <div className="mt-1.5">
+          <Desplegable
+            etiqueta={`Tipo de día del ${info?.label?.toLowerCase() ?? "día"}`}
+            lado="izquierda"
+            ancho={170}
+            className={`!flex w-full !min-h-[32px] !justify-between !rounded-md !px-1.5 !text-[13px] ${plan.tipo === "partido" ? "!border-emerald-400/30 !bg-emerald-400/10" : ""}`}
+            boton={
+              <>
+                <span className={`min-w-0 truncate ${plan.tipo === "descanso" ? "text-white/50" : "text-white/85"}`}>{ROTULO_TIPO[plan.tipo]}</span>
+                <ChevronDown size={13} aria-hidden className="shrink-0 text-white/45" />
+              </>
+            }
+          >
+            {(cierra) => (
+              <>
+                {TIPOS_DIA.map((tipo) => (
+                  <button
+                    key={tipo.key}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={plan.tipo === tipo.key}
+                    onClick={() => {
+                      onCambiaTipo(tipo.key as TipoDia);
+                      cierra();
+                    }}
+                    className={`flex min-h-[36px] w-full items-center rounded-lg px-2.5 text-left text-[13px] transition hover:bg-white/[0.06] ${
+                      plan.tipo === tipo.key ? "bg-[#C8A96B]/15 font-semibold text-white" : "text-white/75"
+                    }`}
+                  >
+                    {ROTULO_TIPO[tipo.key]}
+                  </button>
+                ))}
+              </>
+            )}
+          </Desplegable>
+        </div>
 
         {/* El perfil de la semana de un vistazo: cuánto balón parado lleva
             cada día frente al más cargado. */}

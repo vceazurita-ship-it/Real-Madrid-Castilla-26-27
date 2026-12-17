@@ -250,8 +250,9 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
   const totalNodos = nodes.reduce((t, n) => t + n.count, 0);
   const favNodos = nodes.reduce((t, n) => t + n.favorables, 0);
   const verbo = isOffensive ? "conservamos" : "recuperamos";
+  /* 17/12/2026 (estilo visual común, 2.ª vuelta, análisis): la cifra de la zona de la conclusión ya es el titular de la conclusión de arriba; aquí, el total del mapa (la zona sigue marcada en oro). Sin `plano`, como antes. */
   const titularMapa =
-    nodosConclusion.length && nConclusion
+    nodosConclusion.length && nConclusion && !plano
       ? `${lugarConclusion.charAt(0).toUpperCase()}${lugarConclusion.slice(1)}: ${verbo} ${favConclusion} de ${nConclusion} (${Math.round((favConclusion / nConclusion) * 100)} %), frente al ${totalNodos ? Math.round((favNodos / totalNodos) * 100) : 0} % general`
       : totalNodos
         ? `${verbo.charAt(0).toUpperCase()}${verbo.slice(1)} ${favNodos} de ${totalNodos} saques (${Math.round((favNodos / totalNodos) * 100)} %) en ${nodes.length} zonas`
@@ -452,10 +453,13 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
                   const yMarca = y < 50 ? yTexto + 5.6 : yTexto - 6;
                   return (
                     <g pointerEvents="none">
-                      <rect x={x - ancho / 2} y={yTexto - 3.8} width={ancho} height={5.2} rx={2.6} style={{ fill: "#07111F", fillOpacity: 0.85 }} />
-                      <text x={x} y={yTexto} textAnchor="middle" fontSize="3.3" fontWeight="700" style={{ fill: "#FFFFFF" }}>
-                        {rotulo}
-                      </text>
+                      {/* 17/12/2026 (estilo visual común, 2.ª vuelta, marketing): en el móvil, sin la píldora «10/29 · 34 %» (se apilaba sobre el disco); la cifra de cada zona sigue en la lista «Por zona» de debajo y en el `title` del disco. */}
+                      <g className="hidden sm:inline">
+                        <rect x={x - ancho / 2} y={yTexto - 3.8} width={ancho} height={5.2} rx={2.6} style={{ fill: "#07111F", fillOpacity: 0.85 }} />
+                        <text x={x} y={yTexto} textAnchor="middle" fontSize="3.3" fontWeight="700" style={{ fill: "#FFFFFF" }}>
+                          {rotulo}
+                        </text>
+                      </g>
                       {marca && marca === rotuloConclusion && nodosConclusion.length ? (
                         /* 14/12/2026 (jueces, segunda vuelta, marketing): «nuestro tercio · 22/63» abre esos saques: filtra la página por el tercio entero (las dos bandas). */
                         <g

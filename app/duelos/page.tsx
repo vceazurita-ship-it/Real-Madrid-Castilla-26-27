@@ -71,6 +71,7 @@ import {
   UMBRAL_DUELO,
   ZONAS,
   consignaDelDuelo,
+  ordenCortaDelDuelo,
   pesoDelDuelo,
   sentidoDeLaConsigna,
   ROTULO_HUECO,
@@ -109,7 +110,8 @@ const textoDe = (color: string) => (color === "#C8A96B" ? ORO : color);
 
 /* «+25» y «−62», siempre con el menos tipográfico (16/11/2026, jueces: salían «-62» y «−62»). */
 /** La orden en una línea, sin la métrica, la tarea ni el objetivo (para arriba). */
-const ordenCorta = (c: string) => c.split(" (")[0].replace(/\.$/, "");
+/* La orden corta sale de lib/duelos.ts (17/12/2026): la misma que el Plan. */
+const ordenCorta = ordenCortaDelDuelo;
 
 /** La consigna en tres renglones: qué le decimos, la tarea y el objetivo (16/11/2026, ronda 17). */
 function ConsignaPartida({ c }: { c: string }) {
@@ -781,7 +783,7 @@ export default function DuelosPage() {
             )}
 
             {/* El Plan, sus goles en vídeo y el resto del rival, con él puesto (16/11/2026, ronda 18). */}
-            {equipoVisto && <AccesosDelRival equipo={equipoVisto} aqui="/duelos" className="mt-4" />}
+            {equipoVisto && <AccesosDelRival equipo={equipoVisto} aqui="/duelos" className="mt-4" principales={[]} todoEnMas />}
 
             {/* A todo lo ancho también en el móvil (20/11/2026, jueces de fútbol): la sección deja hueco a la derecha para el botón flotante y la barra se quedaba corta. */}
             <div className="sticky top-[81px] z-20 -ml-4 -mr-4 mt-6 flex flex-wrap items-center gap-3 border-b border-white/[0.06] bg-[#0B0F14]/95 pb-3 pl-4 pr-4 pt-3 backdrop-blur sm:-ml-8 sm:-mr-20 sm:pl-8 sm:pr-20 md:top-[97px]">
@@ -1101,7 +1103,18 @@ export default function DuelosPage() {
                   onToggle={(e) => setVerTarjetas(e.currentTarget.open)}
                 >
                   <summary className="cursor-pointer select-none text-sm font-semibold text-white/80">
-                    Los {pintados.length - tendencias.size} duelos, tarjeta a tarjeta (cuando nos atacan, en el centro y cuando atacamos)
+                    Los {pintados.length - tendencias.size} duelos, tarjeta a tarjeta
+                    {/* 17/12/2026 (2.ª vuelta, análisis): cerrado, también dice la cifra clave: cuántos ganamos y cuántos perdemos. */}
+                    {(() => {
+                      const medidos = duelosVistos.filter((d) => d.veredicto !== "sin-datos" && !tendencias.has(d.def.clave));
+                      const aFavor = medidos.filter((d) => (d.conBalon ?? 0) >= UMBRAL_DUELO).length;
+                      const enContra = medidos.filter((d) => (d.sinBalon ?? 0) <= -UMBRAL_DUELO).length;
+                      return (
+                        <span className="ml-1 font-mono text-[12px] font-normal tabular-nums text-white/55">
+                          · {aFavor} a favor con nuestro balón · {enContra} en contra con el suyo
+                        </span>
+                      );
+                    })()}
                   </summary>
                 {ZONAS.map((z) => (
                   <div key={z.key} className="mt-6">
@@ -2044,6 +2057,16 @@ function FilaRobador({ r, i, huecoDe, equipo }: { r: RoboJugador; i?: number; hu
           </Link>
           <span className="text-white/50">{puestoVisible(r.jugador, huecoDe)}</span>
           <MarcaRobador r={r} />
+          {/* 17/12/2026 (2.ª vuelta, análisis y marketing): el método de cada fila («3,8/90 ajustado…», el bruto y la zona), al ⓘ; a la vista, la barra y su P. */}
+          <InfoTip etiqueta={`De dónde sale: ${r.jugador.nombre}`}>
+            <span className="block tabular-nums">{cifraRobo(r)}</span>
+            {r.percentil !== null && r.percentilBruto !== null && <span className="mt-1 block tabular-nums">P{r.percentilBruto} en bruto (sin ajustar a la posesión).</span>}
+            {r.zona && (
+              <span className="mt-1 block">
+                Roba sobre todo {rotuloZona(r.zona)} · {r.zona.parte} % de {r.zona.total} (Opta){r.zona.total < MUESTRA_ZONA ? " · tendencia" : ""}.
+              </span>
+            )}
+          </InfoTip>
         </div>
         {r.percentil !== null && (
           <div className="relative mt-1 h-2 w-full overflow-hidden rounded-full bg-white/[0.08]" aria-hidden>
@@ -2051,13 +2074,9 @@ function FilaRobador({ r, i, huecoDe, equipo }: { r: RoboJugador; i?: number; hu
             <span className="absolute inset-y-0 w-px" style={{ left: `${UMBRAL_ROBADOR}%`, background: tinta(0.7) }} />
           </div>
         )}
-        <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-white/60">
-          <span className="tabular-nums">{cifraRobo(r)}</span>
-          {r.percentil !== null && r.percentilBruto !== null && <span className="tabular-nums text-white/45">P{r.percentilBruto} en bruto</span>}
-        </div>
-        {r.zona && <p className="text-white/45">Roba sobre todo {rotuloZona(r.zona)} · {r.zona.parte} % de {r.zona.total} (Opta){r.zona.total < MUESTRA_ZONA && <ChipTendencia />}</p>}
+        {r.zona && r.zona.total < MUESTRA_ZONA && <ChipTendencia />}
         {/* Como en los duelos (20/11/2026, ronda 5, fútbol): su ficha y su vídeo, con el rival y el jugador ya elegidos. */}
-        <Link href={fichaDe(r.jugador, false, equipo)} className="mt-0.5 inline-block text-[12px] font-semibold text-sky-300 underline-offset-2 hover:underline">
+        <Link href={fichaDe(r.jugador, false, equipo)} className="mt-0.5 inline-block text-[12px] font-semibold underline-offset-2 hover:underline" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>
           Su ficha y vídeo ›
         </Link>
       </div>

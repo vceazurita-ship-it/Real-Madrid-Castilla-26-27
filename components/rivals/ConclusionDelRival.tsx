@@ -21,7 +21,7 @@ import Link from "next/link";
 import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso";
 import { trackModuleVisit } from "@/lib/module-usage";
-import { Delta, Heroe, InfoTip, type PuntoMini } from "@/components/ui/kit";
+import { Delta, Desplegable, Heroe, InfoTip, type PuntoMini } from "@/components/ui/kit";
 
 export type ClaveDelRival = {
   /** «Cómo llega», «Su arma», «Dónde hacerle daño». */
@@ -51,8 +51,6 @@ export type ClaveDelRival = {
   sentido?: "mas" | "menos" | null;
 };
 
-const CHIP =
-  "inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full border border-white/15 bg-white/[0.03] px-3 py-1 text-[13px] font-medium text-white/80 transition hover:border-[#C8A96B] hover:text-white sm:min-h-0";
 const CHIP_VIDEO =
   "inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3 py-1 text-[13px] font-semibold text-[#C8A96B] transition-colors hover:border-[#C8A96B]/70 hover:bg-[#C8A96B]/20 sm:min-h-0";
 
@@ -124,15 +122,39 @@ export function ConclusionDelRival({
           })}
         </div>
       )}
+      {/* 17/12/2026 (2.ª vuelta, marketing): la fila de cuatro botones, a un vídeo y un «Ir a ▾» (las tres pantallas dentro). */}
       <nav aria-label={`A un toque, con ${equipo} ya puesto`} data-export-hide className={`flex min-w-0 flex-wrap items-center gap-1.5 ${claves.length > 0 ? "mt-2" : ""}`}>
         <BotonGolesEnVideo equipo={equipo} lado="favor" etiqueta={`${equipo} · vídeo`} className={CHIP_VIDEO} title={`Los goles de ${equipo}, de seguido o uno a uno`}>
           ▶ Sus goles en vídeo
         </BotonGolesEnVideo>
-        {enlaces.map((e) => (
-          <Link key={e.ruta} href={conRivalEnUrl(e.ruta, llaves)} title={e.title} onClick={() => trackModuleVisit(e.ruta)} className={CHIP}>
-            {e.texto} ›
-          </Link>
-        ))}
+        <Desplegable
+          boton={
+            <span className="inline-flex items-center gap-1 px-1 text-[13px] font-medium">
+              Ir a <span aria-hidden>▾</span>
+            </span>
+          }
+          etiqueta={`Ir a otra pantalla de ${equipo}`}
+          ancho={240}
+          lado="izquierda"
+        >
+          {(cierra) =>
+            enlaces.map((e) => (
+              <Link
+                key={e.ruta}
+                href={conRivalEnUrl(e.ruta, llaves)}
+                title={e.title}
+                role="menuitem"
+                onClick={() => {
+                  trackModuleVisit(e.ruta);
+                  cierra();
+                }}
+                className="block rounded-lg px-2.5 py-2 text-[13px] text-white/85 hover:bg-white/[0.06] hover:text-white"
+              >
+                {e.texto} ›
+              </Link>
+            ))
+          }
+        </Desplegable>
       </nav>
     </section>
   );

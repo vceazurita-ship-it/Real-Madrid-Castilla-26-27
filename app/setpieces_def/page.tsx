@@ -22,7 +22,7 @@ import {
   Film as PestanaFilm,
 } from "lucide-react";
 import { CodingAbpRival } from "@/components/abp/coding/CodingAbpRival";
-import { OptaAbpDia, useReferenciaGrupoAbp } from "@/components/abp/OptaDia";
+import { OptaAbpDia, useDeltaGrupoAbp, useReferenciaGrupoAbp } from "@/components/abp/OptaDia";
 import { aspectoDeTexto, enlaceTareaAbp } from "@/lib/abp/enlace-tarea";
 import { EnlaceFichaRival } from "@/components/abp/EnlaceFichaRival";
 import ABPFlowField, { zonaRemateDelCampo } from '@/components/abp/ABPFlowField';
@@ -43,7 +43,7 @@ import { ConmutadorVista, useVistaAnalisis } from "@/components/ui/VistaVisual";
 import { FrenteAlRival } from "@/components/analisis/FrenteAlRival";
 import { BarraReparto, COLOR_DESENLACE, VisualAbp, type CategoriaVisual, type FilaVisualAbp } from "@/components/abp/VisualAbp";
 import { ConclusionPlegada } from "@/components/abp/ConclusionPlegada";
-import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
+import { Delta, ESTADO, InfoTip, Micro, Pastilla, type PuntoMini } from "@/components/ui/kit";
 import { PeligroPorJornada } from "@/components/abp/PeligroPorJornada";
 import { zonaFaltaEnPalabras } from "@/lib/abp/informe-micro";
 
@@ -532,6 +532,7 @@ const [tramoFilter, setTramoFilter] = useState("ALL");
   const [cargando, setCargando] = useState(true);
   /* 14/12/2026 (jueces, tercera vuelta, análisis): la referencia del grupo (Opta) para las tarjetas («menos es mejor», ¿frente a qué?). */
   const referenciaGrupo = useReferenciaGrupoAbp("contra");
+  const deltaGrupo = useDeltaGrupoAbp("contra");
   const [error, setError] = useState<unknown>(null);
   const [intento, setIntento] = useState(0);
 
@@ -1190,6 +1191,25 @@ const elegirCompeticion = (v: string) => {
   if (!cabe) setJornada("ALL");
 };
 
+
+  /* 17/12/2026 (estilo visual común, 2.ª vuelta, fútbol y marketing): la serie de cada tarjeta, partido a partido (el último, en oro; raya, la media de los demás). */
+  const serieTarjeta = (valor: (filas: typeof filtered) => number, texto: (v: number) => string): { serie: PuntoMini[]; media: number | null } => {
+    const serie = jornadas
+      .map((j) => ({ j, filas: filtered.filter((r) => r.contexto.jornada.clave === j.clave) }))
+      .filter((x) => x.filas.length)
+      .map(({ j, filas }) => {
+        const v = valor(filas);
+        return { v, actual: j.clave === jornadaMarca, titulo: `${j.corto}: ${texto(v)}` };
+      });
+    const otros = serie.filter((x) => !x.actual).map((x) => x.v);
+    return { serie, media: otros.length ? otros.reduce((a, b) => a + b, 0) / otros.length : null };
+  };
+  const deltaOpta = (clave: string) => {
+    const d = deltaGrupo(clave);
+    return d ? <Delta pct={d.pct} sentido={d.mejorAlto === true ? "mas" : d.mejorAlto === false ? "menos" : null} sufijo=" vs mediana" /> : null;
+  };
+  const pctDe = (n: number, de: number) => (de ? (n / de) * 100 : 0);
+  const pctTxt = (v: number) => `${v.toFixed(1).replace(".", ",")} %`;
 
   const metrics = {
   total: filtered.length,
@@ -2922,13 +2942,18 @@ const conclusionesVista = (() => {
   ];
 })();
 
-const titularConclusiones = filtered.length
+/*
+| 17/12/2026 (estilo visual común, 2.ª vuelta, análisis y marketing): una cifra
+| en el titular («Córner: 3 de 4 goles encajados»), «tendencia» en la Pastilla
+| de la conclusión y la zona que más concede como primera lectura plegada.
+*/
+const conclusionDef: { titular: string; zona: string; tendencia: boolean } | undefined = filtered.length
   ? (() => {
       const p = filtered.filter(LECTOR.peligro).length;
       const g = filtered.filter(LECTOR.gol).length;
       const base = `${filtered.length} ${filtered.length === 1 ? "acción defendida" : "acciones defendidas"}`;
 
-      if (p === 0) return `${base} y ninguna acaba en gol u ocasión del rival`;
+      if (p === 0) return { titular: `${base} y ninguna acaba en gol u ocasión del rival`, zona: "", tendencia: false };
 
       /*
       | 10/12/2026 (jueces): el titular describía («122 acciones defendidas: 18
@@ -2955,11 +2980,19 @@ const titularConclusiones = filtered.length
         lider ? `${String(lider.nombre).toLowerCase()}, ${lider.k} de las ${peligroZona.length} ocasiones que caen en zona → vigilancia de ${String(lider.nombre).toLowerCase()}` : "",
       ].filter(Boolean);
       /* 14/12/2026 (fútbol): una sola idea; el recuento ya está en la barra y no se repite en la cola. */
-      if (partes.length) return mayusculaInicial(partes.join("; "));
+      if (partes.length >= 2 || (partes.length === 1 && g >= 2 && nGol >= 2)) {
+        return {
+          titular: `${tipoGol}: ${nGol} de ${g} goles encajados (${filtered.filter((r) => familia(r.tipoAccion) === tipoGol).length} acciones de ${tipoGol.toLowerCase()})`,
+          zona: lider ? mayusculaInicial(`${String(lider.nombre).toLowerCase()}: ${lider.k} de las ${peligroZona.length} ocasiones que caen en zona → vigilancia de ${String(lider.nombre).toLowerCase()}.`) : "",
+          tendencia: g < 5,
+        };
+      }
+      if (partes.length) return { titular: mayusculaInicial(partes.join("; ")), zona: "", tendencia: false };
 
-      return `${base}: ${p} ${p === 1 ? "acaba" : "acaban"} en gol u ocasión del rival${g ? ` (${g === 1 ? "1 gol" : `${g} goles`})` : ""}`;
+      return { titular: `${base}: ${p} ${p === 1 ? "acaba" : "acaban"} en gol u ocasión del rival${g ? ` (${g === 1 ? "1 gol" : `${g} goles`})` : ""}`, zona: "", tendencia: false };
     })()
   : undefined;
+const titularConclusiones = conclusionDef?.titular;
 
 /* Bajo cada tarjeta, la media de las jornadas anteriores (10/11/2026, jueces): 42,9 % no se leía sin contexto. */
 const mediaAnterior = (clave: string, formato?: (n: number) => string) => {
@@ -3117,7 +3150,8 @@ const categoriasVisual: CategoriaVisual[] = [
         <div className="min-w-0 flex-1">
           <Topbar />
 
-          <section className="laminas-quietas px-4 sm:px-8 pb-8 sm:pb-12 pt-3 sm:pt-5">
+          {/* 17/12/2026 (estilo visual común, 2.ª vuelta): margen derecho reservado para el ⋮ flotante, que tapaba leyendas y barras. */}
+          <section className="laminas-quietas pl-4 pr-12 sm:pl-8 sm:pr-[72px] pb-8 sm:pb-12 pt-3 sm:pt-5">
 
   <AbpHeader
     area="RMCF Castilla · Colectivo"
@@ -3130,7 +3164,7 @@ const categoriasVisual: CategoriaVisual[] = [
   />
   {/* 01/12/2026 (S23): en el móvil el PDF va aquí, como botón normal; el redondo flotante, sólo desde sm. */}
   <button type="button" onClick={() => void exportaPDF()} className="mt-3 inline-flex items-center gap-1.5 sm:hidden rounded-full border border-[#C8A96B]/50 bg-[#C8A96B]/15 px-4 py-2 text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] transition hover:bg-[#C8A96B]/25">
-    <FileDown size={14} aria-hidden /> Descargar PDF
+    <FileDown size={14} aria-hidden /> Exportar · PDF
   </button>
 
   {/* 17/11/2026: las jornadas que salen de Opta (aún sin etiquetar en la hoja). */}
@@ -3172,20 +3206,21 @@ const categoriasVisual: CategoriaVisual[] = [
     {enVisual ? (
       <>
       <ConclusionPlegada
-        items={conclusionesVista}
+        items={[conclusionDef?.zona, ...conclusionesVista]}
         titular={titularConclusiones}
-        marca={filtered.length && filtered.length < MUESTRA_FIRME ? `tendencia · ${filtered.length} acciones del rival` : undefined}
+        marca={filtered.length && filtered.length < MUESTRA_FIRME ? `tendencia · ${filtered.length} acciones del rival` : conclusionDef?.tendencia ? "tendencia · menos de 5 goles" : undefined}
         grafico={
           filasVisual.length ? (
             <>
               <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">
                 ¿Cómo acaban? · {jornada === "ALL" ? "la temporada" : etiquetaAnalizada ?? "lo filtrado"} · {filasVisual.length} {filasVisual.length === 1 ? "acción del rival" : "acciones del rival"}
-                {/* 28/11/2026 (jueces, estilo): el sentido, fijo junto a la barra. */}
-                <span className="ml-1.5 rounded-full px-1.5 py-0.5 normal-case tracking-normal" style={{ color: "var(--rmcf-gold-ink)", background: "rgb(var(--rmcf-ink-rgb) / .07)" }}>
-                  naranja: menos es mejor
+                {/* 28/11/2026 (jueces, estilo): el sentido, fijo junto a la barra. 17/12/2026 (2.ª vuelta): en Pastilla y UNA sola vez en la pantalla (fuera de las tarjetas y del partido a partido). */}
+                <span className="ml-1.5 inline-block align-middle normal-case tracking-normal">
+                  <Pastilla color={ESTADO.neutro} titulo="Naranja: lo que acaba en gol u ocasión del rival. En toda esta pantalla, menos es mejor.">▼ menos es mejor</Pastilla>
                 </span>
               </p>
-              <BarraReparto filas={filasVisual} categorias={categoriasVisual} />
+              {/* 17/12/2026 (2.ª vuelta, fútbol y marketing): la leyenda en una línea (las cifras, en la barra), como en ABP ofensivo. */}
+              <BarraReparto filas={filasVisual} categorias={categoriasVisual} compacta rotulosFuera />
             </>
           ) : null
         }
@@ -3318,6 +3353,7 @@ const categoriasVisual: CategoriaVisual[] = [
   /* 16/11/2026 (jueces): en la tabla «Remates concedidos» es un número (3);
      aquí es un porcentaje, y se llama como la fila de la tabla en %. */
   title="Acciones rivales con remate"
+  serie={serieTarjeta((f) => pctDe(f.filter((r) => ["si", "sí"].includes((r.remate || "").trim().toLowerCase())).length, f.length), pctTxt)}
   referencia={[mediaAnterior("conRemate", pctComa), referenciaGrupo("RematesCrnrOPP", "remates de córner que concede")].filter(Boolean).join(" ") || undefined}
   value={
     metrics.total
@@ -3335,6 +3371,7 @@ const categoriasVisual: CategoriaVisual[] = [
 <Card
   title="Gol u ocasión"
   value={`${tasaPeligro.toFixed(1).replace(".", ",")} %`}
+  serie={serieTarjeta((f) => pctDe(f.filter(LECTOR.peligro).length, f.length), pctTxt)}
   hint="ABP que nos generan peligro real · menos es mejor"
   muestra={{ n: accionesPeligrosas, de: metrics.total, unidad: "acciones" }}
   referencia={[mediaAnterior("peligro", pctComa), referenciaGrupo("ChncSetPl|OPP", "ocasiones a balón parado que concede")].filter(Boolean).join(" ") || undefined}
@@ -3343,6 +3380,7 @@ const categoriasVisual: CategoriaVisual[] = [
   <Card
     title="Goles esperados concedidos"
     value={unDecimal(metrics.xg)}
+    serie={serieTarjeta((f) => f.reduce((a, r) => a + r.xg, 0), (v) => `${unDecimal(v)} goles esperados`)}
   /* 14/12/2026 (fútbol): con la misma base que la de ABP ofensivo («Acumulados · 0,16 por partido en 16»). */
   hint={(() => {
     const vistos = new Set(filtered.map((r) => r.contexto.jornada.clave).filter(Boolean)).size;
@@ -3358,6 +3396,8 @@ const categoriasVisual: CategoriaVisual[] = [
   <Card
   title="Goles encajados de ABP"
   value={metrics.goalsAgainst.toLocaleString()}
+  serie={serieTarjeta((f) => f.filter((r) => { const res = r.resultadoFinal.toLowerCase(); return res.includes("gol") && !res.includes("gol rmcf"); }).length, (v) => `${v} ${v === 1 ? "gol" : "goles"}`)}
+  delta={deltaOpta("GoalSetPly|OPP")}
   hint="Encajados desde su ABP · menos es mejor"
   muestra={{ n: metrics.goalsAgainst, de: metrics.total, unidad: "acciones" }}
   pocosCasos
@@ -3417,13 +3457,16 @@ const categoriasVisual: CategoriaVisual[] = [
             {soloVisual && (
               <VisualAbp
                 frente={
-                  <>
-                    <FrenteAlRival area="abp-def" golesHoja={golesHoja} rivalFiltro={rival !== "ALL" ? rival : ""} rivalPartido={rivalAnalizado} />
-                    {/* 27/11/2026 (jueces, ronda 11): la nota de la ronda 10 decía que no coincidían, pero las dos salen de las mismas columnas (CrnrOnTgt + CrnrOffTgt del rival): es la misma cifra. */}
-                    <p className="-mt-2 px-1 text-[12px] leading-snug text-white/60">
-                      «Remates que concede tras córner» es la misma cifra que «remates de córner en contra» de «¿Y frente a la categoría?»: los remates del rival tras córner, a puerta y fuera, por partido.
-                    </p>
-                  </>
+                  /* 27/11/2026 (jueces, ronda 11): la nota de la ronda 10 decía que no coincidían, pero las dos salen de las mismas columnas (CrnrOnTgt + CrnrOffTgt del rival): es la misma cifra. */
+                  /* 17/12/2026 (estilo visual común, 2.ª vuelta): `compacto`, titular de una línea; la nota, al ⓘ del bloque. */
+                  <FrenteAlRival
+                    area="abp-def"
+                    golesHoja={golesHoja}
+                    rivalFiltro={rival !== "ALL" ? rival : ""}
+                    rivalPartido={rivalAnalizado}
+                    compacto
+                    notaBase="«Remates que concede tras córner» es la misma cifra que «remates de córner en contra» de «¿Y frente a la categoría?»: los remates del rival tras córner, a puerta y fuera, por partido."
+                  />
                 }
                 filas={filasVisual}
                 categorias={categoriasVisual}
@@ -3432,6 +3475,8 @@ const categoriasVisual: CategoriaVisual[] = [
                 tipoFrenteAlResto
                 /* 28/11/2026 (jueces, estilo): el partido a partido ya va arriba, bajo la conclusión. */
                 tendenciaEnUnaLinea
+                /* 17/12/2026 (estilo visual común, 2.ª vuelta): fuentes y notas de cada lámina, al ⓘ. */
+                compacto
                 unidad={{ uno: "acción del rival", varios: "acciones del rival", genero: "f" }}
                 exito={{ uno: "acaba en gol u ocasión suya", varios: "acaban en gol u ocasión suya", mejorAlto: false }}
                 fuente="Hoja de ABP defensivo · con los filtros de arriba"
@@ -4974,8 +5019,8 @@ outerRadius={isMobile ? 90 : 120}
       </div>
       <button
         onClick={() => void exportaPDF()}
-        aria-label="Descargar en PDF"
-        title="Descargar en PDF"
+        aria-label="Exportar · PDF"
+        title="Exportar · PDF"
         className="
           hidden sm:flex fixed
           top-24
@@ -5043,7 +5088,12 @@ function Card({
   activo = false,
   referencia,
   pocosCasos = false,
+  serie,
+  delta,
 }: {
+  /** 17/12/2026 (estilo visual común, 2.ª vuelta): la serie partido a partido (`Micro`) y el cambio frente a la mediana del grupo (Opta; invertido: menos es mejor). */
+  serie?: { serie: PuntoMini[]; media: number | null };
+  delta?: React.ReactNode;
   title: string;
   value: React.ReactNode;
   hint?: string;
@@ -5065,8 +5115,8 @@ function Card({
   */
   /* Un solo umbral y una sola palabra en toda la pantalla (10/11/2026): «tendencia» por debajo de MUESTRA_FIRME. */
   const corta = Boolean(muestra && (muestra.de < MUESTRA_FIRME || (pocosCasos && muestra.n < 5)));
-  const sentido = hint && /(?:más|menos) es mejor$/.test(hint) ? (hint.endsWith("menos es mejor") ? "▼ menos es mejor" : "▲ más es mejor") : null;
-  const explicacion = hint ? hint.replace(/\s·\s(?:más|menos) es mejor$/, "") : "";
+  /* 17/12/2026 (estilo visual común, 2.ª vuelta, jueces): «menos es mejor» salía seis veces; ahora una sola, junto a «¿Cómo acaban?». En la tarjeta lo dice el `Delta` invertido y el ⓘ. */
+  const explicacion = hint ? hint.replace(/\s·\s((?:más|menos) es mejor)$/, ". $1") : "";
   const info = explicacion || referencia ? (
     <>
       {explicacion ? <span className="block">{explicacion}{/[.!?»]$/.test(explicacion) ? "" : "."}</span> : null}
@@ -5096,7 +5146,8 @@ function Card({
       }`}
     >
       <div className="flex min-w-0 items-center gap-1">
-        <span className="min-w-0 truncate font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50" title={title}>
+        {/* 17/12/2026 (2.ª vuelta, jueces): a dos líneas, no cortada («GOLES ENCAJA…» a 390 px). */}
+        <span className="line-clamp-2 min-w-0 break-words font-mono text-[10px] font-bold uppercase leading-tight tracking-[0.14em] text-white/50 sm:tracking-[0.2em]" title={title}>
           {title}
         </span>
         {info ? (
@@ -5113,13 +5164,19 @@ function Card({
         {value}
       </p>
 
-      {(muestra && (!muestra.soloBase || corta)) || corta || sentido ? (
+      {delta ? <div className="flex flex-wrap items-center gap-1.5">{delta}</div> : null}
+      {serie && serie.serie.length > 1 ? (
+        <div className="pt-0.5">
+          <Micro serie={serie.serie} media={serie.media} ancho={140} alto={26} etiqueta={`${title}, partido a partido`} />
+        </div>
+      ) : null}
+
+      {(muestra && (!muestra.soloBase || corta)) || corta ? (
         <div className="mt-auto flex min-w-0 flex-wrap items-center gap-1.5 pt-0.5 text-[12px] text-white/60">
           {muestra && (!muestra.soloBase || corta) ? (
             <span className="font-mono tabular-nums">{muestra.soloBase ? `${muestra.de} ${muestra.unidad}` : `${muestra.n} de ${muestra.de} ${muestra.unidad}`}</span>
           ) : null}
           {corta ? <Pastilla color={ESTADO.neutro}>tendencia</Pastilla> : null}
-          {sentido ? <Pastilla color={ESTADO.neutro}>{sentido}</Pastilla> : null}
         </div>
       ) : null}
     </div>

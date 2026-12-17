@@ -33,7 +33,9 @@
 
 import { type ReactNode } from "react";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, TrendingDown, TrendingUp } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardPlus, IdCard } from "lucide-react";
+
+import { Anillo, Delta, ESTADO, InfoTip, ORO_CP, Pastilla } from "@/components/ui/kit";
 
 import { accionesDelJugador, normaliza, sinDueno, type DiaEntreno } from "@/lib/entreno/jugador";
 import { MINIMO_PORCENTAJE, cuentasDe, cumpleMeta, mmss, objetivoMedido, tramosSinMirar, veredictoFinal, type AccionEntreno, type Cuentas, type ObjetivoEntreno, type Validacion } from "@/lib/entreno/modelo";
@@ -42,6 +44,13 @@ import { COLOR_BIEN, COLOR_MEJORABLE, claveDe, type PeticionVisor, type Pieza } 
 
 const FOCO = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C8A96B]";
 const ddmm = (f: string) => f.split("-").reverse().slice(0, 2).join("/");
+const iniciales = (n: string) =>
+  n
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("");
 const corto = (t: string, n = 70) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
 
 /**
@@ -189,7 +198,12 @@ export function PanelVisual({
   const tramos = Array.from({ length: nTramos }, (_, i) => {
     const piezas = todas.filter((p) => Math.min(Math.floor(p.accion.inicio / tramo), nTramos - 1) === i);
 
-    return { i, piezas, bien: deVeredicto(piezas, "correcta").length, mal: deVeredicto(piezas, "mejorable").length };
+    /* 17/12/2026 (jueces de fútbol): lo validado, macizo; lo propuesto sin revisar, rayado (como dice la leyenda). La suma no cambia. */
+    const bien = deVeredicto(piezas, "correcta");
+    const mal = deVeredicto(piezas, "mejorable");
+    const validada = (p: Pieza) => Boolean(val?.[p.accion.id]);
+
+    return { i, piezas, bien: bien.length, mal: mal.length, bienV: bien.filter(validada).length, malV: mal.filter(validada).length };
   });
   const maxTramo = Math.max(1, ...tramos.map((t) => t.piezas.length));
   const marcas = Array.from({ length: Math.floor(duracion / 900) + 1 }, (_, i) => i * 900).filter((s) => s <= duracion);
@@ -268,89 +282,89 @@ export function PanelVisual({
     .sort((a, b) => (b.c.pctBruto ?? 0) - (a.c.pctBruto ?? 0) || b.c.total - a.c.total);
   const deNadie = filas.flatMap((f) => sinDueno(f.objetivo, f.acciones, val).map((accion) => ({ accion, fila: f })));
 
+  /*
+  | 17/12/2026 (estilo visual común; jueces de fútbol: «un titular "1 de 1
+  | correcta" que no sostiene nada»). Mientras no hay muestra (menos de 15
+  | revisadas y algo por revisar), el titular es el ESTADO: «124 de 125
+  | acciones por revisar», con su Pastilla y sin cifras de 1 de 1; lo poco
+  | revisado y la propuesta pasan al ⓘ. El botón de revisar es el de la
+  | cabecera (un solo botón en oro por pantalla); el anillo también abre lo
+  | que queda.
+  */
+  const titular = pendiente
+    ? `${sinValidar.length} de ${todas.length} ${todas.length === 1 ? "acción" : "acciones"} por revisar`
+    : provisional
+      ? `${principal ? `${nombreCortoObjetivo(principal.f.objetivo.objetivo)}: ` : ""}${principal && filas.length > 1 ? `${principal.bien} de ${principal.n}` : `${propuestasBien} de ${todas.length}`} bien en la propuesta`
+      : total.pct !== null
+        ? `${total.pct} % de acierto: ${total.correctas} de ${total.total} correctas`
+        : `${total.correctas} de ${total.total} correctas`;
+  const pctRevisadas = todas.length ? Math.round((100 * total.validadas) / todas.length) : 0;
+
   return (
-    <section aria-labelledby="panel-visual" className="min-w-0 space-y-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
-      {/* 1. El titular */}
+    <section aria-labelledby="panel-visual" className="min-w-0 space-y-5 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5">
+      {/* 1. El titular: una línea con la cifra; lo demás, al ⓘ */}
       <header className="space-y-1.5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#C8A96B]">El entrenamiento del {ddmm(fecha)} de un vistazo</p>
-        {pendiente ? (
-          <>
-            <h2 id="panel-visual" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl font-semibold leading-tight text-white sm:text-3xl">
-              {revisadoPrincipal ? (
-                /* 14/12/2026 (2.ª vuelta, marketing): el titular con el nombre corto del objetivo («Defensa de área»), sin cortar a media palabra; el entero, en la línea de debajo. */
-                <span className="min-w-0 break-words" title={revisadoPrincipal.objetivo.objetivo}>
-                  {nombreCortoObjetivo(revisadoPrincipal.objetivo.objetivo)}:{" "}
-                  <span className="tabular-nums">
-                    {revisadoPrincipal.c.correctas} de {revisadoPrincipal.c.total} {revisadoPrincipal.c.total === 1 ? "correcta" : "correctas"}
-                  </span>
-                  <span className="ml-2 text-base font-medium text-white/60">· tendencia</span>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">El entreno del {ddmm(fecha)}</p>
+          <InfoTip etiqueta="Cómo se lee el entreno de un vistazo">
+            <span className="block space-y-1.5">
+              {pendiente && total.total > 0 ? (
+                <span className="block">
+                  {revisadoPrincipal ? `${revisadoPrincipal.objetivo.objetivo}: ${revisadoPrincipal.c.correctas} de ${revisadoPrincipal.c.total} ${revisadoPrincipal.c.total === 1 ? "correcta" : "correctas"}. ` : ""}Lo revisado: {total.correctas} de {total.total} correctas · menos de {MINIMO_PORCENTAJE}, tendencia sin porcentaje.
                 </span>
-              ) : (
-                <span className="min-w-0 tabular-nums [overflow-wrap:anywhere]">
-                  {ddmm(fecha)} · {sinValidar.length} de {todas.length} {todas.length === 1 ? "acción" : "acciones"} por revisar
+              ) : null}
+              {pendiente && total.total === 0 ? (
+                <span className="block">
+                  {principal && filas.length > 1 ? `${principal.f.objetivo.objetivo}: ${principal.bien} de ${principal.n} bien` : `${propuestasBien} de ${todas.length} bien`} en la propuesta del análisis; va rayada y no cuenta hasta que la valides.
                 </span>
-              )}
-              <button
-                type="button"
-                onClick={() => abre("Por revisar", sinValidar, undefined, { filtro: "sin-validar", orden: "minuto" })}
-                className={`rounded-lg border border-[#C8A96B]/40 px-3 py-1.5 text-sm font-semibold text-[#C8A96B] hover:bg-[#C8A96B]/10 ${FOCO}`}
-              >
-                {revisadoPrincipal ? `Revisar las ${sinValidar.length} que quedan →` : "Revisarlas →"}
-              </button>
-            </h2>
-            <p className="text-sm text-white/70">
-              {total.total > 0
-                ? `${revisadoPrincipal && nombreCortoObjetivo(revisadoPrincipal.objetivo.objetivo) !== revisadoPrincipal.objetivo.objetivo ? `Objetivo: «${revisadoPrincipal.objetivo.objetivo}». ` : ""}Lo revisado: ${total.correctas} de ${total.total} correctas · menos de ${MINIMO_PORCENTAJE}, tendencia sin porcentaje${revisadoPrincipal ? ` · ${sinValidar.length} de ${todas.length} acciones siguen por revisar (rayadas, no cuentan)` : ""}.`
-                : `${principal && filas.length > 1 ? `${principal.f.objetivo.objetivo}: ${principal.bien} de ${principal.n} bien` : `${propuestasBien} de ${todas.length} bien`} en la propuesta del análisis; va rayada y no cuenta hasta que la valides.`}
-            </p>
-          </>
-        ) : provisional ? (
-          <>
-            {/* 01/12/2026 (S23): el objetivo entero, sin «…» a media frase; a 20 px en el móvil. */}
-            <h2 id="panel-visual" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl font-semibold leading-tight text-white sm:text-3xl">
-              {principal && filas.length > 1 ? (
-                <span className="min-w-0 break-words">
-                  {principal.f.objetivo.objetivo}: <span className="tabular-nums">{principal.bien} de {principal.n} bien</span>
+              ) : null}
+              {provisional && !pendiente ? (
+                <span className="block">
+                  {principal ? `${principal.f.objetivo.objetivo}. ` : ""}
+                  {filas.length > 1 ? `En total, ${propuestasBien} de ${todas.length} acciones parecen correctas y ${propuestasMal} mejorables` : `${propuestasMal} ${propuestasMal === 1 ? "parece mejorable" : "parecen mejorables"}`}
+                  {masCuesta ? `; lo que más cuesta: «${corto(masCuesta.f.objetivo.objetivo, 48)}» (${masCuesta.bien} de ${masCuesta.n})` : ""}. Va rayada y no cuenta hasta que la valides.
                 </span>
-              ) : (
-                <span className="min-w-0 break-words tabular-nums">
-                  {principal ? `${principal.f.objetivo.objetivo}: ` : ""}
-                  {propuestasBien} de {todas.length} bien
-                </span>
-              )}
-              <span className="text-base font-medium text-white/65">en la propuesta del análisis, sin validar</span>
-            </h2>
-            <p className="text-sm text-white/70">
-              {filas.length > 1 ? `En total, ${propuestasBien} de ${todas.length} acciones parecen correctas y ${propuestasMal} mejorables` : `${propuestasMal} ${propuestasMal === 1 ? "parece mejorable" : "parecen mejorables"}`}
-              {masCuesta ? `; lo que más cuesta: «${corto(masCuesta.f.objetivo.objetivo, 48)}» (${masCuesta.bien} de ${masCuesta.n})` : ""}. Va rayada y no cuenta en las cifras hasta que la valides.
-            </p>
-          </>
-        ) : (
-        <h2 id="panel-visual" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-2xl font-semibold leading-tight text-white sm:text-3xl">
-          <span className="tabular-nums">{total.pct !== null ? `${total.pct} % de acierto` : `${total.correctas} de ${total.total} correctas`}</span>
-          {total.pct !== null ? (
-            <span className="text-base font-medium text-white/65">
-              {total.correctas} de {total.total} acciones correctas
+              ) : null}
+              {!pendiente && !provisional && total.pct === null ? <span className="block">Menos de {MINIMO_PORCENTAJE} acciones: tendencia, sin porcentaje.</span> : null}
+              {lectura.length ? <span className="block">{lectura.join(" · ").replace(/^./, (l) => l.toUpperCase())}.</span> : null}
+              <span className="block">Las cifras salen de las acciones revisadas; lo rayado es propuesta automática sin revisar y no cuenta. Porcentaje con {MINIMO_PORCENTAJE} acciones o más; por debajo, la cuenta. Lo validado manda sobre lo propuesto.</span>
+              <span className="block">Pulsa cualquier barra, punto o cifra para ver los clips que la forman.</span>
             </span>
-          ) : (
-            <span className="text-sm font-medium text-white/55">menos de {MINIMO_PORCENTAJE} acciones: tendencia, sin porcentaje</span>
-          )}
-          {delta !== null && previo && Math.abs(delta) >= 5 ? (
-            <span className="inline-flex items-center gap-1 text-sm font-medium text-white/70">
-              {delta > 0 ? <TrendingUp size={15} style={{ color: COLOR_BIEN }} aria-hidden /> : <TrendingDown size={15} style={{ color: COLOR_MEJORABLE }} aria-hidden />}
-              {delta > 0 ? "+" : ""}
-              {delta} puntos frente al {ddmm(previo.dia.fecha)}
-            </span>
+          </InfoTip>
+        </div>
+        <h2 id="panel-visual" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xl font-semibold leading-tight text-white sm:text-2xl">
+          <span className="min-w-0 font-mono tabular-nums tracking-tight [overflow-wrap:anywhere]" title={pendiente || provisional ? undefined : lectura.join(" · ")}>
+            {titular}
+          </span>
+          {pendiente ? (
+            <Pastilla color={ESTADO.medio}>{total.total ? `tendencia · ${total.total} ${total.total === 1 ? "revisada" : "revisadas"}` : "sin revisar"}</Pastilla>
+          ) : provisional ? (
+            <Pastilla color={ESTADO.neutro}>propuesta, sin validar</Pastilla>
+          ) : total.pct === null ? (
+            <Pastilla color={ESTADO.neutro}>tendencia · menos de {MINIMO_PORCENTAJE}</Pastilla>
           ) : null}
+          {!pendiente && !provisional && delta !== null && previo && Math.abs(delta) >= 5 ? <Delta puntos={delta} sentido="mas" sufijo={` frente al ${ddmm(previo.dia.fecha)}`} /> : null}
         </h2>
-        )}
-        {lectura.length ? <p className="text-sm text-white/70">{lectura.join(" · ").replace(/^./, (l) => l.toUpperCase())}.</p> : null}
-        <p className="text-[12px] text-white/45">Pulsa cualquier barra, punto o cifra para ver los clips que la forman.</p>
       </header>
 
-      {/* 2. Cifras clave, con su base */}
-      {/* 01/12/2026 (S23): las tres cifras en una fila también en el móvil (iban 2+1). */}
-      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 lg:grid-cols-4">
+      {/* 2. Cifras clave, con su base. 17/12/2026: el estado de la revisión en un anillo, delante; las cifras en Geist Mono. */}
+      <div className="grid grid-cols-2 gap-1.5 sm:gap-2 lg:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => (sinValidar.length ? abre("Por revisar", sinValidar, undefined, { filtro: "sin-validar", orden: "minuto" }) : abre("Todas las acciones del día", todas, undefined, { orden: "minuto" }))}
+          title={sinValidar.length ? "Ver las que quedan por revisar" : "Ver todas las acciones del día"}
+          className={`col-span-2 flex min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-left transition hover:bg-white/[0.06] sm:col-span-1 ${FOCO}`}
+        >
+          <Anillo pct={pctRevisadas} color={ORO_CP} dentro={`${pctRevisadas}%`} tam={58} grosor={6} etiqueta={`${total.validadas} de ${todas.length} revisadas`} />
+          <span className="min-w-0">
+            <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">Revisadas</span>
+            <span className="block font-mono text-2xl font-bold tabular-nums leading-tight text-white">
+              {total.validadas}
+              <span className="ml-1 text-sm font-normal text-white/55">de {todas.length}</span>
+            </span>
+            <span className="block truncate text-[11px] text-white/50">{sinValidar.length ? `${sinValidar.length} sin validar` : "todo validado"}</span>
+          </span>
+        </button>
         {provisional ? (
           <>
             <Cifra valor={propuestasBien} base={todas.length} rotulo="Propuestas correctas" color={COLOR_BIEN} nota="sin revisar" onClick={() => abre("Propuestas correctas", deVeredicto(todas, "correcta"), undefined, { orden: "minuto" })} />
@@ -362,17 +376,10 @@ export function PanelVisual({
             <Cifra valor={total.mejorables} base={total.total} rotulo="Mejorables" color={COLOR_MEJORABLE} onClick={() => abre("Mejorables del día", deVeredicto(todas, "mejorable"))} />
           </>
         )}
-        <Cifra
-          valor={total.validadas}
-          base={todas.length}
-          rotulo="Revisadas"
-          nota={sinValidar.length ? `${sinValidar.length} sin validar` : "todo validado"}
-          onClick={() => (sinValidar.length ? abre("Por revisar", sinValidar, undefined, { filtro: "sin-validar", orden: "minuto" }) : abre("Todas las acciones del día", todas, undefined, { orden: "minuto" }))}
-        />
         {conMeta.length ? (
-          <Cifra className="max-lg:col-span-3" valor={enMeta} base={conMeta.length} rotulo="Objetivos en meta" onClick={() => abre("Objetivos que cumplen su meta", piezasDe(dia, conMeta.filter((f) => f.cumple)))} />
+          <Cifra className="col-span-2 lg:col-span-1" valor={enMeta} base={conMeta.length} rotulo="Objetivos en meta" onClick={() => abre("Objetivos que cumplen su meta", piezasDe(dia, conMeta.filter((f) => f.cumple)))} />
         ) : conClip.length ? (
-          <Cifra className="max-lg:col-span-3" valor={conClip.length} base={total.total} rotulo="Con clip" onClick={() => abre("Clips del día", conClip)} />
+          <Cifra className="col-span-2 lg:col-span-1" valor={conClip.length} base={total.total} rotulo="Con clip" onClick={() => abre("Clips del día", conClip)} />
         ) : null}
       </div>
 
@@ -454,7 +461,8 @@ export function PanelVisual({
       {/* 4. Cuándo pasa en la sesión */}
       <Bloque
         titulo="Cuándo pasa en la sesión"
-        nota={`Arriba, cuántas acciones hay en cada tramo de ${tramo / 60} min; debajo, cada objetivo en su calle. Punto relleno = validada; aro = propuesta automática; aro dorado = con clip.`}
+        frase={conclusionTramos || `${todas.length} ${todas.length === 1 ? "acción" : "acciones"} en tramos de ${tramo / 60} min`}
+        nota={`Cuántas acciones hay en cada tramo de ${tramo / 60} min: macizo = validada; rayado = propuesta sin revisar. En «Cada objetivo en su calle», cada acción en su minuto: punto relleno = validada; aro = propuesta automática; aro dorado = con clip.${sinMirar.length ? " Tramo sombreado = el análisis no pudo mirarlo: ahí no hay acciones porque no se vieron, no porque no las hubiera." : ""}`}
       >
         <div className="space-y-3">
           <div className="relative">
@@ -474,13 +482,15 @@ export function PanelVisual({
                     key={t.i}
                     type="button"
                     onClick={() => abre(`Del ${mmss(t.i * tramo)} al ${mmss(finTramo(t.i))}`, t.piezas, undefined, { orden: "minuto" })}
-                    title={`${mmss(t.i * tramo)}–${mmss(finTramo(t.i))}: ${t.bien} correctas, ${t.mal} mejorables`}
+                    title={`${mmss(t.i * tramo)}–${mmss(finTramo(t.i))}: ${t.bien} correctas, ${t.mal} mejorables (${t.bienV + t.malV} revisadas)`}
                     aria-label={`Del minuto ${mmss(t.i * tramo)} al ${mmss(finTramo(t.i))}: ${t.bien} correctas y ${t.mal} mejorables`}
                     className={`group flex h-full min-w-0 flex-1 flex-col justify-end gap-[2px] rounded-sm ${FOCO}`}
                   >
-                    <span className="text-center text-[12px] tabular-nums leading-none text-white/55 opacity-0 transition-opacity group-hover:opacity-100">{t.piezas.length}</span>
-                    {t.mal ? <span className="block w-full rounded-t-[3px] transition-opacity group-hover:opacity-80" style={{ height: `${(84 * t.mal) / maxTramo}px`, background: COLOR_MEJORABLE }} /> : null}
-                    {t.bien ? <span className={`block w-full transition-opacity group-hover:opacity-80 ${t.mal ? "" : "rounded-t-[3px]"}`} style={{ height: `${(84 * t.bien) / maxTramo}px`, background: COLOR_BIEN }} /> : null}
+                    <span className="text-center font-mono text-[12px] tabular-nums leading-none text-white/55 opacity-0 transition-opacity group-hover:opacity-100">{t.piezas.length}</span>
+                    {t.mal - t.malV ? <span className="block w-full rounded-t-[3px] transition-opacity group-hover:opacity-80" style={{ height: `${(84 * (t.mal - t.malV)) / maxTramo}px`, background: rayado(COLOR_MEJORABLE) }} /> : null}
+                    {t.malV ? <span className={`block w-full transition-opacity group-hover:opacity-80 ${t.mal - t.malV ? "" : "rounded-t-[3px]"}`} style={{ height: `${(84 * t.malV) / maxTramo}px`, background: COLOR_MEJORABLE }} /> : null}
+                    {t.bien - t.bienV ? <span className={`block w-full transition-opacity group-hover:opacity-80 ${t.mal ? "" : "rounded-t-[3px]"}`} style={{ height: `${(84 * (t.bien - t.bienV)) / maxTramo}px`, background: rayado(COLOR_BIEN) }} /> : null}
+                    {t.bienV ? <span className={`block w-full transition-opacity group-hover:opacity-80 ${t.mal || t.bien - t.bienV ? "" : "rounded-t-[3px]"}`} style={{ height: `${(84 * t.bienV) / maxTramo}px`, background: COLOR_BIEN }} /> : null}
                   </button>
                 ) : (
                   <span key={t.i} className="h-px min-w-0 flex-1 bg-white/10" aria-hidden />
@@ -491,7 +501,12 @@ export function PanelVisual({
 
           <Eje marcas={marcas} duracion={duracion} />
 
-          <div className="space-y-2.5">
+          {/* 17/12/2026 (jueces de marketing: «un solo gráfico por bloque»): las calles por objetivo, plegadas bajo el histograma. */}
+          <details className="group">
+            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/55 hover:text-white [&::-webkit-details-marker]:hidden">
+              <span className="transition-transform group-open:rotate-90" aria-hidden>›</span> Cada objetivo en su calle
+            </summary>
+          <div className="mt-2 space-y-2.5">
             {filas.map((f) => {
               const ps = piezasDe(dia, [f]);
 
@@ -532,13 +547,7 @@ export function PanelVisual({
               );
             })}
           </div>
-          {sinMirar.length ? (
-            <p className="flex items-center gap-1.5 text-[12px] text-white/55">
-              <span className="block h-3 w-5 rounded-sm" style={{ background: rayado("rgb(var(--rmcf-ink-rgb) / .25)") }} aria-hidden />
-              Tramo sombreado = el análisis no pudo mirarlo: ahí no hay acciones porque no se vieron, no porque no las hubiera.
-            </p>
-          ) : null}
-          {conclusionTramos ? <p className="text-sm text-white/75">{conclusionTramos}</p> : null}
+          </details>
         </div>
       </Bloque>
 
@@ -619,12 +628,16 @@ export function PanelVisual({
   );
 }
 
-function Bloque({ titulo, nota, children }: { titulo: string; nota?: string; children: ReactNode }) {
+/** Un bloque dentro del panel (17/12/2026): el rótulo del kit (versalitas mono oro), la nota al ⓘ y, si la hay, una frase de conclusión. */
+function Bloque({ titulo, nota, frase, children }: { titulo: string; nota?: string; frase?: ReactNode; children: ReactNode }) {
   return (
     <div className="min-w-0 space-y-3 border-t border-white/10 pt-4">
       <div>
-        <h3 className="text-sm font-semibold text-white">{titulo}</h3>
-        {nota ? <p className="mt-0.5 text-[12px] leading-relaxed text-white/50">{nota}</p> : null}
+        <div className="flex flex-wrap items-center gap-x-2">
+          <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">{titulo}</h3>
+          {nota ? <InfoTip etiqueta={`Cómo se lee: ${titulo}`}>{nota}</InfoTip> : null}
+        </div>
+        {frase ? <p className="mt-1 text-sm font-semibold leading-snug text-white sm:text-base">{frase}</p> : null}
       </div>
       {children}
     </div>
@@ -641,7 +654,7 @@ function Leyenda({ conMeta }: { conMeta: boolean }) {
         <span className="h-2.5 w-2.5 rounded-sm" style={{ background: COLOR_MEJORABLE }} /> Mejorable
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span className="h-2.5 w-4 rounded-sm" style={{ background: rayado("rgb(var(--rmcf-ink-rgb) / .5)") }} /> Rayado = propuesta sin revisar: no cuenta en las cifras
+        <span className="h-2.5 w-4 rounded-sm" style={{ background: rayado("rgb(var(--rmcf-ink-rgb) / .5)") }} /> Rayado = sin revisar, no cuenta
       </span>
       {conMeta ? (
         <span className="inline-flex items-center gap-1.5">
@@ -654,17 +667,17 @@ function Leyenda({ conMeta }: { conMeta: boolean }) {
 
 function Cifra({ valor, base, rotulo, color, nota, onClick, className = "" }: { valor: number; base: number; rotulo: string; color?: string; nota?: string; onClick: () => void; className?: string }) {
   return (
-    <button type="button" onClick={onClick} className={`group min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 text-left transition hover:bg-white/[0.06] sm:px-3.5 sm:py-2.5 ${FOCO} ${className}`} title="Ver los clips">
+    <button type="button" onClick={onClick} className={`group min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-left transition hover:bg-white/[0.06] ${FOCO} ${className}`} title="Ver los clips">
       {/* 05/12/2026 (jueces): a 390 px «CORRECTAS» y «MEJORABLES» se partían a media palabra; en el móvil van sin versales ni espaciado y sólo saltan entre palabras. */}
-      <p className="flex items-start gap-1.5 text-[12px] font-semibold normal-case leading-tight tracking-normal text-white/55 sm:uppercase sm:tracking-wider">
+      <p className="flex items-start gap-1.5 font-mono text-[10px] font-bold normal-case leading-tight tracking-normal text-white/50 sm:uppercase sm:tracking-[0.2em]">
         {color ? <span className="mt-[3px] h-2 w-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden /> : null}
         <span className="min-w-0 break-normal [overflow-wrap:normal] [hyphens:none]">{rotulo}</span>
       </p>
-      <p className="mt-0.5 tabular-nums text-white">
-        <span className="text-xl font-semibold sm:text-2xl">{valor}</span>
+      <p className="mt-1 font-mono tabular-nums text-white">
+        <span className="text-2xl font-bold leading-tight sm:text-3xl">{valor}</span>
         <span className="ml-1 whitespace-nowrap text-xs text-white/55 sm:text-sm">de {base}</span>
       </p>
-      {nota ? <p className="text-[12px] leading-tight text-white/50">{nota}</p> : null}
+      {nota ? <p className="text-[11px] leading-tight text-white/50">{nota}</p> : null}
     </button>
   );
 }
@@ -717,22 +730,33 @@ function FilaBarra({
           {detalle ? <p className="truncate text-[12px] text-white/50">{detalle}</p> : null}
         </button>
         {jugadores?.length ? (
-          <p className="basis-full text-[12px] leading-snug text-white/60">
+          /* 17/12/2026 (jueces de fútbol): los jugadores, en fichas (iniciales + nombre) que abren su ficha, no una línea de nueve nombres. */
+          <div className="flex basis-full flex-wrap gap-1 pt-0.5">
             {jugadores.map((j, i) => (
-              <span key={`${j.href}-${i}`}>
-                <Link href={j.href} className={`rounded underline-offset-2 hover:text-[#C8A96B] hover:underline ${FOCO}`} title={`Ficha de ${j.nombre}`}>
-                  {j.nombre}
-                </Link>
-                {i < jugadores.length - 1 ? ", " : ""}
-              </span>
+              <Link
+                key={`${j.href}-${i}`}
+                href={j.href}
+                className={`inline-flex max-w-[11rem] items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] py-0.5 pl-0.5 pr-2 text-[11px] text-white/80 hover:border-[#C8A96B]/60 hover:text-white ${FOCO}`}
+                title={`Ficha de ${j.nombre}`}
+              >
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/[0.08] font-mono text-[9px] font-bold text-white/70" aria-hidden>
+                  {iniciales(j.nombre)}
+                </span>
+                <span className="truncate">{j.nombre}</span>
+              </Link>
             ))}
-          </p>
+          </div>
         ) : null}
-        {enlaces?.map((e) => (
-          <Link key={e.href} href={e.href} className={`shrink-0 rounded px-1 text-[12px] font-semibold text-[#C8A96B] hover:underline ${FOCO}`}>
-            {e.texto}
-          </Link>
-        ))}
+        {/* 17/12/2026: acciones repetidas en cada fila → icono, con su nombre en el title. */}
+        {enlaces?.map((e) => {
+          const Icono = e.texto === "Seguimiento" ? ClipboardPlus : IdCard;
+
+          return (
+            <Link key={e.href} href={e.href} title={`${e.texto} de ${titulo}`} aria-label={`${e.texto} de ${titulo}`} className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 text-white/60 hover:border-[#C8A96B]/60 hover:text-white ${FOCO}`}>
+              <Icono size={14} aria-hidden />
+            </Link>
+          );
+        })}
       </div>
       <div className="min-w-0 space-y-1">
         <div className="relative">
@@ -754,7 +778,7 @@ function FilaBarra({
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] tabular-nums text-white/65">
           {/* 05/12/2026 (jueces): con 0 validadas no sale ninguna cifra de la propuesta, sólo «N por revisar». */}
-          {c.total ? <span className="font-semibold text-white/90">{c.pct !== null ? `${c.pct} %` : "Tendencia"}</span> : null}
+          {c.total ? <span className="font-mono font-semibold text-white/90">{c.pct !== null ? `${c.pct} %` : "Tendencia"}</span> : null}
           {!c.total ? null : c.correctas ? (
             <button type="button" onClick={() => onAbre("correcta")} className={`rounded hover:text-white hover:underline ${FOCO}`}>
               {c.correctas} de {c.total} bien

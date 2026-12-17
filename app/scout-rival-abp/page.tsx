@@ -22,7 +22,6 @@ import {
   Clapperboard,
   CornerDownRight,
   Flag,
-  FolderInput,
   Images,
   NotebookPen,
   LayoutDashboard,
@@ -78,7 +77,6 @@ import { useOrdenRivales } from "@/hooks/useOrdenRivales";
 import { useLento } from "@/hooks/useLento";
 import { AvisoLento } from "@/components/rivals/AvisoLento";
 import { useRemoteDoc } from "@/hooks/useRemoteDoc";
-import { useAdmin } from "@/hooks/useAdmin";
 import { AbpFamily, FAMILY_LABEL, teamKey } from "@/lib/abp/model";
 import {
   COMPETICION_LABEL,
@@ -246,8 +244,6 @@ export default function ScoutRivalAbpPage() {
   }, []);
 
   const lento = useLento(loading);
-  /* «Recoger la carpeta» es tarea del analista: el atajo, sólo con su sesión (16/11/2026, fútbol). */
-  const { admin } = useAdmin();
 
   const [grupo, setGrupo] = useState<Grupo>("liga");
   const [vistaElegida, setVista] = usePestanaUrl<Vista>("vista", VISTAS, "resumen");
@@ -842,7 +838,7 @@ export default function ScoutRivalAbpPage() {
           />
 
           {/* El resto del rival a un toque, con él puesto; los goles en vídeo, a balón parado (16/11/2026, ronda 18, área rival). */}
-          {equipo && <AccesosDelRival equipo={equipo} aqui="/scout-rival-abp" tipoVideo="abp" className="mt-3" />}
+          {equipo && <AccesosDelRival equipo={equipo} aqui="/scout-rival-abp" tipoVideo="abp" className="mt-3" principales={[]} todoEnMas />}
 
           {loading ? (
             <div className="mt-8 space-y-4">
@@ -914,25 +910,26 @@ export default function ScoutRivalAbpPage() {
                       {delEquipo.length > 0 && ` El número del botón: ${filtered.length} acciones registradas, ${side === "ofensivo" ? "lo que genera el rival" : "lo que le generan al rival"}.`}
                     </InfoTip>
                   </span>
+
+                  {/* 17/12/2026 (2.ª vuelta, análisis): el equipo, en la misma fila que los Segmentos (eran cuatro filas de mandos). */}
+                  {equipo && !cambiandoEquipo && equiposVisibles.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setCambiandoEquipo(true)}
+                      className="flex min-h-[38px] w-full min-w-0 items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-left sm:ml-auto sm:w-auto sm:min-w-[14rem]"
+                    >
+                      <span className="min-w-0 truncate text-sm font-semibold text-white">{equipo}</span>
+                      <span className="flex shrink-0 items-center gap-1 text-[12px] text-white/60">
+                        Cambiar equipo <ChevronDown size={14} />
+                      </span>
+                    </button>
+                  )}
                 </div>
 
                 {equiposVisibles.length === 0 ? (
                   <EmptyState title="No hay equipos en esta lista" />
                 ) : (
                   <>
-                    {equipo && !cambiandoEquipo && (
-                      <button
-                        type="button"
-                        onClick={() => setCambiandoEquipo(true)}
-                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-left sm:max-w-md"
-                      >
-                        <span className="min-w-0 truncate text-sm font-semibold text-white">{equipo}</span>
-                        <span className="flex shrink-0 items-center gap-1 text-[12px] text-white/60">
-                          Cambiar equipo <ChevronDown size={14} />
-                        </span>
-                      </button>
-                    )}
-
                     {/* Plegada también en escritorio (30/10/2026): diecinueve chips
                         ocupaban media pantalla antes del primer dato. */}
                     <div className={equipo && !cambiandoEquipo ? "hidden" : undefined}>
@@ -992,17 +989,7 @@ export default function ScoutRivalAbpPage() {
               | vista. Desde cualquier otra vista de Liga, un botón lleva a él.
               | 07/11/2026: sólo para el administrador; es tarea del analista.
               */}
-              {admin && equipo && grupo === "liga" && vista !== "laminas" && vista !== "coding" && (
-                /* 17/12/2026 (estilo visual común, marketing): de botón oro con frase a botón discreto; la frase, en su título. */
-                <button
-                  type="button"
-                  onClick={() => setVista("laminas")}
-                  title="Recoger la carpeta de la jornada (PDF de ABP y de centros, vídeos)"
-                  className="flex min-h-[32px] items-center gap-1.5 self-start rounded-lg border border-white/10 bg-white/[0.03] px-2.5 text-xs font-semibold text-white/70 hover:bg-white/[0.07] hover:text-white"
-                >
-                  <FolderInput size={14} /> Recoger carpeta
-                </button>
-              )}
+              {/* 17/12/2026 (2.ª vuelta, marketing): «Recoger carpeta» ya no va suelto: está en «Trabajo del analista ▾ → Recoger y láminas». */}
 
               {/* ----------- apuntes con su vídeo (16/10/2026) ----------- */}
 

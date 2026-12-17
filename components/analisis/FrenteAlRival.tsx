@@ -26,6 +26,7 @@ import { CifraRueda } from "@/components/ui/CifraRueda";
 import { SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { EquipoConEscudo, EscudoEquipo } from "@/components/rivals/EscudoEquipo";
 import { Lamina, TituloConclusion } from "@/components/ui/VistaVisual";
+import { Desplegable, InfoTip, Segmentos } from "@/components/ui/kit";
 import { useTextosEntrenar } from "@/components/ui/textos-analisis";
 import { useProximoRival } from "@/hooks/useAbpLigas";
 import { useAsoma } from "@/hooks/useAsoma";
@@ -60,7 +61,14 @@ const NARANJA = "#D95F02";
 type GolesDeLaHoja = { goles: number; acciones: number; jornadas: number };
 
 /** `notaBase` (14/12/2026, tercera vuelta): una frase bajo la fuente con por qué la base de Opta no es la del resto de la pantalla (p. ej. los saques del vídeo). */
-export function FrenteAlRival(props: { area: AreaFrente; rivalFiltro?: string; rivalPartido?: string; className?: string; radarPlegado?: boolean; golesHoja?: GolesDeLaHoja | null; notaBase?: string }) {
+/*
+| `compacto` (17/12/2026, estilo visual común, 2.ª vuelta de ABP y banda; opcional,
+| sin ella todo sigue igual): titular de una línea con UNA comparación (la de las
+| barras), y la fuente, la base, el cruce con el ataque del rival, los matices, la
+| leyenda y la frase de cada barra pasan al ⓘ (o al `title` de la fila). Con quién y
+| cuándo en `Segmentos`; Escudo · Nombre, en un «⋯».
+*/
+export function FrenteAlRival(props: { area: AreaFrente; rivalFiltro?: string; rivalPartido?: string; className?: string; radarPlegado?: boolean; golesHoja?: GolesDeLaHoja | null; notaBase?: string; compacto?: boolean }) {
   const { caja, abierto } = useAsoma<HTMLDivElement>(1500);
   return (
     <div ref={caja} className={`min-w-0 ${props.className ?? ""}`}>
@@ -69,7 +77,7 @@ export function FrenteAlRival(props: { area: AreaFrente; rivalFiltro?: string; r
   );
 }
 
-function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = false, golesHoja = null, notaBase = "" }: { area: AreaFrente; rivalFiltro?: string; rivalPartido?: string; radarPlegado?: boolean; golesHoja?: GolesDeLaHoja | null; notaBase?: string }) {
+function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = false, golesHoja = null, notaBase = "", compacto = false }: { area: AreaFrente; rivalFiltro?: string; rivalPartido?: string; radarPlegado?: boolean; golesHoja?: GolesDeLaHoja | null; notaBase?: string; compacto?: boolean }) {
   const { opta, cargando } = useOptaLigero();
   const proximo = useProximoRival();
   const escudoDe = useEscudos();
@@ -270,6 +278,169 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
       activo ? "border-[#C8A96B]/70 bg-[#C8A96B]/15 text-white" : "border-white/15 bg-white/[0.03] text-white/65 hover:border-white/30"
     }`;
   const nombreCorto = (id: string | null) => (id ? base.nombre.get(id) ?? "" : "");
+
+  const fuenteTexto = `Opta · ${periodo === "temporada" ? "toda la temporada" : `últimos ${periodo} partidos de cada uno`} · ${nNuestros} partidos del Castilla y ${nSuyos} ${rivales.length > 1 ? "de esos rivales" : "del rival"} · por partido · puesto entre los ${base.grupo.size} del grupo`;
+  const leyendaTexto = `Barra llena: el que sale mejor en esa cifra; raya blanca: la media del grupo. En la tira, cada punto es un equipo del grupo y a la derecha está el mejor (en lo que es estilo, el que más).${enTotales ? " ▲ más es mejor; ▼ menos es mejor. Si en una cifra alguno no llega a uno por partido, esa fila va en total para los dos («2 en 13»: 2 en 13 partidos)." : ""} Pincha una cifra para ver su evolución partido a partido.`;
+
+  if (compacto) {
+    /* Una sola comparación, la de las barras: con una cifra juzgada, esa cifra; con varias, el marcador. */
+    const defensa = area === "abp-def" || area === "banda-def";
+    const una = juzgadas.length === 1 ? juzgadas[0] : null;
+    const tituloCorto = !rivales.length
+      ? "Elige con quién comparar"
+      : una
+        ? `${defensa ? "Lo que concede cada uno · " : ""}${una.m.nombre}: Castilla ${cifraDe(una, "nuestro")}, ${nombreRival} ${cifraDe(una, "rival")}`
+        : titulo;
+    const modos: { k: Modo | "lista"; t: string }[] = [
+      ...(idFiltro ? [{ k: "filtro" as const, t: `Filtro: ${nombreCorto(idFiltro)}` }] : []),
+      ...(idProximo ? [{ k: "proximo" as const, t: `Próximo: ${nombreCorto(idProximo)}` }] : []),
+      ...(base.ultimo ? [{ k: "ultimo" as const, t: `Último: ${nombreCorto(base.ultimo)}` }] : []),
+      ...(idPartido && idPartido !== idFiltro && idPartido !== base.ultimo ? [{ k: "partido" as const, t: `El del partido: ${nombreCorto(idPartido)}` }] : []),
+      { k: "top5", t: "Los 5 de arriba" },
+      { k: "grupo", t: "Todo el grupo" },
+      { k: "lista", t: modo === "elegidos" && elegidos.length ? `Elegidos (${elegidos.length})` : "Elegir…" },
+    ];
+    return (
+      <Lamina>
+        <header className="mb-3 min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">¿Y frente al rival? · {NOMBRE_AREA[area]}</p>
+            <InfoTip etiqueta="Cómo se lee: frente al rival">
+              <span className="block space-y-1.5">
+                <span className="block">{fuenteTexto}.</span>
+                {notaBase ? <span className="block">{notaBase}</span> : null}
+                {una && una.puestoNuestro != null && una.puestoRival != null ? (
+                  <span className="block">
+                    Puesto en el grupo: Castilla {una.puestoNuestro}.º, {nombreRival} {una.puestoRival}.º de {base.grupo.size}
+                    {una.m.mejorAlto === false ? " (aquí, menos es mejor)" : ""}. {titulo}.
+                  </span>
+                ) : null}
+                {tituloCruce ? (
+                  <span className="block">
+                    <b>Su ataque frente a nuestra defensa:</b> {tituloCruce}. {poblacionCruce}
+                    {cruce.length > 1 ? ` ${cruce.map(({ of, def }) => `${of.m.nombre}: ${nombreRival} ${cifraDe(of, "rival")}${of.puestoRival != null ? ` (${of.puestoRival}.º)` : ""}, nosotros concedemos ${cifraDe(def, "nuestro")}${def.puestoNuestro != null ? ` (${def.puestoNuestro}.º)` : ""}`).join("; ")}.` : ""}
+                  </span>
+                ) : null}
+                {matiz.length && juzgadas.length !== 1 ? <span className="block">{matiz.join("; ")}.</span> : null}
+                {notaEmpate ? <span className="block">{notaEmpate}</span> : null}
+                {notaCuadre ? <span className="block">{notaCuadre}</span> : null}
+                <span className="block text-white/60">{leyendaTexto}</span>
+              </span>
+            </InfoTip>
+          </div>
+          <h3 className="mt-1 text-base font-semibold leading-snug text-white sm:text-lg">{tituloCorto}</h3>
+        </header>
+
+        {/* ---------------- con quién y cuándo, en una fila ---------------- */}
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Segmentos
+            etiqueta="Con quién"
+            pequeño
+            valor={abiertaLista ? "lista" : modo === "elegidos" ? "lista" : modo}
+            onCambia={(v) => {
+              if (v === "lista") setAbiertaLista((x) => !x);
+              else {
+                setAbiertaLista(false);
+                elige(v);
+              }
+            }}
+            opciones={modos}
+          />
+          <Segmentos
+            etiqueta="Periodo"
+            pequeño
+            valor={String(periodo)}
+            onCambia={(v) => setPeriodo(v === "temporada" ? "temporada" : (Number(v) as Periodo))}
+            opciones={[
+              { k: "temporada", t: "Temporada" },
+              { k: "5", t: "Últimos 5" },
+              { k: "3", t: "Últimos 3" },
+            ]}
+          />
+          <Desplegable boton="⋯" etiqueta="Cómo se nombra a los equipos" className="ml-auto">
+            {() => (
+              <div className="p-1.5">
+                <p className="mb-1.5 text-[11px] text-white/55">Equipos con escudo, nombre o ambos</p>
+                <SelectorModoEquipo />
+              </div>
+            )}
+          </Desplegable>
+        </div>
+
+        {abiertaLista && (
+          <div className="mt-2 grid grid-cols-2 gap-1.5 rounded-xl border border-white/10 bg-white/[0.02] p-2 sm:grid-cols-3 lg:grid-cols-5">
+            {base.equipos.map((e) => {
+              const dentro = rivales.includes(e.teamId);
+              return (
+                <button
+                  key={e.teamId}
+                  type="button"
+                  onClick={() => alterna(e.teamId)}
+                  aria-pressed={dentro}
+                  className={`flex min-h-[36px] min-w-0 items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-[12px] transition ${
+                    dentro ? "border-[#4F8FE8]/70 bg-[#4F8FE8]/15 text-white" : "border-white/10 text-white/65 hover:border-white/25"
+                  }`}
+                >
+                  <EquipoConEscudo nombre={e.equipo} escudo={escudoDe(e.equipo)} lado={20} />
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {rivales.length ? (
+          <>
+            {juzgadas.length >= 2 && (
+              <Marcador
+                nuestros={ganamos.length}
+                suyos={pierde.length}
+                iguales={filas.length - ganamos.length - pierde.length}
+                rivales={rivales.map((r) => ({ id: r, nombre: base.nombre.get(r) ?? "" }))}
+                nombreRival={nombreRival}
+                escudoDe={escudoDe}
+              />
+            )}
+            <div className={`mt-4 grid min-w-0 gap-4 ${filas.length >= 3 && !radarPlegado ? "lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]" : ""}`}>
+              {filas.length >= 3 && !radarPlegado && (
+                <div className="min-w-0">
+                  <Radar filas={filas} nombreRival={nombreRival} enfocada={enfocada} onEnfoca={setEnfocada} />
+                </div>
+              )}
+              <div className="min-w-0 space-y-2">
+                {filas.map((f) => (
+                  <FilaMariposa
+                    key={f.m.clave}
+                    f={f}
+                    rivales={rivales}
+                    nombreRival={nombreRival}
+                    activa={enfocada === f.m.clave}
+                    onEnfoca={() => setEnfocada((v) => (v === f.m.clave ? null : f.m.clave))}
+                    cifra={(lado) => cifraDe(f, lado)}
+                    mediaTexto={mediaDe(f)}
+                    sentido={enTotales}
+                    conLectura={area === "abp-of" || area === "abp-def" || area === "banda-of" || area === "banda-def"}
+                    lecturaEnTitulo
+                  />
+                ))}
+              </div>
+            </div>
+            {radarPlegado && filas.length >= 3 && (
+              <details className="group mt-3 min-w-0 rounded-xl border border-white/10 bg-white/[0.02]">
+                <summary className="cursor-pointer list-none px-3 py-2 text-[12px] font-semibold text-white/70 [&::-webkit-details-marker]:hidden">
+                  <span className="group-open:hidden">Ver en radar de percentiles</span>
+                  <span className="hidden group-open:inline">Ocultar el radar</span>
+                </summary>
+                <div className="mx-auto max-w-[380px] px-3 pb-3">
+                  <Radar filas={filas} nombreRival={nombreRival} enfocada={enfocada} onEnfoca={setEnfocada} />
+                </div>
+              </details>
+            )}
+            {filaEnfocada && <Evolucion f={filaEnfocada} porEquipo={base.porEquipo} rivales={rivales} periodo={periodo} nombreRival={nombreRival} onCierra={() => setEnfocada(null)} />}
+          </>
+        ) : null}
+      </Lamina>
+    );
+  }
 
   return (
     <Lamina>
@@ -620,6 +791,7 @@ function FilaMariposa({
   mediaTexto,
   sentido = false,
   conLectura = false,
+  lecturaEnTitulo = false,
 }: {
   f: FilaFrente;
   rivales: string[];
@@ -634,6 +806,8 @@ function FilaMariposa({
   sentido?: boolean;
   /** 14/12/2026 (jueces, segunda vuelta, marketing, ABP y banda): una frase de lectura bajo cada barra. Opcional. */
   conLectura?: boolean;
+  /** 17/12/2026 (estilo visual común): la frase de lectura y las cifras, al `title` y a la etiqueta accesible de la fila, no bajo la barra. */
+  lecturaEnTitulo?: boolean;
 }) {
   const texto = (lado: "nuestro" | "rival") => (cifra ? cifra(lado) : textoFrente(f.m, lado === "nuestro" ? f.nuestro : f.rival));
   const valores = f.grupo.map((g) => g.valor);
@@ -651,13 +825,33 @@ function FilaMariposa({
     return (f.m.mejorAlto === false ? 1 - t : t) * 100;
   };
   const esRival = new Set(rivales);
+  const mediaT = mediaTexto ?? textoFrente(f.m, f.media);
+  const lectura =
+    conLectura && f.nuestro != null && f.rival != null
+      ? (() => {
+          const respectoMedia =
+            f.media == null || f.m.mejorAlto == null
+              ? ""
+              : (f.nuestro > f.media) === (f.m.mejorAlto === true)
+                ? `; el Castilla, mejor que la media (${mediaT})`
+                : Math.abs(f.nuestro - f.media) < 1e-9
+                  ? `; el Castilla, en la media (${mediaT})`
+                  : `; el Castilla, peor que la media (${mediaT})`;
+          if (f.m.mejorAlto == null) {
+            return `Estilo: ${f.nuestro === f.rival ? `lo mismo que ${nombreRival}` : f.nuestro > f.rival ? `más que ${nombreRival}` : `menos que ${nombreRival}`}; media del grupo ${mediaT}.`;
+          }
+          return `${f.gana === "nuestro" ? "Sale mejor el Castilla" : f.gana === "rival" ? `Sale mejor ${nombreRival}` : "Igualados"}${respectoMedia}.`;
+        })()
+      : "";
+  const resumen = `Castilla ${texto("nuestro")}, ${nombreRival} ${texto("rival")}, media del grupo ${mediaT}.`;
 
   return (
     <button
       type="button"
       onClick={onEnfoca}
       aria-pressed={activa}
-      title={f.m.comoLeer}
+      aria-label={lecturaEnTitulo ? `${f.m.nombre}: ${resumen}${lectura ? ` ${lectura}` : ""}` : undefined}
+      title={lecturaEnTitulo ? [`${f.m.nombre}: ${resumen}`, lectura, f.m.comoLeer].filter(Boolean).join("\n") : f.m.comoLeer}
       className={`block w-full min-w-0 rounded-xl border px-4 py-2 text-left transition sm:px-3 ${activa ? "border-[#C8A96B]/60 bg-[#C8A96B]/[0.07]" : "border-white/[0.07] bg-white/[0.02] hover:border-white/20"}`}
     >
       <div className="flex items-center justify-between gap-2">
@@ -712,26 +906,10 @@ function FilaMariposa({
           {rivales.length === 1 ? puesto(f.puestoRival) : ""}
         </span>
       </div>
-      <span className="sr-only">
-        Castilla {texto("nuestro")}, {nombreRival} {texto("rival")}, media del grupo {mediaTexto ?? textoFrente(f.m, f.media)}.
-      </span>
-      {conLectura && f.nuestro != null && f.rival != null ? (
+      {lecturaEnTitulo ? null : <span className="sr-only">{resumen}</span>}
+      {lectura && !lecturaEnTitulo ? (
         <span aria-hidden className="mt-1 block text-[11.5px] leading-snug text-white/65 [overflow-wrap:anywhere]">
-          {(() => {
-            const mediaT = mediaTexto ?? textoFrente(f.m, f.media);
-            const respectoMedia =
-              f.media == null || f.m.mejorAlto == null
-                ? ""
-                : (f.nuestro > f.media) === (f.m.mejorAlto === true)
-                  ? `; el Castilla, mejor que la media (${mediaT})`
-                  : Math.abs(f.nuestro - f.media) < 1e-9
-                    ? `; el Castilla, en la media (${mediaT})`
-                    : `; el Castilla, peor que la media (${mediaT})`;
-            if (f.m.mejorAlto == null) {
-              return `Estilo: ${f.nuestro === f.rival ? `lo mismo que ${nombreRival}` : f.nuestro > f.rival ? `más que ${nombreRival}` : `menos que ${nombreRival}`}; media del grupo ${mediaT}.`;
-            }
-            return `${f.gana === "nuestro" ? "Sale mejor el Castilla" : f.gana === "rival" ? `Sale mejor ${nombreRival}` : "Igualados"}${respectoMedia}.`;
-          })()}
+          {lectura}
         </span>
       ) : null}
     </button>

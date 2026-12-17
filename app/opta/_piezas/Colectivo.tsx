@@ -24,7 +24,9 @@ import {
 } from "@/lib/opta-analisis";
 import { defMetrica, FASES_EQUIPO, METRICAS_OPTA, nombreMetrica } from "@/lib/opta-nombres";
 
-import { Cifra, Elegir, ElegirAmbito, fmt, Panel } from "./comun";
+import { Delta, Heroe, InfoTip, Pastilla, type PuntoMini } from "@/components/ui/kit";
+
+import { Elegir, ElegirAmbito, fmt, Panel } from "./comun";
 import { Dependencia } from "./Dependencia";
 import { FichaPartido } from "./FichaPartido";
 import { RematesEquipo } from "./Remates";
@@ -121,6 +123,22 @@ export function Colectivo({ datos }: { datos: DatosOpta }) {
   const mediaNuestra = nuestrosVals.length ? nuestrosVals.reduce((s, x) => s + x, 0) / nuestrosVals.length : null;
   const defEvo = defMetrica(evo, catalogo);
 
+  /* 17/12/2026 (estilo visual común): la temporada partido a partido de cada cifra de cabecera (la misma fila de Opta), y la media por partido de la muestra. */
+  const serieDe = (k: string): PuntoMini[] =>
+    nuestros.map((p, i) => ({ v: valorPartido(p.fila, k, catalogo), actual: i === nuestros.length - 1, titulo: [fechaCorta(p.fecha), p.rival].filter(Boolean).join(" · ") }));
+  const mediaDe = (k: string): number | null => {
+    const vs = partidos
+      .filter((f) => f.teamId === CASTILLA_OPTA || enAmbito(f.teamId, grupos, ambito))
+      .map((f) => valorPartido(f, k, catalogo))
+      .filter((v): v is number => v != null);
+    return vs.length ? vs.reduce((s2, x) => s2 + x, 0) / vs.length : null;
+  };
+  const seriePuntos: PuntoMini[] = nuestros.map((p, i) => ({
+    v: p.gf == null || p.gc == null ? null : p.gf > p.gc ? 3 : p.gf === p.gc ? 1 : 0,
+    actual: i === nuestros.length - 1,
+    titulo: [fechaCorta(p.fecha), p.rival, p.gf != null && p.gc != null ? `${p.gf}-${p.gc}` : ""].filter(Boolean).join(" · "),
+  }));
+
   if (!castilla) {
     return <p className="mt-6 text-sm text-white/55">El Castilla todavía no aparece en la descarga de Opta.</p>;
   }
@@ -144,49 +162,56 @@ export function Colectivo({ datos }: { datos: DatosOpta }) {
       <div className="flex flex-wrap items-center gap-3">
         <ElegirAmbito valor={ambito} alCambiar={setAmbito} />
         <LeyendaPercentil poblacion={quienAmbito} />
+        {/* 17/12/2026 (estilo visual común): la nota de la fuente, al ⓘ (antes, un párrafo bajo las cifras). Por qué no cuadra con la Comparativa de ligas: allí la columna del Castilla es de Wyscout. */}
+        <InfoTip etiqueta="De dónde salen las cifras">
+          Todas las cifras de esta área son de Opta{gm ? `, ${gm} partidos de liga` : ""}. La Comparativa de ligas usa Wyscout (otra cuenta de posesión y de PPDA y sus propios partidos): por eso sus cifras del Castilla no coinciden al decimal con éstas. Bajo cada cifra, nuestros partidos uno a uno (el último en oro) y la raya, la media por partido de {quienAmbito}.
+        </InfoTip>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* 17/12/2026 (estilo visual común, los tres jueces): las cuatro cifras de cabecera, en `Heroe` con la temporada partido a partido y el cambio frente a la media de la muestra; todo en tinta (antes, el xG en verde o rojo). */}
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
         {num(castilla.P) != null && (
-          <Cifra
-            rotulo="Puntos"
+          <Heroe
+            etiqueta="Puntos"
             valor={String(num(castilla.P))}
-            detalle={[puestoTabla > 0 ? `${puestoTabla}º de ${delGrupo.length} en el grupo` : "", `${num(castilla.W) ?? 0}G ${num(castilla.D) ?? 0}E ${num(castilla.L) ?? 0}P`].filter(Boolean).join(" · ")}
+            serie={seriePuntos}
+            pie={[puestoTabla > 0 ? `${puestoTabla}º de ${delGrupo.length} en el grupo` : "", `${num(castilla.W) ?? 0}G ${num(castilla.D) ?? 0}E ${num(castilla.L) ?? 0}P`].filter(Boolean).join(" · ")}
           />
         )}
-        {/* 30/11/2026: cada número dice qué es («16 - 15» no decía cuál era el
-            a favor) y todas llevan la base y la fuente. */}
+        {/* 30/11/2026: cada número dice qué es y todas llevan la base y la fuente. */}
         {num(castilla.GF) != null && (
-          <Cifra
-            rotulo="Goles a favor - en contra"
+          <Heroe
+            etiqueta="Goles a favor - en contra"
             valor={`${num(castilla.GF)} - ${num(castilla.GA) ?? 0}`}
-            detalle={gm ? `en ${gm} partidos · Opta` : "Opta"}
+            serie={serieDe("Goal")}
+            media={mediaDe("Goal")}
+            pie={gm ? `en ${gm} partidos · Opta` : "Opta"}
           />
         )}
         {xg != null && xgc != null && (
-          <Cifra
-            rotulo="xG por partido, a favor - en contra"
+          <Heroe
+            etiqueta="xG por partido, a favor - en contra"
             valor={`${fmt(xg, "decimal")} - ${fmt(xgc, "decimal")}`}
-            detalle={`Diferencia ${xg - xgc >= 0 ? "+" : ""}${fmt(xg - xgc, "decimal")}${gm ? ` · media de ${gm} partidos` : ""} · Opta`}
-            color={xg - xgc >= 0 ? MEJOR : PEOR}
+            delta={mediaDe("ExpG") ? <Delta pct={((xg - (mediaDe("ExpG") ?? 0)) / (mediaDe("ExpG") ?? 1)) * 100} sentido="mas" sufijo={` xG vs ${quienAmbito}`} /> : undefined}
+            serie={serieDe("ExpG")}
+            media={mediaDe("ExpG")}
+            pie={`Diferencia ${xg - xgc >= 0 ? "+" : ""}${fmt(xg - xgc, "decimal")}${gm ? ` · ${gm} partidos` : ""} · Opta`}
           />
         )}
         {valorEquipo(castilla, "Poss%", "partido") != null && (
-          <Cifra
-            rotulo="Posesión"
+          <Heroe
+            etiqueta="Posesión"
             valor={fmt(valorEquipo(castilla, "Poss%", "partido"), "porcentaje")}
-            detalle={[
+            serie={serieDe("Poss%")}
+            media={mediaDe("Poss%")}
+            pie={[
               valorEquipo(castilla, "PPDA", "partido") != null ? `PPDA ${fmt(valorEquipo(castilla, "PPDA", "partido"), "decimal")}` : "",
-              gm ? `media de ${gm} partidos` : "",
+              gm ? `${gm} partidos` : "",
               "Opta",
             ].filter(Boolean).join(" · ")}
           />
         )}
       </div>
-      {/* Por qué no cuadra con la Comparativa de ligas: allí la columna del Castilla es de Wyscout. */}
-      <p className="-mt-3 text-[11px] text-white/45">
-        Todas las cifras de esta área son de Opta{gm ? `, ${gm} partidos de liga` : ""}. La Comparativa de ligas usa Wyscout (otra cuenta de posesión y de PPDA y sus propios partidos): por eso sus cifras del Castilla no coinciden al decimal con éstas.
-      </p>
 
       {/*
       | 14/12/2026 (jueces, visual: «40 barras sin resumen»): arriba, la
@@ -198,7 +223,7 @@ export function Colectivo({ datos }: { datos: DatosOpta }) {
       {resumenFases.length > 1 && (
         <Panel
           titulo={tituloResumen}
-          subtitulo={`Media de los percentiles de rendimiento de cada fase frente a ${quienAmbito} (P50 = en la media; las de estilo no cuentan) · Opta${gm ? `, ${gm} partidos` : ""}.`}
+          derecha={<InfoTip etiqueta="Cómo se lee: por fase">{`Media de los percentiles de rendimiento de cada fase frente a ${quienAmbito} (P50 = en la media; las de estilo no cuentan) · Opta${gm ? `, ${gm} partidos` : ""}. Un toque en una fase baja a su detalle.`}</InfoTip>}
         >
           <ul className="space-y-2">
             {resumenFases.map((r) => (
@@ -209,7 +234,7 @@ export function Colectivo({ datos }: { datos: DatosOpta }) {
                     <span className="absolute inset-y-[-3px] left-1/2 w-px" style={{ background: "rgb(var(--rmcf-ink-rgb) / .3)" }} />
                     <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${r.media}%`, background: colorPercentil(r.media) }} />
                   </span>
-                  <span className="text-right font-semibold tabular-nums text-white">P{r.media}</span>
+                  <span className="text-right font-mono font-semibold tabular-nums text-white">P{r.media}</span>
                 </a>
               </li>
             ))}
@@ -237,29 +262,31 @@ export function Colectivo({ datos }: { datos: DatosOpta }) {
             <div key={fase.clave} id={`fase-${fase.clave}`} className="min-w-0 scroll-mt-24">
             <Panel
               titulo={fase.titulo}
-              subtitulo={fase.pregunta}
+              /* 17/12/2026 (estilo visual común): la pregunta de la fase al ⓘ; el titular, «destaca · cojea» con su punto de color y el texto en tinta. */
               derecha={
-                mediaP != null ? (
-                  <span className="text-xs font-semibold tabular-nums text-white/70" title="Media de los percentiles de las métricas de rendimiento de esta fase">
-                    Media P{mediaP}
-                  </span>
-                ) : undefined
+                <>
+                  {mediaP != null ? (
+                    <Pastilla color={colorPercentil(mediaP)} titulo="Media de los percentiles de las métricas de rendimiento de esta fase">
+                      <span className="font-mono tabular-nums">Media P{mediaP}</span>
+                    </Pastilla>
+                  ) : null}
+                  <InfoTip etiqueta={`Qué contesta: ${fase.titulo}`}>{fase.pregunta}{conP.some((f) => f.mejorAlto === false) ? " En las marcadas con ↓, menos es mejor." : ""}</InfoTip>
+                </>
               }
             >
               {(mejor || peor) && (
-                <p className="mb-2 text-[13px] leading-snug text-white/85">
+                <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[13px]">
                   {mejor && (
-                    <>
-                      Destaca: <b className="font-semibold">{mejor.nombre.replace(/ por partido$/, "")}</b> (P{Math.round(mejor.percentil ?? 0)})
-                    </>
+                    <Pastilla color={MEJOR} titulo={`Destaca: ${mejor.nombre}`}>
+                      Destaca: {mejor.nombre.replace(/ por partido$/, "")} <span className="font-mono tabular-nums">P{Math.round(mejor.percentil ?? 0)}</span>
+                    </Pastilla>
                   )}
-                  {mejor && peor && " · "}
                   {peor && (
-                    <>
-                      Cojea: <b className="font-semibold" style={{ color: PEOR }}>{peor.nombre.replace(/ por partido$/, "")}</b> (P{Math.round(peor.percentil ?? 0)})
-                    </>
+                    <Pastilla color={PEOR} titulo={`Cojea: ${peor.nombre}`}>
+                      Cojea: {peor.nombre.replace(/ por partido$/, "")} <span className="font-mono tabular-nums">P{Math.round(peor.percentil ?? 0)}</span>
+                    </Pastilla>
                   )}
-                </p>
+                </div>
               )}
               {aLaVista.map((f) => (
                 <BarraPercentil key={f.key} fila={f} />
@@ -288,13 +315,19 @@ export function Colectivo({ datos }: { datos: DatosOpta }) {
 
       {evo && (
         <Panel
-          titulo="Partido a partido"
-          subtitulo={
-            mediaGrupo != null
-              ? `La raya es la media por partido de ${quienAmbito} (${fmt(mediaGrupo, defEvo.unidad)})${mediaNuestra != null ? `; la del Castilla, ${fmt(mediaNuestra, defEvo.unidad)}` : ""}.`
-              : undefined
+          /* 17/12/2026 (estilo visual común, jueces): el titular lleva la cifra; la lectura de la raya, al ⓘ. */
+          titulo={
+            mediaNuestra != null
+              ? `Partido a partido · ${defEvo.nombre}: ${fmt(mediaNuestra, defEvo.unidad)}${mediaGrupo != null ? ` (${quienAmbito}, ${fmt(mediaGrupo, defEvo.unidad)})` : ""}`
+              : "Partido a partido"
           }
           derecha={
+            <>
+            {mediaGrupo != null && (
+              <InfoTip etiqueta="Cómo se lee: partido a partido">
+                La raya es la media por partido de {quienAmbito} ({fmt(mediaGrupo, defEvo.unidad)}){mediaNuestra != null ? `; la del Castilla, ${fmt(mediaNuestra, defEvo.unidad)}` : ""}.{defEvo.mejor === false ? " En esta métrica, menos es mejor." : ""}
+              </InfoTip>
+            )}
             <Elegir
               etiqueta="Métrica"
               valor={evo}
@@ -303,10 +336,11 @@ export function Colectivo({ datos }: { datos: DatosOpta }) {
                 .map((k) => ({ clave: k, nombre: nombreMetrica(k, catalogo), grupo: faseDeMetrica(k, nombreMetrica(k, catalogo)) }))
                 .sort((a, b) => ORDEN_FASES.indexOf(a.grupo) - ORDEN_FASES.indexOf(b.grupo))}
             />
+            </>
           }
         >
           <Evolucion serie={serie} unidad={defEvo.unidad} media={mediaGrupo} />
-          {defEvo.mejor === false && <p className="mt-1 text-xs text-white/45">En esta métrica, menos es mejor.</p>}
+          {defEvo.mejor === false && mediaGrupo == null && <p className="mt-1 text-xs text-white/45">En esta métrica, menos es mejor.</p>}
         </Panel>
       )}
 

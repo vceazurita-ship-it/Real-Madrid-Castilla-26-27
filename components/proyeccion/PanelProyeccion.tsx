@@ -32,7 +32,7 @@ import { COMO_SE_CUENTA_JUEGO, type ProyeccionJuego } from "@/lib/proyeccion/jue
 import type { PartidoObjetivo } from "@/lib/proyeccion/montaje";
 import { fuerteYFlojoDelRival } from "@/components/rivals/VistazoRival";
 import { useRivalPerfiles } from "@/hooks/useRivalPerfiles";
-import { ESTADO, InfoTip, ORO_CP, Pastilla } from "@/components/ui/kit";
+import { BarraBanda, ESTADO, InfoTip, ORO_CP, Pastilla } from "@/components/ui/kit";
 import { tinta } from "@/components/data/graficas";
 import { useOptaLigero } from "@/hooks/useOptaLigero";
 
@@ -226,27 +226,61 @@ function Punto({ titulo, frase, tendencia, tono }: { titulo: string; frase?: str
   );
 }
 
-function Consignas({ titulo, icono, items }: { titulo: string; icono: ReactNode; items: { clave: string; frase: string; consigna: string; tendencia?: boolean; base?: string }[] }) {
+/*
+| 17/12/2026 (2.ª vuelta del estilo común, los tres jueces): «Correr al robo:
+| concede 1,2 contraataques por partido (media de los 20 equipos del grupo en
+| Wyscout: 0,9)» era una frase de dos líneas con la media incrustada. Si la
+| consigna trae su cifra y su media, se parte: la orden de titular, la cifra en
+| mono y una barra frente a la media del grupo (la raya); la frase entera, al ⓘ.
+*/
+function partesDeConsigna(c: string) {
+  const m = /^([^:]{3,60}):\s*(.*?)\s*\(([^()]*?):\s*(\d+(?:,\d+)?)\)\.?\s*(.*)$/.exec(c);
+  if (!m) return null;
+  const cifra = /\d+(?:,\d+)?/.exec(m[2])?.[0];
+  if (!cifra) return null;
+  const num = (t: string) => Number(t.replace(",", "."));
+  const media = num(m[4]);
+  return { orden: m[1], que: m[2], cifra, media: m[4], pct: media > 0 ? (num(cifra) / media) * 100 : null, resto: m[5] };
+}
+
+function Consignas({ titulo, icono, items, tono }: { titulo: string; icono: ReactNode; items: { clave: string; frase: string; consigna: string; tendencia?: boolean; base?: string }[]; tono?: "ventaja" | "riesgo" }) {
   if (!items.length) return null;
   return (
     <Bloque titulo={titulo} icono={icono}>
-      <ol className="space-y-2.5">
-        {items.map((v, i) => (
+      <ol className="space-y-3">
+        {items.map((v, i) => {
+          const p = tono ? partesDeConsigna(v.consigna) : null;
+          return (
           <li key={v.clave} className="text-[15px] leading-snug">
             {/* 17/12/2026 (estilo visual común, jueces): la orden de una línea a la vista; el dato, qué entrenamos y la base, al ⓘ. */}
             <p className="font-semibold text-white/90">
-              <span className="font-mono tabular-nums text-white/55">{i + 1}.</span> {v.consigna}
+              <span className="font-mono tabular-nums text-white/55">{i + 1}.</span> {p ? p.orden : v.consigna}
               {v.tendencia && <Tendencia />}
               <span className="ml-1 inline-flex align-middle">
-                <InfoTip etiqueta={`De dónde sale: ${v.consigna}`}>
-                  <span className="block">{v.frase}</span>
+                <InfoTip etiqueta={`De dónde sale: ${p ? p.orden : v.consigna}`}>
+                  {p && <span className="block">{v.consigna}</span>}
+                  <span className={p ? "mt-1 block" : "block"}>{v.frase}</span>
                   {/* La base de cada línea (05/12/2026, jueces de análisis): fuente y partidos de cada lado. */}
                   {v.base && <span className="mt-1 block">{v.base}</span>}
                 </InfoTip>
               </span>
             </p>
+            {p && (
+              <div className="mt-1 min-w-0">
+                <p className="flex flex-wrap items-baseline gap-x-2 text-[12px] text-white/65">
+                  <span className="font-mono text-xl font-bold leading-none tabular-nums text-white">{p.cifra}</span>
+                  <span className="min-w-0">{p.que.replace(p.cifra, "").replace(/\s+/g, " ").trim()}</span>
+                  <span className="font-mono tabular-nums text-white/55">· media {p.media}</span>
+                </p>
+                <div className="mt-1 max-w-sm">
+                  <BarraBanda pct={p.pct} color={tono === "riesgo" ? ESTADO.mal : ESTADO.bien} titulo={`${p.cifra} frente a la media del grupo, ${p.media} (la raya)`} />
+                </div>
+                {p.resto && <p className="mt-1 text-[13px] font-normal text-white/75">{p.resto}</p>}
+              </div>
+            )}
           </li>
-        ))}
+          );
+        })}
       </ol>
     </Bloque>
   );
@@ -663,17 +697,27 @@ export function PanelJuego({
               {d.presion.puesto <= Math.floor(d.presion.de * 0.3) && <span className="basis-full text-sm text-white/80">Salir con superioridad atrás y tercer hombre; no regalar el pase al pivote de espaldas.</span>}
             </div>
           )}
-          {/* Tres frases como mucho: posesión, ocasiones y presión. El estilo va dentro de «Por qué». */}
-          <ul className="space-y-1 text-sm leading-snug text-white/85">
-            {d.tipoPartido.slice(0, 3).map((t) => (
-              <li key={t}>{t}</li>
-            ))}
-          </ul>
-          {d.contraste && (
-            <p className="mt-2 border-t border-white/10 pt-2 text-xs leading-snug text-white/65">
-              <b className="font-semibold text-white/80">Contraste con los datos:</b> {d.contraste}
-            </p>
-          )}
+          {/*
+          | 17/12/2026 (2.ª vuelta, los tres jueces): con la cifra del PPDA arriba,
+          | las tres frases del partido y «Contraste con los datos» van al ⓘ; sin
+          | ella, la primera frase hace de titular.
+          */}
+          <p className="flex flex-wrap items-center gap-1 text-sm leading-snug text-white/85">
+            {!d.presion && <span className="min-w-0">{d.tipoPartido[0]}</span>}
+            <span className={d.presion ? "text-[12px] text-white/55" : "sr-only"}>El partido que se espera</span>
+            <InfoTip etiqueta="El partido que se espera">
+              {d.tipoPartido.slice(0, 3).map((t, i) => (
+                <span key={t} className={i ? "mt-1 block" : "block"}>
+                  {t}
+                </span>
+              ))}
+              {d.contraste && (
+                <span className="mt-1 block">
+                  <b>Contraste con los datos:</b> {d.contraste}
+                </span>
+              )}
+            </InfoTip>
+          </p>
         </Bloque>
       )}
 
@@ -734,8 +778,8 @@ export function PanelJuego({
 
       {/* 14/12/2026 (2.ª vuelta, análisis): si sólo hay uno de los dos, a todo el ancho. */}
       <div className={`grid gap-3 ${ventajas.length && riesgos.length ? "md:grid-cols-2" : ""}`}>
-        <Consignas titulo="Dónde más ventaja" icono={<Crosshair size={13} className="text-emerald-300" />} items={ventajas} />
-        <Consignas titulo="Dónde más riesgo" icono={<TrendingUp size={13} className="text-rose-300" />} items={riesgos} />
+        <Consignas titulo="Dónde más ventaja" icono={<Crosshair size={13} className="text-emerald-300" />} items={ventajas} tono="ventaja" />
+        <Consignas titulo="Dónde más riesgo" icono={<TrendingUp size={13} className="text-rose-300" />} items={riesgos} tono="riesgo" />
       </div>
 
       {/* Fases (16/11/2026, jueces de fútbol): cómo sale cada uno ante la presión del otro y cómo transita. */}

@@ -34,6 +34,8 @@ import {
 import { toast } from "sonner";
 
 import { AbpHeader, Button, Field, Panel, TextArea } from "@/components/abp/ui";
+/* 17/12/2026 (estilo visual común): Bloque, ⓘ, Pastilla, Segmentos y el menú «Ir a ▾» del kit. */
+import { Bloque, Desplegable, ESTADO, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
 import { Acceso } from "@/components/quiniela/Acceso";
 import { Avatar } from "@/components/quiniela/Avatar";
 import { Sidebar } from "@/components/ui/sidebar";
@@ -64,7 +66,7 @@ import { JUEGAN_POR_DEFECTO, PERSONA_POR_SLUG, nombreCorto } from "@/lib/quiniel
 import { JORNADAS, partidosDe } from "@/lib/quiniela/modelo";
 import { confirmar } from "@/lib/avisos";
 import { usePlayers } from "@/hooks/usePlayers";
-import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
+import { ModalGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso";
 import { filaDelEquipo } from "@/components/rivals/AccesosDelRival";
 import { aJornada, type FilaRival, type JornadaRival } from "@/lib/abp/jornada";
@@ -465,6 +467,8 @@ export default function ApuestasPage() {
     vivas.length > 0
       ? `${vivas.length === 1 ? "1 apuesta en juego" : `${vivas.length} apuestas en juego`}${sinNadieEnContra > 0 ? ` · ${sinNadieEnContra === 1 ? "1 sin nadie en contra" : `${sinNadieEnContra} sin nadie en contra`}` : ""}. `
       : "";
+  /* 17/12/2026 (estilo visual común): las que ya pasaron su día y esperan veredicto, para el titular. */
+  const esperanVeredicto = vivas.filter((a) => a.comprobar <= hoy).length;
   const titular =
     vivas.length > 0 && estadoQuiniela === "listo"
       ? `${contexto}Pueden apostar los ${juegan} de la quiniela; el día señalado se ve quién tenía razón.`
@@ -556,10 +560,14 @@ export default function ApuestasPage() {
           {/* 27/11/2026 (marketing, ronda 11): margen a la derecha en el móvil para que el «⋮» flotante no tape las tarjetas. */}
           <div className="min-w-0 pb-24 pl-4 pr-9 pt-6 sm:px-6 lg:px-10">
             {/* 18/11/2026 (guionista, ronda 22): el antetítulo dice «Operativa», como el menú. */}
+            {/*
+            | 17/12/2026 (estilo visual común; marketing y guionista): sin entradilla ni caja
+            | «Cómo funciona»: un titular de una línea con la cifra («19 en juego · 1 espera
+            | veredicto») y todo lo que explica, al ⓘ. Un solo botón oro: «Entrar para apostar».
+            */}
             <AbpHeader
               area="RMCF Castilla · Operativa"
               title="Apuestas del staff"
-              lead={titular}
               aside={
                 <span className="flex flex-wrap items-center justify-end gap-2">
                   {/* 18/11/2026 (ronda 23): la quiniela, con la misma cuenta, a un toque. */}
@@ -588,16 +596,33 @@ export default function ApuestasPage() {
               }
             />
 
-            {/* 05/12/2026 (marketing): quien llega por primera vez lee cómo funciona junto al botón de entrar. */}
-            {estado === "listo" && doc.apuestas.length > 0 && !sesion.cargando && !sesion.yo && (
-              <details className="mt-4 rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.05] px-4 py-2 text-sm text-white/70">
-                <summary className="min-h-11 cursor-pointer py-2 text-[14px] leading-snug text-white/75">
-                  <span className="font-semibold text-white/90">Cómo funciona:</span> se lanza, se apuesta a favor o en contra y el día señalado, veredicto.{" "}
-                  <span className="font-semibold text-[#C8A96B]">Ver cómo funciona</span>
-                </summary>
-                <div className="mb-2 mt-1">{pasos}</div>
-              </details>
-            )}
+            <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <p className="min-w-0 text-base font-semibold leading-snug text-white sm:text-lg">
+                {vivas.length > 0 ? (
+                  <>
+                    <span className="font-mono tabular-nums">{vivas.length}</span> en juego
+                    {esperanVeredicto > 0 ? (
+                      <>
+                        {" · "}
+                        <span className="font-mono tabular-nums">{esperanVeredicto}</span> {esperanVeredicto === 1 ? "espera" : "esperan"} veredicto
+                      </>
+                    ) : sinNadieEnContra > 0 ? (
+                      <>
+                        {" · "}
+                        <span className="font-mono tabular-nums">{sinNadieEnContra}</span> sin nadie en contra
+                      </>
+                    ) : null}
+                  </>
+                ) : (
+                  "Una predicción, a favor o en contra, y el día señalado"
+                )}
+              </p>
+              <InfoTip etiqueta="Cómo funcionan las apuestas">
+                <span className="block">{titular}</span>
+                <span className="mt-2 block font-semibold text-white">Cómo funciona</span>
+                <span className="mt-1 block">{pasos}</span>
+              </InfoTip>
+            </div>
 
             {/* Sin sesión, el formulario sólo cuando se pide (o si no hay ninguna apuesta, que entrar es lo primero). */}
             {!sesion.yo && (entrando || sinApuestas) && (
@@ -632,7 +657,7 @@ export default function ApuestasPage() {
                     </span>
                   );
                 })()}
-                <button type="button" onClick={() => setParada(null)} className="min-h-8 font-semibold text-[#C8A96B] hover:underline">
+                <button type="button" onClick={() => setParada(null)} className="min-h-8 font-semibold text-white underline underline-offset-2">
                   Ver todas
                 </button>
               </p>
@@ -651,10 +676,10 @@ export default function ApuestasPage() {
               <p className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-[#C8A96B]/40 bg-[#C8A96B]/[0.07] px-3 py-2 text-sm text-white/85">
                 <Avatar slug={filtroQuien} lado={24} />
                 Las apuestas en las que está {nombreDe(filtroQuien)}
-                <button type="button" onClick={quitaQuien} className="min-h-8 font-semibold text-[#C8A96B] hover:underline">
+                <button type="button" onClick={quitaQuien} className="min-h-8 font-semibold text-white underline underline-offset-2">
                   Ver todas
                 </button>
-                <Link href="/quiniela" className="font-semibold text-[#C8A96B] hover:underline">
+                <Link href="/quiniela" className="font-semibold text-white underline underline-offset-2">
                   Su quiniela →
                 </Link>
               </p>
@@ -712,34 +737,44 @@ export default function ApuestasPage() {
             {estado === "cargando" && <p className="mt-5 text-sm text-white/55">Leyendo las apuestas…</p>}
 
             {estado === "error" && (
-              <p className="mt-5 text-sm text-[#F6AFB6]">No se han podido leer las apuestas. Recarga en un momento.</p>
+              <p className="mt-5">
+                <Pastilla color={ESTADO.mal}>No se han podido leer las apuestas. Recarga en un momento.</Pastilla>
+              </p>
             )}
 
             {/* ------------------------ LO VIVO ------------------------ */}
 
             {cargadas && vivas.length > 0 && !(parada && loVivo.length === 0) && (
-              <section id="lo-vivo" aria-labelledby="lo-vivo-titulo" className="mt-6 scroll-mt-24">
-                <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-                  <div className="min-w-0">
-                    <h2 id="lo-vivo-titulo" className="fuente-club text-[20px] font-bold leading-tight text-white sm:text-[22px]">
-                      Lo que se decide ya
-                    </h2>
-                    <p className="mt-0.5 text-[13px] text-white/65">
-                      Las de los próximos {VIVO_DIAS} días y la más disputada
-                    </p>
-                  </div>
-
-                </div>
-
-                <Leyenda />
+              /* 17/12/2026 (estilo visual común; guionista): Bloque del kit, sin la letra condensada; la base, la leyenda y «la más disputada», al ⓘ. */
+              <Bloque
+                id="lo-vivo"
+                className="mt-6"
+                titulo="Lo que se decide ya"
+                frase={
+                  loVivo.length > 0 ? (
+                    <>
+                      <span className="font-mono tabular-nums">{loVivo.length}</span> {loVivo.length === 1 ? "apuesta" : "apuestas"} a la vista
+                    </>
+                  ) : undefined
+                }
+                info={
+                  <>
+                    Las de los próximos {VIVO_DIAS} días y la más disputada.{" "}
+                    <Leyenda />
+                    {disputada && loVivo.some((a) => a.id === disputada.id)
+                      ? " La más disputada es la de bandos más igualados (quien la lanza cuenta a favor); a igualdad, la de más gente y luego la que antes se decide."
+                      : ""}
+                  </>
+                }
+              >
 
                 {loVivo.length === 0 && !parada && (
-                  <p className="mt-3 text-[13px] text-white/65">Ninguna se decide en los próximos {VIVO_DIAS} días.</p>
+                  <p className="text-[13px] text-white/65">Ninguna se decide en los próximos {VIVO_DIAS} días.</p>
                 )}
 
                 {loVivo.length > 0 && (
                   /* 20/11/2026 (ronda 4, marketing): con un número impar, la última ocupa las dos columnas (dejaba un hueco a la derecha). */
-                  <div className="mt-3 grid gap-3 lg:grid-cols-2 lg:[&>*:last-child:nth-child(odd)]:col-span-2">
+                  <div className="grid gap-3 lg:grid-cols-2 lg:[&>*:last-child:nth-child(odd)]:col-span-2">
                     {loVivo.map((a) =>
                       fila(a, {
                         desplegada: true,
@@ -755,12 +790,7 @@ export default function ApuestasPage() {
                     )}
                   </div>
                 )}
-                {disputada && loVivo.some((a) => a.id === disputada.id) && (
-                  <p className="mt-2 text-[12px] text-white/55">
-                    La más disputada es la de bandos más igualados (quien la lanza cuenta a favor); a igualdad, la de más gente y luego la que antes se decide.
-                  </p>
-                )}
-              </section>
+              </Bloque>
             )}
 
             {/* ------------------------ BALANCE ------------------------ */}
@@ -770,14 +800,17 @@ export default function ApuestasPage() {
             {/* ------------------------ ACIERTOS ----------------------- */}
 
             {tabla.length > 0 && (
-              <section aria-labelledby="aciertos-titulo" className="mt-6">
-                <h2 id="aciertos-titulo" className="fuente-club text-[20px] font-bold leading-tight text-white">
-                  Aciertos por persona
-                </h2>
-                <p className="mt-0.5 text-[13px] text-white/65">
-                  Sólo las ya decididas. Quien lanza acierta si se cumple; quien va a favor, con él; quien va en contra, si falla
-                </p>
-                <div className="mt-3 overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.02] px-3 py-2">
+              <Bloque
+                className="mt-6"
+                titulo="Aciertos por persona"
+                frase={
+                  <>
+                    {cortoDe(tabla[0].slug)} lidera: <span className="font-mono tabular-nums">{tabla[0].balance > 0 ? `+${tabla[0].balance}` : tabla[0].balance}</span> de balance
+                  </>
+                }
+                info="Sólo las ya decididas. Quien lanza acierta si se cumple; quien va a favor, con él; quien va en contra, si falla."
+              >
+                <div className="overflow-x-auto">
                   <table className="w-full text-[13px]">
                     <thead>
                       <tr className="text-left text-[12px] uppercase tracking-[0.12em] text-white/60">
@@ -799,12 +832,12 @@ export default function ApuestasPage() {
                               <span className="font-medium">{cortoDe(linea.slug)}</span>
                             </span>
                           </td>
-                          <td className="py-2 pr-2 text-right tabular-nums text-emerald-300">{linea.aciertos}</td>
-                          <td className="py-2 pr-2 text-right tabular-nums text-rose-300">{linea.fallos}</td>
-                          <td className="py-2 pr-2 text-right tabular-nums text-white/80">
+                          <td className="py-2 pr-2 text-right font-mono tabular-nums text-white/85">{linea.aciertos}</td>
+                          <td className="py-2 pr-2 text-right font-mono tabular-nums text-white/85">{linea.fallos}</td>
+                          <td className="py-2 pr-2 text-right font-mono tabular-nums text-white/80">
                             {Math.round((linea.aciertos / (linea.aciertos + linea.fallos)) * 100)} %
                           </td>
-                          <td className="py-2 text-right font-semibold tabular-nums text-[#E4CE9B]">
+                          <td className="py-2 text-right font-mono font-semibold tabular-nums text-white">
                             {linea.balance > 0 ? `+${linea.balance}` : linea.balance}
                           </td>
                         </tr>
@@ -812,54 +845,51 @@ export default function ApuestasPage() {
                     </tbody>
                   </table>
                 </div>
-              </section>
+              </Bloque>
             )}
 
             {/* ------------------------ EL RESTO, PLEGADO -------------- */}
 
             {cargadas && resto.length > 0 && !(parada && grupos.length === 0) && (
-              <section aria-labelledby="resto-titulo" className="mt-6">
+              <Bloque
+                className="mt-6"
+                titulo="El resto, por fecha de cierre"
+                frase={
+                  grupos.length > 0 ? (
+                    <>
+                      <span className="font-mono tabular-nums">{grupos.reduce((s, g) => s + g.apuestas.length, 0)}</span> en{" "}
+                      <span className="font-mono tabular-nums">{grupos.length}</span> {grupos.length === 1 ? "bloque" : "bloques"}
+                    </>
+                  ) : undefined
+                }
+                info="Pulsa un bloque para ver sus apuestas; cada fila se abre para apostar. Plegado, cada barrita es el reparto de una apuesta del bloque (a favor / en contra)."
+              >
                 {resto.length > 1 && (
-                  <div role="group" aria-label="Filtrar el resto de apuestas" className="mb-3 flex flex-wrap gap-2">
-                    {(
-                      [
-                        /* «Las N que quedan» (18/11/2026, tres jueces): «Todas · 17» chocaba con «13 de las 19» del titular; las otras van arriba. */
-                        { id: "todas", texto: `Las ${resto.length} que quedan` },
-                        ...(yo ? [{ id: "mias", texto: `Las mías · ${resto.filter((a) => esMia(a, yo)).length}` }] : []),
-                        { id: "sin-contrario", texto: `Nadie se ha opuesto · ${sinContrario}` },
-                      ] as { id: Filtro; texto: string }[]
-                    ).map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        aria-pressed={filtro === f.id}
-                        onClick={() => setFiltro(f.id)}
-                        className={`min-h-9 rounded-full border px-3 text-[13px] font-semibold tabular-nums transition ${
-                          filtro === f.id
-                            ? "border-[#C8A96B] bg-[#C8A96B] text-black"
-                            : "border-white/15 text-white/80 hover:border-[#C8A96B]/60"
-                        }`}
-                      >
-                        {f.texto}
-                      </button>
-                    ))}
+                  <div className="mb-3">
+                    {/* «Las N que quedan» (18/11/2026, tres jueces); 17/12/2026: con los Segmentos del kit. */}
+                    <Segmentos
+                      etiqueta="Filtrar el resto de apuestas"
+                      valor={filtro}
+                      onCambia={setFiltro}
+                      opciones={[
+                        { k: "todas" as Filtro, t: "Las que quedan", n: resto.length },
+                        ...(yo ? [{ k: "mias" as Filtro, t: "Las mías", n: resto.filter((a) => esMia(a, yo)).length }] : []),
+                        { k: "sin-contrario" as Filtro, t: "Nadie se ha opuesto", n: sinContrario },
+                      ]}
+                    />
                   </div>
                 )}
-                <h2 id="resto-titulo" className="fuente-club text-[20px] font-bold leading-tight text-white">
-                  El resto, por fecha de cierre
-                </h2>
-                <p className="mt-0.5 text-[13px] text-white/65">Pulsa un bloque para ver sus apuestas; cada fila se abre para apostar</p>
 
                 {grupos.length === 0 && (
-                  <p className="mt-3 text-[13px] text-white/65">
+                  <p className="text-[13px] text-white/65">
                     Ninguna con este filtro.{" "}
-                    <button type="button" onClick={() => setFiltro("todas")} className="font-semibold text-[#C8A96B] hover:underline">
+                    <button type="button" onClick={() => setFiltro("todas")} className="font-semibold text-white underline underline-offset-2 hover:text-white">
                       Ver todas
                     </button>
                   </p>
                 )}
 
-                <div className="mt-3 space-y-2">
+                <div className="space-y-2">
                   {grupos.map((g) => {
                     const abierto = abiertos.has(g.clave);
                     const primera = g.apuestas[0];
@@ -874,8 +904,8 @@ export default function ApuestasPage() {
                           className="flex min-h-12 w-full items-center justify-between gap-3 py-2.5 pl-3.5 pr-10 text-left sm:pr-3.5"
                         >
                           <span className="min-w-0">
-                            <span className="block text-[13px] font-semibold uppercase tracking-[0.12em] text-[#C8A96B]">{g.titulo}</span>
-                            <span className="block text-[12px] tabular-nums text-white/65">
+                            <span className="block font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-white/85">{g.titulo}</span>
+                            <span className="block font-mono text-[12px] tabular-nums text-white/65">
                               {g.apuestas.length === 1 ? "1 apuesta" : `${g.apuestas.length} apuestas`}
                               {dias > 0 ? ` · la primera, en ${dias === 1 ? "1 día" : `${dias} días`}` : ""}
                             </span>
@@ -897,8 +927,8 @@ export default function ApuestasPage() {
                                       title={`«${a.prediccion}»: ${r.favor} a favor · ${r.contra} en contra`}
                                       className="flex h-2 w-10 overflow-hidden rounded-full bg-white/[0.08]"
                                     >
-                                      <span className="siempre-oscuro block h-full bg-emerald-400" style={{ width: `${(r.favor / total) * 100}%` }} />
-                                      <span className="siempre-oscuro block h-full bg-rose-400" style={{ width: `${(r.contra / total) * 100}%` }} />
+                                      <span className="siempre-oscuro block h-full" style={{ width: `${(r.favor / total) * 100}%`, background: ESTADO.bien }} />
+                                      <span className="siempre-oscuro block h-full" style={{ width: `${(r.contra / total) * 100}%`, background: ESTADO.mal }} />
                                     </span>
                                   );
                                 })}
@@ -911,7 +941,7 @@ export default function ApuestasPage() {
                               </span>
                             )}
                           </span>
-                          <ChevronDown size={18} aria-hidden className={`shrink-0 text-[#C8A96B] transition-transform ${abierto ? "rotate-180" : ""}`} />
+                          <ChevronDown size={18} aria-hidden className={`shrink-0 text-white/60 transition-transform ${abierto ? "rotate-180" : ""}`} />
                         </button>
                         {/* 20/11/2026 (ronda 5, marketing): la primera apuesta del bloque, con sus enlaces también plegado («Rachi» a su ficha, «el Alcorcón» a la suya). */}
                         {!abierto && primera ? (
@@ -922,35 +952,30 @@ export default function ApuestasPage() {
                     );
                   })}
                 </div>
-              </section>
+              </Bloque>
             )}
 
             {/* ------------------------ RESUELTAS ---------------------- */}
 
             {resueltas.length > 0 && (
-              <section aria-labelledby="decididas-titulo" className="mt-6">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 id="decididas-titulo" className="fuente-club text-[20px] font-bold leading-tight text-white">
-                    Ya decididas
-                  </h2>
-                </div>
-                <p className="mt-0.5 text-[13px] text-white/65">De la última a la primera</p>
-                <div className="mt-3 space-y-2">{resueltas.map((a) => fila(a))}</div>
-              </section>
+              <Bloque
+                className="mt-6"
+                titulo="Ya decididas"
+                frase={
+                  <>
+                    <span className="font-mono tabular-nums">{resueltas.filter((a) => a.veredicto === "acertada").length}</span> de{" "}
+                    <span className="font-mono tabular-nums">{resueltas.length}</span> se cumplieron
+                  </>
+                }
+                info="De la última a la primera."
+              >
+                <div className="space-y-2">{resueltas.map((a) => fila(a))}</div>
+              </Bloque>
             )}
 
             {/* ------------------------ CÓMO FUNCIONA ------------------ */}
 
-            {/* 05/12/2026 (marketing): sin sesión va arriba, junto a «Entrar para apostar»; con sesión, aquí. */}
-            {estado === "listo" && doc.apuestas.length > 0 && sesion.yo && (
-              <details className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-white/70">
-                <summary className="min-h-11 cursor-pointer py-2 text-[14px] leading-snug text-white/75">
-                  <span className="font-semibold text-white/90">Cómo funciona:</span> se lanza, se apuesta a favor o en contra y el día señalado, veredicto.{" "}
-                  <span className="font-semibold text-[#C8A96B]">Ver cómo funciona</span>
-                </summary>
-                <div className="mb-2 mt-1">{pasos}</div>
-              </details>
-            )}
+            {/* «Cómo funciona» vive en el ⓘ de la cabecera (17/12/2026, estilo visual común). */}
 
             {/* Con sesión, la cuenta (cambiar contraseña, salir) al pie: arriba sólo va el nombre. */}
             {sesion.yo && (
@@ -968,18 +993,18 @@ export default function ApuestasPage() {
 /** La leyenda de las barras, una vez para todas, con su base. */
 function Leyenda() {
   return (
-    <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/70">
+    <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="inline-flex items-center gap-1.5">
-        <span aria-hidden className="h-3 w-5 rounded-sm bg-emerald-400" /> verde, a favor
+        <span aria-hidden className="h-2.5 w-4 rounded-sm" style={{ background: ESTADO.bien }} /> a favor
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span aria-hidden className="h-3 w-5 rounded-sm bg-rose-400" /> rojo, en contra
+        <span aria-hidden className="h-2.5 w-4 rounded-sm" style={{ background: ESTADO.mal }} /> en contra
       </span>
       <span>
         {/* 14/12/2026 (guionista): la base ya la dice la entradilla. */}
         quien la lanza cuenta a favor
       </span>
-    </p>
+    </span>
   );
 }
 
@@ -1100,14 +1125,14 @@ function Lanzar({ guarda, hoy, ocupado, onCierra }: { guarda: Guarda; hoy: strin
 /*  LA FILA / TARJETA                                                 */
 /* ------------------------------------------------------------------ */
 
-const CHIP: Record<Exclude<EstadoApuesta, "abierta">, { texto: string; clase: string }> = {
-  "a-comprobar": { texto: "Toca comprobarla", clase: "border-sky-300/30 bg-sky-300/10 text-sky-200" },
-  acertada: { texto: "Acertada", clase: "border-emerald-300/30 bg-emerald-300/10 text-emerald-200" },
-  fallada: { texto: "Fallada", clase: "border-rose-300/30 bg-rose-300/10 text-rose-200" },
+/* 17/12/2026 (estilo visual común; guionista): el estado, en UNA Pastilla del kit (antes
+   «Toca dar el veredicto», «Toca comprobarla» y «Espera veredicto» en la misma tarjeta). */
+const CHIP: Record<Exclude<EstadoApuesta, "abierta">, { texto: string; color: string }> = {
+  "a-comprobar": { texto: "Espera veredicto", color: ESTADO.medio },
+  acertada: { texto: "Acertada", color: ESTADO.bien },
+  fallada: { texto: "Fallada", color: ESTADO.mal },
 };
 
-const CHIP_ENLACE =
-  "inline-flex min-h-8 items-center rounded-full border border-white/15 px-2.5 text-[12px] font-medium text-white/80 transition hover:bg-white/[0.06] hover:text-white";
 
 /**
  * Los enlaces de lo que nombra una apuesta (20/11/2026, ronda 5): el jugador
@@ -1133,27 +1158,105 @@ function EnlacesDeLaApuesta({
   if (!jugadores.length && !equipos.length) return null;
 
   return (
-    <div className={`space-y-1.5 ${className}`}>
-      {jugadores.map(({ jugador, rotulo }) => (
-        <div key={jugador.nombre} className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[12px] font-semibold text-white/75">{rotulo}</span>
-          <Link href={`/individual?nombre=${encodeURIComponent(jugador.nombre)}`} title={`La ficha de ${jugador.nombre} en Individual`} className={CHIP_ENLACE}>
-            Ficha
-          </Link>
-          {esDeSeguimiento(jugador) && (
-            <Link href={`/individual?nombre=${encodeURIComponent(jugador.nombre)}&pestana=seguimiento`} title={`El seguimiento de ${jugador.nombre}`} className={CHIP_ENLACE}>
-              Su seguimiento
-            </Link>
-          )}
-        </div>
-      ))}
-      {equipos.map((e) => (
-        <div key={e.nombre} className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[12px] font-semibold text-white/75">{e.nombre}</span>
-          <EnlacesEquipo nombre={e.nombre} rivales={rivales} hoy={hoy} />
-        </div>
-      ))}
+    <div className={className}>
+      <MenuIrA jugadores={jugadores} equipos={equipos.map((e) => e.nombre)} rivales={rivales} hoy={hoy} />
     </div>
+  );
+}
+
+const ITEM_MENU = "flex min-h-9 w-full items-center rounded-lg px-2.5 text-left text-[13px] text-white/85 transition hover:bg-white/[0.07] hover:text-white";
+
+/**
+ * 17/12/2026 (estilo visual común; marketing y guionista): los accesos de lo que
+ * nombra una apuesta —el jugador nuestro (ficha, seguimiento) y el equipo de la
+ * liga (ficha, goles, ABP, plan)— en UN menú «Ir a ▾», no una fila de 5 chips por
+ * grupo. «▶ Sus goles» abre el mismo pop-up de antes, montado fuera del menú para
+ * que no se cierre al plegarse.
+ */
+function MenuIrA({
+  jugadores = [],
+  equipos = [],
+  rivales,
+  hoy,
+}: {
+  jugadores?: { jugador: Player; rotulo: string }[];
+  equipos?: string[];
+  rivales: JornadaRival[];
+  hoy: string;
+}) {
+  const [goles, setGoles] = useState<string | null>(null);
+
+  if (!jugadores.length && !equipos.length) return null;
+
+  const varios = jugadores.length + equipos.length > 1;
+  const nombreUnico = !varios ? (equipos[0] ?? jugadores[0]?.rotulo ?? "") : "";
+
+  return (
+    <>
+      <Desplegable
+        etiqueta={varios ? "Ir a: fichas, goles, ABP y plan" : `Ir a: ${nombreUnico}`}
+        lado="izquierda"
+        ancho={260}
+        boton={
+          <>
+            Ir a <ChevronDown size={13} aria-hidden />
+          </>
+        }
+      >
+        {(cierra) => (
+          <div role="none" className="flex flex-col gap-0.5">
+            {jugadores.map(({ jugador, rotulo }) => (
+              <div key={jugador.nombre} role="none" className="flex flex-col">
+                <span className="px-2.5 pb-0.5 pt-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/50">{rotulo}</span>
+                <Link role="menuitem" href={`/individual?nombre=${encodeURIComponent(jugador.nombre)}`} onClick={cierra} title={`La ficha de ${jugador.nombre} en Individual`} className={ITEM_MENU}>
+                  Ficha
+                </Link>
+                {esDeSeguimiento(jugador) && (
+                  <Link role="menuitem" href={`/individual?nombre=${encodeURIComponent(jugador.nombre)}&pestana=seguimiento`} onClick={cierra} title={`El seguimiento de ${jugador.nombre}`} className={ITEM_MENU}>
+                    Su seguimiento
+                  </Link>
+                )}
+              </div>
+            ))}
+            {equipos.map((nombre) => {
+              const filaRival = filaDelEquipo(rivales, nombre, hoy);
+              const llaves = { equipo: nombre, id: filaRival?.id ?? "" };
+
+              return (
+                <div key={nombre} role="none" className="flex flex-col">
+                  <span className="px-2.5 pb-0.5 pt-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/50">{nombre}</span>
+                  <Link role="menuitem" href={`/rivals?equipo=${encodeURIComponent(nombre)}`} onClick={cierra} title={`La plantilla de ${nombre}`} className={ITEM_MENU}>
+                    Ficha
+                  </Link>
+                  {/* 18/11/2026: en el pop-up de la portada, sin salir de las apuestas. */}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      cierra();
+                      setGoles(nombre);
+                    }}
+                    title={`Los goles de ${nombre} en vídeo, de seguido o uno a uno`}
+                    className={ITEM_MENU}
+                  >
+                    ▶ Sus goles
+                  </button>
+                  <Link role="menuitem" href={conRivalEnUrl("/scout-rival-abp", llaves)} onClick={cierra} title={`El balón parado de ${nombre}`} className={ITEM_MENU}>
+                    ABP
+                  </Link>
+                  {filaRival?.id && (
+                    <Link role="menuitem" href={conRivalEnUrl("/match-preparation", llaves)} onClick={cierra} title={`El plan de partido contra ${nombre}`} className={ITEM_MENU}>
+                      Plan{filaRival.jornada ? ` J${filaRival.jornada}` : ""}
+                    </Link>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Desplegable>
+      {goles && <ModalGolesEnVideo equipo={goles} lado="favor" etiqueta={`${goles} · vídeo`} alCerrar={() => setGoles(null)} alVacio={() => setGoles(null)} />}
+    </>
   );
 }
 
@@ -1200,26 +1303,14 @@ function BalancePorPersona({ apuestas, hoy, juegan }: { apuestas: Apuesta[]; hoy
         : "De las decididas, nadie ha ganado todavía.";
 
   return (
-    <section aria-labelledby="balance-titulo" className="mt-6">
-      <h2 id="balance-titulo" className="fuente-club text-[20px] font-bold leading-tight text-white">
-        Balance por persona
-      </h2>
-      <p className="mt-0.5 text-[13px] font-semibold text-white/85">{conclusion}</p>
-      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-white/65">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-emerald-400" aria-hidden />
-          ganadas
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-rose-400" aria-hidden />
-          perdidas
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm border border-white/40 bg-white/15" aria-hidden />
-          pendientes
-        </span>
+    /* 17/12/2026 (estilo visual común): Bloque del kit; la leyenda, en una fila de pastillas. */
+    <Bloque className="mt-6" titulo="Balance por persona" frase={conclusion} info="Ganadas y perdidas, las del marcador de «Aciertos por persona»; pendientes, las que aún no tienen veredicto (en las que lanzó o se puso a un lado).">
+      <p className="flex flex-wrap gap-1.5">
+        <Pastilla color={ESTADO.bien}>ganadas</Pastilla>
+        <Pastilla color={ESTADO.mal}>perdidas</Pastilla>
+        <Pastilla color={ESTADO.neutro}>pendientes</Pastilla>
       </p>
-      <ul className="mt-3 space-y-1.5 rounded-2xl border border-white/10 bg-white/[0.02] px-3 py-2.5">
+      <ul className="mt-3 space-y-1.5">
         {filas.map((f) => {
           const ancho = (n: number) => `${(n / tope) * 100}%`;
 
@@ -1230,19 +1321,19 @@ function BalancePorPersona({ apuestas, hoy, juegan }: { apuestas: Apuesta[]; hoy
                 <span className="truncate font-medium text-white/85">{cortoDe(f.slug)}</span>
               </span>
               <span className="flex h-3 overflow-hidden rounded-full bg-white/[0.05]" aria-hidden>
-                <span className="h-full bg-emerald-400" style={{ width: ancho(f.ganadas) }} />
-                <span className="h-full bg-rose-400" style={{ width: ancho(f.perdidas) }} />
+                <span className="h-full" style={{ width: ancho(f.ganadas), background: ESTADO.bien }} />
+                <span className="h-full" style={{ width: ancho(f.perdidas), background: ESTADO.mal }} />
                 <span className="h-full bg-white/20" style={{ width: ancho(f.pendientes) }} />
               </span>
-              <span className="whitespace-nowrap text-right text-[12px] tabular-nums text-white/70">
-                <span className="text-emerald-300">{f.ganadas}</span> · <span className="text-rose-300">{f.perdidas}</span> · {f.pendientes}
+              <span className="whitespace-nowrap text-right font-mono text-[12px] tabular-nums text-white/80">
+                {f.ganadas} · {f.perdidas} · {f.pendientes}
                 <span className="sr-only"> ganadas, perdidas y pendientes</span>
               </span>
             </li>
           );
         })}
       </ul>
-    </section>
+    </Bloque>
   );
 }
 
@@ -1252,28 +1343,7 @@ function BalancePorPersona({ apuestas, hoy, juegan }: { apuestas: Apuesta[]; hoy
  * nuestra liga (Atlético sub-19, un jugador suelto…), no se llama.
  */
 function EnlacesEquipo({ nombre, rivales, hoy }: { nombre: string; rivales: JornadaRival[]; hoy: string }) {
-  const filaRival = filaDelEquipo(rivales, nombre, hoy);
-  const llaves = { equipo: nombre, id: filaRival?.id ?? "" };
-
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <Link href={`/rivals?equipo=${encodeURIComponent(nombre)}`} title={`La plantilla de ${nombre}`} className={CHIP_ENLACE}>
-        Ficha
-      </Link>
-      {/* 18/11/2026: en el pop-up de la portada, sin salir de las apuestas. */}
-      <BotonGolesEnVideo equipo={nombre} title={`Los goles de ${nombre} en vídeo, de seguido o uno a uno`} className={CHIP_ENLACE}>
-        ▶ Sus goles
-      </BotonGolesEnVideo>
-      <Link href={conRivalEnUrl("/scout-rival-abp", llaves)} title={`El balón parado de ${nombre}`} className={CHIP_ENLACE}>
-        ABP
-      </Link>
-      {filaRival?.id && (
-        <Link href={conRivalEnUrl("/match-preparation", llaves)} title={`El plan de partido contra ${nombre}`} className={CHIP_ENLACE}>
-          Plan{filaRival.jornada ? ` J${filaRival.jornada}` : ""}
-        </Link>
-      )}
-    </div>
-  );
+  return <MenuIrA equipos={[nombre]} rivales={rivales} hoy={hoy} />;
 }
 
 /**
@@ -1283,6 +1353,11 @@ function EnlacesEquipo({ nombre, rivales, hoy }: { nombre: string; rivales: Jorn
  * con su base debajo. La barra, siempre.
  */
 const MINIMO_PORCENTAJE = 6;
+
+/** El punto de color de una cifra (el texto, en tinta). */
+function Punto({ color }: { color: string }) {
+  return <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />;
+}
 
 function Recuento({ favor, contra, juegan, faltan }: { favor: number; contra: number; juegan: number; faltan: number }) {
   const total = favor + contra;
@@ -1294,24 +1369,40 @@ function Recuento({ favor, contra, juegan, faltan }: { favor: number; contra: nu
   return (
     <div aria-label={conPorcentaje ? `${pFavor} % a favor y ${pContra} % en contra; ${cuenta}` : cuenta}>
       {conPorcentaje ? (
-        <div className="flex items-baseline justify-between gap-2 text-[13px] font-semibold tabular-nums">
-          <span className="text-emerald-300">{pFavor} % a favor</span>
-          <span className="text-rose-300">{pContra} % en contra</span>
+        <div className="flex items-baseline justify-between gap-2 text-[13px] font-semibold text-white/90">
+          <span className="inline-flex items-center gap-1.5">
+            <Punto color={ESTADO.bien} />
+            <span className="font-mono tabular-nums">{pFavor} %</span> a favor
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Punto color={ESTADO.mal} />
+            <span className="font-mono tabular-nums">{pContra} %</span> en contra
+          </span>
         </div>
       ) : (
-        <p className="text-[14px] font-semibold tabular-nums">
-          <span className="text-emerald-300">{favor} a favor</span>
-          <span className="text-white/50"> · </span>
-          <span className="text-rose-300">{contra} en contra</span>
-          {faltan > 0 && <span className="text-white/70"> · {faltan === 1 ? "falta 1" : `faltan ${faltan}`}</span>}
+        /* 17/12/2026 (estilo visual común; guionista): nada de texto verde o rojo sobre blanco: el color, en el punto. */
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-semibold text-white/90">
+          <span className="inline-flex items-center gap-1.5">
+            <Punto color={ESTADO.bien} />
+            <span className="font-mono tabular-nums">{favor}</span> a favor
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Punto color={ESTADO.mal} />
+            <span className="font-mono tabular-nums">{contra}</span> en contra
+          </span>
+          {faltan > 0 && (
+            <span className="font-normal text-white/65">
+              {faltan === 1 ? "falta" : "faltan"} <span className="font-mono tabular-nums">{faltan}</span>
+            </span>
+          )}
         </p>
       )}
       {/* 27/11/2026 (marketing, ronda 9): el número dentro de cada tramo, para leerla sin la línea de arriba (si el tramo es muy corto, no cabe y no se pinta). */}
       <div className="mt-1 flex h-5 overflow-hidden rounded-full bg-white/[0.08]" aria-hidden>
-        <span className="siempre-oscuro flex h-full items-center justify-center bg-emerald-400 text-[12px] font-bold leading-none tabular-nums" style={{ width: `${pFavor}%`, color: "#0B0F14" }}>
+        <span className="siempre-oscuro flex h-full items-center justify-center font-mono text-[12px] font-bold leading-none tabular-nums" style={{ width: `${pFavor}%`, color: "#0B0F14", background: ESTADO.bien }}>
           {favor > 0 && pFavor >= 12 ? favor : null}
         </span>
-        <span className="siempre-oscuro flex h-full items-center justify-center bg-rose-400 text-[12px] font-bold leading-none tabular-nums" style={{ width: `${pContra}%`, color: "#0B0F14" }}>
+        <span className="siempre-oscuro flex h-full items-center justify-center font-mono text-[12px] font-bold leading-none tabular-nums" style={{ width: `${pContra}%`, color: "#0B0F14", background: ESTADO.mal }}>
           {contra > 0 && pContra >= 12 ? contra : null}
         </span>
       </div>
@@ -1408,16 +1499,14 @@ function Tarjeta({
 
   return (
     <article
-      className={`mr-8 flex flex-col gap-2.5 rounded-2xl border p-3 sm:mr-0 sm:p-3.5 ${
-        estado === "acertada"
-          ? "border-emerald-300/20 bg-emerald-300/[0.04]"
-          : estado === "fallada"
-            ? "border-rose-300/20 bg-rose-300/[0.04]"
-            : "border-white/10 bg-white/[0.03]"
-      }`}
+      className="mr-8 flex flex-col gap-2.5 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:mr-0 sm:p-3.5"
+      style={estado === "acertada" ? { borderColor: `${ESTADO.bien}44` } : estado === "fallada" ? { borderColor: `${ESTADO.mal}44` } : undefined}
     >
-      {sello && (
-        <span className="w-fit rounded-full bg-[#C8A96B]/15 px-2.5 py-0.5 text-[12px] font-semibold text-[#C8A96B]">{sello}</span>
+      {/* El sello sólo si dice algo que la pastilla de estado no dice. */}
+      {sello && !(estado === "a-comprobar" && /veredicto/i.test(sello)) && (
+        <span className="w-fit">
+          <Pastilla color={ORO_CP}>{sello}</Pastilla>
+        </span>
       )}
 
       {/* La cabecera abre y cierra: la predicción, los días que faltan y la flecha. */}
@@ -1427,20 +1516,20 @@ function Tarjeta({
         onClick={() => setAbierta((v) => !v)}
         className="-m-1 flex items-start gap-3 rounded-xl p-1 text-left transition hover:bg-white/[0.03]"
       >
-        <span className="fuente-club min-w-0 flex-1 text-[17px] font-bold leading-tight text-white sm:text-[19px]">
+        <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-white sm:text-[16px]">
           «{apuesta.prediccion}»
         </span>
         {estado === "abierta" ? (
           <span className="shrink-0 text-right leading-tight">
-            <span className="block text-[15px] font-bold tabular-nums text-[#C8A96B]">{dias === 1 ? "Mañana" : `${dias} días`}</span>
+            <span className="block font-mono text-[15px] font-bold tabular-nums text-white">{dias === 1 ? "Mañana" : `${dias} días`}</span>
             <span className="block text-[12px] text-white/60">{fechaLarga(apuesta.comprobar)}</span>
           </span>
         ) : (
-          <span className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-1 text-[12px] font-semibold tabular-nums ${CHIP[estado].clase}`}>
-            {CHIP[estado].texto}
+          <span className="shrink-0">
+            <Pastilla color={CHIP[estado].color}>{CHIP[estado].texto}</Pastilla>
           </span>
         )}
-        <ChevronDown size={18} aria-hidden className={`mt-0.5 shrink-0 text-[#C8A96B] transition-transform ${abierta ? "rotate-180" : ""}`} />
+        <ChevronDown size={18} aria-hidden className={`mt-0.5 shrink-0 text-white/60 transition-transform ${abierta ? "rotate-180" : ""}`} />
       </button>
 
       <Recuento favor={ladoFavor.length} contra={contra.length} juegan={juegan.length} faltan={estado === "abierta" ? faltan.length : 0} />
@@ -1449,11 +1538,14 @@ function Tarjeta({
       {estado === "abierta" && !corta ? (
         <p className="text-[12.5px] leading-snug text-white/70">
           {/* 27/11/2026 (guionista): «acierta» con uno, «aciertan» con dos o más. */}
-          <span className="font-semibold text-emerald-300">Si se cumple</span>, {ladoFavor.length === 1 ? "acierta" : "aciertan"} {enLista(ladoFavor.map(cortoDe))}
+          {/* 17/12/2026 (guionista): en tinta; el color, en el punto. */}
+          <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle" style={{ background: ESTADO.bien }} aria-hidden />
+          <span className="font-semibold text-white/90">Si se cumple</span>, {ladoFavor.length === 1 ? "acierta" : "aciertan"} {enLista(ladoFavor.map(cortoDe))}
           {contra.length > 0 ? (
             <>
               {"; "}
-              <span className="font-semibold text-rose-300">si no</span>, {enLista(contra.map(cortoDe))}
+              <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle" style={{ background: ESTADO.mal }} aria-hidden />
+              <span className="font-semibold text-white/90">si no</span>, {enLista(contra.map(cortoDe))}
             </>
           ) : (
             "; si no, nadie se ha puesto en contra"
@@ -1464,48 +1556,19 @@ function Tarjeta({
 
       {/* Los enlaces: el jugador nuestro que nombra y el equipo de la liga, con el rival ya elegido. */}
       {!corta && (jugadores.length > 0 || equipos.length > 0) && (
-        <div className="space-y-1.5">
-          {jugadores.map(({ jugador, rotulo }) => (
-            <div key={jugador.nombre} className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[12px] font-semibold text-white/75">{rotulo}</span>
-              <Link href={`/individual?nombre=${encodeURIComponent(jugador.nombre)}`} title={`La ficha de ${jugador.nombre} en Individual`} className={CHIP_ENLACE}>
-                Ficha
-              </Link>
-              {esDeSeguimiento(jugador) && (
-                <Link
-                  href={`/individual?nombre=${encodeURIComponent(jugador.nombre)}&pestana=seguimiento`}
-                  title={`El seguimiento de ${jugador.nombre}`}
-                  className={CHIP_ENLACE}
-                >
-                  Su seguimiento
-                </Link>
-              )}
-            </div>
-          ))}
-          {equipos.map((e) => (
-            <div key={e.nombre} className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[12px] font-semibold text-white/75">{e.nombre}</span>
-              <EnlacesEquipo nombre={e.nombre} rivales={rivales} hoy={hoy} />
-            </div>
-          ))}
+        <div>
+          <MenuIrA jugadores={jugadores} equipos={equipos.map((e) => e.nombre)} rivales={rivales} hoy={hoy} />
         </div>
       )}
-
-
       {/* Con sesión, los dos botones a la vista. */}
       {puedoPosicionarme && !corta && (
         <div className="grid grid-cols-2 gap-2">
           {(["favor", "contra"] as const).map((lado) => {
             const activo = miPostura === lado;
             const Icono = lado === "favor" ? ThumbsUp : ThumbsDown;
-            const tono =
-              lado === "favor"
-                ? activo
-                  ? "border-emerald-400/60 bg-emerald-400/20 text-emerald-300"
-                  : "border-emerald-400/30 bg-emerald-400/10 text-emerald-300 hover:bg-emerald-400/15"
-                : activo
-                  ? "border-rose-400/60 bg-rose-400/20 text-rose-300"
-                  : "border-rose-400/30 bg-rose-400/10 text-rose-300 hover:bg-rose-400/15";
+            /* 17/12/2026 (estilo visual común): texto en tinta; el color, en el borde, el fondo suave y el icono. */
+            const color = lado === "favor" ? ESTADO.bien : ESTADO.mal;
+            const tono = activo ? "text-white" : "text-white/85 hover:text-white";
 
             return (
               <button
@@ -1516,8 +1579,9 @@ function Tarjeta({
                 title={activo ? "Vas aquí: pulsa para quitarte" : undefined}
                 onClick={() => postura(lado)}
                 className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-2 text-[13px] font-semibold transition disabled:cursor-wait disabled:opacity-60 ${tono}`}
+                style={{ borderColor: `${color}${activo ? "AA" : "55"}`, background: `${color}${activo ? "33" : "14"}` }}
               >
-                <Icono size={15} aria-hidden /> {lado === "favor" ? "Apostar a favor" : "Apostar en contra"}
+                <Icono size={15} aria-hidden style={{ color }} /> {lado === "favor" ? "Apostar a favor" : "Apostar en contra"}
                 {activo && <Check size={14} aria-label="vas aquí" />}
               </button>
             );
@@ -1530,7 +1594,8 @@ function Tarjeta({
         <button
           type="button"
           onClick={onEntrar}
-          className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[#C8A96B]/50 bg-[#C8A96B]/10 px-3 text-[13px] font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/20 sm:w-fit"
+          /* 17/12/2026 (estilo visual común): secundario neutro; el único botón oro es el «Entrar para apostar» de la cabecera. */
+          className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 text-[12px] font-semibold text-white/80 transition hover:bg-white/[0.07] hover:text-white sm:w-fit"
         >
           <KeyRound size={14} aria-hidden /> {estado === "abierta" ? "Entrar para apostar" : "Entrar para dar el veredicto"}
         </button>
@@ -1548,8 +1613,8 @@ function Tarjeta({
 
           {enJuegoReal(apuesta.enJuego) && (
             <p className="leading-snug text-white/75">
-              <span className="font-semibold text-[#C8A96B]">Se juega:</span>{" "}
-              <span className="text-[#E4CE9B]">{enJuegoReal(apuesta.enJuego)}</span>
+              <span className="font-semibold text-white/90">Se juega:</span>{" "}
+              <span className="text-white/85">{enJuegoReal(apuesta.enJuego)}</span>
             </p>
           )}
 
@@ -1564,7 +1629,7 @@ function Tarjeta({
             /* 05/12/2026 (marketing): un contador plegado también en «Se decide pronto»; a la vista quedan el a favor y el en contra. */
             <details className="group">
               <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold text-white/80 hover:text-white">
-                <ChevronDown size={15} aria-hidden className="text-[#C8A96B] transition-transform group-open:rotate-180" />
+                <ChevronDown size={15} aria-hidden className="text-white/60 transition-transform group-open:rotate-180" />
                 {faltan.length === 1 ? "1 pendiente" : `${faltan.length} pendientes`}
                 {yo && faltan.includes(yo) ? (faltan.length === 1 ? ": tú" : ", tú entre ellos") : ""}
               </summary>
@@ -1592,11 +1657,8 @@ function Tarjeta({
         </footer>
       ) : estado === "a-comprobar" ? (
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
-          {puedoResolver ? (
-            <span className="text-[12px] font-semibold text-white/75">Dar el veredicto: ¿qué ha pasado?</span>
-          ) : (
-            <span className="text-[12px] text-white/60">Espera veredicto</span>
-          )}
+          {/* «Espera veredicto» ya lo dice la pastilla de arriba (17/12/2026). */}
+          {puedoResolver ? <span className="text-[12px] font-semibold text-white/75">Dar el veredicto: ¿qué ha pasado?</span> : null}
 
           {puedoResolver && (
             <div className="flex flex-wrap gap-2">
@@ -1628,12 +1690,12 @@ function Tarjeta({
 /** Un lado de la apuesta al abrir la fila: caras y nombres cortos (la cifra ya va en la barra). */
 function Lado({ gente, tono, yo }: { gente: string[]; tono: "favor" | "contra"; yo: string | null }) {
   const Icono = tono === "favor" ? ThumbsUp : ThumbsDown;
-  const color = tono === "favor" ? "text-emerald-300" : "text-rose-300";
+  const color = tono === "favor" ? ESTADO.bien : ESTADO.mal;
 
   return (
     <div className="min-w-0">
-      <span className={`inline-flex items-center gap-1 text-[12px] font-semibold ${color}`}>
-        <Icono size={13} aria-hidden />
+      <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-white/85">
+        <Icono size={13} aria-hidden style={{ color }} />
         {tono === "favor" ? "A favor" : "En contra"}
       </span>
       {gente.length > 0 ? (
@@ -1697,15 +1759,18 @@ function LineaDeTiempo({
           : `${n} de las ${total} se ${n === 1 ? "decide" : "deciden"} ${mayor.frase}`;
 
   return (
-    <section aria-labelledby="linea-tiempo-titulo" className="mt-5 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
-      <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#C8A96B]">Cuándo se decide cada una · pulsa para ver sólo ésas</p>
-      <h2 id="linea-tiempo-titulo" className="fuente-club mt-1 text-[20px] font-bold leading-tight text-white sm:text-[24px]">
-        {conclusion}
-      </h2>
+    /* 17/12/2026 (estilo visual común; marketing y guionista): Bloque del kit; «pulsa para ver sólo ésas», al ⓘ; la que espera veredicto, en Pastilla. */
+    <Bloque
+      className="mt-5 min-w-0"
+      titulo="Cuándo se decide cada una"
+      frase={conclusion}
+      info="Una parada por bloque de fechas, a la misma distancia; la altura, cuántas se deciden ahí (en oro, el más cargado; en ámbar, las que ya esperan veredicto). Pulsa una parada para ver sólo ésas; otra vez, para quitar el filtro."
+      accion={pendientes > 0 ? <Pastilla color={ESTADO.medio} titulo="Cualquiera que haya entrado puede darlo">{pendientes === 1 ? "1 espera veredicto" : `${pendientes} esperan veredicto`}</Pastilla> : undefined}
+    >
 
       <ol
         aria-label="Apuestas abiertas por cuándo se deciden"
-        className="mt-4 grid"
+        className="grid"
         style={{ gridTemplateColumns: `repeat(${paradas.length}, minmax(0, 1fr))` }}
       >
         {paradas.map((p, i) => {
@@ -1724,16 +1789,16 @@ function LineaDeTiempo({
                 aria-pressed={elegida === p.clave}
                 aria-label={`${p.titulo}: ${cuantas === 1 ? "1 apuesta" : `${cuantas} apuestas`}. ${elegida === p.clave ? "Quitar el filtro" : "Ver sólo éstas"}`}
                 className={`group flex w-full flex-col items-center rounded-xl px-0.5 pb-1 pt-0.5 transition hover:bg-white/[0.04] ${
-                  elegida === p.clave ? "bg-[#C8A96B]/[0.10] ring-1 ring-[#C8A96B]/60" : ""
+                  elegida === p.clave ? "bg-[#C8A96B]/20 shadow-[inset_0_0_0_1px_rgba(200,169,107,0.55)]" : ""
                 }`}
               >
                 <span className="flex h-[76px] flex-col items-center justify-end">
-                  <span className={`text-[15px] font-bold leading-none tabular-nums ${esMayor ? "text-white" : "text-white/80"}`}>{cuantas}</span>
+                  <span className={`font-mono text-[15px] font-bold leading-none tabular-nums ${esMayor ? "text-white" : "text-white/80"}`}>{cuantas}</span>
                   <span
                     aria-hidden
-                    /* 20/11/2026 (ronda 4): barras más anchas, que se vean y se pulsen. */
-                    className={`mt-1 w-7 rounded-t sm:w-10 ${esYa ? "bg-sky-300" : esMayor ? "bg-[#C8A96B]" : "bg-[#C8A96B]/40"}`}
-                    style={{ height: alto }}
+                    /* 20/11/2026 (ronda 4): barras más anchas, que se vean y se pulsen. 17/12/2026: «Ya» en ámbar de estado (antes azul sin motivo). */
+                    className={`mt-1 w-7 rounded-t sm:w-10 ${esYa ? "" : esMayor ? "bg-[#C8A96B]" : "bg-[#C8A96B]/40"}`}
+                    style={{ height: alto, background: esYa ? ESTADO.medio : undefined }}
                   />
                 </span>
                 <span aria-hidden className="relative flex h-4 w-full items-center justify-center">
@@ -1751,11 +1816,6 @@ function LineaDeTiempo({
         })}
       </ol>
 
-      {pendientes > 0 && (
-        <p className="mt-3 border-t border-white/[0.06] pt-3 text-[13px] leading-snug text-white/75">
-          <span className="font-semibold text-sky-200">{pendientes === 1 ? "1 espera veredicto" : `${pendientes} esperan veredicto`}</span>: cualquiera que haya entrado puede darlo.
-        </p>
-      )}
-    </section>
+    </Bloque>
   );
 }

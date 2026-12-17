@@ -1716,7 +1716,8 @@ export default function AbpMicrocicloPage() {
       <main className="min-w-0 flex-1">
         <Topbar />
 
-        <div className="mx-auto min-w-0 max-w-[1500px] px-4 py-6 md:px-8 md:py-8">
+        {/* 17/12/2026 (estilo visual común, 2.ª vuelta): margen derecho reservado para el ⋮ flotante (tapaba la pestaña «Competición» en el móvil). */}
+        <div className="mx-auto min-w-0 max-w-[1500px] py-6 pl-4 pr-12 sm:pr-[72px] md:py-8 md:pl-8">
           <AbpHeader
             area="RMCF Castilla · Balón Parado"
             title="Microciclo ABP"
@@ -1920,14 +1921,7 @@ export default function AbpMicrocicloPage() {
                 </Button>
               )}
 
-              <Button
-                icon={Mail}
-                onClick={() => setInformeAbierto(true)}
-                disabled={!claveActiva}
-                title="Ver el informe de balón parado de esta semana y mandarlo"
-              >
-                Informe de la semana
-              </Button>
+              {/* 17/12/2026 (estilo visual común, 2.ª vuelta, marketing): «Informe de la semana» pasa a la primera fila del «⋯ Más»: un solo botón principal (oro) por pantalla. */}
 
               {/*
               | 17/12/2026 (estilo visual común, jueces): exportar, importar, copiar,
@@ -1946,6 +1940,20 @@ export default function AbpMicrocicloPage() {
               >
                 {(cierra) => (
                   <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!claveActiva}
+                      onClick={() => {
+                        setInformeAbierto(true);
+                        cierra();
+                      }}
+                      title="Ver el informe de balón parado de esta semana y mandarlo"
+                      className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-[13px] font-semibold text-white/90 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-40"
+                    >
+                      <Mail size={14} aria-hidden />
+                      Informe de la semana
+                    </button>
                     <button
                       type="button"
                       role="menuitem"
@@ -2137,11 +2145,12 @@ export default function AbpMicrocicloPage() {
                 */}
                 <Bloque
                   titulo="La semana"
+                  /* 17/12/2026 (2.ª vuelta, análisis): sin minutos, «tareas sin minutos» ya lo dice la Pastilla de la tarjeta del partido; aquí, el día que más lleva o qué falta. */
                   frase={
                     totales.minutos > 0
-                      ? `${Math.round(totales.minutos)}′ de balón parado en ${entradas.length} ${entradas.length === 1 ? "tarea" : "tareas"}`
+                      ? `${Math.round(totales.minutos)}′ de balón parado en ${entradas.length} ${entradas.length === 1 ? "tarea" : "tareas"} · objetivo ${objetivoSemana.minimo}-${objetivoSemana.maximo}′`
                       : entradas.length
-                        ? `${entradas.length} ${entradas.length === 1 ? "tarea puesta" : "tareas puestas"}, aún sin minutos`
+                        ? `${entradas.length} ${entradas.length === 1 ? "tarea" : "tareas"} en la semana · objetivo ${objetivoSemana.minimo}-${objetivoSemana.maximo}′`
                         : "Semana sin tareas de balón parado"
                   }
                   info={
@@ -2152,7 +2161,7 @@ export default function AbpMicrocicloPage() {
                           : "Fichas cortas, para mover bloques de día. Pulsa uno para editarlo; cada uno se puede duplicar o quitar."}
                       </span>
                       <span className="mt-1.5 block">
-                        <b>En las fichas:</b> Ofensivo / Defensivo = el lado que se trabaja · Campo = en el campo · Hoja = viene del registro de tareas · borde ámbar = le falta intensidad o criterio.
+                        <b>En las fichas:</b> la Pastilla es el lado que se trabaja (Ofensivo, Defensivo u «Of. + def.» si son los dos) · al lado, en gris, el medio («campo» o «vídeo pre/intra/post») y «hoja» si viene del registro de tareas · borde ámbar = le falta intensidad o criterio. <b>Encima de las columnas:</b> los minutos de cada día (oro) y, en los días de sesión, la banda del objetivo de la semana repartido entre los días de entreno.
                       </span>
                       <span className="mt-1.5 block">
                         PRE y POST = vídeo antes o después del campo · INTRA = vídeo durante la tarea · Vídeo = sesión de vídeo · Ataca = la carencia de la temporada que trabaja la tarea (Mantiene, si es una fortaleza; Tendencia, con menos de 15 casos) · ✓ = aceptar el criterio de éxito propuesto.
@@ -2211,6 +2220,18 @@ export default function AbpMicrocicloPage() {
                   {/* 27/11/2026 (jueces, ronda 9): plegada también en el ordenador; la semana, lo primero. */}
                   {/* 14/12/2026 (jueces, tercera vuelta, marketing): las cuatro etiquetas de las fichas, a la vista en una línea; el resto, plegado. */}
 
+                  {/*
+                  | 17/12/2026 (estilo visual común, 2.ª vuelta, marketing): el gráfico del
+                  | bloque, encima de las columnas: minutos de cada día (oro) con la banda
+                  | del objetivo por día de sesión (el de la semana entre los días de
+                  | entreno). Las mismas cuentas que el pie de cada columna.
+                  */}
+                  <MinutosPorDia
+                    orden={ordenDias}
+                    dias={planVisto.dias}
+                    etiquetas={etiquetasDia}
+                    banda={objetivoSemana.diasEntreno > 0 ? [objetivoSemana.minimo / objetivoSemana.diasEntreno, objetivoSemana.maximo / objetivoSemana.diasEntreno] : null}
+                  />
                   <SemanaGrid
                     dias={planVisto.dias}
                     orden={ordenDias}
@@ -2617,5 +2638,65 @@ export default function AbpMicrocicloPage() {
         />
       )}
     </div>
+  );
+}
+
+/*
+| MINUTOS POR DÍA (17/12/2026, estilo visual común, 2.ª vuelta, marketing: «falta
+| el gráfico por bloque: barras de minutos por día con la raya del objetivo»).
+| Una barra por día de la ventana (oro, sus minutos de balón parado), y en los
+| días de sesión la banda del objetivo de la semana repartido entre los días de
+| entreno. Descanso y partido, en gris y sin banda. Sólo presentación.
+*/
+function MinutosPorDia({
+  orden,
+  dias,
+  etiquetas,
+  banda,
+}: {
+  orden: DiaKey[];
+  dias: Partial<Record<DiaKey, PlanDia>>;
+  etiquetas: Partial<Record<DiaKey, string>>;
+  banda: [number, number] | null;
+}) {
+  const filas = orden.map((dia) => {
+    const plan = dias[dia];
+    const minutos = (plan?.trabajos ?? []).reduce((t, x) => t + (x.minutos || 0), 0);
+    return { dia, minutos, tipo: plan?.tipo ?? "entreno", corto: DIAS.find((d) => d.key === dia)?.corto ?? dia, num: etiquetas[dia] ?? "" };
+  });
+  if (!filas.length) return null;
+  const tope = Math.max(...filas.map((f) => f.minutos), banda ? banda[1] : 0, 1) * 1.15;
+  const alto = (v: number) => `${Math.min(100, (v / tope) * 100)}%`;
+  return (
+    <figure className="mb-4 min-w-0" aria-label="Minutos de balón parado por día, con la banda del objetivo">
+      <div className="relative flex h-24 items-end gap-1.5 sm:gap-3">
+        {filas.map((f) => {
+          const sesion = f.tipo === "entreno";
+          return (
+            <div key={f.dia} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end" title={`${f.corto} ${f.num}: ${f.minutos}′${sesion && banda ? ` · objetivo del día ${Math.round(banda[0])}-${Math.round(banda[1])}′` : sesion ? "" : f.tipo === "partido" ? " · partido" : " · descanso"}`}>
+              {sesion && banda ? (
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-0 rounded-sm border-y border-dashed"
+                  style={{ bottom: alto(banda[0]), height: `calc(${alto(banda[1])} - ${alto(banda[0])})`, borderColor: "rgb(var(--rmcf-ink-rgb) / .45)", background: "rgb(var(--rmcf-ink-rgb) / .05)" }}
+                />
+              ) : null}
+              <span className="relative mb-0.5 font-mono text-[11px] tabular-nums text-white/70">{f.minutos ? `${f.minutos}′` : sesion ? "0′" : ""}</span>
+              <span
+                className="relative w-full max-w-[44px] rounded-t-[4px]"
+                style={{ height: f.minutos ? alto(f.minutos) : 2, background: sesion ? "#C8A96B" : "rgb(var(--rmcf-ink-rgb) / .18)" }}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <figcaption className="mt-1 flex gap-1.5 sm:gap-3">
+        {filas.map((f) => (
+          <span key={f.dia} className={`min-w-0 flex-1 truncate text-center font-mono text-[10px] uppercase tracking-wide ${f.tipo === "entreno" ? "text-white/60" : "text-white/35"}`}>
+            {f.corto}
+          </span>
+        ))}
+      </figcaption>
+    </figure>
   );
 }

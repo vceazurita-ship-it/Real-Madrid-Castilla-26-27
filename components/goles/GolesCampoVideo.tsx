@@ -19,12 +19,12 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 
-import { Botonera } from "@/app/opta/_piezas/comun";
 import { equiposDe, useRemates } from "@/app/opta/_piezas/eventos";
 import { GolesDeSeguido, type PedidoGol } from "@/app/opta/_piezas/GolesDeSeguido";
 import { MapaRemates } from "@/app/opta/_piezas/Remates";
 import { useOpta, type DatosOpta } from "@/app/opta/_piezas/useOpta";
-import { Lamina, TituloConclusion } from "@/components/ui/VistaVisual";
+import { Bloque, Desplegable, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
+import { SlidersHorizontal } from "lucide-react";
 import { Entrenar } from "@/components/ui/textos-analisis";
 import { CASTILLA_OPTA } from "@/lib/opta";
 import { nombreEquipo } from "@/lib/equipos";
@@ -177,14 +177,17 @@ function Cuerpo({
   const tituloVideo = `${lado === "favor" ? (esCastilla ? "Nuestros goles" : `Goles de ${nombre}`) : esCastilla ? "Los goles que encajamos" : `Goles que encaja ${nombre}`}${tipo === "jugada" ? " en jugada" : tipo === "abp" ? " a balón parado" : ""}`;
 
   return (
-    <Lamina>
-      <TituloConclusion
-        pregunta={lado === "favor" ? "¿Desde dónde marca y cómo son sus goles?" : "¿Desde dónde le marcan y cómo?"}
-        /* 14/12/2026 (jueces, tercera vuelta): la base en una frase corta; por qué cambia más abajo, también en una. */
-        fuente={`Opta · ${cuantos} ${cuantos === 1 ? "partido" : "partidos"} con remates${ultimos === "todos" ? " esta temporada" : ", los últimos"}${cuantos < 15 ? " · tendencia" : ""} · sin goles en propia puerta (no son remates). Las franjas y la liga cuentan todos los partidos jugados (BeSoccer y Opta): puede haber uno más.`}
-      >
-        {titular}
-      </TituloConclusion>
+    /*
+    | 17/12/2026 (estilo visual común, los tres jueces): un Bloque del kit. La
+    | base y la regla de los goles en propia puerta, al ⓘ. A la vista, dos
+    | selectores (marca o encaja; en jugada o a balón parado); qué partidos y
+    | campo o zonas, en «Filtros ▾». Con el filtro activo, el botón lo dice.
+    */
+    <Bloque
+      titulo={lado === "favor" ? "¿Desde dónde marca y cómo son sus goles?" : "¿Desde dónde le marcan y cómo?"}
+      frase={titular}
+      info={`Opta · ${cuantos} ${cuantos === 1 ? "partido" : "partidos"} con remates${ultimos === "todos" ? " esta temporada" : ", los últimos"}${cuantos < 15 ? " · tendencia" : ""} · sin goles en propia puerta (no son remates). Las franjas y la liga cuentan todos los partidos jugados (BeSoccer y Opta): puede haber uno más. Pincha un gol en el campo o en la lista para verlo en vídeo.`}
+    >
       {/* 14/12/2026 (jueces, tercera vuelta): la carencia del titular atada a su métrica y a una tarea; sólo con «Qué entrenar y microciclo» encendido. */}
       {queEntrenamos ? (
         <Entrenar>
@@ -196,57 +199,82 @@ function Cuerpo({
       ) : null}
 
       <div className="mb-3 flex min-w-0 flex-wrap items-center gap-2">
-        <Botonera
+        <Segmentos<LadoGoles>
           etiqueta="Los que marca o los que encaja"
           valor={lado}
-          alCambiar={(v) => {
+          onCambia={(v) => {
             setLado(v);
             setTipo("todos");
             setPedido(null);
           }}
           opciones={[
-            { clave: "favor", nombre: `${esCastilla ? "Nuestros goles" : "Sus goles"} (${golesFavor})` },
-            { clave: "contra", nombre: `${esCastilla ? "Los que encajamos" : "Los que encaja"} (${golesContra})` },
+            { k: "favor", t: esCastilla ? "Nuestros goles" : "Sus goles", n: golesFavor },
+            { k: "contra", t: esCastilla ? "Los que encajamos" : "Los que encaja", n: golesContra },
           ]}
         />
         {enJugada > 0 && aBalonParado > 0 && (
-          <Botonera
+          <Segmentos<Tipo>
             etiqueta="En jugada o a balón parado"
             valor={tipo}
-            alCambiar={(v) => (setTipo(v), setPedido(null))}
+            onCambia={(v) => (setTipo(v), setPedido(null))}
             opciones={[
-              { clave: "todos", nombre: "Todos" },
-              { clave: "jugada", nombre: `En jugada (${enJugada})` },
-              { clave: "abp", nombre: `A balón parado (${aBalonParado})` },
+              { k: "todos", t: "Todos" },
+              { k: "jugada", t: "En jugada", n: enJugada },
+              { k: "abp", t: "A balón parado", n: aBalonParado },
             ]}
           />
         )}
-        {nPartidos > 3 && (
-          <Botonera
-            etiqueta="Qué partidos"
-            valor={ultimos}
-            alCambiar={(v) => (setUltimos(v), setPedido(null))}
-            opciones={[
-              { clave: "todos", nombre: "Temporada" },
-              { clave: "3", nombre: "Últimos 3" },
-              ...(nPartidos > 5 ? [{ clave: "5" as const, nombre: "Últimos 5" }] : []),
-            ]}
-          />
-        )}
-        <Botonera
-          etiqueta="El campo o por zonas"
-          valor={vistaCampo}
-          alCambiar={setVistaCampo}
-          opciones={[
-            { clave: "campo", nombre: "En el campo" },
-            { clave: "zonas", nombre: "Por zonas" },
-          ]}
-        />
+        <Desplegable
+          etiqueta="Más filtros: qué partidos y campo o zonas"
+          ancho={300}
+          boton={
+            <>
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
+              Filtros
+              {ultimos !== "todos" || vistaCampo !== "campo" ? <span className="font-mono text-[10px] tabular-nums text-[var(--rmcf-gold-ink)]">·{(ultimos !== "todos" ? 1 : 0) + (vistaCampo !== "campo" ? 1 : 0)}</span> : null}
+              <span aria-hidden>▾</span>
+            </>
+          }
+        >
+          {() => (
+            <div className="grid gap-3 p-1.5">
+              {nPartidos > 3 && (
+                <div className="grid gap-1">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">Qué partidos</span>
+                  <Segmentos<Ultimos>
+                    etiqueta="Qué partidos"
+                    valor={ultimos}
+                    pequeño
+                    onCambia={(v) => (setUltimos(v), setPedido(null))}
+                    opciones={[
+                      { k: "todos", t: "Temporada" },
+                      { k: "3", t: "Últimos 3" },
+                      ...(nPartidos > 5 ? [{ k: "5" as const, t: "Últimos 5" }] : []),
+                    ]}
+                  />
+                </div>
+              )}
+              <div className="grid gap-1">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">Cómo se ve</span>
+                <Segmentos<"campo" | "zonas">
+                  etiqueta="El campo o por zonas"
+                  valor={vistaCampo}
+                  pequeño
+                  onCambia={setVistaCampo}
+                  opciones={[
+                    { k: "campo", t: "En el campo" },
+                    { k: "zonas", t: "Por zonas" },
+                  ]}
+                />
+              </div>
+            </div>
+          )}
+        </Desplegable>
         {tramo && (
           <button
             type="button"
             onClick={alQuitarTramo}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#C8A96B]/50 bg-[#C8A96B]/10 px-2.5 py-1 text-[12px] font-semibold text-[var(--rmcf-gold-ink)]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#C8A96B]/50 bg-[#C8A96B]/10 px-2.5 py-1 text-[12px] font-semibold text-white"
             title="Volver a todos los goles"
           >
             Tramo {tramo.franja.nombre} · quitar ✕
@@ -266,6 +294,7 @@ function Cuerpo({
             enContra={lado === "contra"}
             soloGolesInicial
             listaGoles={false}
+            cifrasKit
             alPincharGol={(g) => setPedido({ gol: g })}
             maxAlto={420}
             ariaLabel={`Goles ${lado === "favor" ? "de" : "contra"} ${esCastilla ? "el Castilla" : nombre} en el campo`}
@@ -273,7 +302,12 @@ function Cuerpo({
           )}
         </div>
         <div className="min-w-0">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">En vídeo · pincha un gol en el campo o en la lista</p>
+          {/* 17/12/2026 (estilo común, fútbol): «N goles en vídeo» en una Pastilla; «pincha un gol…», al ⓘ del Bloque. */}
+          <p className="mb-2">
+            <Pastilla color={ORO_CP}>
+              <span className="font-mono tabular-nums">{goles.length}</span> {goles.length === 1 ? "gol" : "goles"} en vídeo
+            </Pastilla>
+          </p>
           {goles.length ? (
             <GolesDeSeguido
               key={`seguido-${teamId}-${lado}-${tipo}-${ultimos}`}
@@ -296,7 +330,7 @@ function Cuerpo({
           {goles.length > 0 && <Goleadores goles={goles} />}
         </div>
       </div>
-    </Lamina>
+    </Bloque>
   );
 }
 
@@ -345,7 +379,7 @@ function ListaGoles({ goles, reintentar }: { goles: Remate[]; reintentar?: () =>
       <ol className="grid min-w-0 gap-1" aria-label="Los goles, uno a uno">
         {orden.map((g, k) => (
           <li key={`${g.partido}-${g.segundo}-${k}`} className="flex min-w-0 items-baseline gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
-            <span className="shrink-0 text-[13px] font-bold tabular-nums text-[var(--rmcf-gold-ink)]">{minutoTexto(g.minuto, g.parte)}</span>
+            <span className="shrink-0 font-mono text-[13px] font-bold tabular-nums text-[var(--rmcf-gold-ink)]">{minutoTexto(g.minuto, g.parte)}</span>
             <span className="min-w-0 flex-1">
               <Link href={hrefGoleador(g)} className="block truncate text-[13px] font-semibold text-white/85 underline-offset-2 hover:underline">
                 {g.tirador}
@@ -383,8 +417,8 @@ function PorTipo({ goles, alPedir }: { goles: Remate[]; alPedir: (g: Remate) => 
       {/* 14/12/2026 (jueces, tercera vuelta): es LA lista de goles (ya no hay otra encima): cada fila con ▶, minuto, quién, contra quién y cuándo. */}
       {grupos.map((g) => (
         <div key={g.k} className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/55">
-            {g.nombre} · {g.lista.length} de {goles.length}
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/55">
+            {g.nombre} · <span className="tabular-nums">{g.lista.length} de {goles.length}</span>
           </p>
           <ol className="mt-1 grid min-w-0 gap-1 sm:grid-cols-2">
             {g.lista.map((x, i) => (
@@ -395,8 +429,8 @@ function PorTipo({ goles, alPedir }: { goles: Remate[]; alPedir: (g: Remate) => 
                   aria-label={`Ver en vídeo el gol de ${x.tirador}, minuto ${minutoTexto(x.minuto, x.parte)}`}
                   className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-2.5 py-1.5 text-left text-[12px] transition hover:border-[#C8A96B]/60 hover:bg-[#C8A96B]/10"
                 >
-                  <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#C8A96B] text-[10px] text-black">▶</span>
-                  <span className="shrink-0 font-semibold tabular-nums text-[var(--rmcf-gold-ink)]">{minutoTexto(x.minuto, x.parte)}</span>
+                  <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[#C8A96B]/60 bg-[#C8A96B]/10 text-[10px] text-[var(--rmcf-gold-ink)]">▶</span>
+                  <span className="shrink-0 font-mono font-semibold tabular-nums text-[var(--rmcf-gold-ink)]">{minutoTexto(x.minuto, x.parte)}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold text-white/85">{x.tirador}</span>
                     <span className="block truncate text-[11px] text-white/55">

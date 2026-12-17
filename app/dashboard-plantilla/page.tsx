@@ -1,5 +1,6 @@
 "use client";
 import { PendienteFuente } from "@/components/ui/PendienteFuente";
+import { Anillo, FilaConFundido, Heroe, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
 import { traeCsv, traeJson } from "@/lib/hojaCsv";
 import { coma } from "@/lib/formatoNumero";
 
@@ -173,7 +174,6 @@ export default function DashboardPlantilla() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
 
   /* Una sola lectura del reloj (no se lee en el render). */
   const [ahora] = useState(() => Date.now());
@@ -451,7 +451,6 @@ export default function DashboardPlantilla() {
   ];
 
   const hayFiltros = Boolean(busca || puesto || grupo);
-  const cuantosFiltros = [puesto, grupo].filter(Boolean).length;
 
   /*
   |--------------------------------------------------------------------------
@@ -537,30 +536,30 @@ export default function DashboardPlantilla() {
                 />
               </div>
 
-              <button
-                type="button"
-                onClick={() => setFiltrosAbiertos((v) => !v)}
-                aria-expanded={filtrosAbiertos}
-                className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-[#11161D] px-4 py-3 text-sm text-white/80 sm:hidden"
-              >
-                <span>Filtros{cuantosFiltros ? ` (${cuantosFiltros})` : ""}</span>
-                <span aria-hidden>{filtrosAbiertos ? "−" : "+"}</span>
-              </button>
-
-              <div className={`${filtrosAbiertos ? "grid gap-3" : "hidden"} min-w-0 sm:contents`}>
-                <FilterSelect
-                  label="Puesto"
-                  placeholder="Todos los puestos"
-                  value={puesto}
-                  onChange={(v) => setPuesto(v as Puesto | "")}
-                  options={PUESTOS.map((p) => ({ value: p.key, label: p.label }))}
-                />
-                <FilterSelect
-                  label="Grupo"
-                  placeholder="Todos los que juegan con el Castilla"
-                  value={grupo}
-                  onChange={(v) => setGrupo(v as "" | "castilla")}
-                  options={[{ value: "castilla", label: "Sólo licencia del Castilla" }]}
+              {/* 17/12/2026 (estilo visual común, fútbol y marketing): puesto y grupo con Segmentos del kit,
+                  a la vista también en el móvil (antes, tras «Filtros +»). */}
+              <div className="flex min-w-0 flex-col gap-2 xl:col-span-2">
+                <span className="block text-[11px] uppercase tracking-wider text-white/55">Puesto y grupo</span>
+                <FilaConFundido etiqueta="Filtrar por puesto">
+                  <div className="shrink-0">
+                    <Segmentos
+                      etiqueta="Puesto"
+                      pequeño
+                      valor={(puesto || "todos") as string}
+                      onCambia={(v) => setPuesto(v === "todos" ? "" : (v as Puesto))}
+                      opciones={[{ k: "todos", t: "Todos" }, ...PUESTOS.map((p) => ({ k: p.key as string, t: p.label }))]}
+                    />
+                  </div>
+                </FilaConFundido>
+                <Segmentos
+                  etiqueta="Grupo"
+                  pequeño
+                  valor={grupo || "todos"}
+                  onCambia={(v) => setGrupo(v === "todos" ? "" : "castilla")}
+                  opciones={[
+                    { k: "todos", t: "Todos los que juegan con el Castilla" },
+                    { k: "castilla", t: "Sólo licencia del Castilla" },
+                  ]}
                 />
               </div>
             </div>
@@ -595,17 +594,10 @@ export default function DashboardPlantilla() {
             <>
               {/* CIFRAS */}
 
+              {/* 17/12/2026 (estilo visual común, fútbol y marketing): las cuatro cifras como Heroe del kit
+                  (cifra en Geist Mono), «Minutos sub-21» con su Anillo y la base de cada una al ⓘ. */}
               <div className="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
                 {kpis.map((kpi) => {
-                  const cuerpo = (
-                    <>
-                      {/* 14/12/2026 (2.ª vuelta, marketing: «demasiado pequeño en móvil»): 13 px el rótulo y 12 px la base, más contraste. */}
-                      <div className="text-[13px] font-medium text-white/70 sm:text-sm">{kpi.title}</div>
-                      <div className="mt-1 text-3xl font-bold tracking-tight text-white sm:mt-2">{kpi.value}</div>
-                      <div className="mt-1 text-xs leading-snug text-white/70">{kpi.base}</div>
-                    </>
-                  );
-
                   /* 07/11/2026: «Avisos» lleva a su tarjeta. 17/11/2026 (ronda 20,
                      jueces): «Minutos sub-21», al reparto por edad con sus nombres. */
                   const destino =
@@ -614,28 +606,56 @@ export default function DashboardPlantilla() {
                       : kpi.title === "Minutos sub-21"
                         ? { id: "edad-plantilla", texto: "Ver quién, por edad →" }
                         : null;
+                  const heroe = (
+                    <Heroe
+                      etiqueta={kpi.title}
+                      valor={kpi.value}
+                      info={kpi.base}
+                      delta={
+                        kpi.title === "Minutos sub-21" && minutosConEdad > 0 ? (
+                          <Anillo
+                            pct={(minutosSub21 / minutosConEdad) * 100}
+                            color={ORO_CP}
+                            tam={40}
+                            grosor={5}
+                            dentro=""
+                            etiqueta={`${minutosSub21.toLocaleString("es-ES")}′ de ${minutosConEdad.toLocaleString("es-ES")}′`}
+                          />
+                        ) : undefined
+                      }
+                      pie={destino ? <span className="font-medium text-[color:var(--rmcf-gold-ink,#C8A96B)]">{destino.texto}</span> : undefined}
+                    />
+                  );
                   if (destino) {
                     return (
-                      <button
+                      <div
                         key={kpi.title}
-                        type="button"
+                        role="link"
+                        tabIndex={0}
                         onClick={() => {
                           setVista("plantilla");
                           requestAnimationFrame(() =>
                             document.getElementById(destino.id)?.scrollIntoView({ behavior: "smooth", block: "start" }),
                           );
                         }}
-                        className="min-w-0 rounded-xl border border-[#C8A96B]/30 bg-white/[0.025] p-3 text-left transition hover:border-[#C8A96B] sm:p-4"
+                        onKeyDown={(e) => {
+                          if (e.key !== "Enter" && e.key !== " ") return;
+                          e.preventDefault();
+                          setVista("plantilla");
+                          requestAnimationFrame(() =>
+                            document.getElementById(destino.id)?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                          );
+                        }}
+                        className="min-w-0 cursor-pointer rounded-2xl text-left transition hover:ring-1 hover:ring-[#C8A96B]/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8A96B]"
                       >
-                        {cuerpo}
-                        <div className="mt-1 text-xs font-medium text-[#C8A96B]">{destino.texto}</div>
-                      </button>
+                        {heroe}
+                      </div>
                     );
                   }
 
                   return (
-                    <div key={kpi.title} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.025] p-3 sm:p-4">
-                      {cuerpo}
+                    <div key={kpi.title} className="min-w-0">
+                      {heroe}
                     </div>
                   );
                 })}
@@ -672,16 +692,17 @@ export default function DashboardPlantilla() {
               </details>
 
               <div className="sticky top-0 z-20 -mx-4 bg-[#0B0F14] px-4 py-2 sm:-mx-6 sm:px-6 md:-mx-8 md:px-8">
+                {/* 17/12/2026 (fútbol): el mismo nombre en escritorio y en móvil (sin «corto»). */}
                 <Pestanas
                   pegada={false}
                   etiqueta="Vistas del dashboard de plantilla"
                   valor={vista}
                   onCambia={setVista}
                   opciones={[
-                    { clave: "plantilla", label: "¿Cómo está la plantilla?", corto: "Plantilla" },
-                    { clave: "jornadas", label: "¿Quién juega cada jornada?", corto: "Jornadas" },
-                    { clave: "jugador", label: "¿Cómo está cada uno?", corto: "Jugador" },
-                    { clave: "rendimiento", label: "¿Quién rinde más?", corto: "Rendimiento" },
+                    { clave: "plantilla", label: "¿Cómo está la plantilla?" },
+                    { clave: "jornadas", label: "¿Quién juega cada jornada?" },
+                    { clave: "jugador", label: "¿Cómo está cada uno?" },
+                    { clave: "rendimiento", label: "¿Quién rinde más?" },
                   ]}
                 />
               </div>
@@ -785,29 +806,28 @@ function Bloque({
   fuente?: keyof typeof FUENTES;
   children: React.ReactNode;
 }) {
+  /* 17/12/2026 (estilo visual común, los tres jueces): la forma del Bloque del kit. La pregunta
+     («¿Quién juega y cuánto?») va en versalitas mono oro; lo que seguía a « · » (la cifra y su
+     base corta) es la frase de una línea; `base` y «Cómo se lee», al ⓘ. */
+  const corte = pregunta.indexOf(" · ");
+  const rotulo = corte < 0 ? pregunta : pregunta.slice(0, corte);
+  const frase = corte < 0 ? "" : pregunta.slice(corte + 3);
+  const fraseMayus = frase ? frase.charAt(0).toUpperCase() + frase.slice(1) : "";
   return (
     <section
-      className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.025] p-4 md:p-5"
+      className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5"
       style={fuente ? { borderTopWidth: 3, borderTopColor: FUENTES[fuente].color } : undefined}
     >
-      {fuente ? (
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <h2 className="min-w-0 text-base font-semibold tracking-wide text-neutral-100 md:text-lg">{pregunta}</h2>
-          <SelloFuente fuente={fuente} />
-        </div>
-      ) : (
-        <h2 className="text-base font-semibold tracking-wide text-neutral-100 md:text-lg">{pregunta}</h2>
-      )}
-      <p className="mt-1 text-xs leading-snug text-white/65">{base}</p>
-      {leer && (
-        <details className="group mt-1.5 text-xs leading-snug text-white/55">
-          <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[11px] font-medium text-[#C8A96B] [&::-webkit-details-marker]:hidden">
-            <span aria-hidden className="transition group-open:rotate-90">›</span> Cómo se lee
-          </summary>
-          <div className="mt-1.5 space-y-1">{leer}</div>
-        </details>
-      )}
-      <div className="mt-4 min-w-0">{children}</div>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 className="min-w-0 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C8A96B]">{rotulo}</h2>
+        <InfoTip etiqueta={`Cómo se lee: ${rotulo}`}>
+          <span className="block">{base}</span>
+          {leer && <span className="mt-1.5 block space-y-1">{leer}</span>}
+        </InfoTip>
+        {fuente && <span className="ml-auto"><SelloFuente fuente={fuente} /></span>}
+      </div>
+      {fraseMayus && <p className="mt-1.5 text-base font-semibold leading-snug text-white sm:text-lg">{fraseMayus}</p>}
+      <div className="mt-3 min-w-0">{children}</div>
     </section>
   );
 }
@@ -818,40 +838,6 @@ function Barra({ pct, color, alto = "h-2" }: { pct: number; color: string; alto?
     <div className={`${alto} w-full overflow-hidden rounded-full`} style={{ background: tinta(0.1) }}>
       <div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, pct))}%`, background: color }} />
     </div>
-  );
-}
-
-function FilterSelect({
-  label,
-  value,
-  onChange,
-  options,
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: { value: string; label: string }[];
-  placeholder: string;
-}) {
-  return (
-    <label className="block min-w-0">
-      <span className="mb-2 block text-[11px] uppercase tracking-wider text-white/40">{label}</span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={`w-full min-w-0 rounded-xl border bg-[#11161D] px-3 py-3 text-sm outline-none transition focus:border-[#C8A96B] ${
-          value ? "border-[#C8A96B]/50 text-[#C8A96B]" : "border-white/10 text-white/80"
-        }`}
-      >
-        <option value="">{placeholder}</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }
 
@@ -1250,10 +1236,11 @@ function BloqueAvisos({
                       type="button"
                       onClick={() => onAbre(jugador.ficha.id)}
                       title={`${AVISOS[d.tipo].titulo}: ${d.cifra}. Ver su resumen en «¿Cómo está cada uno?»`}
-                      className="inline-flex min-w-0 items-center gap-1 rounded-full border border-white/10 px-2 py-0.5 text-left text-xs text-white/75 transition hover:text-white"
+                      /* 17/12/2026 (estilo visual común, fútbol y marketing): el motivo como Pastilla de una línea y la cifra en mono al lado. */
+                      className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-left text-xs text-white/75 transition hover:text-white"
                     >
-                      <span className="font-semibold">{MOTIVO_CORTO[d.tipo]}</span>
-                      <span className="tabular-nums text-white/60 [overflow-wrap:anywhere]">{d.cifra}</span>
+                      <Pastilla color={n >= 2 ? PEOR : ORO}>{MOTIVO_CORTO[d.tipo]}</Pastilla>
+                      <span className="min-w-0 truncate font-mono text-[11px] tabular-nums text-white/60">{d.cifra}</span>
                     </button>
                   ))}
                   {/* 14/12/2026 (2.ª vuelta, marketing: una sola acción por fila; análisis: su
@@ -1383,17 +1370,43 @@ function BloqueContratos({ jugadores }: { jugadores: Jugador[] }) {
       pregunta={`¿Cuándo acaban los contratos? · ${conFecha.length} de ${jugadores.length} con fecha`}
       base={`Fecha de fin de contrato que publica Wyscout, de ${conFecha.length} de ${jugadores.length} jugadores.`}
     >
-      <ul className="space-y-2">
-        {fechas.map((f, i) => (
-          <li key={f} className="min-w-0 text-sm">
-            <span className="font-semibold" style={{ color: i === 0 ? ORO : undefined }}>
-              Hasta {mesAnio(f)}
-            </span>
-            <span className="text-white/50"> · {porFecha.get(f)!.length}</span>
-            <p className="text-[13px] leading-snug text-white/70">{porFecha.get(f)!.map(nombreDe).join(", ")}</p>
-          </li>
-        ))}
-      </ul>
+      {/* 17/12/2026 (estilo visual común, los tres jueces: «se lee como texto suelto»): línea de tiempo
+          por año, una ficha por año con su cifra; en oro, el más próximo. Cada nombre abre su ficha. */}
+      {(() => {
+        const anios = [...new Set(fechas.map((f) => f.slice(0, 4)))];
+        const maxAnio = Math.max(1, ...anios.map((a) => fechas.filter((f) => f.startsWith(a)).reduce((n, f) => n + porFecha.get(f)!.length, 0)));
+        return (
+          <ol className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-4" aria-label="Fin de contrato por año">
+            {anios.map((anio, i) => {
+              const suyas = fechas.filter((f) => f.startsWith(anio));
+              const n = suyas.reduce((t, f) => t + porFecha.get(f)!.length, 0);
+              return (
+                <li key={anio} className={`min-w-0 rounded-xl border p-2.5 ${i === 0 ? "border-[#C8A96B]/60 bg-[#C8A96B]/10" : "border-white/10 bg-white/[0.03]"}`}>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-mono text-lg font-bold tabular-nums text-white">{anio}</span>
+                    <span className="font-mono text-sm tabular-nums text-white/70">{n}</span>
+                  </div>
+                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div className="h-full rounded-full" style={{ width: `${(n / maxAnio) * 100}%`, background: i === 0 ? ORO : tinta(0.45) }} />
+                  </div>
+                  {suyas.map((f) => (
+                    <p key={f} className="mt-1.5 text-[12px] leading-snug text-white/75">
+                      <span className="font-semibold text-white/85">Hasta {mesAnio(f)}</span>
+                      {": "}
+                      {porFecha.get(f)!.map((j, k) => (
+                        <span key={j.ficha.id}>
+                          {k > 0 ? ", " : ""}
+                          <NombreJugador jugador={{ id: j.ficha.id, nombre: j.ficha.nombre }}>{nombreDe(j)}</NombreJugador>
+                        </span>
+                      ))}
+                    </p>
+                  ))}
+                </li>
+              );
+            })}
+          </ol>
+        );
+      })()}
     </Bloque>
   );
 }

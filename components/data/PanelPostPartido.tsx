@@ -31,7 +31,8 @@ import { leeEventos } from "@/lib/opta-directo-mapas";
 import { minutoEje } from "@/lib/opta-relieve";
 import { NO_ES_ACCION, retrato, territorioRetrato } from "@/lib/opta-retrato";
 import { fraseCampoPisado, nombreCorto, territorioEntre } from "@/lib/partido-frases";
-import { EnlacesRapidos } from "@/components/ui/EnlacesRapidos";
+import { Desplegable, InfoTip } from "@/components/ui/kit";
+import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { AccesosVideo } from "@/components/video-partido/AccesosVideo";
 import { urlGolesDelEquipo } from "@/lib/rivals/goles-en-video";
 import { ClavesDelPartido, fichaJugador, pc, useLaboratorioDelPartido, type CifrasLaboratorio } from "@/components/data/ClavesDelPartido";
@@ -261,10 +262,11 @@ function Bloque({ titulo, pregunta, sello, icono: Icono, children }: { titulo: s
     <section className="mt-5 min-w-0 rounded-2xl border border-white/10 bg-white/[0.02] p-4 sm:p-5">
       <header className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 items-start gap-2.5">
-          <Icono size={16} className="mt-0.5 shrink-0 text-[#C8A96B]" />
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold text-white">{titulo}</h2>
-            <p className="mt-0.5 text-xs text-white/55">{pregunta}</p>
+          <Icono size={15} className="mt-0.5 shrink-0 text-[#C8A96B]" />
+          {/* 17/12/2026 (estilo visual común): el título en versalitas oro y la pregunta al ⓘ (el h2 se queda: lo lee el índice). */}
+          <div className="flex min-w-0 items-center gap-1">
+            <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">{titulo}</h2>
+            <InfoTip etiqueta={`Qué contesta: ${titulo}`}>{pregunta}</InfoTip>
           </div>
         </div>
         {sello}
@@ -481,17 +483,25 @@ export function PanelPostPartido({
       {/* 20/11/2026 (ronda 7, análisis): el selector ocupaba mucho antes del
           contenido; ahora una franja baja (marcador y desplegable en una
           línea) y las tres claves justo debajo. */}
-      <div className="mt-4 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2 sm:px-4">
+      <div className="mt-4 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-3 sm:px-4">
         <div className="min-w-0">
-          <p className="text-[11px] uppercase tracking-[0.16em] text-white/55">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">
             {[jornada ? `Jornada ${jornada}` : "", fechaCorta(visto.fecha), enCasa === null ? "" : enCasa ? "en casa" : "fuera", resultado].filter(Boolean).join(" · ")}
           </p>
-          <p className="break-words text-base font-semibold leading-snug text-white sm:text-lg">
-            {cabecera.local}{" "}
-            {cabecera.marcador && <span className="tabular-nums text-[#C8A96B]">{cabecera.marcador} </span>}
-            {cabecera.visitante}
+          {/* 17/12/2026 (estilo visual común): el marcador, cifra protagonista en Geist Mono. */}
+          <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2.5 break-words text-base font-semibold leading-snug text-white sm:text-lg">
+            <span>{cabecera.local}</span>
+            {cabecera.marcador && <span className="font-mono text-3xl font-bold leading-none tabular-nums tracking-tight text-white sm:text-4xl">{cabecera.marcador}</span>}
+            <span>{cabecera.visitante}</span>
           </p>
         </div>
+      {/* 17/12/2026 (estilo visual común, los tres jueces): antes, cinco filas de
+          chips entre el marcador y el primer gráfico (índice, el rival a un
+          toque, vídeo del partido, «De este partido» con 8 enlaces). Ahora una
+          franja con el marcador: el partido, los goles en vídeo (un solo
+          acceso: antes salía dos veces) y todo lo demás en «Ir a ▾», con el
+          partido y el rival ya elegidos (y los saltos de la página). No se quita ningún enlace. */}
+      <div className="flex min-w-0 items-center gap-2 max-sm:w-full">
         {lista.length > 1 && (
           <Elegir
             etiqueta="Partido"
@@ -501,10 +511,78 @@ export function PanelPostPartido({
               /* Otro partido abre en su final (useTramo vuelve al partido completo): el tramo de la dirección era del anterior. */
               escribeTramoEnUrl(null, null);
             }}
-            className="min-w-0 max-w-full max-sm:w-full"
+            className="min-w-0 max-w-full max-sm:flex-1"
             opciones={lista.map((p) => ({ clave: p.clave, nombre: etiqueta(p) }))}
           />
         )}
+        {visto.opta && nombreRival && (
+          <BotonGolesEnVideo
+            equipo={nombreRival}
+            partido={visto.clave}
+            title="Los goles de este partido, de los dos equipos, de seguido o uno a uno"
+            className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 text-xs font-semibold text-white/80 hover:border-[#C8A96B]/50 hover:text-white"
+          >
+            <Video size={14} aria-hidden className="text-[#C8A96B]" />
+            <span className="max-sm:sr-only">Goles en vídeo</span>
+          </BotonGolesEnVideo>
+        )}
+        <Desplegable
+          etiqueta="Ir a: el rival, el vídeo y lo que completa este partido"
+          ancho={320}
+          boton={
+            <>
+              Ir a <ChevronDown size={14} aria-hidden />
+            </>
+          }
+        >
+          {(cierra) => (
+            <div className="space-y-2">
+              {/* El índice de la página (antes una fila de chips; el índice fijo de arriba ya lleva los bloques con título). */}
+              <div className="flex flex-wrap gap-1 px-1 pb-1">
+                {[
+                  { id: "pp-claves", texto: "↓ Claves", hay: true },
+                  { id: "pp-opta", texto: "↓ Cara a cara", hay: Boolean(visto.opta && datos) },
+                  { id: "pp-campo", texto: "↓ Campo", hay: Boolean(visto.wyscout || visto.opta) },
+                  { id: "pp-fases", texto: "↓ Acción a acción", hay: Boolean(visto.opta && datos) },
+                  { id: "pp-micro", texto: "↓ Microciclo", hay: true },
+                ]
+                  .filter((x) => x.hay)
+                  .map((x) => (
+                    <a key={x.id} href={`#${x.id}`} onClick={cierra} className="inline-flex min-h-[30px] items-center rounded-[10px] border border-white/10 px-2.5 text-[12px] text-white/75 hover:border-[#C8A96B]/50 hover:text-white">
+                      {x.texto}
+                    </a>
+                  ))}
+              </div>
+              <MenuIrA
+                titulo={cortoRival(nombreRival)}
+                cierra={cierra}
+                enlaces={[
+                  { href: visto.rival ? `/rivals?equipo=${encodeURIComponent(visto.rival)}` : null, texto: "Ficha del rival", icono: Users },
+                  { href: visto.rival ? `/match-preparation?equipo=${encodeURIComponent(visto.rival)}` : null, texto: "Su plan de partido", icono: ClipboardList },
+                  { href: visto.rival ? `/scout-rival-abp?equipo=${encodeURIComponent(visto.rival)}` : null, texto: "Su balón parado", icono: Trophy },
+                ]}
+              />
+              <div className="border-t border-white/10 px-2 pt-2">
+                <p className="mb-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">Vídeo del partido</p>
+                <AccesosVideo dia={visto.fecha.slice(0, 10)} jugado coding="/coding?ambito=partido" completos className="min-w-0 max-w-full" />
+              </div>
+              <MenuIrA
+                titulo="De este partido"
+                cierra={cierra}
+                enlaces={[
+                  /* 18/11/2026 (ronda 23, fútbol): robos y pérdidas, aquí sólo si su clave no está (cada tarjeta ya lleva a su pantalla). */
+                  { href: !(lab.robos && lab.robos.total > 0) && delVideo?.robos(visto) ? enlaceConPartido("/laboratorio/transiciones", visto) : null, texto: "Robos y transiciones", icono: Swords, title: "Los robos de este partido, jugada a jugada" },
+                  { href: !(lab.perdidas && lab.perdidas.total > 0) && delVideo?.perdidas(visto) ? enlaceConPartido("/laboratorio/perdidas", visto) : null, texto: "Pérdidas y transiciones", icono: ShieldAlert, title: "Las pérdidas de este partido y lo que hizo el rival con ellas" },
+                  { href: delVideo?.faltas(visto) ? enlaceConPartido("/laboratorio/faltas", visto) : null, texto: "Análisis de faltas", icono: Timer, title: "Las faltas de este partido, con cuánta gente detrás" },
+                  { href: urlGolesDelEquipo(NOMBRE_CASTILLA), texto: "Cómo son nuestros goles", icono: Goal, title: "Todos nuestros goles de la temporada, en el campo (Análisis de goles)" },
+                  { href: "/match-plans", texto: "Vídeos de partidos", icono: Film },
+                  { href: "/match-preparation", texto: "Plan de Partido", icono: ClipboardList },
+                ]}
+              />
+            </div>
+          )}
+        </Desplegable>
+      </div>
         {pendiente ? (
           <p className="basis-full text-[11px] leading-snug text-white/55">
             {pendiente}
@@ -512,79 +590,9 @@ export function PanelPostPartido({
         ) : null}
       </div>
 
-      {/* 17/11/2026 (ronda 19, análisis y marketing): desde el partido, a un
-          toque y con el partido ya elegido, lo que lo completa. Sustituye al
-          bloque «Visto en el vídeo» del pie. */}
-      {/* 17/11/2026 (ronda 21): las tres conclusiones del partido, en dibujo, antes de cualquier tabla. */}
-      {/* 05/12/2026 (jueces, marketing): la pantalla es larga; un índice para saltar entre bloques. */}
-      <nav aria-label="Índice del partido" className="mt-3 flex min-w-0 gap-1.5 overflow-x-auto pb-1 text-[12px] font-semibold [scrollbar-width:thin]">
-        {[
-          { id: "pp-claves", texto: "Claves", hay: true },
-          { id: "pp-opta", texto: "Cara a cara y remates", hay: Boolean(visto.opta && datos) },
-          { id: "pp-campo", texto: "Campo", hay: Boolean(visto.wyscout || visto.opta) },
-          { id: "pp-fases", texto: "Acción a acción", hay: Boolean(visto.opta && datos) },
-          { id: "pp-micro", texto: "Microciclo", hay: true },
-        ]
-          .filter((x) => x.hay)
-          .map((x) => (
-            <a key={x.id} href={`#${x.id}`} className="inline-flex min-h-9 shrink-0 items-center rounded-full border border-white/15 bg-white/[0.04] px-3 text-white/80 hover:border-[#C8A96B]/50 hover:text-white">
-              {x.texto}
-            </a>
-          ))}
-      </nav>
       <div id="pp-claves" className="scroll-mt-24">
-        <ClavesDelPartido datos={datos} visto={visto} rival={cortoRival(nombreRival)} lab={lab} onIr={onIr} jornada={jornada} sello={tramo ? <SelloPartidoEntero /> : null}
-          enlaces={
-            /* 07/12/2026 (jueces, 2.ª ronda): el rival a un toque, arriba (también siguen en «De este partido»). Su ficha y su plan, por nombre (?equipo=): esta pantalla no tiene el ID de la hoja RIVALES. */
-            <EnlacesRapidos
-              titulo={cortoRival(nombreRival)}
-              enlaces={[
-                { href: visto.rival ? `/rivals?equipo=${encodeURIComponent(visto.rival)}` : null, texto: "Ficha del rival", icono: Users },
-                {
-                  golesEnVideo: visto.opta && nombreRival ? { equipo: nombreRival, partido: visto.clave } : null,
-                  texto: "Goles en vídeo",
-                  icono: Video,
-                  title: "Los goles de este partido, de los dos equipos",
-                },
-                { href: visto.rival ? `/match-preparation?equipo=${encodeURIComponent(visto.rival)}` : null, texto: "Plan de partido", icono: ClipboardList },
-              ]}
-            />
-          }
-        />
+        <ClavesDelPartido datos={datos} visto={visto} rival={cortoRival(nombreRival)} lab={lab} onIr={onIr} jornada={jornada} sello={tramo ? <SelloPartidoEntero /> : null} />
       </div>
-
-      {/* 20/11/2026 (ronda 7, análisis): el coding y el vídeo del partido, a un
-          toque desde las tres claves (Hudl, grabación táctica en el ordenador
-          principal y resumen de la RFEF: lo que no existe no sale). */}
-      <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
-        {/* 20/11/2026 (jueces, ronda 8): a 390 px salían «Codi…», «Resu…»: rótulos enteros y la fila pasa de línea. */}
-        <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Vídeo del partido</span>
-        <AccesosVideo dia={visto.fecha.slice(0, 10)} jugado coding="/coding?ambito=partido" completos className="min-w-0 max-w-full" />
-      </div>
-
-      {/* 17/11/2026 (ronda 21, marketing): los botones con el mismo nombre que
-          en el menú, y cada uno abre ya en este partido (o en este rival). */}
-      <EnlacesRapidos
-        className="mt-3"
-        titulo="De este partido"
-        /* 18/11/2026 (ronda 23, fútbol): robos y pérdidas salen aquí sólo si su clave de arriba no está (cada tarjeta ya lleva a su pantalla): un enlace, una vez. */
-        enlaces={[
-          { href: !(lab.robos && lab.robos.total > 0) && delVideo?.robos(visto) ? enlaceConPartido("/laboratorio/transiciones", visto) : null, texto: "Robos y transiciones", icono: Swords, title: "Los robos de este partido, jugada a jugada" },
-          { href: !(lab.perdidas && lab.perdidas.total > 0) && delVideo?.perdidas(visto) ? enlaceConPartido("/laboratorio/perdidas", visto) : null, texto: "Pérdidas y transiciones", icono: ShieldAlert, title: "Las pérdidas de este partido y lo que hizo el rival con ellas" },
-          { href: delVideo?.faltas(visto) ? enlaceConPartido("/laboratorio/faltas", visto) : null, texto: "Análisis de faltas", icono: Timer, title: "Las faltas de este partido, con cuánta gente detrás" },
-          /* 18/11/2026 (analista): el pop-up de la portada con los goles de ESTE partido, los de los dos equipos; aparte, la ida a Análisis de goles. */
-          {
-            golesEnVideo: visto.opta && nombreRival ? { equipo: nombreRival, partido: visto.clave } : null,
-            texto: "Los goles del partido en vídeo",
-            icono: Video,
-            title: "Los goles de este partido, de los dos equipos, de seguido o uno a uno",
-          },
-          { href: urlGolesDelEquipo(NOMBRE_CASTILLA), texto: "Cómo son nuestros goles", icono: Goal, title: "Todos nuestros goles de la temporada, en el campo (Análisis de goles)" },
-          { href: visto.rival ? `/scout-rival-abp?equipo=${encodeURIComponent(visto.rival)}` : null, texto: `Su balón parado · ${cortoRival(nombreRival)}`, icono: Trophy },
-          { href: "/match-plans", texto: "Vídeos de partidos", icono: Film },
-          { href: "/match-preparation", texto: "Plan de Partido", icono: ClipboardList },
-        ]}
-      />
 
       {/* 16/11/2026 (expertos, ronda 17): fuera el aviso «Wyscout aún no tiene
           este partido». 07/12/2026 (el analista, que manda sobre aquello): «si no
@@ -625,7 +633,7 @@ export function PanelPostPartido({
         <div id="pp-campo" className="scroll-mt-24">
         <Bloque
           titulo="Partido en el campo"
-          pregunta="¿Qué pasó en cada momento, y es lo que solemos hacer?"
+          pregunta={visto.opta ? "¿Qué pasó en cada momento, y es lo que solemos hacer? Cifras de Wyscout: cuenta distinto que Opta (el cara a cara de arriba), así que xG, posesión o pases no coinciden. Aquí se comparan sólo con nuestra media de Wyscout." : "¿Qué pasó en cada momento, y es lo que solemos hacer?"}
           icono={LayoutGrid}
           sello={<SelloFuente fuente="wyscout" poblacion={equiposW ? `liga (${equiposW} equipos)` : "informe del partido"} hasta={hasta} className="shrink-0" />}
         >
@@ -638,11 +646,7 @@ export function PanelPostPartido({
           <div className="min-w-0">
               {/* 07/12/2026: Wyscout sólo da el partido entero; con el deslizador de Opta movido, se dice en una línea. */}
               {tramo && minutaje && <AvisoWyscoutTramo m={minutaje} tramo={tramo} className="mb-3" />}
-              {visto.opta && (
-                <p className="mb-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-[12px] leading-snug text-white/70">
-                  Cifras de Wyscout: cuenta distinto que Opta (el cara a cara de arriba), así que xG, posesión o pases no coinciden. Aquí se comparan sólo con nuestra media de Wyscout.
-                </p>
-              )}
+              {/* 17/12/2026 (estilo visual común): la nota de Wyscout frente a Opta pasa al ⓘ del bloque (pregunta). */}
               <PanelCampograma
                 /* Con la clave del partido: cambiarlo arriba empieza el bloque de cero. */
                 key={visto.clave}
@@ -691,6 +695,26 @@ export function PanelPostPartido({
 }
 
 /** La cifra del partido y, con una raya, su media de la temporada (18/11/2026, ronda 22: la referencia, en el dibujo). */
+/** Un grupo de enlaces del menú «Ir a ▾» (17/12/2026): sólo los que traen `href`; lo que no existe no se nombra. */
+function MenuIrA({ titulo, enlaces, cierra }: { titulo: string; enlaces: { href: string | null | undefined; texto: string; icono: typeof Swords; title?: string }[]; cierra: () => void }) {
+  const hay = enlaces.filter((e): e is typeof e & { href: string } => Boolean(e.href));
+  if (!hay.length) return null;
+  return (
+    <div className="border-t border-white/10 pt-2 first:border-t-0 first:pt-0">
+      <p className="mb-1 px-2 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">{titulo}</p>
+      {hay.map((e) => {
+        const Icono = e.icono;
+        return (
+          <Link key={`${e.href}|${e.texto}`} role="menuitem" href={e.href} title={e.title} onClick={cierra} className="flex min-h-[36px] items-center gap-2 rounded-lg px-2 text-[13px] text-white/85 hover:bg-white/[0.06] hover:text-white">
+            <Icono size={14} aria-hidden className="shrink-0 text-[#C8A96B]" />
+            <span className="min-w-0 truncate">{e.texto}</span>
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
 function BarraReferencia({ g }: { g: NonNullable<OrdenMicro["grafico"]> }) {
   const coma = (v: number) => v.toFixed(1).replace(".", ",");
   const texto = (v: number) => (g.porcentaje ? `${coma(v)} %` : Number.isInteger(v) ? String(v) : coma(v));
@@ -923,16 +947,15 @@ function LecturaCara({ datos, partido, rival, sello }: { datos: DatosOpta; parti
   ].filter(Boolean);
 
   return (
-    <div className="mx-auto mb-4 max-w-3xl rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-[13px] leading-snug text-white/80">
-      {/* 07/12/2026 (jueces): con un tramo elegido, la etiqueta fija pegada a la lectura (no dentro del párrafo de método). */}
-      {sello ? <div className="mb-1">{sello}</div> : null}
-      <p className="font-semibold text-white">{frase}</p>
+    /* 17/12/2026 (estilo visual común, jueces): la caja de tres líneas pasa a un titular de una línea; «qué nos deja», al ⓘ. */
+    <div className="mb-4 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      {sello}
+      <p className="min-w-0 text-base font-semibold leading-snug text-white sm:text-lg">{frase}</p>
       {deja.length > 0 && (
-        <p className="mt-1 text-white/70">
-          {/* 07/12/2026 (2.ª ronda, marketing): «falló más de lo esperable» es del partido entero, con su etiqueta pegada. */}
-          {sello ? <span className="mr-1.5 inline-block align-middle">{sello}</span> : null}
+        <InfoTip etiqueta="Qué nos deja">
+          {/* 07/12/2026 (2.ª ronda, marketing): «falló más de lo esperable» es del partido entero. */}
           {deja.join(" ")}
-        </p>
+        </InfoTip>
       )}
     </div>
   );

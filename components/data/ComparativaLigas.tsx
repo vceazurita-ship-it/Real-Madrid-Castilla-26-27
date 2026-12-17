@@ -37,8 +37,9 @@ import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { EsqueletoPantalla, EstadoError } from "@/components/ui/estados";
 import { AbpHeader, Notice, Segmented, Select } from "@/components/abp/ui";
-import { Pestanas, usePestanaUrl } from "@/components/analisis/Pestanas";
-import { Lamina, TituloConclusion } from "@/components/ui/VistaVisual";
+import { usePestanaUrl } from "@/components/analisis/Pestanas";
+import { ESTADO, InfoTip, Pastilla, Segmentos } from "@/components/ui/kit";
+import { Lamina } from "@/components/ui/VistaVisual";
 import { COMPARADO, MEJOR, ORO, PEOR, colorPercentil, tinta } from "@/components/data/graficas";
 import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { InterruptorNombres, colocaRotulos, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
@@ -159,7 +160,8 @@ function ChipPercentil({ p, estilo = false }: { p: number | null; estilo?: boole
   if (p === null) return <span className="text-white/35">—</span>;
   const color = estilo ? tinta(0.6) : colorPercentil(p);
   return (
-    <span className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums" style={{ background: fondo(color, 22), color: estilo ? undefined : color }}>
+    /* 17/12/2026 (estilo visual común, regla 5): el color en el fondo y el texto en tinta (antes, texto de color sobre pastel). */
+    <span className="inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-white" style={{ background: fondo(color, estilo ? 22 : 38) }}>
       P{p}
     </span>
   );
@@ -189,6 +191,23 @@ function EnlacesEquipoRfef({ nombre, nuestro }: { nombre: string; nuestro: boole
         </>
       )}
     </>
+  );
+}
+
+/**
+ * 17/12/2026 (estilo visual común): el titular de cada lámina, con la pregunta
+ * en versalitas oro, la conclusión en una línea y la base («fuente») al ⓘ.
+ * Mismas props que `TituloConclusion` de VistaVisual (compartido: no se toca).
+ */
+function TituloConclusion({ pregunta, children, fuente }: { pregunta: string; children: ReactNode; fuente?: ReactNode }) {
+  return (
+    <header className="mb-3 min-w-0">
+      <div className="flex min-w-0 items-center gap-1">
+        <p className="min-w-0 font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">{pregunta}</p>
+        {fuente && <InfoTip etiqueta={`Cómo se lee: ${pregunta}`}>{fuente}</InfoTip>}
+      </div>
+      <h3 className="mt-1 text-base font-semibold leading-snug text-white sm:text-lg">{children}</h3>
+    </header>
   );
 }
 
@@ -287,6 +306,9 @@ export function ComparativaLigas() {
   };
   const inicialParecidos = eleccion ?? (pedido?.liga && pedido.equipo ? { liga: pedido.liga.slug, equipo: pedido.equipo } : null);
 
+  /* La fecha más reciente de las ligas, para el sello de una línea. */
+  const ultimoDato = ligas.map((l) => l.ultimo).filter((x): x is string => Boolean(x)).sort().at(-1) ?? "";
+
   const abreMetrica = (id: string) => {
     setMetrica(id);
     setVista("metrica");
@@ -299,34 +321,38 @@ export function ComparativaLigas() {
         area="DATA"
         title="Comparativa de ligas"
         /* 30/11/2026: la frase sale de las ligas que hay en el fichero; prometía las cinco grandes, la Champions y Segunda y no estaban. */
-        lead={`Cómo se juega en ${listaLigas(ligas)}, con la misma vara (los informes de equipo de Wyscout, media por partido de esta temporada), y dónde cae el Castilla en cada una.`}
+        /* 17/12/2026 (estilo visual común, los tres jueces): una línea; el método, el aviso «estilo, no nivel» y las fechas por liga, al ⓘ. */
+        lead={
+          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>Cómo se juega en cada liga y dónde cae el Castilla, con la misma vara.</span>
+            <InfoTip etiqueta="Qué se compara y de dónde sale">
+              <b>Se compara el estilo, no el nivel.</b> Cómo se juega en {listaLigas(ligas)}, con la misma vara (los informes de equipo de Wyscout, media por partido de esta temporada). Un 55 % de posesión no vale lo mismo en LaLiga que en Primera RFEF. Lo comparable es cómo se juega: volumen, ritmo, altura de la presión, juego directo o elaborado. El percentil del Castilla en otra liga dice dónde caerían sus números allí, no que fuera a sacarlos.
+              <span className="mt-2 block">
+                {ligas.map((l) => (
+                  <span key={l.slug} className="block">
+                    {l.corto} · {l.equipos.length} equipos{l.ultimo ? ` · hasta el ${fechaCorta(l.ultimo)}` : ""}
+                    {l.slug === "champions" ? " · sólo sus partidos de Champions, pocos" : ""}
+                  </span>
+                ))}
+              </span>
+            </InfoTip>
+            {ultimoDato ? <Pastilla color={ESTADO.neutro} titulo="La fecha más reciente de las ligas; el detalle por liga, en el ⓘ">datos hasta el {fechaCorta(ultimoDato)}</Pastilla> : null}
+          </span>
+        }
       />
 
-      <div className="mt-4">
-        <Notice title="Se compara el estilo, no el nivel">
-          Un 55 % de posesión no vale lo mismo en LaLiga que en Primera RFEF. Lo comparable es cómo se juega: volumen, ritmo, altura de la presión, juego directo o elaborado. El percentil del Castilla en otra liga dice dónde caerían sus números allí, no que fuera a sacarlos.
-          <span className="mt-2 flex flex-wrap gap-1.5">
-            {ligas.map((l) => (
-              <span key={l.slug} className="inline-flex items-center rounded-full border border-white/15 px-2 py-0.5 text-[11px] text-white/70">
-                {l.corto} · {l.equipos.length} equipos{l.ultimo ? ` · hasta el ${fechaCorta(l.ultimo)}` : ""}
-                {l.slug === "champions" ? " · sólo sus partidos de Champions, pocos" : ""}
-              </span>
-            ))}
-          </span>
-        </Notice>
-      </div>
-
-      <div className="mt-5">
-        <Pestanas
+      <div className="mt-5 min-w-0">
+        {/* 17/12/2026 (estilo visual común): las vistas, en `Segmentos` del kit. */}
+        <Segmentos<Vista>
           etiqueta="Vistas de la comparativa"
           valor={vista}
           onCambia={setVista}
           opciones={[
-            { clave: "castilla", label: "El Castilla en cada liga", corto: "Castilla", icono: Crosshair },
-            { clave: "mapa", label: "Mapa de estilos", corto: "Mapa", icono: MapaIcono },
-            { clave: "perfil", label: "Perfil de las ligas", corto: "Perfil", icono: Layers3 },
-            { clave: "metrica", label: "Una métrica a fondo", corto: "Métrica", icono: Sigma },
-            { clave: "parecidos", label: "Equipos parecidos", corto: "Parecidos", icono: ScanSearch },
+            { k: "castilla", t: <><Crosshair size={13} aria-hidden /> El Castilla en cada liga</> },
+            { k: "mapa", t: <><MapaIcono size={13} aria-hidden /> Mapa de estilos</> },
+            { k: "perfil", t: <><Layers3 size={13} aria-hidden /> Perfil de las ligas</> },
+            { k: "metrica", t: <><Sigma size={13} aria-hidden /> Una métrica a fondo</> },
+            { k: "parecidos", t: <><ScanSearch size={13} aria-hidden /> Equipos parecidos</> },
           ]}
         />
       </div>
@@ -465,8 +491,8 @@ function VistaCastilla({
           >
             {mejorEncaje
               ? esNuestra(mejorEncaje.liga)
-                ? `Juega como su grupo: ${mejorEncaje.parecido} % de parecido con el equipo medio del Grupo 2`
-                : `Juega más como el equipo medio de ${mejorEncaje.liga.corto} (${mejorEncaje.parecido} %) que como el de su grupo${propio ? ` (${propio.parecido} %)` : ""}`
+                ? `Juega como su grupo: ${mejorEncaje.parecido} % de parecido`
+                : `Juega más como ${mejorEncaje.liga.corto} (${mejorEncaje.parecido} %) que como su grupo${propio ? ` (${propio.parecido} %)` : ""}`
               : "Encaje de estilo"}
           </TituloConclusion>
           <ul className="grid gap-2">
@@ -504,7 +530,7 @@ function VistaCastilla({
             fuente="Media de su percentil en las métricas que tienen «mejor» (goles, xG, tiros, PPDA, goles y xG en contra…), contra los equipos de cada liga. P50 = en la media de esa liga."
           >
             {porNivel[0] && porNivel.at(-1)
-              ? `Sus números serían de P${Math.round(porNivel[0].total as number)} en ${porNivel[0].liga.corto} y de P${Math.round(porNivel.at(-1)!.total as number)} en ${porNivel.at(-1)!.liga.corto}`
+              ? `Su percentil: P${Math.round(porNivel[0].total as number)} en ${porNivel[0].liga.corto}, P${Math.round(porNivel.at(-1)!.total as number)} en ${porNivel.at(-1)!.liga.corto}`
               : "Nivel de sus números en cada liga"}
           </TituloConclusion>
           {/* 14/12/2026 (jueces, segunda vuelta): en el móvil, una tarjeta por liga con las cinco fases en dos filas (la tabla cortaba Ataque y Con balón). */}
@@ -517,10 +543,11 @@ function VistaCastilla({
                     Total <ChipPercentil p={Math.round(n.total as number)} />
                   </span>
                 </div>
-                <div className="mt-1.5 grid grid-cols-3 gap-x-2 gap-y-1">
+                {/* 17/12/2026 (jueces, móvil 390 px): «Ritmo y d…», «Transició…» se cortaban; rejilla de 2 con el rótulo encima de la cifra, entero. */}
+                <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1.5">
                   {n.grupos.map(({ g, p }) => (
-                    <span key={g} className="flex min-w-0 items-center justify-between gap-1 text-[11px] text-white/60">
-                      <span className="truncate">{CORTO_GRUPO[g]}</span>
+                    <span key={g} className="flex min-w-0 flex-col items-start gap-0.5 text-[11px] leading-tight text-white/60" title={NOMBRE_GRUPO[g]}>
+                      <span className="break-words">{CORTO_GRUPO[g]}</span>
                       <ChipPercentil p={p === null ? null : Math.round(p)} />
                     </span>
                   ))}
@@ -578,45 +605,36 @@ function VistaCastilla({
         >
           Dónde caería cada número del Castilla en cada liga
         </TituloConclusion>
-        {/* 30/11/2026: la leyenda, encima de la tabla (al pie no se veía al leerla), y la base de la columna del Castilla. */}
-        {/* 14/12/2026 (jueces, segunda vuelta): las de estilo, con otra forma (sin relleno, barra debajo) para que no se confundan con las de rendimiento. */}
-        <Leyenda>
-          <span className="inline-flex items-center gap-1.5"><Punto color={MEJOR} /> P60 o más</span>
-          <span className="inline-flex items-center gap-1.5"><Punto color={ORO} /> en la media</span>
-          <span className="inline-flex items-center gap-1.5"><Punto color={PEOR} /> P40 o menos</span>
-          <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="inline-flex h-3.5 w-7 flex-col justify-end rounded-sm border border-white/25 px-0.5 pb-0.5"><span className="block h-0.5 w-3/5 rounded-full" style={{ background: tinta(0.6) }} /></span>
-            estilo: sin mejor ni peor, la barra dice cuánto hace
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="inline-block h-3.5 w-7 rounded-sm border border-dashed border-white/50" /> tendencia: menos de 15 casos
-          </span>
-        </Leyenda>
-        <p className="mt-2 text-[11px] leading-snug text-white/55">
-          Columna Castilla: media por partido de sus {castilla.pj} partidos de liga en Wyscout{fechaNuestra ? `, hasta el ${fechaCorta(fechaNuestra)}` : ""}. No cuadra al decimal con Análisis de datos porque allí las cifras son de Opta: otro proveedor, otra cuenta de posesión, PPDA y goles esperados, y sus propios partidos. Primero, la columna de su grupo.
-        </p>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => setAbiertos(new Set(GRUPOS))}
-            className="dedo-44 rounded-full border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-white/65 hover:text-white"
-          >
-            Abrir los {GRUPOS.length} bloques
-          </button>
-          <button
-            type="button"
-            onClick={() => setAbiertos(new Set<GrupoMetrica>(["ataque", "defensa"]))}
-            className="dedo-44 rounded-full border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-white/65 hover:text-white"
-          >
-            Sólo Ataque y Defensa
-          </button>
+        {/* 17/12/2026 (estilo visual común, los tres jueces): la leyenda en una fila de tres puntos; estilo, tendencia y la base de la columna Castilla, al ⓘ. Los dos botones, un `Segmentos`. */}
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <Leyenda>
+            <span className="inline-flex items-center gap-1.5"><Punto color={MEJOR} /> P60 o más</span>
+            <span className="inline-flex items-center gap-1.5"><Punto color={ORO} /> en la media</span>
+            <span className="inline-flex items-center gap-1.5"><Punto color={PEOR} /> P40 o menos</span>
+            <InfoTip etiqueta="Cómo se lee la radiografía">
+              <span className="block">Estilo (sin relleno, con una barra debajo): sin mejor ni peor; la barra dice cuánto hace. Con borde discontinuo, tendencia: menos de 15 casos.</span>
+              <span className="mt-1.5 block">
+                Columna Castilla: media por partido de sus {castilla.pj} partidos de liga en Wyscout{fechaNuestra ? `, hasta el ${fechaCorta(fechaNuestra)}` : ""}. No cuadra al decimal con Análisis de datos porque allí las cifras son de Opta: otro proveedor, otra cuenta de posesión, PPDA y goles esperados, y sus propios partidos. Primero, la columna de su grupo.
+              </span>
+            </InfoTip>
+          </Leyenda>
+          <Segmentos<"todos" | "ad" | "mano">
+            etiqueta="Bloques de la radiografía abiertos"
+            pequeño
+            valor={abiertos.size === GRUPOS.length ? "todos" : abiertos.size === 2 && abiertos.has("ataque") && abiertos.has("defensa") ? "ad" : "mano"}
+            onCambia={(v) => setAbiertos(v === "todos" ? new Set(GRUPOS) : new Set<GrupoMetrica>(["ataque", "defensa"]))}
+            opciones={[
+              { k: "todos", t: `Los ${GRUPOS.length} bloques` },
+              { k: "ad", t: "Sólo Ataque y Defensa" },
+            ]}
+          />
         </div>
         <div className="-mx-1 mt-2 overflow-x-auto px-1 max-lg:[mask-image:linear-gradient(to_right,#000_85%,transparent)]">
           <table className="w-full min-w-[600px] border-separate border-spacing-[3px] text-[12px] sm:min-w-[820px]">
             <thead>
               <tr className="text-[11px] uppercase tracking-[0.1em] text-white/50">
                 <th scope="col" className="sticky left-0 z-10 bg-[#0B0F14] py-1 pr-3 text-left font-semibold">Métrica</th>
-                <th scope="col" className="px-1 py-1 text-right font-semibold text-[color:var(--rmcf-gold-ink)]" title={`Media por partido, ${castilla.pj} partidos, Wyscout`}>
+                <th scope="col" className="px-1 py-1 text-right font-semibold text-[color:var(--rmcf-gold-ink)] max-sm:sticky max-sm:left-[9rem] max-sm:z-10 max-sm:bg-[#0B0F14]" title={`Media por partido, ${castilla.pj} partidos, Wyscout`}>
                   Castilla
                   <span className="block text-[11px] font-normal normal-case tracking-normal text-white/45">{castilla.pj} part. · Wyscout</span>
                 </th>
@@ -684,7 +702,7 @@ function VistaCastilla({
                             {base?.pocos && <span className="ml-1 text-[11px] text-white/45">tendencia</span>}
                           </button>
                         </th>
-                        <td className="whitespace-nowrap px-1 text-right font-semibold tabular-nums text-[color:var(--rmcf-gold-ink)]">
+                        <td className="whitespace-nowrap px-1 text-right font-mono font-semibold tabular-nums text-[color:var(--rmcf-gold-ink)] max-sm:sticky max-sm:left-[9rem] max-sm:z-10 max-sm:bg-[#0B0F14]">
                           {/* 14/12/2026 (jueces): con base, el recuento entero y de cuántos sale («0 en 15 partidos, de 9 contraataques»), no «0,00». */}
                           {base ? (
                             <span title={`${base.n} de sus ${base.de} contraataques de la temporada acabaron en remate (media por partido ${formatea(castilla.v[i], met.dec, met.unidad)})`}>
@@ -709,7 +727,7 @@ function VistaCastilla({
                           return (
                             <td
                               key={l.slug}
-                              className={`rounded-md px-1 py-1.5 text-center text-[11px] font-semibold tabular-nums ${marcada ? "ring-1 ring-[color:var(--rmcf-gold-ink)]/60" : ""} ${tendencia ? "border border-dashed border-white/45" : !met.mejor ? "border border-white/15" : ""}`}
+                              className={`rounded-md px-1 py-1.5 text-center font-mono text-[11px] font-semibold tabular-nums ${marcada ? "ring-1 ring-[color:var(--rmcf-gold-ink)]/60" : ""} ${tendencia ? "border border-dashed border-white/45" : !met.mejor ? "border border-white/15" : ""}`}
                               style={color && conMejor ? { background: fondo(color, 28) } : undefined}
                               title={v === null ? undefined : `${l.nombre}: ${met.mejor ? `mejor que el ${v} %` : `más que el ${v} %`} de sus equipos (media de la liga ${formatea(mediaLiga(l, i), met.dec, met.unidad)})${tendencia ? `. Tendencia: sale de sólo ${base?.de} casos` : ""}`}
                             >

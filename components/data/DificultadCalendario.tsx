@@ -24,7 +24,7 @@ import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
 
 import { EtiquetaEquipo, useEscudoDe } from "@/components/data/visual/EtiquetaEquipo";
-import { TituloConclusion } from "@/components/ui/VistaVisual";
+import { Bloque } from "@/components/ui/kit";
 import { useOptaLigero } from "@/hooks/useOptaLigero";
 import { clasificacionJusta } from "@/lib/data-analisis/clasificacion-justa";
 import type { PartidoGoles } from "@/lib/goles/analisis";
@@ -210,15 +210,16 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
           type="button"
           onClick={() => setCeldaVista((v) => (v === `${k}|${c.jornada}|${c.rival}` ? null : `${k}|${c.jornada}|${c.rival}`))}
           aria-label={`J${c.jornada} · ${nombreDe(c.rival)} ${c.enCasa ? "en casa" : "fuera"} · dificultad ${c.dificultad}`}
-          className="flex min-h-11 w-[68px] flex-col items-center justify-center rounded-md px-1 leading-tight"
+          className="flex min-h-11 w-[56px] flex-col items-center justify-center rounded-md px-1 leading-tight"
           style={{ background: fondo, color: tinta }}
           title={`J${c.jornada} · ${nombreDe(c.rival)} ${c.enCasa ? "(L, en casa)" : "(V, fuera)"} · dificultad ${c.dificultad}`}
         >
-          <span className="flex max-w-full items-center gap-0.5 text-[11px] font-semibold">
-            <EtiquetaEquipo nombre={nombreDe(c.rival)} escudo={escudoFila(c.rival)} corto lado={16} color={tinta} className="min-w-0" textoClassName="max-w-[40px]" />
-            <span className="shrink-0">({c.enCasa ? "L" : "V"})</span>
+          {/* 17/12/2026 (estilo común, jueces): sólo el escudo (las abreviaturas de 8 px no se leían) y la cifra en Geist Mono; casa o fuera, en una letra; el nombre entero, al tocar. */}
+          <span className="flex max-w-full items-center gap-1">
+            <EtiquetaEquipo nombre={nombreDe(c.rival)} escudo={escudoFila(c.rival)} corto lado={18} color={tinta} modo="escudo" className="min-w-0" textoClassName="max-w-[40px] text-[11px]" />
+            <span className="shrink-0 font-mono text-[10px] font-semibold opacity-80">{c.enCasa ? "L" : "V"}</span>
           </span>
-          <span className="text-[12px] font-bold tabular-nums">{c.dificultad}</span>
+          <span className="font-mono text-[13px] font-bold tabular-nums">{c.dificultad}</span>
         </button>
       </td>
     );
@@ -237,16 +238,35 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
   })();
 
   return (
-    <div className="min-w-0">
-      <TituloConclusion pregunta="¿Viene un tramo duro o asequible?" fuente={`Resultados de BeSoccer y Opta, calendario de BeSoccer${deOpta ? " · xG de Opta" : ""} · los 5 últimos y los 5 próximos de cada equipo`}>
-        {titulo}
-      </TituloConclusion>
+    /*
+    | 17/12/2026 (estilo visual común): un Bloque del kit. Titular de una línea
+    | (lo que le viene al Castilla y su puesto de dureza); el tramo anterior,
+    | la fuente y la regla de la dificultad, al ⓘ. La leyenda del degradado,
+    | arriba y compacta; en el móvil, la columna del equipo fija y un fundido
+    | en el borde derecho en vez del aviso «Desliza…».
+    */
+    <Bloque
+      titulo="¿Viene un tramo duro o asequible?"
+      frase={titulo.split("; ")[0]}
+      info={
+        <>
+          <span className="block">{titulo}.</span>
+          <span className="mt-1.5 block">
+            Resultados de BeSoccer y Opta, calendario de BeSoccer{deOpta ? " · xG de Opta" : ""} · los 5 últimos y los 5 próximos de cada equipo.
+          </span>
+          <span className="mt-1.5 block">
+            Dificultad = fuerza del rival en ese escenario: sus puntos por partido en su campo (si vamos nosotros) o fuera (si viene él) más su diferencia de{" "}
+            {deOpta ? "xG por partido (Opta)" : "goles por partido (resultados de BeSoccer y Opta; falta el xG de Opta de algún equipo)"}, de 0 a 100 dentro del grupo. A la izquierda de la raya, los 5 últimos; a la derecha, los 5 próximos. L, en casa; V, fuera. Ordenado por la media de los próximos. Toca un equipo para ver su tramo y una casilla para ver el nombre entero del rival.
+          </span>
+        </>
+      }
+    >
       <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/70">
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
           <span aria-hidden className="h-2.5 w-24 rounded-full" style={{ background: "linear-gradient(90deg, rgb(37 99 235), #fff, rgb(220 38 38))", boxShadow: "inset 0 0 0 1px rgb(var(--rmcf-ink-rgb) / .2)" }} />
           0 fácil · 50 · 100 difícil
         </span>
-        <span>(L) en casa · (V) fuera</span>
+        <span>L en casa · V fuera</span>
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden className="h-2.5 w-4 rounded-full" style={{ background: "#C8A96B" }} /> RM Castilla
         </span>
@@ -270,10 +290,10 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
           ) : null;
         })()
       ) : null}
-      {/* 10/12/2026 (jueces, marketing): en el móvil, aviso de que la tabla sigue a la derecha. */}
-      <p className="mb-1 text-[12px] text-white/60 sm:hidden">Desliza la tabla a la derecha para ver los 5 próximos →</p>
-      <div className="min-w-0 overflow-x-auto">
-        <table className="w-full border-separate border-spacing-0 text-[12px]" style={{ minWidth: 940 }}>
+      {/* 10/12/2026 (jueces, marketing): en el móvil, la tabla sigue a la derecha; 17/12/2026: lo dice un fundido en el borde, no una frase. */}
+      <div className="relative min-w-0">
+      <div className="min-w-0 overflow-x-auto [scrollbar-width:thin]">
+        <table className="w-full border-separate border-spacing-0 text-[12px]" style={{ minWidth: 820 }}>
           <thead>
             <tr className="text-[11px] uppercase tracking-wider text-white/60">
               {/* 10/12/2026 (jueces, marketing): la columna del equipo, fija al deslizar la tabla en el móvil. */}
@@ -330,7 +350,8 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
                             <span>Próximos {f.proximos.length}: <b className="tabular-nums">{coma(f.mediaProximos)}</b></span>
                           ) : null}
                           {dif !== null ? (
-                            <span className={`font-semibold ${Math.round(dif) > 0 ? "text-red-600" : Math.round(dif) < 0 ? "text-blue-600" : ""}`}>
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+                              <span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: Math.round(dif) > 0 ? "rgb(220 38 38)" : Math.round(dif) < 0 ? "rgb(37 99 235)" : "rgb(var(--rmcf-ink-rgb) / .4)" }} />
                               {Math.round(dif) > 0
                                 ? `▲ ${coma(dif)}: viene un tramo más duro`
                                 : Math.round(dif) < 0
@@ -348,10 +369,8 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-[11px] text-white/60">
-        Dificultad = fuerza del rival en ese escenario: sus puntos por partido en su campo (si vamos nosotros) o fuera (si viene él) más su diferencia de{" "}
-        {deOpta ? "xG por partido (Opta)" : "goles por partido (resultados de BeSoccer y Opta; falta el xG de Opta de algún equipo)"}, de 0 a 100 dentro del grupo. A la izquierda de la raya, los 5 últimos; a la derecha, los 5 próximos. Ordenado por la media de los próximos. Toca un equipo para ver su tramo y una casilla para ver el nombre entero del rival. En el móvil, la tabla se desliza de lado.
-      </p>
-    </div>
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[var(--rmcf-surface,var(--background))] to-transparent lg:hidden" />
+      </div>
+    </Bloque>
   );
 }

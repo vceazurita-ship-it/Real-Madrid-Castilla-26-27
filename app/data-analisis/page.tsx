@@ -1613,8 +1613,8 @@ export default function DataAnalisisPage() {
         aria-label={`Áreas de ${bloqueDe(area).label}`}
         className={
           movil
-            ? "flex min-w-0 flex-wrap items-center gap-1 rounded-2xl border border-white/10 bg-white/[0.03] p-0.5"
-            : "flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-0.5"
+            ? "flex min-w-0 flex-wrap items-center gap-0.5 rounded-xl border border-white/10 bg-white/[0.03] p-0.5"
+            : "flex shrink-0 items-center gap-0.5 rounded-xl border border-white/10 bg-white/[0.03] p-0.5"
         }
       >
         {bloqueDe(area).areas.map((clave) => {
@@ -1628,8 +1628,9 @@ export default function DataAnalisisPage() {
               onClick={() => setArea(entradaDe(clave))}
               aria-pressed={activa}
               title={item.pregunta}
-              className={`inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold transition ${
-                activa ? "bg-[#C8A96B] text-black" : "text-white/60 hover:bg-white/[0.06] hover:text-white"
+              /* 17/12/2026 (estilo visual común): el aspecto de `Segmentos` del kit (antes, pastilla oro maciza: otro estilo más). */
+              className={`inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-xs font-medium transition ${
+                activa ? "bg-[#C8A96B]/20 text-white shadow-[inset_0_0_0_1px_rgba(200,169,107,0.55)]" : "text-white/60 hover:text-white"
               }`}
             >
               <item.icono size={13} />
@@ -1760,7 +1761,7 @@ export default function DataAnalisisPage() {
                   <div
                     role="group"
                     aria-label="Cómo leerlo"
-                    className="mt-3 flex min-w-0 max-w-full items-center gap-1 overflow-x-auto rounded-full border border-white/10 bg-white/[0.02] p-1 scrollbar-none sm:inline-flex"
+                    className="mt-3 flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-white/10 bg-white/[0.03] p-0.5 scrollbar-none sm:inline-flex"
                   >
                     {LECTURAS[cabezaDe(area)]!.map((l) => (
                       <button
@@ -1769,8 +1770,8 @@ export default function DataAnalisisPage() {
                         onClick={() => setArea(l.area)}
                         aria-pressed={area === l.area}
                         title={AREAS.find((a) => a.key === l.area)?.pregunta}
-                        className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full px-3 text-xs font-medium transition ${
-                          area === l.area ? "bg-white/[0.12] text-white" : "text-white/55 hover:text-white"
+                        className={`min-h-[34px] shrink-0 whitespace-nowrap rounded-[10px] px-3 text-xs font-medium transition ${
+                          area === l.area ? "bg-[#C8A96B]/20 text-white shadow-[inset_0_0_0_1px_rgba(200,169,107,0.55)]" : "text-white/60 hover:text-white"
                         }`}
                       >
                         {l.label}

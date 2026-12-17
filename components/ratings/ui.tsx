@@ -8,11 +8,20 @@ import {
   ratingColorAlpha,
 } from "@/lib/ratings/compute";
 
+import { ESTADO, InfoTip, Segmentos } from "@/components/ui/kit";
+
 export const GOLD = "#C8A96B";
 
 /* ------------------------------------------------------------------ */
 /*  CONTENEDORES                                                       */
 /* ------------------------------------------------------------------ */
+
+/** «Rótulo · conclusión» → el rótulo (versalitas) y la frase. Sin « · », todo es rótulo. */
+function partirTitulo(title?: string): { rotulo: string; frase: string } {
+  const t = title ?? "";
+  const i = t.indexOf(" · ");
+  return i < 0 ? { rotulo: t, frase: "" } : { rotulo: t.slice(0, i), frase: t.slice(i + 3) };
+}
 
 export function Panel({
   title,
@@ -41,23 +50,29 @@ export function Panel({
   /** 05/12/2026 (marketing): la lectura como titular encima del gráfico, no debajo. */
   lecturaArriba?: boolean;
 }) {
+  const partes = partirTitulo(title);
   return (
     <section
       className={`min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-[#11161D] ${className}`}
     >
       {(title || action) && (
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            {Icon && <Icon size={15} className="shrink-0 text-[#C8A96B]" />}
+          {/* 17/12/2026 (estilo visual común): rótulo en versalitas mono oro y la conclusión
+              (lo que va tras el primer « · » del título) como frase de una línea; el subtítulo
+              —base, leyenda, cómo se lee— pasa al ⓘ. */}
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            {Icon && <Icon size={15} className="mt-0.5 shrink-0 text-[#C8A96B]" />}
 
-            <div className="min-w-0">
-              {/* 05/12/2026: sin truncate; los títulos y subtítulos largos quedaban cortados a la derecha. */}
-              <h3 className="text-sm font-semibold text-white [overflow-wrap:anywhere]">
-                {title}
-              </h3>
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+                <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B] [overflow-wrap:anywhere]">
+                  {partes.rotulo}
+                </h3>
+                {subtitle && <InfoTip etiqueta={`Cómo se lee: ${partes.rotulo}`}>{subtitle}</InfoTip>}
+              </div>
 
-              {subtitle && (
-                <p className="text-[11px] leading-snug text-white/55 [overflow-wrap:anywhere]">{subtitle}</p>
+              {partes.frase && (
+                <p className="mt-0.5 text-sm font-semibold leading-snug text-white [overflow-wrap:anywhere] sm:text-base">{partes.frase}</p>
               )}
             </div>
           </div>
@@ -98,17 +113,16 @@ export function StatCard({
 }) {
   return (
     <div className="min-w-0 rounded-2xl border border-white/10 bg-[#11161D] px-4 py-3.5">
+      {/* 17/12/2026 (estilo visual común): cifra en Geist Mono y en tinta; el color, sólo en el punto. */}
       <div className="flex min-w-0 items-center justify-between gap-2">
-        <p className="truncate text-[11px] uppercase tracking-[0.2em] text-white/35">
-          {label}
+        <p className="flex min-w-0 items-center gap-1.5 truncate font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">
+          {accent && <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: accent }} />}
+          <span className="truncate">{label}</span>
         </p>
         {etiqueta}
       </div>
 
-      <p
-        className="mt-1.5 truncate text-2xl font-semibold tabular-nums"
-        style={accent ? { color: accent } : undefined}
-      >
+      <p className="mt-1.5 truncate font-mono text-2xl font-bold tabular-nums tracking-tight text-white">
         {value}
       </p>
 
@@ -163,8 +177,6 @@ export function RatingBadge({
   value: number;
   size?: "sm" | "md" | "lg";
 }) {
-  const color = ratingColor(value);
-
   const dimensions =
     size === "lg"
       ? "h-11 min-w-[3rem] text-lg"
@@ -174,9 +186,9 @@ export function RatingBadge({
 
   return (
     <span
-      className={`inline-flex items-center justify-center rounded-xl border px-2 font-semibold tabular-nums ${dimensions}`}
+      /* 17/12/2026 (estilo visual común): la cifra en tinta y mono; el color del tramo, en el borde y el fondo. */
+      className={`inline-flex items-center justify-center rounded-xl border px-2 font-mono font-semibold tabular-nums text-white ${dimensions}`}
       style={{
-        color,
         borderColor: ratingColorAlpha(value, 33),
         backgroundColor: ratingColorAlpha(value, 10),
       }}
@@ -203,6 +215,20 @@ export function RatingBar({ value }: { value: number }) {
   );
 }
 
+/** Cambio de nota con decimales («▲ +0,4 sobre la media»), con la forma del Delta del kit: cifra en tinta, color en la flecha. */
+export function DeltaNota({ valor, sufijo }: { valor: number; sufijo?: string }) {
+  if (!Number.isFinite(valor)) return null;
+  const r = Math.round(valor * 10) / 10;
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-white/85">
+      <span aria-hidden style={{ color: r > 0 ? ESTADO.bien : r < 0 ? ESTADO.alto : undefined }}>{r > 0 ? "▲" : r < 0 ? "▼" : "="}</span>
+      {r > 0 ? "+" : r < 0 ? "−" : ""}
+      {Math.abs(r).toFixed(1).replace(".", ",")}
+      {sufijo ? <span className="font-sans font-normal text-white/55">{sufijo}</span> : null}
+    </span>
+  );
+}
+
 export function TrendPill({ value }: { value: number }) {
   if (!value) {
     /* 14/12/2026 (análisis): «=» solo, tan pequeño, se leía como dato ausente. */
@@ -222,13 +248,10 @@ export function TrendPill({ value }: { value: number }) {
 
   return (
     <span
-      className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
-        positive
-          ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300"
-          : "border-rose-400/25 bg-rose-400/10 text-rose-300"
-      }`}
+      /* 17/12/2026 (estilo visual común): como el Delta del kit, la cifra en tinta y el color en la flecha. */
+      className="inline-flex items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-white/85"
     >
-      {positive ? "▲" : "▼"}
+      <span aria-hidden style={{ color: positive ? ESTADO.bien : ESTADO.alto }}>{positive ? "▲" : "▼"}</span>
       {Math.abs(value).toFixed(1).replace(".", ",")}
     </span>
   );
@@ -294,6 +317,7 @@ export function GhostButton({
   );
 }
 
+/** 17/12/2026 (estilo visual común): el selector es el `Segmentos` del kit (misma API de siempre). */
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -304,26 +328,13 @@ export function SegmentedControl<T extends string>({
   onChange: (key: T) => void;
 }) {
   return (
-    <div className="flex min-w-0 gap-1 overflow-x-auto rounded-xl border border-white/10 bg-white/[0.02] p-1">
-      {options.map((option) => {
-        const active = option.key === value;
-
-        return (
-          <button
-            key={option.key}
-            type="button"
-            onClick={() => onChange(option.key)}
-            className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-medium transition ${
-              active
-                ? "bg-[#C8A96B] text-black"
-                : "text-white/45 hover:bg-white/5 hover:text-white"
-            }`}
-          >
-            {option.label}
-          </button>
-        );
-      })}
-    </div>
+    <Segmentos
+      etiqueta="Elegir vista"
+      pequeño
+      valor={value}
+      onCambia={onChange}
+      opciones={options.map((o) => ({ k: o.key, t: o.label }))}
+    />
   );
 }
 

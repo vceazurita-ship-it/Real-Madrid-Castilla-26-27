@@ -16,6 +16,7 @@ import {
   isOutOfSeason,
 } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
+import { InfoTip } from "@/components/ui/kit";
 
 /*
 | «HOY» FUERA DEL RENDER (11/11/2026). La página se genera en el servidor (y
@@ -89,6 +90,10 @@ type CalendarShellProps = {
   /** Rótulo opcional delante de la leyenda (su base) y una nota detrás (28/11/2026). */
   legendTitle?: ReactNode;
   legendNote?: ReactNode;
+  /** 17/12/2026 (estilo visual común): «Cómo se lee» del mes en un ⓘ junto a la clave. Opcional. */
+  legendInfo?: ReactNode;
+  /** 17/12/2026 (estilo visual común): una fila bajo el titular (pastillas de estado, base corta). Opcional. */
+  titleExtra?: ReactNode;
   /** Acciones extra a la derecha de la cabecera del mes. */
   toolbar?: ReactNode;
   loading?: boolean;
@@ -137,6 +142,8 @@ export function CalendarShell({
   legend,
   legendTitle,
   legendNote,
+  legendInfo,
+  titleExtra,
   toolbar,
   loading = false,
   keyboardEnabled = true,
@@ -218,6 +225,7 @@ export function CalendarShell({
                 <h1 className="text-2xl md:text-4xl font-semibold">{title}</h1>
                 {/* La base del titular en su propia línea (16/11/2026): el H1 se queda corto. */}
                 {subtitle ? <p className="mt-1.5 text-sm text-white/60 md:text-base">{subtitle}</p> : null}
+                {titleExtra ? <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2 text-sm text-white/60">{titleExtra}</div> : null}
               </div>
 
               <div className="hidden md:block h-px flex-1 bg-gradient-to-r from-[#C8A96B]/30 via-white/10 to-transparent" />
@@ -311,10 +319,10 @@ export function CalendarShell({
 
               {/* La clave de colores ARRIBA del mes (16/11/2026, jueces): al pie, en el
                   móvil, quedaba tras 30 días de lista. */}
-              {listo && legend && legend.length > 0 && (
+              {listo && ((legend && legend.length > 0) || legendInfo) && (
                 <div className="-mt-2 mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-white/10 pb-4">
                   {legendTitle && <span className="text-[11px] font-semibold uppercase tracking-wide text-white/55">{legendTitle}</span>}
-                  {legend.map((item) => (
+                  {(legend ?? []).map((item) => (
                     <div key={item.label} className="flex items-center gap-2">
                       <span
                         className={cn("h-2.5 w-2.5 rounded-full", item.color)}
@@ -323,6 +331,12 @@ export function CalendarShell({
                     </div>
                   ))}
                   {legendNote && <span className="min-w-0 text-xs text-white/55">{legendNote}</span>}
+                  {legendInfo && (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-white/60">
+                      Cómo se lee
+                      <InfoTip etiqueta="Cómo se lee el calendario">{legendInfo}</InfoTip>
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -589,7 +603,7 @@ function DayCell({
       <div className="mb-2 flex items-center justify-between gap-2 md:mb-3">
         <div
           className={cn(
-            "flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold md:h-8 md:w-8 md:text-sm",
+            "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold md:h-8 md:w-8 md:text-sm",
             today
               ? "bg-[#C8A96B] text-black"
               : isCurrentMonth

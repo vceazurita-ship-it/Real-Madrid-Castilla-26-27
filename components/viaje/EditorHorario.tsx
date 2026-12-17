@@ -57,8 +57,11 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import {
+  Activity,
   ArrowDown,
   ArrowUp,
+  BedDouble,
+  Bus,
   CalendarClock,
   CalendarPlus,
   CalendarRange,
@@ -76,9 +79,13 @@ import {
   Plus,
   Route,
   Trash2,
+  Trophy,
   Undo2,
+  Utensils,
+  Circle,
   Wand2,
 } from "lucide-react";
+import { InfoTip } from "@/components/ui/kit";
 import { toast } from "sonner";
 
 import { Button, Notice, Panel } from "@/components/abp/ui";
@@ -1020,7 +1027,7 @@ function TarjetaDia({
             .map((cita) => (
               <li key={cita.id} id={`cita-${cita.id}`} className="mb-1 flex min-w-0 break-inside-avoid scroll-mt-24 flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-md text-[14px]">
                 <span
-                  className={`shrink-0 font-semibold tabular-nums ${Number.isFinite(cita.minuto) ? "w-12 text-white" : "text-amber-300"}`}
+                  className={`shrink-0 font-mono font-semibold tabular-nums ${Number.isFinite(cita.minuto) ? "w-12 text-white" : "text-white/70"}`}
                   style={{ borderLeft: `3px solid ${(TIPO_CITA[cita.tipo] ?? TIPO_CITA.otro).color}`, paddingLeft: 6 }}
                 >
                   {aHora(cita.minuto)}
@@ -1028,7 +1035,12 @@ function TarjetaDia({
                 {esDiaSiguiente(cita.minuto) && (
                   <span className="shrink-0 text-[12px] font-semibold uppercase tracking-wide text-[#C8A96B]">{diaSiguienteCorto(dia.fecha).toLowerCase()}</span>
                 )}
-                {emojiDeCita(cita) && <span aria-hidden className="shrink-0 text-[14px] leading-none">{emojiDeCita(cita)}</span>}
+                {/* 17/12/2026 (estilo visual común, jueces de fútbol): en la lista plegada, el icono de línea del tipo de cita (como el resto de la app); el emoticono que se escribe a mano se respeta. La hoja A4 y el dossier no cambian. */}
+                {cita.emoji?.trim() ? (
+                  <span aria-hidden className="shrink-0 text-[14px] leading-none">{cita.emoji.trim()}</span>
+                ) : (
+                  <IconoCita tipo={cita.tipo} />
+                )}
                 {/* 12/11/2026: con mayúscula sólo al principio, para leerlo igual («SALIDA BUS» y «Salida hacia…»); lo guardado no cambia. */}
                 {/* 12/11/2026 (expertos): el nombre entero, sin «Parid…»; si no cabe, baja de línea. */}
                 <span className="min-w-[12ch] flex-1 text-white/75 [overflow-wrap:anywhere]" title={cita.texto}>{cita.texto ? comoFrase(cita.texto, propios) : "Sin nombre"}</span>
@@ -1176,6 +1188,15 @@ function soloTextoDe(antes: DiaViaje[], despues: DiaViaje[]): string | null {
   }
 
   return clave;
+}
+
+
+/** El icono de línea de cada tipo de cita en la lista plegada (17/12/2026, estilo visual común). */
+const ICONO_TIPO_CITA = { viaje: Bus, comida: Utensils, descanso: BedDouble, trabajo: Activity, partido: Trophy, otro: Circle } as const;
+
+function IconoCita({ tipo }: { tipo: CitaHorario["tipo"] }) {
+  const Icono = ICONO_TIPO_CITA[tipo] ?? Circle;
+  return <Icono size={14} aria-hidden className={`shrink-0 self-center ${tipo === "partido" ? "text-[#C8A96B]" : "text-white/55"}`} />;
 }
 
 export function EditorHorario({
@@ -1716,9 +1737,8 @@ export function EditorHorario({
 
       {dias.some((dia) => dia.citas.length > 0) && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="text-[13px] text-white/55">
-            Cada día se lee plegado; «Editar» abre el que vas a cambiar.
-          </span>
+          {/* 17/12/2026 (estilo visual común): la nota de cómo se lee, al ⓘ. */}
+          <InfoTip etiqueta="Cómo se lee el horario">Cada día se lee plegado; «Editar» abre el que vas a cambiar.</InfoTip>
 
           <Button
             onClick={() =>

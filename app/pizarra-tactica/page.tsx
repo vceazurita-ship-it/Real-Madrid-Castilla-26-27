@@ -555,40 +555,53 @@ export default function PizarraTacticaPage() {
                   ))}
                 </div>
 
-                <div className="mt-3 grid grid-cols-3 gap-1.5 xl:grid-cols-1">
+                {/* 17/12/2026 (2.ª vuelta, análisis): un primario «Nueva»; «Con los dos onces» y «Duplicar», en su «⋯». */}
+                <div className="mt-3 flex items-stretch gap-1.5">
                   <button
                     type="button"
                     onClick={() => createBoard("blanco")}
                     disabled={!listaCargada}
                     title={listaCargada ? "Una pizarra nueva, con el campo vacío" : "Esperando a que cargue la lista…"}
-                    /* 17/12/2026 (estilo visual común, análisis): «Nueva», la acción principal del panel; las otras dos, discontinuas. */
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/[0.07] px-2 py-2.5 text-xs font-semibold text-white transition hover:border-[#C8A96B]/50 hover:text-[#C8A96B] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-white/20 disabled:hover:text-white/60"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/[0.07] px-2 py-2.5 text-xs font-semibold text-white transition hover:border-[#C8A96B]/50 hover:text-[#C8A96B] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-white/20 disabled:hover:text-white/60"
                   >
                     <Plus size={14} />
                     <span>Nueva<span className="hidden sm:inline"> en blanco</span></span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => createBoard("onces")}
-                    disabled={!listaCargada}
-                    title={listaCargada ? "Una pizarra nueva con los dos equipos ya puestos en 4-2-3-1" : "Esperando a que cargue la lista…"}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/20 px-2 py-2.5 text-xs font-semibold text-white/60 transition hover:border-[#C8A96B]/50 hover:text-[#C8A96B] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-white/20 disabled:hover:text-white/60"
-                  >
-                    <Users size={14} />
-                    <span>Con<span className="hidden sm:inline"> los</span> dos onces</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => createBoard("copia")}
-                    disabled={!listaCargada || !active}
-                    title={active ? `Una copia de «${active.nombre}», con todas sus escenas` : "Abre una pizarra para duplicarla"}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/20 px-2 py-2.5 text-xs font-semibold text-white/60 transition hover:border-[#C8A96B]/50 hover:text-[#C8A96B] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-white/20 disabled:hover:text-white/60"
-                  >
-                    <Copy size={14} />
-                    <span>Duplicar<span className="hidden sm:inline"> ésta</span></span>
-                  </button>
+                  <Desplegable boton={<MoreHorizontal size={16} aria-hidden />} etiqueta="Más formas de crear una pizarra" ancho={260}>
+                    {(cierra) => (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            cierra();
+                            createBoard("onces");
+                          }}
+                          disabled={!listaCargada}
+                          title={listaCargada ? "Una pizarra nueva con los dos equipos ya puestos en 4-2-3-1" : "Esperando a que cargue la lista…"}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-white/80 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-40"
+                        >
+                          <Users size={13} aria-hidden />
+                          Nueva con los dos onces
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            cierra();
+                            createBoard("copia");
+                          }}
+                          disabled={!listaCargada || !active}
+                          title={active ? `Una copia de «${active.nombre}», con todas sus escenas` : "Abre una pizarra para duplicarla"}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-white/80 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-40"
+                        >
+                          <Copy size={13} aria-hidden />
+                          Duplicar ésta
+                        </button>
+                      </>
+                    )}
+                  </Desplegable>
                 </div>
 
                 {/* Bajo los tres botones quedaba un hueco de toda la altura (16/11/2026, fútbol): ahí, los atajos de la presentación. */}

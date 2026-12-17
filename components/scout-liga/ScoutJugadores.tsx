@@ -32,9 +32,9 @@
 
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { BellRing, ExternalLink, Microscope, Search, Sparkles, Star, Trophy, UserSearch, Video } from "lucide-react";
+import { BellRing, ExternalLink, Microscope, MoreHorizontal, Search, Sparkles, Star, Trophy, UserSearch, Video } from "lucide-react";
 
-import { AbpHeader, Dialog, Notice, Segmented, Select } from "@/components/abp/ui";
+import { AbpHeader, Dialog, Notice, Select } from "@/components/abp/ui";
 import { EsqueletoPantalla, EstadoError } from "@/components/ui/estados";
 import { COMPARADO, LeyendaPercentil, ORO, tinta } from "@/components/data/graficas";
 import { PUESTOS, type Puesto } from "@/lib/data-analisis/individual";
@@ -73,7 +73,8 @@ import { conmutaGuardado, useListaCorta } from "@/lib/buscador/lista";
 import type { Jugador as JugadorBuscador } from "@/lib/buscador/modelo";
 import { aviso as avisa } from "@/lib/avisos";
 
-import { Anillo, BarraNota, ChipP, Cifra, Escudo, Marco, MenosEsMejor, Radar, SelloFuente, fechaCorta, useAncho, useScout } from "./comun";
+import { Anillo as AnilloKit, ESTADO, Heroe, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
+import { Anillo, BarraNota, ChipP, Escudo, Marco, MenosEsMejor, Radar, SelloFuente, fechaCorta, useAncho, useScout } from "./comun";
 
 const ETIQUETA_TIPO: Record<TipoAlerta, string> = { puesto: "Puesto", perfil: "Perfil", edad: "Edad", pico: "Pico" };
 const ICONO_TIPO = { puesto: Trophy, perfil: UserSearch, edad: Sparkles, pico: BellRing } as const;
@@ -182,6 +183,8 @@ export function ScoutJugadores() {
   const [verTodas, setVerTodas] = useState(false);
   const [abierto, setAbierto] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
+  /* 17/12/2026 (estilo visual común, jueces): en el móvil los filtros van plegados tras un botón con su resumen. */
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
 
   /* ?puesto= (08/12/2026): se lee tras hidratar y se ajusta el filtro durante el render, sin efecto. */
   const [puestoUrl, setPuestoUrl] = usePestanaUrl<Puesto | "todos">("puesto", ["todos", ...ORDEN_PUESTOS], "todos");
@@ -245,7 +248,8 @@ export function ScoutJugadores() {
   const deTipo = agrupaPorJugador(tipo === "todas" ? alertas : alertas.filter((a) => a.tipo === tipo));
   const cuantosDe = (t: TipoAlerta) => new Set(alertas.filter((a) => a.tipo === t).map((a) => a.ficha.id)).size;
   const jugadoresConAviso = enAlertas.size;
-  const mostradas = verTodas ? deTipo : deTipo.slice(0, 12);
+  /* 17/12/2026 (jueces): seis a la vista y «Ver los N»; antes doce. */
+  const mostradas = verTodas ? deTipo : deTipo.slice(0, 6);
   const ficha = abierto ? (scout.fichas.find((f) => f.id === abierto) ?? null) : null;
   const ambasFuentes = scout.fichas.filter((f) => f.indiceWy != null && f.indiceOp != null).length;
   /* La base del índice de cada tarjeta: cuántos hay de su puesto en la vara (los dos grupos, con los minutos de referencia). */
@@ -261,19 +265,40 @@ export function ScoutJugadores() {
 
   return (
     <Marco>
+      {/* 17/12/2026 (estilo visual común, los tres jueces): una línea con el ⓘ; arriba, la cifra protagonista (los avisos) en `Heroe` con su base, y las fechas de cada fuente en una pastilla. */}
       <AbpHeader
         area="RMCF Castilla · Datos y liga"
         title="Jugadores de la liga"
-        lead="Los mejores rendimientos de los dos grupos de Primera RFEF por puesto, por perfil dentro del puesto y por edad, con Wyscout y Opta juntos. Cada aviso dice por qué destaca: la métrica, el valor, el percentil y la fuente."
+        lead={
+          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>Los que destacan en los dos grupos de Primera RFEF, con Wyscout y Opta.</span>
+            <InfoTip etiqueta="Qué hay en esta pantalla">
+              Los mejores rendimientos de los dos grupos de Primera RFEF por puesto, por perfil dentro del puesto y por edad, con Wyscout y Opta juntos. Cada aviso dice por qué destaca: la métrica, el valor, el percentil y la fuente. La vara de todos los percentiles: los {scout.fichas.length} jugadores con {MINUTOS_REFERENCIA}′ o más en los dos grupos.
+            </InfoTip>
+            <Pastilla color={ESTADO.neutro} titulo="Hasta dónde llega cada fuente">{[scout.hayOpta && scout.optaHasta && `Opta ${fechaCorta(scout.optaHasta)}`, scout.hayWyscout && scout.wyHasta && `WY ${fechaCorta(scout.wyHasta)}`].filter(Boolean).join(" · ")}</Pastilla>
+          </span>
+        }
       />
 
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Cifra valor={scout.fichas.length} texto={`jugadores con ${MINUTOS_REFERENCIA}′ o más en los dos grupos: la vara de todos los percentiles`} />
-        <Cifra valor={ambasFuentes} texto="con Wyscout y Opta a la vez" />
-        <Cifra valor={jugadoresConAviso} texto={`jugadores con aviso (${alertas.length} avisos) con los filtros de ahora`} />
-        <Cifra
-          valor={<span className="text-base sm:text-lg">{[scout.hayOpta && scout.optaHasta && `Opta ${fechaCorta(scout.optaHasta)}`, scout.hayWyscout && scout.wyHasta && `WY ${fechaCorta(scout.wyHasta)}`].filter(Boolean).join(" · ")}</span>}
-          texto="hasta dónde llega cada fuente"
+      <div className="mt-4 grid grid-cols-1 gap-3 min-[420px]:grid-cols-3">
+        <Heroe
+          etiqueta="Jugadores con aviso"
+          valor={jugadoresConAviso}
+          delta={<AnilloKit pct={scout.fichas.length ? (jugadoresConAviso / scout.fichas.length) * 100 : 0} color={ORO_CP} tam={44} grosor={5} dentro={<span className="text-[10px]">{scout.fichas.length ? Math.round((jugadoresConAviso / scout.fichas.length) * 100) : 0}%</span>} etiqueta={`${jugadoresConAviso} de ${scout.fichas.length} jugadores con aviso`} />}
+          pie={`${alertas.length} avisos de ${scout.fichas.length} jugadores · con los filtros de ahora`}
+        />
+        <Heroe
+          etiqueta="La vara"
+          valor={scout.fichas.length}
+          unidad="jugadores"
+          pie={`con ${MINUTOS_REFERENCIA}′ o más en los dos grupos`}
+          info={`Todos los percentiles se calculan contra estos ${scout.fichas.length} jugadores (los de su puesto), con ${MINUTOS_REFERENCIA}′ o más en los dos grupos.`}
+        />
+        <Heroe
+          etiqueta="Con las dos fuentes"
+          valor={ambasFuentes}
+          delta={<AnilloKit pct={scout.fichas.length ? (ambasFuentes / scout.fichas.length) * 100 : 0} color={ESTADO.neutro} tam={44} grosor={5} dentro={<span className="text-[10px]">{scout.fichas.length ? Math.round((ambasFuentes / scout.fichas.length) * 100) : 0}%</span>} etiqueta={`${ambasFuentes} de ${scout.fichas.length} con Wyscout y Opta`} />}
+          pie={`de ${scout.fichas.length}, con Wyscout y Opta a la vez`}
         />
       </div>
 
@@ -286,28 +311,48 @@ export function ScoutJugadores() {
       )}
 
       {/* FILTROS */}
-      <section className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4" aria-label="Filtros">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-0">
-            <span className="mb-1.5 block text-[11px] uppercase tracking-[0.16em] text-white/40">Grupo</span>
-            <Segmented<FiltroGrupo>
-              ariaLabel="Grupo"
-              value={filtros.grupo}
-              onChange={(g) => cambia({ grupo: g })}
-              options={[
-                { key: "ambos", label: "Los dos" },
-                { key: "nuestro", label: CORTO_GRUPO[0] },
-                { key: "otro", label: CORTO_GRUPO[1] },
-              ]}
-            />
-          </div>
-          {/* 01/12/2026 (móvil): con base 0 no bajaba de línea y los desplegables se quedaban en 26 px de ancho; con un mínimo, baja. */}
-          <div className="grid w-full min-w-[min(100%,18rem)] flex-1 grid-cols-1 gap-3 min-[480px]:grid-cols-2 sm:w-auto md:grid-cols-4">
-            <Select label="Puesto" value={filtros.puesto} onChange={(v) => cambia({ puesto: v as Puesto | "todos" })} options={[{ value: "todos", label: "Todos los puestos" }, ...PUESTOS.map((p) => ({ value: p.key, label: p.label }))]} />
-            <Select label="Perfil" value={filtros.perfil} onChange={(v) => cambia({ perfil: v })} options={opcionesPerfil} />
-            <Select label="Edad" value={filtros.edad} onChange={(v) => cambia({ edad: v as FiltroEdad })} options={FILTROS_EDAD.map((e) => ({ value: e.key, label: e.label }))} />
-            <Select label="Minutos mínimos" value={String(filtros.minutos)} onChange={(v) => cambia({ minutos: Number(v) })} options={MINUTOS_OPCIONES.map((m) => ({ value: String(m), label: `${m}′ o más` }))} />
-          </div>
+      {/* 17/12/2026 (estilo visual común, jueces): grupo, edad y minutos en `Segmentos`; puesto y perfil siguen en desplegable (muchas opciones). En el móvil, plegados tras «Filtros · resumen». */}
+      <button
+        type="button"
+        onClick={() => setFiltrosAbiertos((x) => !x)}
+        aria-expanded={filtrosAbiertos}
+        className="mt-5 inline-flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 text-left text-[13px] font-semibold text-white/85 sm:hidden"
+      >
+        <span className="min-w-0 truncate">
+          Filtros · {filtros.grupo === "ambos" ? "Los dos" : filtros.grupo === "nuestro" ? CORTO_GRUPO[0] : CORTO_GRUPO[1]} · {filtros.minutos}′
+          {filtros.puesto !== "todos" ? ` · ${PUESTOS.find((p) => p.key === filtros.puesto)?.label ?? ""}` : ""}
+        </span>
+        <span aria-hidden>{filtrosAbiertos ? "▴" : "▾"}</span>
+      </button>
+      <section className={`mt-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:mt-5 sm:block sm:p-4 ${filtrosAbiertos ? "" : "max-sm:hidden"}`} aria-label="Filtros">
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmentos<FiltroGrupo>
+            etiqueta="Grupo"
+            valor={filtros.grupo}
+            onCambia={(g) => cambia({ grupo: g })}
+            opciones={[
+              { k: "ambos", t: "Los dos" },
+              { k: "nuestro", t: CORTO_GRUPO[0] },
+              { k: "otro", t: CORTO_GRUPO[1] },
+            ]}
+          />
+          <Segmentos<FiltroEdad>
+            etiqueta="Edad"
+            valor={filtros.edad}
+            onCambia={(v) => cambia({ edad: v })}
+            opciones={FILTROS_EDAD.map((e) => ({ k: e.key, t: e.key === "todas" ? "Todas las edades" : e.key === "sub21" ? "Sub-21" : e.key === "sub23" ? "Sub-23" : "24 o más" }))}
+          />
+          <Segmentos<string>
+            etiqueta="Minutos mínimos"
+            valor={String(filtros.minutos)}
+            onCambia={(v) => cambia({ minutos: Number(v) })}
+            opciones={MINUTOS_OPCIONES.map((m) => ({ k: String(m), t: `${m}′+` }))}
+          />
+        </div>
+        {/* 01/12/2026 (móvil): con base 0 no bajaba de línea y los desplegables se quedaban en 26 px de ancho; con un mínimo, baja. */}
+        <div className="mt-3 grid w-full grid-cols-1 gap-3 min-[480px]:grid-cols-2 md:max-w-2xl">
+          <Select label="Puesto" value={filtros.puesto} onChange={(v) => cambia({ puesto: v as Puesto | "todos" })} options={[{ value: "todos", label: "Todos los puestos" }, ...PUESTOS.map((p) => ({ value: p.key, label: p.label }))]} />
+          <Select label="Perfil" value={filtros.perfil} onChange={(v) => cambia({ perfil: v })} options={opcionesPerfil} />
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 sm:max-w-sm">
@@ -328,20 +373,21 @@ export function ScoutJugadores() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="titulo-alertas" className="flex items-center gap-2 text-lg font-semibold text-white">
             <BellRing size={17} className="text-[#C8A96B]" aria-hidden /> Quién destaca
+            {/* 17/12/2026 (estilo visual común): las reglas de los avisos, al ⓘ. */}
+            <InfoTip etiqueta="Cómo se dan los avisos">
+              {tipo === "todas" ? "Puesto: los tres mejores de cada uno. Perfil: los dos mejores de cada perfil. Edad: el mejor sub-21 y sub-23 de cada puesto. Pico: una métrica en P97 o más." : TIPOS_ALERTA.find((t) => t.key === tipo)?.explica} Una tarjeta por jugador, con todas sus etiquetas; el índice es contra los de su puesto de los dos grupos con {MINUTOS_REFERENCIA}′ o más.
+            </InfoTip>
           </h2>
-          <Segmented<TipoAlerta | "todas">
-            ariaLabel="Clase de aviso"
-            value={tipo}
-            onChange={(t) => {
+          <Segmentos<TipoAlerta | "todas">
+            etiqueta="Clase de aviso"
+            valor={tipo}
+            onCambia={(t) => {
               setTipo(t);
               setVerTodas(false);
             }}
-            options={[{ key: "todas", label: `Todos (${jugadoresConAviso})` }, ...TIPOS_ALERTA.filter((t) => alertas.some((a) => a.tipo === t.key)).map((t) => ({ key: t.key, label: `${ETIQUETA_TIPO[t.key]} (${cuantosDe(t.key)})` }))]}
+            opciones={[{ k: "todas" as const, t: "Todos", n: jugadoresConAviso }, ...TIPOS_ALERTA.filter((t) => alertas.some((a) => a.tipo === t.key)).map((t) => ({ k: t.key, t: ETIQUETA_TIPO[t.key], n: cuantosDe(t.key) }))]}
           />
         </div>
-        <p className="mt-1 text-[12px] text-white/50">
-          {tipo === "todas" ? "Puesto: los tres mejores de cada uno. Perfil: los dos mejores de cada perfil. Edad: el mejor sub-21 y sub-23 de cada puesto. Pico: una métrica en P97 o más." : TIPOS_ALERTA.find((t) => t.key === tipo)?.explica} Una tarjeta por jugador, con todas sus etiquetas; el índice es contra los de su puesto de los dos grupos con {MINUTOS_REFERENCIA}′ o más.
-        </p>
         {mostradas.length > 0 ? (
           <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {mostradas.map((a) => (
@@ -362,9 +408,12 @@ export function ScoutJugadores() {
       <section className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-5" aria-labelledby="titulo-mapa">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{filtros.puesto === "todos" ? "¿Dónde cae cada uno en su puesto?" : `¿Cómo rinden los ${PUESTO_SINGULAR[filtros.puesto].varios} de cada perfil?`}</p>
-            <h2 id="titulo-mapa" className="mt-0.5 text-base font-bold text-white sm:text-lg">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">{filtros.puesto === "todos" ? "¿Dónde cae cada uno en su puesto?" : `¿Cómo rinden los ${PUESTO_SINGULAR[filtros.puesto].varios} de cada perfil?`}</p>
+            <h2 id="titulo-mapa" className="mt-0.5 flex flex-wrap items-center gap-1 text-base font-bold text-white sm:text-lg">
               {filtros.puesto === "todos" ? "El índice de todos, puesto a puesto" : `${PUESTOS.find((p) => p.key === filtros.puesto)?.label}: un carril por perfil`}
+              <InfoTip etiqueta="Cómo se lee el índice">
+                Índice = media de sus percentiles en las métricas de rendimiento de su puesto (una media por fuente y luego la de las dos), contra los de su puesto de los dos grupos con {MINUTOS_REFERENCIA}′ o más. 50 es la media. Pasa el ratón (o toca) un punto para ver quién es.
+              </InfoTip>
             </h2>
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-white/55">
@@ -375,7 +424,6 @@ export function ScoutJugadores() {
           </div>
         </header>
         {visibles.length ? <Enjambre fichas={visibles} puesto={filtros.puesto} destacados={enAlertas} onAbre={setAbierto} /> : <p className="mt-4 text-sm text-white/55">Nadie con estos filtros.</p>}
-        <p className="mt-2 text-[11px] text-white/45">Índice = media de sus percentiles en las métricas de rendimiento de su puesto (una media por fuente y luego la de las dos), contra los de su puesto de los dos grupos con {MINUTOS_REFERENCIA}′ o más. 50 es la media.</p>
       </section>
 
       {/* CLASIFICACIÓN */}
@@ -508,16 +556,12 @@ function TarjetaAviso({ aviso, vara, onAbre }: { aviso: AvisoJugador; vara: numb
               {[f.equipo.nombre, f.edad != null ? `${f.edad} años` : "", `${f.minutos}′`].filter(Boolean).join(" · ")}
             </span>
           </p>
-          {f.perfil && <p className="mt-1 truncate text-[11px] font-medium text-[#C8A96B]">{f.perfil.nombre}</p>}
+          {/* 17/12/2026 (estilo visual común, regla 5): el perfil en `Pastilla` (punto oro, texto en tinta); antes, texto oro sobre blanco. */}
+          {f.perfil && <span className="mt-1 block"><Pastilla color={ORO_CP}>{f.perfil.nombre}</Pastilla></span>}
         </div>
-        <Anillo valor={f.indice ?? 0} rotulo="Índice de su puesto" />
+        {/* 14/12/2026 (jueces): la base del índice; 17/12/2026: al `title` del anillo (sale del flujo, no se pierde). */}
+        <Anillo valor={f.indice ?? 0} rotulo={vara > 0 ? `Índice ${f.indice} contra ${vara} ${vara === 1 ? PUESTO_SINGULAR[f.puesto].uno : PUESTO_SINGULAR[f.puesto].varios} con ${MINUTOS_REFERENCIA}′ o más` : "Índice de su puesto"} />
       </div>
-      {/* 14/12/2026 (jueces, segunda vuelta): la base del índice en la propia tarjeta. */}
-      {vara > 0 && (
-        <p className="mt-1 text-right text-[11px] text-white/50">
-          Índice {f.indice} contra {vara} {vara === 1 ? PUESTO_SINGULAR[f.puesto].uno : PUESTO_SINGULAR[f.puesto].varios} con {MINUTOS_REFERENCIA}′ o más
-        </p>
-      )}
       {/* Una métrica a la vista; el resto (otras etiquetas, otras razones y las fuentes), al desplegar. */}
       {primera && (
         <ul className="mt-2 border-t border-white/10 pt-2">
@@ -771,8 +815,14 @@ function Clasificacion({ fichas, minutos, total, onAbre, orden: porOrden }: { fi
                   <span className="flex flex-wrap items-center gap-x-2 text-[11px] text-white/50">
                     <EtiquetaEquipo nombre={f.equipo.nombre} lado={12} />
                   </span>
-                  {/* 14/12/2026 (jueces, segunda vuelta): a un toque, su ficha, sus clips y Mi lista, con el jugador ya elegido. */}
-                  <EnlacesJugadorScout f={f} onAbre={() => onAbre(f.id)} />
+                  {/* 14/12/2026 (jueces, segunda vuelta): a un toque, su ficha, sus clips y Mi lista, con el jugador ya elegido. 17/12/2026 (regla 6): en «⋯», no tres enlaces en cada fila. */}
+                  {/* Plegado en línea (no un menú flotante: la tabla se desliza y lo recortaría). */}
+                  <details className="group mt-0.5">
+                    <summary className="inline-flex min-h-[28px] min-w-[28px] cursor-pointer list-none items-center justify-center rounded-md border border-white/10 text-white/60 hover:text-white [&::-webkit-details-marker]:hidden" aria-label={`Más de ${f.nombre}: su ficha, sus clips y Mi lista`} title="Su ficha, sus clips y Mi lista">
+                      <MoreHorizontal size={14} aria-hidden />
+                    </summary>
+                    <EnlacesJugadorScout f={f} onAbre={() => onAbre(f.id)} />
+                  </details>
                 </td>
                 <td className="hidden px-2 py-2 text-white/70 sm:table-cell">
                   {PUESTOS.find((p) => p.key === f.puesto)?.corto}

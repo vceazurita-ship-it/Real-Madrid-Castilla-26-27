@@ -53,6 +53,8 @@ export type ExitoVisual = {
   varios: string;
   /** Más es mejor (ofensivo) o menos es mejor (defensivo). */
   mejorAlto: boolean;
+  /** 17/12/2026 (estilo visual común, opcional): el verbo corto del titular de «¿Va a mejor?» en `compacto` («conservamos», «le llegan»). */
+  corto?: string;
 };
 
 const pc = (n: number, de: number) => (de ? Math.round((n / de) * 100) : 0);
@@ -76,6 +78,8 @@ export function tituloDondeAbpConPie(
   ambito?: AmbitoMapa,
   porPeligro = false,
   unaBase = false,
+  /** 17/12/2026 (estilo visual común, 2.ª vuelta, marketing): con `unaBase`, el titular en ≤ 15 palabras («Segundo palo: 22 de 69 envíos (32 %), la de más gol u ocasión → cargarla más»); la base entera, al pie (ⓘ). */
+  corto = false,
 ): { titulo: string; pie?: string } {
   const conZona = filas.filter((f) => f.zona);
   if (conZona.length < 2) return { titulo: "" };
@@ -134,6 +138,16 @@ export function tituloDondeAbpConPie(
       /* 14/12/2026 (jueces, segunda vuelta): una sola base en el titular; el desglose del peligro, al pie. */
       if (unaBase) {
         const nombre = lider.nombre.toLowerCase();
+        const pieUnaBase =
+          fuera > 0
+            ? `De ${f ? "las" : "los"} ${total} que ${exito.varios}, ${exitosZona} caen en las zonas y ${lider.k} de ${f ? "ellas" : "ellos"} en ${nombre} (${fuera === 1 ? (f ? "la restante" : "el restante") : `${f ? "las" : "los"} ${fuera} restantes`}, fuera de las zonas).`
+            : `${lider.k} de ${f ? "las" : "los"} ${exitosZona} que ${exito.varios} salen de ${nombre}.`;
+        if (corto) {
+          return {
+            titulo: `${tendencia ? "Tendencia · " : ""}${mayuscula(nombre)}: ${lider.n} de ${conZona.length} (${cuotaVolumen} %), la de más ${/^acaban en /.test(exito.varios) ? exito.varios.replace(/^acaban en /, "") : "peligro"} → ${orden}`,
+            pie: `${mayuscula(nombre)} recibe ${lider.n} de ${dentro} (${cuotaVolumen} %). ${pieUnaBase}`,
+          };
+        }
         return {
           titulo: `${tendencia ? "Tendencia · " : ""}${mayuscula(nombre)} recibe ${lider.n} de ${dentro} (${cuotaVolumen} %) y es la zona con más ${/^acaban en /.test(exito.varios) ? exito.varios.replace(/^acaban en /, "") : `acciones que ${exito.varios}`} → ${orden}`,
           pie:
@@ -270,11 +284,14 @@ function ColumnasJornada({
   exito,
   marca,
   enPorcentaje = false,
+  compacto = false,
 }: {
   partidos: Partido[];
   categorias: CategoriaVisual[];
   exito: ExitoVisual;
   marca?: string | null;
+  /** 17/12/2026 (estilo visual común): la nota de lectura al ⓘ y, en el móvil, sólo los 8 últimos partidos. */
+  compacto?: boolean;
   /**
    * 28/11/2026 (jueces de estilo, saque de banda): todas las columnas a la
    * misma altura (100 % del partido) y la raya en la media del % de éxito, para
@@ -289,9 +306,21 @@ function ColumnasJornada({
   const totalFilas = partidos.reduce((a, p) => a + p.filas.length, 0);
   const totalExitos = partidos.reduce((a, p) => a + p.filas.filter((f) => f.exito).length, 0);
   const mediaPc = enPorcentaje && totalFilas && partidos.length >= 3 ? (totalExitos / totalFilas) * 100 : null;
+  /* 17/12/2026 (estilo visual común, marketing): en el móvil, los 8 últimos; la serie entera, desde sm. */
+  const fueraMovil = (i: number) => (compacto && partidos.length > 8 && i < partidos.length - 8 ? "hidden sm:flex" : "flex");
+  const anchoMin = compacto ? undefined : partidos.length * 26;
+  const nota = (
+    <>
+      Encima de cada columna, «a/b»: las que {exito.varios} (a) de las del partido (b). Orden de calendario.
+      {mediaPc !== null ? ` Cada columna es el 100 % del partido; abajo, las que ${exito.varios}. Raya discontinua: la media, ${mediaPc.toLocaleString("es-ES", { maximumFractionDigits: 1 })} % (${totalExitos} de ${totalFilas}).` : ""}
+      {mediaN !== null ? ` Raya discontinua: la media de acciones por partido, ${mediaN.toLocaleString("es-ES", { maximumFractionDigits: 1 })} (la altura de cada columna es su número de acciones).` : ""}
+      {marca && partidos.some((p) => p.jornada.clave === marca) ? " En oro, el último partido." : ""}
+      {compacto && partidos.length > 8 ? " En el móvil, los 8 últimos partidos." : ""}
+    </>
+  );
   return (
     <div className="min-w-0 overflow-x-auto">
-      <div className="relative flex h-44 items-end gap-1.5" style={{ minWidth: partidos.length * 26 }}>
+      <div className="relative flex h-44 items-end gap-1.5" style={{ minWidth: anchoMin }}>
         {mediaN !== null ? (
           <span
             className="pointer-events-none absolute inset-x-0 border-t border-dashed"
@@ -306,12 +335,12 @@ function ColumnasJornada({
             aria-hidden
           />
         ) : null}
-        {partidos.map((p) => {
+        {partidos.map((p, i) => {
           const n = p.filas.length;
           const exitos = p.filas.filter((f) => f.exito).length;
           const marcada = marca === p.jornada.clave;
           return (
-            <div key={p.jornada.clave} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end" title={`${p.jornada.etiqueta}: ${n} · ${exitos} de ${n}`}>
+            <div key={p.jornada.clave} className={`${fueraMovil(i)} h-full min-w-0 flex-1 flex-col items-center justify-end`} title={`${p.jornada.etiqueta}: ${n} · ${exitos} de ${n}`}>
               <span className={`mb-1 text-[11px] tabular-nums ${marcada ? "font-bold" : "text-white/60"}`} style={marcada ? { color: "var(--rmcf-gold-ink)" } : undefined}>
                 {`${exitos}/${n}`}
               </span>
@@ -328,29 +357,37 @@ function ColumnasJornada({
           );
         })}
       </div>
-      <div className="mt-1 flex gap-1.5" style={{ minWidth: partidos.length * 26 }}>
-        {partidos.map((p) => (
+      <div className="mt-1 flex gap-1.5" style={{ minWidth: anchoMin }}>
+        {partidos.map((p, i) => (
           <span
             key={p.jornada.clave}
-            className={`min-w-0 flex-1 truncate text-center text-[11px] ${marca === p.jornada.clave ? "font-bold" : "text-white/55"}`}
+            className={`${compacto && partidos.length > 8 && i < partidos.length - 8 ? "hidden sm:block" : ""} min-w-0 flex-1 truncate text-center text-[11px] ${marca === p.jornada.clave ? "font-bold" : "text-white/55"}`}
             style={marca === p.jornada.clave ? { color: "var(--rmcf-gold-ink)" } : undefined}
           >
             {p.jornada.corto}
           </span>
         ))}
       </div>
-      <p className="mt-2 text-[12px] leading-snug text-white/60">
-        Encima de cada columna, «a/b»: las que {exito.varios} (a) de las del partido (b). Orden de calendario.
-        {mediaPc !== null ? ` Cada columna es el 100 % del partido; abajo, las que ${exito.varios}. Raya discontinua: la media, ${mediaPc.toLocaleString("es-ES", { maximumFractionDigits: 1 })} % (${totalExitos} de ${totalFilas}).` : ""}
-        {mediaN !== null ? ` Raya discontinua: la media de acciones por partido, ${mediaN.toLocaleString("es-ES", { maximumFractionDigits: 1 })} (la altura de cada columna es su número de acciones).` : ""}
-        {marca && partidos.some((p) => p.jornada.clave === marca) ? " En oro, el último partido." : ""}
-      </p>
+      {compacto ? (
+        <p className="mt-2 flex items-center gap-1 text-[11px] text-white/50">
+          Cómo se lee
+          <InfoTip etiqueta="Cómo se lee: partido a partido">{nota}</InfoTip>
+        </p>
+      ) : (
+        <p className="mt-2 text-[12px] leading-snug text-white/60">{nota}</p>
+      )}
     </div>
   );
 }
 
-function tituloTendencia(partidos: Partido[], unidad: Unidad, exito: ExitoVisual): string {
-  if (partidos.length < 2) return "";
+/**
+ * 17/12/2026 (estilo visual común, jueces de la 2.ª vuelta): con `corto`, una
+ * línea con el verbo de la pantalla («Últimos 3: conservamos 54 % (37 de 68);
+ * antes, 69 % → sin cambio claro») y la variación habitual (±N) en `base`, para
+ * el ⓘ. Sin `corto`, la frase de siempre. Las cuentas son las mismas.
+ */
+function tendenciaConBase(partidos: Partido[], unidad: Unidad, exito: ExitoVisual, corto: boolean): { titulo: string; base?: string } {
+  if (partidos.length < 2) return { titulo: "" };
   const tasa = (ps: Partido[]) => {
     const fs = ps.flatMap((p) => p.filas);
     return { n: fs.length, k: fs.filter((f) => f.exito).length };
@@ -360,7 +397,7 @@ function tituloTendencia(partidos: Partido[], unidad: Unidad, exito: ExitoVisual
     const antes = partidos.slice(0, -3);
     const u = tasa(ultimos);
     const a = tasa(antes);
-    if (!u.n || !a.n) return "";
+    if (!u.n || !a.n) return { titulo: "" };
     const pu = pc(u.k, u.n);
     const pa = pc(a.k, a.n);
     const dif = pu - pa;
@@ -373,21 +410,27 @@ function tituloTendencia(partidos: Partido[], unidad: Unidad, exito: ExitoVisual
     const media = tasas.reduce((a2, b2) => a2 + b2, 0) / Math.max(1, tasas.length);
     const desviacion = tasas.length >= 2 ? Math.sqrt(tasas.reduce((a2, t) => a2 + (t - media) ** 2, 0) / (tasas.length - 1)) : 0;
     const sentido = (dif > 0) === exito.mejorAlto ? "a mejor" : "a peor";
+    const dentroDeLoHabitual = Math.abs(dif) >= 5 && Boolean(desviacion) && Math.abs(dif) < desviacion;
+    const base = `Últimos 3 partidos: ${u.k} de ${u.n} (${pu} %); los ${antes.length} anteriores: ${a.k} de ${a.n} (${pa} %).${desviacion ? ` De un partido a otro, antes, varía ±${Math.round(desviacion)} puntos: una diferencia menor no es un cambio claro.` : ""}`;
+    if (corto) {
+      const juicioCorto = Math.abs(dif) < 5 ? "se mantiene" : dentroDeLoHabitual ? "sin cambio claro" : `va ${sentido}`;
+      return { titulo: `Últimos 3: ${exito.corto ? `${exito.corto} ` : ""}${pu} % (${u.k} de ${u.n}); antes, ${pa} % → ${juicioCorto}`, base };
+    }
     const juicio =
       Math.abs(dif) < 5
         ? "se mantiene"
-        : desviacion && Math.abs(dif) < desviacion
+        : dentroDeLoHabitual
           ? /* 10/12/2026 (jueces): «tendencia a peor, dentro de lo que varía» decía a la vez que empeora y que no. */
             `sin cambio claro: ${pu} % frente a ${pa} %, dentro de lo que varía de un partido a otro (±${Math.round(desviacion)} puntos)`
           : `va ${sentido}`;
-    return `En los 3 últimos partidos, ${pu} % ${exito.varios} (${u.k} de ${u.n}); antes, ${pa} % (${a.k} de ${a.n}): ${juicio}`;
+    return { titulo: `En los 3 últimos partidos, ${pu} % ${exito.varios} (${u.k} de ${u.n}); antes, ${pa} % (${a.k} de ${a.n}): ${juicio}`, base };
   }
   const mejor = [...partidos]
     .filter((p) => p.filas.length)
     .sort((x, y) => (exito.mejorAlto ? 1 : -1) * (pc(y.filas.filter((f) => f.exito).length, y.filas.length) - pc(x.filas.filter((f) => f.exito).length, x.filas.length)))[0];
-  if (!mejor) return "";
+  if (!mejor) return { titulo: "" };
   const k = mejor.filas.filter((f) => f.exito).length;
-  return `${partidos.length} partidos; el mejor, ${mejor.jornada.etiqueta}: ${k} de ${mejor.filas.length} ${unidad.varios} ${k === 1 ? exito.uno : exito.varios}`;
+  return { titulo: `${partidos.length} partidos; el mejor, ${mejor.jornada.etiqueta}: ${k} de ${mejor.filas.length} ${unidad.varios} ${k === 1 ? exito.uno : exito.varios}` };
 }
 
 /**
@@ -531,9 +574,14 @@ const lista = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -
 | las de `aLaVista`); si no hay ninguna, la que cita se saca a la vista
 | (ver `ComparativaBarras`, prop `siempre`).
 */
-function filaTendenciaCitada(filas: FilaComparada[], datos: ComparativaVisualDatos): FilaComparada | null {
+/** 17/12/2026 (estilo visual común, análisis): en `compacto`, una fila con base de menos de 5 («1 de 2 llegadas») no es la principal. */
+const BASE_MINIMA_PRINCIPAL = 5;
+const baseMinima = (f: FilaComparada) => f.m.de === undefined || f.m.de >= BASE_MINIMA_PRINCIPAL;
+
+function filaTendenciaCitada(filas: FilaComparada[], datos: ComparativaVisualDatos, compacto = false): FilaComparada | null {
   if (filas.some((f) => f.juicio === "mejor" || f.juicio === "peor")) return null;
-  const tendencias = filas.filter((f) => f.juicio === "tendencia");
+  const todas = filas.filter((f) => f.juicio === "tendencia");
+  const tendencias = compacto && todas.some(baseMinima) ? todas.filter(baseMinima) : todas;
   if (!tendencias.length) return null;
   const peso = (f: FilaComparada) => Math.abs(f.d) / Math.max(0.5, Math.abs(f.m.media ?? 0));
   const visibles = new Set([datos.destacada, ...(datos.aLaVista ?? [])].filter(Boolean));
@@ -541,7 +589,7 @@ function filaTendenciaCitada(filas: FilaComparada[], datos: ComparativaVisualDat
   return [...(vistas.length ? vistas : tendencias)].sort((a, b) => peso(b) - peso(a))[0];
 }
 
-function tituloComparativa(filas: FilaComparada[], datos: ComparativaVisualDatos): string {
+function tituloComparativa(filas: FilaComparada[], datos: ComparativaVisualDatos, compacto = false): string {
   const nombre = (f: FilaComparada) => f.m.nombre.charAt(0).toLowerCase() + f.m.nombre.slice(1);
   const mejores = filas.filter((f) => f.juicio === "mejor").map(nombre);
   const peores = filas.filter((f) => f.juicio === "peor").map(nombre);
@@ -550,7 +598,7 @@ function tituloComparativa(filas: FilaComparada[], datos: ComparativaVisualDatos
       .filter(Boolean)
       .join("; ");
   }
-  const mayor = filaTendenciaCitada(filas, datos);
+  const mayor = filaTendenciaCitada(filas, datos, compacto);
   if (mayor) {
     const fmt = mayor.m.formato ?? numeroCorto;
     const pct = fmt === formatoPorcentaje;
@@ -575,11 +623,12 @@ const ORO_PUNTO = "#C8A96B";
 | clave, va la primera y en grande; a la vista, además, las que se juzgan
 | mejor o peor; el resto, a un toque.
 */
-function ComparativaBarras({ filas, destacada, siempre = [] }: { filas: FilaComparada[]; destacada?: string; siempre?: string[] }) {
+function ComparativaBarras({ filas, destacada, siempre = [], compacto = false }: { filas: FilaComparada[]; destacada?: string; siempre?: string[]; compacto?: boolean }) {
   const [todas, setTodas] = useState(false);
   const clave = destacada ? filas.find((f) => f.m.clave === destacada) : undefined;
   const ordenadas = clave ? [clave, ...filas.filter((f) => f !== clave)] : filas;
-  const aLaVista = clave ? ordenadas.filter((f, i) => i === 0 || f.juicio === "mejor" || f.juicio === "peor" || siempre.includes(f.m.clave)) : ordenadas;
+  /* 17/12/2026 (estilo visual común): en `compacto`, una fila con base de menos de 5 se queda en «N cifras más» aunque vaya en `siempre`. */
+  const aLaVista = clave ? ordenadas.filter((f, i) => i === 0 || f.juicio === "mejor" || f.juicio === "peor" || (siempre.includes(f.m.clave) && (!compacto || baseMinima(f)))) : ordenadas;
   const vistas = todas || aLaVista.length >= ordenadas.length - 1 ? ordenadas : aLaVista;
   const ocultas = ordenadas.length - vistas.length;
   /* 17/12/2026 (jueces): con todo en tendencia, la Pastilla va una vez en el titular, no en cada fila. */
@@ -600,12 +649,18 @@ function ComparativaBarras({ filas, destacada, siempre = [] }: { filas: FilaComp
         /* 17/11/2026 (ronda 20): con su unidad, que cambia de fila a fila («0 de 3 llegadas a último tercio»). */
         /* 27/11/2026 (ronda 11): con «n de de», la base ya va junto al valor; aquí sólo la de «de N acciones». */
         const base = m.de !== undefined && m.n === undefined ? `de ${m.de} ${m.unidad ?? "acciones"}` : "";
+        const pie = [rango ? `${pct ? "" : "por partido · "}antes, de ${fmt(rango[0])} a ${fmt(rango[1])}` : "", base ? `este partido, ${base}` : ""].filter(Boolean).join(" · ");
         return (
-          <li key={m.clave} className={`min-w-0 ${esClave ? "rounded-xl px-3 py-2.5" : ""}`} style={esClave ? { background: "rgb(var(--rmcf-ink-rgb) / .045)" } : undefined}>
+          <li key={m.clave} title={compacto && pie ? pie : undefined} className={`min-w-0 ${esClave ? "rounded-xl px-3 py-2.5" : ""}`} style={esClave ? { background: "rgb(var(--rmcf-ink-rgb) / .045)" } : undefined}>
             <div className={`flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 ${esClave ? "text-[14px] font-semibold" : "text-[12px]"}`}>
               <span className="min-w-0 text-white/85">
                 {m.nombre}
-                {m.mejorAlto === true ? <span className="text-white/50"> · ▲ más es mejor</span> : m.mejorAlto === false ? <span className="text-white/50"> · ▼ menos es mejor</span> : null}
+                {/* 17/12/2026 (estilo visual común, 2.ª vuelta): en `compacto`, sólo la flecha (el texto, en su `title`). */}
+                {m.mejorAlto === true ? (
+                  <span className="text-white/50" title="Más es mejor">{compacto ? " ▲" : " · ▲ más es mejor"}</span>
+                ) : m.mejorAlto === false ? (
+                  <span className="text-white/50" title="Menos es mejor">{compacto ? " ▼" : " · ▼ menos es mejor"}</span>
+                ) : null}
               </span>
               <span className="min-w-0 tabular-nums">
                 {/* 14/12/2026 (jueces, tercera vuelta): una tendencia no lleva color de veredicto: cifra en tinta y punto hueco gris. */}
@@ -645,11 +700,7 @@ function ComparativaBarras({ filas, destacada, siempre = [] }: { filas: FilaComp
                 style={{ left: `${x(actual)}%`, background: juicio === "tendencia" ? "transparent" : color, borderColor: juicio === "tendencia" ? "rgb(var(--rmcf-ink-rgb) / .55)" : color }}
               />
             </div>
-            {rango || base ? (
-              <p className="mt-1 text-[12px] text-white/60">
-                {[rango ? `${pct ? "" : "por partido · "}antes, de ${fmt(rango[0])} a ${fmt(rango[1])}` : "", base ? `este partido, ${base}` : ""].filter(Boolean).join(" · ")}
-              </p>
-            ) : null}
+            {pie && !compacto ? <p className="mt-1 text-[12px] text-white/60">{pie}</p> : null}
           </li>
         );
       })}
@@ -706,6 +757,7 @@ export function VisualAbp({
   tendenciaEnUnaLinea = false,
   tendenciaEnPorcentaje = false,
   accionesConComparativa = false,
+  compacto = false,
 }: {
   filas: FilaVisualAbp[];
   categorias: CategoriaVisual[];
@@ -739,6 +791,13 @@ export function VisualAbp({
   tendenciaEnPorcentaje?: boolean;
   /** 14/12/2026 (jueces, segunda vuelta, ABP ofensivo): «El último partido» y «¿Es lo de siempre?» en una sola tarjeta (repetían «2 de 6 con remate»). Opcional. */
   accionesConComparativa?: boolean;
+  /**
+   * 17/12/2026 (estilo visual común, 2.ª vuelta de ABP y banda; opcional, sin él
+   * todo sigue igual): las fuentes y notas de cada lámina al ⓘ, «¿Va a mejor?» en
+   * una línea con el verbo de `exito.corto` y los 8 últimos partidos en el móvil, y
+   * en «¿Es lo de siempre?» las filas con base de menos de 5 a «N cifras más».
+   */
+  compacto?: boolean;
 }) {
   if (!filas.length) return null;
 
@@ -753,8 +812,9 @@ export function VisualAbp({
     porJornada.set(f.jornada.clave, p);
   }
   const partidos = [...porJornada.values()].filter((p) => p.jornada.clave).sort((a, b) => comparaCronologico(a.jornada, b.jornada));
-  const tituloJornadas = tituloTendencia(partidos, unidad, exito);
-  const dondeCalculado = mapa ? tituloDondeAbpConPie(filas, unidad, exito, mapa.ambito, mapa.porPeligro, mapa.unaBase) : null;
+  const tendencia = tendenciaConBase(partidos, unidad, exito, compacto);
+  const tituloJornadas = tendencia.titulo;
+  const dondeCalculado = mapa ? tituloDondeAbpConPie(filas, unidad, exito, mapa.ambito, mapa.porPeligro, mapa.unaBase, compacto) : null;
   const tituloMapa = mapa ? mapa.titulo || dondeCalculado?.titulo || "" : "";
   const pieMapa = mapa ? (mapa.titulo ? mapa.pie : dondeCalculado?.pie) : undefined;
   const tituloTipos = tituloTipo(filas, exito, tipoFrenteAlResto);
@@ -762,8 +822,29 @@ export function VisualAbp({
   const filasComparadas = comparativa
     ? comparativa.metricas.map((m) => juzgaFila(m, comparativa.muestraMinima)).filter((f): f is FilaComparada => f !== null)
     : [];
-  const tituloComparada = comparativa && filasComparadas.length ? tituloComparativa(filasComparadas, comparativa) : "";
-  const comparadaTendencia = Boolean(comparativa && filaTendenciaCitada(filasComparadas, comparativa));
+  const tituloComparada = comparativa && filasComparadas.length ? tituloComparativa(filasComparadas, comparativa, compacto) : "";
+  const citada = comparativa ? filaTendenciaCitada(filasComparadas, comparativa, compacto) : null;
+  const comparadaTendencia = Boolean(citada);
+  /* 17/12/2026 (estilo visual común): en `compacto`, la pregunta con su ⓘ (la fuente) y el titular; sin la línea de fuente a la vista. */
+  const cabecera = (pregunta: string, f: string | undefined, children: ReactNode, extra?: ReactNode) =>
+    compacto ? (
+      <header className="mb-3 min-w-0">
+        <div className="flex items-center gap-1">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{pregunta}</p>
+          {f || extra ? (
+            <InfoTip etiqueta={`Fuente: ${pregunta}`}>
+              {f}
+              {extra ? <span className="mt-1.5 block">{extra}</span> : null}
+            </InfoTip>
+          ) : null}
+        </div>
+        <h3 className="mt-0.5 text-base font-bold leading-snug text-white sm:text-lg">{children}</h3>
+      </header>
+    ) : (
+      <TituloConclusion pregunta={pregunta} fuente={f}>
+        {children}
+      </TituloConclusion>
+    );
 
   /*
   | 16/11/2026 (jueces, ronda 18): el campo va el primero —«dónde cae no puede
@@ -776,17 +857,24 @@ export function VisualAbp({
         <Lamina>
           {mapa.sinTitular ? (
             <header className="mb-2 min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{mapa.pregunta}</p>
-              <p className="mt-0.5 text-[11px] text-white/45">{fuente}</p>
+              {compacto ? (
+                <div className="flex items-center gap-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{mapa.pregunta}</p>
+                  <InfoTip etiqueta={`Fuente: ${mapa.pregunta}`}>{fuente}</InfoTip>
+                </div>
+              ) : (
+                <>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{mapa.pregunta}</p>
+                  <p className="mt-0.5 text-[11px] text-white/45">{fuente}</p>
+                </>
+              )}
             </header>
           ) : (
-            <TituloConclusion pregunta={mapa.pregunta} fuente={fuente}>
-              {tituloMapa || `${total} ${total === 1 ? unidad.uno : unidad.varios} en el campo`}
-            </TituloConclusion>
+            cabecera(mapa.pregunta, fuente, tituloMapa || `${total} ${total === 1 ? unidad.uno : unidad.varios} en el campo`, compacto ? pieMapa : undefined)
           )}
           {/* 14/12/2026 (tercera vuelta): `pieDebajo`, la base en una sola línea bajo el mapa. */}
           {/* 17/12/2026 (estilo visual común, jueces): la base del titular, al ⓘ («Base y detalle»), no un párrafo a la vista. */}
-          {pieMapa && !mapa.sinTitular ? (
+          {pieMapa && !mapa.sinTitular && !compacto ? (
             <p className="-mt-2 mb-3 flex items-center gap-1 text-[12px] text-white/55">
               Base y detalle
               <InfoTip etiqueta={`Base: ${mapa.pregunta}`}>{pieMapa}</InfoTip>
@@ -800,20 +888,25 @@ export function VisualAbp({
           <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{acciones.titulo}</p>
           {acciones.nodo}
           <div className="mt-5 border-t border-white/10 pt-4">
-            <TituloConclusion pregunta="¿Es lo de siempre?" fuente={`${comparativa.partido} · frente a ${comparativa.rotuloMedia}`}>
-              {tituloComparada}
-              {comparadaTendencia ? (
-                <span className="ml-2 inline-block align-middle">
-                  <Pastilla color={ESTADO.neutro} titulo={`Con menos de ${comparativa.muestraMinima} ${comparativa.unidadMuestra ?? "acciones"} en el partido, sólo tendencia`}>
-                    tendencia
-                  </Pastilla>
-                </span>
-              ) : null}
-            </TituloConclusion>
+            {cabecera(
+              "¿Es lo de siempre?",
+              `${comparativa.partido} · frente a ${comparativa.rotuloMedia}`,
+              <>
+                {tituloComparada}
+                {comparadaTendencia ? (
+                  <span className="ml-2 inline-block align-middle">
+                    <Pastilla color={ESTADO.neutro} titulo={`Con menos de ${comparativa.muestraMinima} ${comparativa.unidadMuestra ?? "acciones"} en el partido, sólo tendencia`}>
+                      tendencia
+                    </Pastilla>
+                  </span>
+                ) : null}
+              </>,
+            )}
             <ComparativaBarras
               filas={filasComparadas}
               destacada={comparativa.destacada}
-              siempre={[...(comparativa.aLaVista ?? []), filaTendenciaCitada(filasComparadas, comparativa)?.m.clave ?? ""].filter(Boolean)}
+              siempre={[...(comparativa.aLaVista ?? []), citada?.m.clave ?? ""].filter(Boolean)}
+              compacto={compacto}
             />
             <LeyendaComparativa muestraMinima={comparativa.muestraMinima} unidad={comparativa.metricas.find((m) => m.unidad)?.unidad} />
           </div>
@@ -827,20 +920,25 @@ export function VisualAbp({
       ) : null}
       {comparativa && tituloComparada && !(accionesConComparativa && acciones) ? (
         <Lamina>
-          <TituloConclusion pregunta="¿Es lo de siempre?" fuente={`${comparativa.partido} · frente a ${comparativa.rotuloMedia}`}>
-            {tituloComparada}
-            {comparadaTendencia ? (
-              <span className="ml-2 inline-block align-middle">
-                <Pastilla color={ESTADO.neutro} titulo={`Con menos de ${comparativa.muestraMinima} ${comparativa.unidadMuestra ?? "acciones"} en el partido, sólo tendencia`}>
-                  tendencia
-                </Pastilla>
-              </span>
-            ) : null}
-          </TituloConclusion>
+          {cabecera(
+            "¿Es lo de siempre?",
+            `${comparativa.partido} · frente a ${comparativa.rotuloMedia}`,
+            <>
+              {tituloComparada}
+              {comparadaTendencia ? (
+                <span className="ml-2 inline-block align-middle">
+                  <Pastilla color={ESTADO.neutro} titulo={`Con menos de ${comparativa.muestraMinima} ${comparativa.unidadMuestra ?? "acciones"} en el partido, sólo tendencia`}>
+                    tendencia
+                  </Pastilla>
+                </span>
+              ) : null}
+            </>,
+          )}
           <ComparativaBarras
             filas={filasComparadas}
             destacada={comparativa.destacada}
-            siempre={[...(comparativa.aLaVista ?? []), filaTendenciaCitada(filasComparadas, comparativa)?.m.clave ?? ""].filter(Boolean)}
+            siempre={[...(comparativa.aLaVista ?? []), citada?.m.clave ?? ""].filter(Boolean)}
+              compacto={compacto}
           />
           <LeyendaComparativa muestraMinima={comparativa.muestraMinima} unidad={comparativa.metricas.find((m) => m.unidad)?.unidad} />
         </Lamina>
@@ -849,27 +947,21 @@ export function VisualAbp({
       <div className={`grid min-w-0 gap-4 ${repartoArriba ? "" : "xl:grid-cols-2"}`}>
         {repartoArriba ? null : (
           <Lamina>
-            <TituloConclusion pregunta="¿Cómo acaban?" fuente={fuente}>
-              {tituloReparto}
-            </TituloConclusion>
+            {cabecera("¿Cómo acaban?", fuente, tituloReparto)}
             <BarraReparto filas={filas} categorias={categorias} />
           </Lamina>
         )}
         {tituloJornadas ? (
           <Lamina>
-            <TituloConclusion pregunta="¿Va a mejor?" fuente={`${partidos.length} partidos con estos filtros`}>
-              {tituloJornadas}
-            </TituloConclusion>
+            {cabecera("¿Va a mejor?", `${partidos.length} partidos con estos filtros`, tituloJornadas, compacto ? tendencia.base : undefined)}
             {/* 27/11/2026 (jueces, ronda 11): con el gráfico de partido a partido ya arriba, aquí sólo la tendencia en una línea. */}
-            {tendenciaEnUnaLinea ? null : <ColumnasJornada partidos={partidos} categorias={categorias} exito={exito} marca={marca} enPorcentaje={tendenciaEnPorcentaje} />}
+            {tendenciaEnUnaLinea ? null : <ColumnasJornada partidos={partidos} categorias={categorias} exito={exito} marca={marca} enPorcentaje={tendenciaEnPorcentaje} compacto={compacto} />}
           </Lamina>
         ) : null}
       </div>
       {tituloTipos ? (
         <Lamina>
-          <TituloConclusion pregunta="¿Qué hace más daño?" fuente={`A la derecha, las que ${exito.varios} sobre el total de cada tipo`}>
-            {tituloTipos}
-          </TituloConclusion>
+          {cabecera("¿Qué hace más daño?", `A la derecha, las que ${exito.varios} sobre el total de cada tipo`, tituloTipos)}
           <PorTipo filas={filas} categorias={categorias} />
         </Lamina>
       ) : null}
