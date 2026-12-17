@@ -6,6 +6,7 @@ import { ChevronRight } from "lucide-react";
 import GestorAlertas from "@/components/alertas/GestorAlertas";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
+import { InfoTip } from "@/components/ui/kit";
 
 /**
  * Tareas y alertas, a pantalla completa.
@@ -32,12 +33,13 @@ export default function AlertasPage() {
               <Antetitulo />
             </p>
 
-            <h1 className="mt-2 text-3xl font-semibold">Tareas y alertas</h1>
-
-            <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-white/60">
-              Recordatorios que salen solos por correo, aunque no tengas la app
-              abierta, hasta que los silencies.
-            </p>
+            {/* 17/12/2026 (estilo visual común): la explicación, al ⓘ junto al título; la cifra va en el bloque de estado. */}
+            <h1 className="mt-2 flex flex-wrap items-center gap-2 text-3xl font-semibold">
+              Tareas y alertas
+              <InfoTip etiqueta="Qué son las tareas con alerta">
+                Recordatorios que salen solos por correo, aunque no tengas la app abierta, hasta que los silencies. Es la misma herramienta que el botón flotante, con sitio para repasar todo lo programado de una vez.
+              </InfoTip>
+            </h1>
 
             {/* 20/11/2026 (ronda 5, marketing): de vuelta a lo de hoy, en la portada. */}
             <Link

@@ -1,7 +1,7 @@
 "use client";
 import { olvidaCsv, traeCsv, traeJson } from "@/lib/hojaCsv";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Papa from "papaparse";
 import { toast } from "sonner";
@@ -57,6 +57,8 @@ import type { FilaJugador, FilaPartido } from "@/lib/data-analisis/leer";
 import { urlPostDelPartido } from "@/lib/post-partido";
 
 import { useTextosEntrenar } from "@/components/ui/textos-analisis";
+/* 17/12/2026 (estilo visual común): titulares de una línea, ⓘ, Héroe, Pastilla y «Ir a ▾» del kit. */
+import { Anillo, Delta, Desplegable, ESTADO, FilaConFundido, Heroe, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
 type Principio = {
   ID: number;
   FASE: string;
@@ -665,39 +667,28 @@ export default function GameModelPage() {
             aria-label="Estructura del modelo de juego"
             className="w-full border-white/10 p-4 lg:w-[300px] lg:shrink-0 lg:border-r lg:p-6 xl:w-[340px]"
           >
-            {/* Fase */}
-            <div
-              role="tablist"
-              aria-label="Fase del juego"
-              className="flex gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-1"
-            >
-              {/* 10/11/2026: las fases son fijas; mientras llega la hoja se
-                  pintan ya (sin pulsar) en vez de una caja vacía. */}
-              {(fases.length ? fases : ORDEN_FASES).map((f) => {
-                const Icono = ICONO_FASE[f] ?? Target;
-                const activa = fase === f || (!fases.length && f === ORDEN_FASES[0]);
+            {/* Fase. 17/12/2026 (estilo visual común): `Segmentos` del kit, el único estilo de selector.
+                10/11/2026: las fases son fijas; mientras llega la hoja se pintan ya (sin pulsar). */}
+            <div className="[&>div]:flex [&>div]:w-full [&_button]:flex-1 [&_button]:justify-center">
+              <Segmentos
+                etiqueta="Fase del juego"
+                valor={fase || ORDEN_FASES[0]}
+                onCambia={seleccionarFase}
+                opciones={(fases.length ? fases : ORDEN_FASES).map((f) => {
+                  const Icono = ICONO_FASE[f] ?? Target;
 
-                return (
-                  <button
-                    key={f}
-                    role="tab"
-                    type="button"
-                    aria-selected={activa}
-                    disabled={!fases.length}
-                    onClick={() => seleccionarFase(f)}
-                    className={cn(
-                      "flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition-all",
-                      focusRing,
-                      activa
-                        ? "bg-[#C8A96B] text-black shadow-[0_8px_24px_-12px_rgba(200,169,107,0.9)]"
-                        : "text-gray-400 hover:bg-white/[0.05] hover:text-white",
-                    )}
-                  >
-                    <Icono className="h-4 w-4" aria-hidden />
-                    {f}
-                  </button>
-                );
-              })}
+                  return {
+                    k: f,
+                    off: !fases.length,
+                    t: (
+                      <>
+                        <Icono className="h-4 w-4" aria-hidden />
+                        {f}
+                      </>
+                    ),
+                  };
+                })}
+              />
             </div>
 
             <SearchField
@@ -720,7 +711,47 @@ export default function GameModelPage() {
             {/* 14/12/2026 (marketing, 2.ª vuelta): en el móvil, tira horizontal de una
                 fila (el nombre entero, en dos líneas si hace falta) para que el
                 primer gráfico asome sin bajar; en escritorio, la columna. */}
-            <nav className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 scrollbar-none lg:mx-0 lg:grid lg:grid-cols-1 lg:overflow-visible lg:px-0 lg:pb-0">
+            {/* 17/12/2026 (estilo visual común; los tres jueces): en el móvil la tira
+                salía letra a letra («G-E-N-E-R-A-L»): la cuenta «2/6 con cifra · 0 se
+                sostienen» iba con shrink-0 y aplastaba el nombre. Por debajo de lg,
+                una `FilaConFundido` de pastillas de una línea (nombre + «0/2» en mono);
+                en escritorio, la columna de siempre. */}
+            <FilaConFundido etiqueta="Bloques del modelo" className="gap-2 lg:hidden">
+              {bloques.map((b) => {
+                const delBloque = visibles.filter((r) => r.FASE === fase && r.BLOQUE === b);
+                const total = delBloque.length;
+                const sost = cuentaSostenidos(delBloque, cifrasModelo);
+
+                if (!editing && !filtrando && total === 0) return null;
+
+                const activo = bloque === b;
+
+                return (
+                  <button
+                    key={b}
+                    type="button"
+                    onClick={() => seleccionarBloque(b)}
+                    aria-current={activo ? "true" : undefined}
+                    title={sost ? `${total} principios · ${sost.medidos} con cifra · ${sost.sostienen} se sostiene${sost.sostienen === 1 ? "" : "n"}` : `${total} principios`}
+                    className={cn(
+                      "inline-flex min-h-[36px] shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-3 text-[13px] font-medium transition-colors",
+                      focusRing,
+                      activo
+                        ? "border-[#C8A96B]/60 bg-[#C8A96B]/20 text-white"
+                        : "border-white/10 text-white/70 hover:text-white",
+                      filtrando && total === 0 && !activo && "opacity-40",
+                    )}
+                  >
+                    {b}
+                    <span className="font-mono text-[11px] tabular-nums text-white/50">
+                      {sost ? `${sost.sostienen}/${sost.medidos} ✓` : total}
+                    </span>
+                  </button>
+                );
+              })}
+            </FilaConFundido>
+
+            <nav className="hidden lg:grid lg:grid-cols-1 lg:gap-2">
               {bloques.map((b) => {
                 const delBloque = visibles.filter(
                   (r) => r.FASE === fase && r.BLOQUE === b,
@@ -739,11 +770,11 @@ export default function GameModelPage() {
                     onClick={() => seleccionarBloque(b)}
                     aria-current={activo ? "true" : undefined}
                     className={cn(
-                      "flex w-[10.5rem] min-w-0 shrink-0 snap-start flex-row items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left transition-all lg:w-auto lg:shrink lg:flex-row lg:items-center lg:justify-between lg:gap-3 lg:rounded-2xl lg:px-4 lg:py-3",
+                      "flex min-w-0 items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-all",
                       focusRing,
                       activo
-                        ? "bg-[#C8A96B] text-black shadow-[0_8px_24px_-12px_rgba(200,169,107,0.9)]"
-                        : "border border-white/10 text-gray-200 hover:border-[#C8A96B]/40 hover:bg-white/[0.04] hover:text-white",
+                        ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-white shadow-[inset_0_0_0_1px_rgba(200,169,107,0.35)]"
+                        : "border-white/10 text-white/80 hover:border-[#C8A96B]/40 hover:bg-white/[0.04] hover:text-white",
                       filtrando && total === 0 && !activo && "opacity-40",
                     )}
                   >
@@ -751,23 +782,13 @@ export default function GameModelPage() {
                       {b}
                     </span>
 
+                    {/* 17/12/2026 (estilo visual común): la cuenta en mono, corta; el detalle, en el title. */}
                     <span
-                      className={cn(
-                        "shrink-0 text-xs tabular-nums",
-                        activo ? "text-black/70" : "text-gray-400",
-                      )}
+                      className="shrink-0 text-right font-mono text-[11px] tabular-nums text-white/50"
+                      title={sost ? `${total} principios; ${sost.medidos} tienen cifra y ${sost.sostienen} se sostiene${sost.sostienen === 1 ? "" : "n"}` : `${total} principios`}
                     >
                       {total}
-                      {/* En el móvil sólo la cifra: la tira queda compacta (30/10/2026). */}
-                      <span className="hidden lg:inline"> principio{total === 1 ? "" : "s"}</span>
-                      {sost ? (
-                        <span
-                          className="block text-[11px] font-semibold"
-                          title={`${sost.medidos} de los ${total} principios tienen cifra; de ellos, ${sost.sostienen} se sostienen`}
-                        >
-                          {sost.medidos}/{total} con cifra · {sost.sostienen} se sostiene{sost.sostienen === 1 ? "" : "n"}
-                        </span>
-                      ) : null}
+                      {sost ? <span className="block">{sost.sostienen}/{sost.medidos} ✓</span> : null}
                     </span>
                   </button>
                 );
@@ -872,28 +893,36 @@ export default function GameModelPage() {
                 </h1>
 
                 {!loading && !error && (
-                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-gray-500">
-                    <span>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-white/55">
+                    {/* 14/12/2026 (marketing, 2.ª vuelta): cuántos de los que tienen cifra se sostienen.
+                        17/12/2026 (estilo visual común; guionista): un `Anillo` con «se sostienen / con
+                        cifra» y la frase de una línea, en tinta (antes, chapa de texto ámbar). */}
+                    {!filtrando && sostenidosApartado ? (
+                      <span className="inline-flex min-w-0 items-center gap-2.5">
+                        <Anillo
+                          pct={(sostenidosApartado.sostienen / sostenidosApartado.medidos) * 100}
+                          color={sostenidosApartado.sostienen * 2 >= sostenidosApartado.medidos ? ESTADO.bien : ESTADO.alto}
+                          dentro={`${sostenidosApartado.sostienen}/${sostenidosApartado.medidos}`}
+                          tam={44}
+                          grosor={5}
+                          etiqueta={`${sostenidosApartado.sostienen} de ${sostenidosApartado.medidos} principios con cifra se sostienen`}
+                        />
+                        <span className="text-base font-semibold text-white">
+                          {sostenidosApartado.medidos} {sostenidosApartado.medidos === 1 ? "medido" : "medidos"},{" "}
+                          {sostenidosApartado.sostienen === 0
+                            ? "ninguno se sostiene"
+                            : `${sostenidosApartado.sostienen} ${sostenidosApartado.sostienen === 1 ? "se sostiene" : "se sostienen"}`}
+                        </span>
+                        <InfoTip etiqueta="Cómo se cuenta: se sostiene">
+                          Un principio con cifra se sostiene si la mayoría de sus partidos queda del lado bueno de la mediana del grupo y los 3 últimos aguantan (si no, «a vigilar»). {sostenidosApartado.medidos} de los {totalApartado} principios del bloque tienen cifra de partido.
+                        </InfoTip>
+                      </span>
+                    ) : null}
+                    <span className="font-mono text-xs tabular-nums">
                       {filtrando
                         ? `${principios.length} de ${totalApartado} principios`
                         : `${totalApartado} principio${totalApartado === 1 ? "" : "s"}`}
                     </span>
-                    {/* 14/12/2026 (marketing, 2.ª vuelta): cuántos de los que tienen cifra se sostienen. */}
-                    {!filtrando && sostenidosApartado ? (
-                      <span
-                        className={cn(
-                          "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums",
-                          sostenidosApartado.sostienen * 2 >= sostenidosApartado.medidos
-                            ? "border-emerald-400/40 text-emerald-400"
-                            : "border-amber-400/40 text-amber-400",
-                        )}
-                        title="Principios con cifra cuya mayoría de partidos queda del lado bueno de la mediana del grupo (y los 3 últimos aguantan)"
-                      >
-                        {/* 14/12/2026 (marketing, 3.ª vuelta): sobre el total, que «0 de 2» junto a «6 principios» no cuadraba. */}
-                        {sostenidosApartado.medidos} de {totalApartado} con cifra · {sostenidosApartado.sostienen}{" "}
-                        {sostenidosApartado.sostienen === 1 ? "se sostiene" : "se sostienen"}
-                      </span>
-                    ) : null}
                     {/* 07/11/2026: era texto dorado que no parecía enlace. */}
                     <Link
                       href="/identidad-campo"
@@ -950,11 +979,11 @@ export default function GameModelPage() {
                       key={p.ID}
                       id={`principio-${p.ID}`}
                       className={cn(
-                        "scroll-mt-24 rounded-2xl border bg-white/[0.03] transition-colors hover:border-[#C8A96B]/30 hover:bg-white/[0.05]",
+                        "scroll-mt-24 rounded-2xl border bg-white/[0.03] transition-colors hover:border-[#C8A96B]/30",
                         /* 07/11/2026: la tarjeta de una sola línea va compacta
                            para que el apartado entero quepa en la primera pantalla. */
                         editing || tieneDetalle(p) || tieneCifra(p)
-                          ? "p-4 lg:p-5"
+                          ? "p-3 sm:p-5"
                           : "px-4 py-3 lg:px-5",
                         !editing && esClave(p.PRINCIPIO)
                           ? "border-[#C8A96B]/50"
@@ -967,10 +996,6 @@ export default function GameModelPage() {
                         {editing ? (
                           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#C8A96B] text-xs font-bold tabular-nums text-black lg:text-sm">
                             {p.ORDEN}
-                          </div>
-                        ) : esClave(p.PRINCIPIO) ? (
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#C8A96B] text-black">
-                            <Lock className="h-4 w-4" aria-hidden />
                           </div>
                         ) : null}
 
@@ -996,10 +1021,14 @@ export default function GameModelPage() {
                             <>
                               {/* Además del color, un icono y una palabra (30/10/2026):
                                   el borde dorado solo no se distingue en modo día. */}
+                              {/* 17/12/2026 (estilo visual común; marketing): la tarjeta anidada con
+                                  candado se aplana; lo innegociable es una `Pastilla` oro. */}
                               {esClave(p.PRINCIPIO) && (
-                                <p className="mb-1 inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[color:var(--rmcf-gold-ink,#C8A96B)]">
-                                  <Lock className="h-3 w-3" aria-hidden />
-                                  Innegociable
+                                <p className="mb-1.5">
+                                  <Pastilla color={ORO_CP} titulo="Principio innegociable del modelo (CLAVE en la hoja)">
+                                    <Lock className="mr-0.5 inline h-3 w-3 align-[-2px]" aria-hidden />
+                                    innegociable
+                                  </Pastilla>
                                 </p>
                               )}
                               <FichaPrincipio
@@ -1021,10 +1050,13 @@ export default function GameModelPage() {
                   <section aria-label="Otros principios del bloque" className="mt-5 space-y-2">
                     {/* 14/12/2026 (marketing, 2.ª vuelta): a la vista, sin plegar, en
                         tarjetas compactas; cada una lleva a verlo dibujado en el campo. */}
-                    <h2 className="text-sm font-semibold text-gray-200">
-                      {/* 14/12/2026 (marketing, 3.ª vuelta): dice por qué no llevan gráfico. */}
-                      {otros.length === 1 ? "Otro principio del bloque, sin cifra de partido" : `Otros ${otros.length} principios del bloque, sin cifra de partido`}
-                      <span className="ml-2 text-xs font-normal text-gray-400">Wyscout no los mide; se trabajan en el campo y en vídeo</span>
+                    {/* 14/12/2026 (marketing, 3.ª vuelta): dice por qué no llevan gráfico.
+                        17/12/2026 (estilo visual común): el porqué, al ⓘ. */}
+                    <h2 className="flex flex-wrap items-center gap-x-2 font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">
+                      {otros.length === 1 ? "Otro principio, sin cifra de partido" : `Otros ${otros.length} principios, sin cifra de partido`}
+                      <InfoTip etiqueta="Por qué no llevan cifra">
+                        Wyscout no los mide: se trabajan en el campo y en vídeo. Cada uno lleva a verlo dibujado en Identidad en el campo.
+                      </InfoTip>
                     </h2>
                     <ul className="grid gap-2 sm:grid-cols-2">
                       {otros.map((p) => (
@@ -1032,31 +1064,22 @@ export default function GameModelPage() {
                           key={p.ID}
                           id={`principio-${p.ID}`}
                           className={cn(
-                            "flex min-w-0 scroll-mt-24 items-center gap-3 rounded-xl border bg-white/[0.02] px-3 py-2.5",
+                            "flex min-w-0 scroll-mt-24 flex-wrap items-center gap-2 rounded-xl border bg-white/[0.02] px-3 py-2.5",
                             esClave(p.PRINCIPIO) ? "border-[#C8A96B]/40" : "border-white/10",
                           )}
                         >
-                          {esClave(p.PRINCIPIO) ? (
-                            <Lock className="h-4 w-4 shrink-0 text-[color:var(--rmcf-gold-ink,#C8A96B)]" aria-label="Innegociable" />
-                          ) : (
-                            <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-[#C8A96B]/60" />
-                          )}
-                          <span className="min-w-0 flex-1 break-words text-sm text-gray-200">
+                          <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-[#C8A96B]/60" />
+                          <span className="min-w-0 flex-1 break-words text-sm text-white/85">
                             {quitaClave(p.PRINCIPIO).replace(/\.$/, "")}
-                            {esClave(p.PRINCIPIO) && (
-                              <>
-                                {" "}
-                                <span className="ml-1 inline-block rounded-full border border-[#C8A96B]/40 px-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[color:var(--rmcf-gold-ink,#C8A96B)]">
-                                  innegociable
-                                </span>
-                              </>
-                            )}
                           </span>
+                          {esClave(p.PRINCIPIO) && <Pastilla color={ORO_CP}>innegociable</Pastilla>}
+                          {/* 17/12/2026 (estilo visual común; fútbol): una `Pastilla` gris «en el campo» que lleva a verlo dibujado. */}
                           <Link
                             href={medidaDe(p) ? `/identidad-campo#${medidaDe(p)!.ancla}` : "/identidad-campo"}
-                            className="shrink-0 text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
+                            className={cn("shrink-0 rounded-full hover:opacity-80", focusRing)}
+                            title="Verlo dibujado en Identidad en el campo"
                           >
-                            En el campo →
+                            <Pastilla color={ESTADO.neutro}>en el campo →</Pastilla>
                           </Link>
                         </li>
                       ))}
@@ -1294,9 +1317,39 @@ const nombreCorto = (c: CifraDelPrincipio) => enEspanol(c.nombre).replace(/\s*\(
 | de ese partido y a los goles del rival en vídeo. Sin tocar, la elegida es
 | la del último partido, con su base («82 de 534»).
 */
-function GraficoCifra({ c, principio }: { c: CifraDelPrincipio; principio: string }) {
+/*
+| 17/12/2026 (estilo visual común; los tres jueces, /game-model era la peor
+| pantalla de la app, 5,5): cada cifra es un bloque del kit. Titular en
+| versalitas mono oro + ⓘ (más es mejor, raya, media, leyenda oro/ámbar y
+| «toca una barra» salen del flujo) + `Pastilla` de estado (antes texto ámbar o
+| verde sobre claro) + «Ir a ▾» con los siete enlaces que eran texto suelto +
+| UNA frase con la cifra + `Heroe` del partido elegido con su `Delta` frente a
+| la mediana, al lado del gráfico de barras (que sigue siendo tocable).
+*/
+const ESTADO_CIFRA = {
+  sostiene: { color: ESTADO.bien, texto: "se sostiene" },
+  vigilar: { color: ESTADO.medio, texto: "a vigilar" },
+  entrenar: { color: ESTADO.alto, texto: "toca entrenarlo" },
+} as const;
+
+/** Una fila del menú «Ir a ▾». */
+function IrA({ href, cierra, children }: { href: string; cierra: () => void; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      role="menuitem"
+      onClick={cierra}
+      className={cn("block rounded-lg px-2.5 py-2 text-[13px] text-white/85 transition-colors hover:bg-white/[0.06] hover:text-white", focusRing)}
+    >
+      {children}
+    </Link>
+  );
+}
+
+function GraficoCifra({ c, principio, ancla }: { c: CifraDelPrincipio; principio: string; ancla?: string }) {
   /* 13/12/2026: «Qué entrenamos», sólo con el interruptor de Ajustes encendido. */
   const verEntrenar = useTextosEntrenar();
+  const pesa = useQuienPesa(c);
   const serie = c.serie?.length
     ? c.serie
     : [{ valor: c.ultimo.valor, rival: c.ultimo.rival, fecha: c.ultimo.fecha, jornada: c.ultimo.jornada }];
@@ -1314,202 +1367,225 @@ function GraficoCifra({ c, principio }: { c: CifraDelPrincipio; principio: strin
   const ultimos3 = serie.slice(-3);
   const buenos3 = ultimos3.filter((s) => ladoBueno(c, s.valor)).length;
   /* 14/12/2026 (fútbol): la serie entera aguanta pero los 3 últimos no (0 o 1
-     de 3): no se lee «se sostiene» sino «a vigilar», en ámbar. */
+     de 3): no se lee «se sostiene» sino «a vigilar». */
   const vigilar = mayoria && ultimos3.length === 3 && buenos3 <= 1;
+  const estado = ESTADO_CIFRA[vigilar ? "vigilar" : mayoria ? "sostiene" : "entrenar"];
   /* La mediana se rotula en el lado contrario a la barra elegida: tapaba su cifra. */
   const rotuloIzq = elegida >= serie.length * (2 / 3);
+  const hrefQuien = `/identidad-posicional?vista=quien${puestoDeLaMetrica(c) ? `&puesto=${puestoDeLaMetrica(c)}` : ""}`;
+  const partidoX = x.jornada ? `J${x.jornada}` : `${elegida + 1}.º partido`;
+  const fechaX = x.fecha ? `${x.fecha.slice(8, 10)}/${x.fecha.slice(5, 7)}` : "";
+  const frente = igual
+    ? "en la mediana"
+    : bien
+      ? `${distancia(x.valor, c)} ${c.mejorAlto ? "por encima de" : "por debajo de"} la mediana`
+      : `a ${distancia(x.valor, c)} de la mediana`;
+  /* El cambio frente a la mediana: en puntos si la cifra ya es un %; si no, en %. Verde/naranja: aquí más (o menos) sí es mejor. */
+  const sentido = c.mejorAlto ? "mas" : "menos";
+  const delta =
+    c.unidad === "porcentaje" ? (
+      <Delta puntos={redondea(x.valor, c) - redondea(c.mediana, c)} sentido={sentido} sufijo=" vs mediana" />
+    ) : c.mediana ? (
+      <Delta pct={(x.valor / c.mediana - 1) * 100} sentido={sentido} sufijo=" vs mediana" />
+    ) : null;
 
   return (
     <figure className="min-w-0">
-      <figcaption className="text-sm font-semibold leading-snug text-white lg:text-base">
-        {nombreCorto(c)}: {buenos} de {serie.length} partidos del lado bueno de la mediana
-        <span className={cn("font-semibold", mayoria && !vigilar ? "text-emerald-400" : "text-amber-400")}>
-          {" "}
-          → {vigilar ? `a vigilar (${buenos3} de los últimos 3)` : mayoria ? "se sostiene" : "toca entrenarlo"}
-        </span>
-        {/* 27/11/2026 (guionista, ronda 9): «últimos 3», etiqueta aparte, no en la frase.
-            14/12/2026 (guionista): con separador para el lector de pantalla. */}
-        {ultimos3.length === 3 && !vigilar && (
-          <>
-            <span className="sr-only"> · </span>
-            <span className="ml-2 inline-flex rounded-full border border-white/15 px-2 py-0.5 align-middle text-[11px] font-normal text-gray-300">
-              últimos 3: {buenos3} de 3
-            </span>
-          </>
-        )}
-      </figcaption>
-      {/* 27/11/2026 (guionista, ronda 9): el pie en dos líneas cortas y sin «eje desde 0». */}
-      <p className="mt-0.5 text-xs text-gray-400">
-        {c.mejorAlto ? "Más es mejor" : "Menos es mejor"}. Raya azul: mediana de los {c.equipos} equipos del grupo ({formatea(c.mediana, c.unidad)}). Nuestra
-        media: {formatea(c.temporada, c.unidad)} en {c.partidos} partidos.
-      </p>
-      <p className="text-xs text-gray-400">Toca una barra para ver su partido.</p>
-      {/* 20/11/2026 (guionista, ronda 5): la leyenda de los dos tonos. */}
-      <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-400">
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden className="h-2.5 w-2.5 rounded-sm bg-[#C8A96B]" /> oro: del lado bueno de la mediana
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden className="h-2.5 w-2.5 rounded-sm bg-amber-500/45" /> ámbar claro: del lado malo
-        </span>
-      </p>
-
-      {/* 20/11/2026 (jueces): la mediana rotulada sobre su raya y la cifra encima de la barra elegida; el eje empieza en 0. */}
-      <div className="relative mt-6 h-24 border-b border-white/15">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 z-10 h-0.5 translate-y-1/2 bg-sky-400"
-          style={{ bottom: alto(c.mediana) }}
-        />
-        <span
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute z-10 -translate-y-1 rounded px-1 text-[11px] font-semibold tabular-nums text-sky-300",
-            rotuloIzq ? "left-0" : "right-0",
-          )}
-          style={{ bottom: alto(c.mediana), background: "color-mix(in srgb, var(--background) 85%, transparent)" }}
-        >
-          mediana {formatea(c.mediana, c.unidad)}
-        </span>
-        <div className="flex h-full items-end gap-[3px] sm:gap-1" role="group" aria-label={`${nombreCorto(c)} partido a partido`}>
-          {serie.map((p, i) => {
-            const ok = ladoBueno(c, p.valor);
-            const activa = i === elegida;
-
-            return (
-              <button
-                key={`${p.fecha}-${i}`}
-                type="button"
-                onClick={() => setElegida(i)}
-                aria-pressed={activa}
-                aria-label={`${p.jornada ? `J${p.jornada} · ` : ""}${p.rival}: ${formatea(p.valor, c.unidad)}`}
-                title={`${p.jornada ? `J${p.jornada} · ` : ""}${p.rival}: ${formatea(p.valor, c.unidad)}`}
-                className={cn(
-                  /* 01/12/2026 (S23): `tactil-libre`; la regla táctil de 36 px de ancho mínimo por botón sacaba las 13 barras de la tarjeta. */
-                  "tactil-libre relative min-w-0 flex-1 rounded-t-sm transition-opacity hover:opacity-80",
-                  ok ? "bg-[#C8A96B]" : "bg-amber-500/45",
-                  activa && "outline outline-2 outline-offset-1 outline-sky-400",
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <figcaption className="min-w-0 font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">{nombreCorto(c)}</figcaption>
+        <InfoTip etiqueta={`Cómo se lee: ${nombreCorto(c)}`}>
+          <span className="block">
+            {c.mejorAlto ? "Más es mejor" : "Menos es mejor"}. Raya azul: mediana de los {c.equipos} equipos del grupo ({formatea(c.mediana, c.unidad)}). Nuestra media:{" "}
+            {formatea(c.temporada, c.unidad)} en {c.partidos} partidos.
+          </span>
+          <span className="mt-1.5 block">Barra en oro: del lado bueno de la mediana; en ámbar claro, del lado malo. Toca una barra para ver su partido.</span>
+          <span className="mt-1.5 block">«Se sostiene»: la mayoría de los partidos del lado bueno. «A vigilar»: se sostiene, pero sólo 0 o 1 de los 3 últimos aguantan.</span>
+        </InfoTip>
+        <Pastilla color={estado.color}>{estado.texto}</Pastilla>
+        {/* Los siete enlaces que eran texto suelto bajo el gráfico (análisis, rival, partido a partido, quién lo ejecuta, 3 × seguimiento). */}
+        <div className="ml-auto">
+          <Desplegable
+            etiqueta={`Ir a: ${nombreCorto(c)}`}
+            boton={
+              <>
+                Ir a <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+              </>
+            }
+          >
+            {(cierra) => (
+              <div className="flex flex-col">
+                <IrA href={urlPostDelPartido(x.fecha, x.rival)} cierra={cierra}>
+                  Análisis del partido {x.jornada ? `J${x.jornada} ` : ""}ante {x.rival}
+                </IrA>
+                {/* 20/11/2026 (fútbol y guionista, ronda 5): sin «Goles del rival en vídeo». */}
+                <IrA href={`/rivals?equipo=${encodeURIComponent(x.rival)}`} cierra={cierra}>
+                  Ficha de {x.rival}
+                </IrA>
+                {ancla && (
+                  <IrA href={`/identidad-campo#${ancla}`} cierra={cierra}>
+                    Partido a partido (Identidad en el campo)
+                  </IrA>
                 )}
-                style={{ height: alto(p.valor) }}
-              >
-                {/* 10/12/2026 (marketing): a 390 px la cifra de la barra elegida
-                    («43,5 %») chocaba con la raya de la mediana. Va en su chapa,
-                    por encima de la raya, y en los extremos se ancla al borde. */}
-                {activa ? (
-                  <span
-                    className={cn(
-                      "pointer-events-none absolute -top-5 z-20 whitespace-nowrap rounded px-1 text-[11px] font-semibold tabular-nums text-white",
-                      i >= serie.length - 2 ? "right-0" : i <= 1 ? "left-0" : "left-1/2 -translate-x-1/2",
-                    )}
-                    style={{ background: "color-mix(in srgb, var(--background) 85%, transparent)" }}
-                  >
-                    {formatea(p.valor, c.unidad)}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
+                {/* 14/12/2026 (marketing, 2.ª vuelta): de la cifra a los jugadores que más la ejecutan. */}
+                <IrA href={hrefQuien} cierra={cierra}>
+                  Quién lo ejecuta mejor
+                </IrA>
+                {pesa?.top.map((j) => (
+                  <IrA key={j.nombre} href={hrefJugador("seguimiento", { nombre: j.nombre })} cierra={cierra}>
+                    Seguimiento de {j.corto}
+                  </IrA>
+                ))}
+              </div>
+            )}
+          </Desplegable>
         </div>
       </div>
-      <div className="mt-1 flex gap-[3px] text-[11px] tabular-nums text-gray-400 sm:gap-1" aria-hidden>
-        {serie.map((p, i) => (
-          /* 20/11/2026 (jueces): a 390 px salían «J…»; en estrecho, sólo el número y una de cada dos (la última siempre). */
-          <span
-            key={`${p.fecha}-e-${i}`}
-            className={cn(
-              "min-w-0 flex-1 overflow-visible whitespace-nowrap text-center",
-              i === elegida && "font-semibold text-white",
-              serie.length > 8 && i !== serie.length - 1 && i !== elegida && (serie.length - 1 - i) % 2 === 1 && "max-sm:invisible",
-            )}
-          >
-            {p.jornada ? (
-              <>
-                <span className="sm:hidden">{p.jornada}</span>
-                <span className="max-sm:hidden">J{p.jornada}</span>
-              </>
-            ) : (
-              i + 1
-            )}
-          </span>
-        ))}
-      </div>
 
-      <p className="mt-2 text-[13px] leading-relaxed text-gray-300" aria-live="polite">
-        <span
-          className={cn(
-            "font-bold tabular-nums",
-            igual ? "text-gray-200" : bien ? "text-emerald-400" : "text-amber-400",
-          )}
-        >
-          {igual ? "=" : bien ? "▲" : "▼"} {formatea(x.valor, c.unidad)}
-        </span>
-        {esUltimo && c.ultimo.base && (
-          <span className="tabular-nums text-gray-400">
-            {" "}
-            ({c.ultimo.base.de} de {c.ultimo.base.total})
+      <p className="mt-1.5 text-base font-semibold leading-snug text-white sm:text-lg">
+        <span className="font-mono tabular-nums">
+          {buenos} de {serie.length}
+        </span>{" "}
+        partidos del lado bueno de la mediana
+        {/* 27/11/2026 (guionista, ronda 9): «últimos 3», aparte de la frase. */}
+        {ultimos3.length === 3 && (
+          <span className="font-normal text-white/55">
+            {" · "}
+            <span className="font-mono tabular-nums">{buenos3} de 3</span> últimos
           </span>
-        )}{" "}
-        ante {x.rival} ({x.jornada ? `J${x.jornada}` : `${elegida + 1}.º partido`}
-        {x.fecha ? `, ${x.fecha.slice(8, 10)}/${x.fecha.slice(5, 7)}` : ""})
-        {" · "}
-        {igual ? "en la mediana" : bien ? `${distancia(x.valor, c)} ${c.mejorAlto ? "por encima de" : "por debajo de"} la mediana` : `a ${distancia(x.valor, c)} de la mediana`}
+        )}
       </p>
 
-      <div className="mt-2 flex flex-wrap gap-2">
-        <Link
-          href={urlPostDelPartido(x.fecha, x.rival)}
-          className={cn(
-            "inline-flex items-center rounded-lg border border-white/15 px-2.5 py-1 text-xs font-semibold text-gray-200 transition-colors hover:bg-white/[0.06] hover:text-white",
-            focusRing,
-          )}
-        >
-          Análisis del partido {x.jornada ? `J${x.jornada} ` : ""}ante {x.rival} →
-        </Link>
-        {/* 20/11/2026 (fútbol y guionista, ronda 5): sin «Goles del rival en vídeo»:
-            no enseñaba nuestro principio y no hay clips nuestros etiquetados por principio. */}
-        <Link
-          href={`/rivals?equipo=${encodeURIComponent(x.rival)}`}
-          className={cn(
-            "inline-flex items-center rounded-lg border border-white/15 px-2.5 py-1 text-xs font-semibold text-gray-200 transition-colors hover:bg-white/[0.06] hover:text-white",
-            focusRing,
-          )}
-        >
-          Ficha de {x.rival} →
-        </Link>
+      <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-[minmax(0,210px)_minmax(0,1fr)] sm:items-end">
+        <Heroe
+          etiqueta={`${partidoX} · ${x.rival}`}
+          valor={formatea(x.valor, c.unidad)}
+          delta={
+            <>
+              {delta}
+              {esUltimo && c.ultimo.base && (
+                <span className="font-mono text-[11px] tabular-nums text-white/55" title="Base del último partido">
+                  {c.ultimo.base.de} de {c.ultimo.base.total}
+                </span>
+              )}
+            </>
+          }
+          pie={<span title={`${partidoX}${fechaX ? `, ${fechaX}` : ""} · ${frente}`}>{frente}</span>}
+        />
+
+        <div className="min-w-0">
+          {/* 20/11/2026 (jueces): la mediana rotulada sobre su raya y la cifra encima de la barra elegida; el eje empieza en 0. */}
+          <div className="relative mt-6 h-24 border-b border-white/15">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 z-10 h-0.5 translate-y-1/2 bg-sky-400"
+              style={{ bottom: alto(c.mediana) }}
+            />
+            <span
+              aria-hidden
+              className={cn(
+                "pointer-events-none absolute z-10 -translate-y-1 rounded px-1 font-mono text-[11px] font-semibold tabular-nums text-white/80",
+                rotuloIzq ? "left-0" : "right-0",
+              )}
+              style={{ bottom: alto(c.mediana), background: "color-mix(in srgb, var(--background) 85%, transparent)" }}
+            >
+              mediana {formatea(c.mediana, c.unidad)}
+            </span>
+            <div className="flex h-full items-end gap-[3px] sm:gap-1" role="group" aria-label={`${nombreCorto(c)} partido a partido`}>
+              {serie.map((p, i) => {
+                const ok = ladoBueno(c, p.valor);
+                const activa = i === elegida;
+
+                return (
+                  <button
+                    key={`${p.fecha}-${i}`}
+                    type="button"
+                    onClick={() => setElegida(i)}
+                    aria-pressed={activa}
+                    aria-label={`${p.jornada ? `J${p.jornada} · ` : ""}${p.rival}: ${formatea(p.valor, c.unidad)}`}
+                    title={`${p.jornada ? `J${p.jornada} · ` : ""}${p.rival}: ${formatea(p.valor, c.unidad)}`}
+                    className={cn(
+                      /* 01/12/2026 (S23): `tactil-libre`; la regla táctil de 36 px de ancho mínimo por botón sacaba las 13 barras de la tarjeta. */
+                      "tactil-libre relative min-w-0 flex-1 rounded-t-sm transition-opacity hover:opacity-80",
+                      ok ? "bg-[#C8A96B]" : "bg-amber-500/45",
+                      activa && "outline outline-2 outline-offset-1 outline-sky-400",
+                    )}
+                    style={{ height: alto(p.valor) }}
+                  >
+                    {/* 10/12/2026 (marketing): la cifra de la barra elegida, en su chapa por encima de la raya. */}
+                    {activa ? (
+                      <span
+                        className={cn(
+                          "pointer-events-none absolute -top-5 z-20 whitespace-nowrap rounded px-1 font-mono text-[11px] font-semibold tabular-nums text-white",
+                          i >= serie.length - 2 ? "right-0" : i <= 1 ? "left-0" : "left-1/2 -translate-x-1/2",
+                        )}
+                        style={{ background: "color-mix(in srgb, var(--background) 85%, transparent)" }}
+                      >
+                        {formatea(p.valor, c.unidad)}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="mt-1 flex gap-[3px] font-mono text-[10px] tabular-nums text-white/50 sm:gap-1" aria-hidden>
+            {serie.map((p, i) => (
+              /* 20/11/2026 (jueces): a 390 px salían «J…»; en estrecho, sólo el número y una de cada dos (la última siempre). */
+              <span
+                key={`${p.fecha}-e-${i}`}
+                className={cn(
+                  "min-w-0 flex-1 overflow-visible whitespace-nowrap text-center",
+                  i === elegida && "font-semibold text-white",
+                  serie.length > 8 && i !== serie.length - 1 && i !== elegida && (serie.length - 1 - i) % 2 === 1 && "max-sm:invisible",
+                )}
+              >
+                {p.jornada ? (
+                  <>
+                    <span className="sm:hidden">{p.jornada}</span>
+                    <span className="max-sm:hidden">J{p.jornada}</span>
+                  </>
+                ) : (
+                  i + 1
+                )}
+              </span>
+            ))}
+          </div>
+        </div>
       </div>
 
-      <QuienPesa c={c} />
+      {/* La frase entera del partido elegido, para el lector de pantalla (a la vista va en el Héroe). */}
+      <p className="sr-only" aria-live="polite">
+        {formatea(x.valor, c.unidad)}
+        {esUltimo && c.ultimo.base ? ` (${c.ultimo.base.de} de ${c.ultimo.base.total})` : ""} ante {x.rival} ({partidoX}
+        {fechaX ? `, ${fechaX}` : ""}) · {frente}
+      </p>
+
+      {pesa && <QuienPesa columna={pesa.columna} top={pesa.top} />}
 
       {/* 17/11/2026 (fútbol y marketing): si toca entrenarlo, qué tarea, qué se cuenta y el objetivo. */}
       {(!mayoria || vigilar) && verEntrenar && (
-        <div className="mt-3 rounded-lg border-l-2 border-amber-500/70 bg-amber-500/[0.06] px-3 py-2 text-[13px] leading-relaxed text-gray-200">
+        <div className="mt-3 rounded-lg border-l-2 border-amber-500/70 bg-amber-500/[0.06] px-3 py-2 text-[13px] leading-relaxed text-white/85">
           <span className="font-semibold text-white">Qué entrenamos:</span> tarea de «{principio}»; contar{" "}
           {c.ultimo.base ? `${nombreCorto(c).replace(/^% de /, "")} sobre el total (como ${c.ultimo.base.de} de ${c.ultimo.base.total} ante ${c.ultimo.rival})` : nombreCorto(c).toLowerCase()}; objetivo de partido{" "}
-          {c.mejorAlto ? "llegar a" : "bajar de"} <b className="text-white">{formatea(c.mediana, c.unidad)}</b>, la mediana de los {c.equipos} equipos del grupo.{" "}
+          {c.mejorAlto ? "llegar a" : "bajar de"} <b className="font-mono text-white">{formatea(c.mediana, c.unidad)}</b>, la mediana de los {c.equipos} equipos del grupo.{" "}
           <Link href="/microcycles" className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline">
             Al microciclo de la semana →
           </Link>{" "}
-          <Link
-            href={`/identidad-posicional?vista=quien${puestoDeLaMetrica(c) ? `&puesto=${puestoDeLaMetrica(c)}` : ""}`}
-            className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
-          >
+          <Link href={hrefQuien} className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline">
             Jugadores que lo ejecutan mejor →
           </Link>
         </div>
       )}
       {/* 20/11/2026 (fútbol, ronda 5): lo que se sostiene también acaba en el plan, como refuerzo. */}
       {mayoria && !vigilar && verEntrenar && (
-        <p className="mt-3 rounded-lg border-l-2 border-emerald-500/60 bg-emerald-500/[0.05] px-3 py-2 text-[13px] leading-relaxed text-gray-200">
+        <p className="mt-3 rounded-lg border-l-2 border-emerald-500/60 bg-emerald-500/[0.05] px-3 py-2 text-[13px] leading-relaxed text-white/85">
           <span className="font-semibold text-white">Refuerzo:</span> mantener «{principio}» en las tareas de la semana; listón,{" "}
-          {c.mejorAlto ? "no bajar de" : "no pasar de"} <b className="text-white">{formatea(c.mediana, c.unidad)}</b>.{" "}
+          {c.mejorAlto ? "no bajar de" : "no pasar de"} <b className="font-mono text-white">{formatea(c.mediana, c.unidad)}</b>.{" "}
           <Link href="/microcycles" className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline">
             Al microciclo de la semana →
           </Link>{" "}
           {/* 05/12/2026 (marketing): también en lo que se sostiene, quién lo ejecuta mejor. */}
-          <Link
-            href={`/identidad-posicional?vista=quien${puestoDeLaMetrica(c) ? `&puesto=${puestoDeLaMetrica(c)}` : ""}`}
-            className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
-          >
+          <Link href={hrefQuien} className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline">
             Jugadores que lo ejecutan mejor →
           </Link>
         </p>
@@ -1523,6 +1599,8 @@ function GraficoCifra({ c, principio }: { c: CifraDelPrincipio; principio: strin
 | jugadores de la plantilla que más pesan en ella: la misma métrica, pero por
 | jugador (Wyscout, liga, 450′ o más). Sólo sale con métrica de jugador que
 | case y sólo con nombres de la plantilla; si no, no se nombra.
+| 17/12/2026 (estilo visual común; fútbol): fichas con el nombre a su ficha y
+| la cifra a un decimal con su base («≈ N en M′»); el seguimiento, en «Ir a ▾».
 */
 const COLUMNA_JUGADOR: [RegExp, string][] = [
   [/duelos? (ofensiv|atacante)/i, "Duelos atacantes ganados, %"],
@@ -1533,7 +1611,9 @@ const COLUMNA_JUGADOR: [RegExp, string][] = [
   [/recuperac|intercep/i, "Interceptaciones/90"],
 ];
 
-function QuienPesa({ c }: { c: CifraDelPrincipio }) {
+type Pesa = { nombre: string; corto: string; valor: number; minutos: number };
+
+function useQuienPesa(c: CifraDelPrincipio): { columna: string; top: Pesa[] } | null {
   const { players } = usePlayers();
   const columna = COLUMNA_JUGADOR.find(([re]) => re.test(c.nombre))?.[1];
 
@@ -1546,34 +1626,38 @@ function QuienPesa({ c }: { c: CifraDelPrincipio }) {
       const v = valorDe(j, columna);
       const suyo = plantilla.find((q) => mismaPersona(j.jugador, q.nombre ?? "") || (q.apodo ? mismaPersona(j.jugador, q.apodo) : false));
 
-      return v !== null && Number.isFinite(v) && suyo ? [{ nombre: suyo.nombre ?? "", corto: suyo.apodo || suyo.nombre || "", valor: v as number }] : [];
+      return v !== null && Number.isFinite(v) && suyo ? [{ nombre: suyo.nombre ?? "", corto: suyo.apodo || suyo.nombre || "", valor: v as number, minutos: j.minutos }] : [];
     })
     .sort((a, b) => b.valor - a.valor)
     .slice(0, 3);
 
-  if (!top.length) return null;
+  return top.length ? { columna, top } : null;
+}
 
+function QuienPesa({ columna, top }: { columna: string; top: Pesa[] }) {
   const pct = columna.includes("%");
-  const texto = (v: number) => (pct ? `${v.toFixed(1).replace(".", ",")} %` : `${v.toFixed(2).replace(".", ",")}/90′`);
+  const coma = (v: number) => v.toFixed(1).replace(".", ",");
+  const miles = (v: number) => Math.round(v).toLocaleString("es-ES");
 
   return (
-    <div className="mt-2 text-[13px] text-gray-300">
-      <p>
-        <span className="font-semibold text-white">Quién más pesa:</span>{" "}
-        <span className="text-gray-400">
-          {columna.replace(/\/90$/, " por 90′").replace(/, %$/, " (%)")} · Wyscout, liga, {MINUTOS_CONTENIDO}′ o más
-        </span>
+    <div className="mt-4">
+      <p className="flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">
+        Quién más pesa
+        <InfoTip etiqueta="Cómo se lee: quién más pesa">
+          {columna.replace(/\/90$/, " por 90′").replace(/, %$/, " (%)")} · Wyscout, liga, {MINUTOS_CONTENIDO}′ o más. Los tres de la plantilla con la cifra más alta; el nombre lleva a su
+          ficha y su seguimiento está en «Ir a ▾».
+        </InfoTip>
       </p>
-      <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+      <ul className="mt-1.5 grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
         {top.map((j) => (
-          <li key={j.nombre} className="inline-flex flex-wrap items-center gap-x-2 tabular-nums">
-            <Link href={hrefJugador("ficha", { nombre: j.nombre })} className="font-semibold text-white hover:underline">
+          <li key={j.nombre} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
+            <Link href={hrefJugador("ficha", { nombre: j.nombre })} className="block truncate text-sm font-semibold text-white hover:underline">
               {j.corto}
             </Link>
-            <span className="text-[color:var(--rmcf-gold-ink,#C8A96B)]">{texto(j.valor)}</span>
-            <Link href={hrefJugador("seguimiento", { nombre: j.nombre })} className="text-xs font-semibold text-gray-400 hover:text-white hover:underline">
-              Seguimiento →
-            </Link>
+            <span className="font-mono text-base font-bold tabular-nums text-white">{pct ? `${coma(j.valor)} %` : `${coma(j.valor)}/90′`}</span>
+            <span className="block font-mono text-[10px] tabular-nums text-white/50">
+              {pct ? `en ${miles(j.minutos)}′` : `≈ ${miles((j.valor * j.minutos) / 90)} en ${miles(j.minutos)}′`}
+            </span>
           </li>
         ))}
       </ul>
@@ -1591,11 +1675,7 @@ function MedidaPrincipio({ p }: { p: Principio }) {
      la altura del gráfico (antes la tarjeta se quedaba con el título solo). */
   if (cifras === "cargando") {
     return (
-      <div
-        role="status"
-        aria-label="Cargando la cifra del principio"
-        className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-3 sm:p-4"
-      >
+      <div role="status" aria-label="Cargando la cifra del principio" className="mt-3">
         <div className="h-4 w-2/3 animate-pulse rounded bg-white/[0.08]" />
         <div className="mt-2 h-3 w-5/6 animate-pulse rounded bg-white/[0.05]" />
         <div className="mt-6 flex h-24 items-end gap-[3px] border-b border-white/15 sm:gap-1" aria-hidden>
@@ -1604,7 +1684,6 @@ function MedidaPrincipio({ p }: { p: Principio }) {
           ))}
         </div>
         <div className="mt-3 h-3 w-1/2 animate-pulse rounded bg-white/[0.05]" />
-        <div className="mt-3 h-6 w-40 animate-pulse rounded-lg bg-white/[0.06]" />
       </div>
     );
   }
@@ -1615,21 +1694,24 @@ function MedidaPrincipio({ p }: { p: Principio }) {
      trae una medida para este principio»). */
   if (cifras !== "error" && !suyas?.length) return null;
 
+  /* 17/12/2026 (estilo visual común; marketing): sin tarjeta dentro de tarjeta. Los
+     enlaces «Partido a partido» y «Quién lo ejecuta mejor» van en el «Ir a ▾» de cada cifra. */
+  if (suyas) {
+    return (
+      <div className="mt-3 space-y-6">
+        {suyas.map((c) => (
+          <GraficoCifra key={c.nombre} c={c} ancla={m.ancla} principio={quitaClave(p.PRINCIPIO).replace(/[.\s]+$/, "")} />
+        ))}
+      </div>
+    );
+  }
 
   return (
-    <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-3 sm:p-4">
-      {suyas ? (
-        <div className="space-y-5">
-          {suyas.map((c) => (
-            <GraficoCifra key={c.nombre} c={c} principio={quitaClave(p.PRINCIPIO).replace(/[.\s]+$/, "")} />
-          ))}
-        </div>
-      ) : (
-        <p className="text-[13px] text-gray-300">
-          <span className="font-semibold text-white">Se mide con:</span> {m.metricas.map(enEspanol).join(" · ")}
-        </p>
-      )}
-      <div className="mt-3 flex flex-wrap gap-2">
+    <div className="mt-3">
+      <p className="text-[13px] text-white/80">
+        <span className="font-semibold text-white">Se mide con:</span> {m.metricas.map(enEspanol).join(" · ")}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
         <Link
           href={`/identidad-campo#${m.ancla}`}
           className={cn(
@@ -1639,19 +1721,6 @@ function MedidaPrincipio({ p }: { p: Principio }) {
         >
           Partido a partido →
         </Link>
-        {/* 14/12/2026 (marketing, 2.ª vuelta): de la cifra a los jugadores que más
-            la ejecutan (su puesto ya elegido), fuera del interruptor de entrenar: es un enlace, no una consigna. */}
-        {suyas?.[0] ? (
-          <Link
-            href={`/identidad-posicional?vista=quien${puestoDeLaMetrica(suyas[0]) ? `&puesto=${puestoDeLaMetrica(suyas[0])}` : ""}`}
-            className={cn(
-              "inline-flex items-center rounded-lg border border-white/15 px-2.5 py-1 text-xs font-semibold text-gray-200 transition-colors hover:border-[#C8A96B]/40 hover:text-white",
-              focusRing,
-            )}
-          >
-            Quién lo ejecuta mejor →
-          </Link>
-        ) : null}
       </div>
     </div>
   );

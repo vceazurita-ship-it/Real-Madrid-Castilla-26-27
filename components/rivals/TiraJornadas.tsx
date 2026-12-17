@@ -32,6 +32,7 @@ import { medianaLiga } from "@/lib/rivals/puesto-liga";
 import { chipInk } from "@/lib/theme";
 import { nombreEquipo } from "@/lib/rivals/nombre-equipo";
 import { EtiquetaEquipo, SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { Bloque, Delta, Heroe, InfoTip, type PuntoMini } from "@/components/ui/kit";
 
 const COLOR = { G: "#34D399", E: "#C8A96B", P: "#F87171" } as const;
 const LETRA = { G: "V", E: "E", P: "D" } as const;
@@ -163,9 +164,9 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
 
   /* Las tres cifras grandes, cada una con su mediana de la liga. */
   const cifras = [
-    { titulo: "Puntos por partido", valor: ppp, mediana: liga?.ppp, pie: `${v}V ${e}E ${d}D en ${n}`, mejor: "más es mejor" },
-    { titulo: "Goles a favor por partido", valor: favor, mediana: liga?.favor, pie: `${golesFavor} goles`, mejor: "más es mejor" },
-    { titulo: "Goles en contra por partido", valor: contra, mediana: liga?.contra, pie: `${golesContra} goles`, mejor: "menos es mejor" },
+    { titulo: "Puntos por partido", valor: ppp, mediana: liga?.ppp, pie: `${v}V ${e}E ${d}D en ${n}`, mejor: "más es mejor", sentido: "mas" as const, serie: partidos.map((j): PuntoMini => ({ v: j.resultado === "G" ? 3 : j.resultado === "E" ? 1 : 0, titulo: `${j.fecha} · ${j.marcador} · ${j.rival}` })) },
+    { titulo: "Goles a favor por partido", valor: favor, mediana: liga?.favor, pie: `${golesFavor} goles`, mejor: "más es mejor", sentido: "mas" as const, serie: partidos.map((j): PuntoMini => ({ v: j.favor, titulo: `${j.fecha} · ${j.marcador} · ${j.rival}` })) },
+    { titulo: "Goles en contra por partido", valor: contra, mediana: liga?.contra, pie: `${golesContra} goles`, mejor: "menos es mejor", sentido: "menos" as const, serie: partidos.map((j): PuntoMini => ({ v: j.contra, titulo: `${j.fecha} · ${j.marcador} · ${j.rival}` })) },
   ];
 
   return (
@@ -175,46 +176,61 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
         tres líneas con su base, la referencia de la liga y el qué hacemos con el
         mismo par fuerte/flojo de Plantillas rivales.
       */}
-      <div className="mb-3 min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-[13px] leading-snug text-white/80">
-        <p className="mb-1 text-[15px] font-semibold leading-snug text-white">
-          {equipo} {dato}: {queHacemos}.
+      {/*
+      | ESTILO VISUAL COMÚN (17/12/2026, jueces): `Bloque` con el titular en una
+      | línea y la orden debajo; las tres cifras en `Heroe` con el micrográfico
+      | de sus partidos (raya: la mediana de la liga) y el cambio frente a ella.
+      | Las notas de la fuente, al ⓘ.
+      */}
+      <Bloque
+        className="mb-3"
+        titulo="Sus resultados"
+        frase={`${equipo} ${dato}`}
+        info={
+          <>
+            <span className="block">
+              {n} {n === 1 ? "partido" : "partidos"} de liga{liga ? `; la mediana es la de los ${liga.equipos} equipos de su grupo` : ""}. En cada cifra, el micrográfico son sus partidos (del más antiguo al más reciente) y la raya, la mediana de la liga.
+            </span>
+            <span className="mt-1 block">
+              BeSoccer hasta el 01/12 y Opta después, sólo su liga (sin copa ni torneos){par?.conDato ? "; lo fuerte y lo flojo, Wyscout y Opta, como en Ficha del rival" : ""}.{n < 8 ? " Con menos de 8 partidos es tendencia." : ""}
+            </span>
+          </>
+        }
+      >
+        <p className="text-[13px] leading-snug text-white/80">
+          <b className="text-white">Qué hacemos:</b> {queHacemos}.
         </p>
-        {/* Tres cifras grandes con su mediana (16/11/2026, ronda 18, marketing): antes eran dos líneas de texto. */}
-        {/* 01/12/2026 (S23): en el móvil una cifra por fila (rótulo y pie a la izquierda, número a la derecha); en tres columnas el rótulo iba palabra a palabra. */}
-        <div className="my-2 grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-3 sm:gap-2">
+        <div className="my-3 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3">
           {cifras.map((c) => (
-            <div key={c.titulo} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 sm:block sm:py-2">
-              <p className="text-[11px] font-semibold uppercase leading-tight tracking-[0.08em] text-white/60">{c.titulo}</p>
-              <p className="row-span-2 text-2xl font-black tabular-nums text-white">{coma(c.valor)}</p>
-              <p className="text-[11px] leading-tight text-white/60 sm:text-[12px]">
-                {c.mediana != null ? `mediana ${coma(c.mediana)} · ` : ""}
-                {c.pie} · {c.mejor}
-              </p>
-            </div>
+            <Heroe
+              key={c.titulo}
+              etiqueta={c.titulo}
+              valor={coma(c.valor)}
+              serie={c.serie}
+              media={c.mediana ?? null}
+              delta={c.mediana != null && c.mediana > 0 ? <Delta pct={(c.valor / c.mediana - 1) * 100} sentido={c.sentido} sufijo=" vs mediana" /> : undefined}
+              pie={`${c.mediana != null ? `mediana ${coma(c.mediana)} · ` : ""}${c.pie} · ${c.mejor}`}
+            />
           ))}
         </div>
-        <p className="text-[12px] text-white/60">
-          {n} {n === 1 ? "partido" : "partidos"} de liga{liga ? `; la mediana es la de los ${liga.equipos} equipos de su grupo` : ""}.
-        </p>
         {/*
           SÓLO CON ALGO FLOJO (10/12/2026, fútbol): «Dónde atacarle» ponía una
           FORTALEZA (pérdidas en campo propio, 1.º de 20) cuando no había nada
           por debajo de la mediana. Ahora la línea sólo sale si hay un «flojo».
         */}
         {par?.conDato && par.flojo && (
-          <p>
+          <p className="text-[13px] leading-snug text-white/80">
             <b className="text-white">Dónde atacarle:</b> {par.conDato}.
           </p>
         )}
-        <p className="mt-0.5 text-[12px] text-white/55">
-          BeSoccer hasta el 01/12 y Opta después, sólo su liga (sin copa ni torneos){par?.conDato ? "; lo fuerte y lo flojo, Wyscout y Opta, como en Ficha del rival" : ""}.{n < 8 ? " Con menos de 8 partidos es tendencia." : ""}
-        </p>
-      </div>
+      </Bloque>
 
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[13px] font-semibold text-white/75">
+        <p className="flex items-center gap-1 font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">
           Partido a partido
-          <span className="font-normal text-white/60"> · del más antiguo al más reciente, con su fecha</span>
+          <InfoTip etiqueta="Cómo se lee: partido a partido">
+            Del más antiguo al más reciente, con su fecha. V: ganó · E: empató · D: perdió. El marcador va con sus goles primero. Borde continuo: en su casa; discontinuo: fuera.{resumenes.length > 0 ? " ▶: abre el resumen en vídeo de la RFEF." : ""}
+          </InfoTip>
         </p>
         {/* 30/11/2026: el rival de cada casilla con su escudo, su nombre o los dos. */}
         <SelectorModoEquipo />
@@ -242,7 +258,7 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
               <span className="flex min-h-[18px] w-full min-w-0 justify-center text-center text-[12px] font-semibold leading-tight">
                 <EtiquetaEquipo nombre={nombreEquipo(j.rival)} lado={18} className="max-w-full justify-center" textoClassName="!whitespace-normal line-clamp-2 break-words" />
               </span>
-              <span className="inline-flex items-center gap-1 tabular-nums">
+              <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                 {LETRA[j.resultado]} {j.marcador}
                 {resumen && <Play size={10} className="fill-current" aria-hidden />}
               </span>
@@ -272,7 +288,6 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
           );
         })}
       </ol>
-      <p className="mt-1 text-xs text-white/60">V: ganó · E: empató · D: perdió. El marcador va con sus goles primero. Borde continuo: en su casa; discontinuo: fuera.{resumenes.length > 0 ? " ▶: abre el resumen en vídeo de la RFEF." : ""}</p>
     </div>
   );
 }

@@ -10,6 +10,7 @@
 
 import { comparaCronologico } from "@/lib/abp/analisis";
 import { COLOR_DESENLACE, type FilaVisualAbp } from "@/components/abp/VisualAbp";
+import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 
 /** 27/11/2026 (jueces, ronda 10): por debajo, la columna de un partido se pinta en gris, como tendencia. */
 const MUESTRA_COLUMNA = 10;
@@ -51,11 +52,18 @@ export function PeligroPorJornada({
   const pcTxt = (v: number) => `${(Math.round(v * 10) / 10).toLocaleString("es-ES", { maximumFractionDigits: 1 })} %`;
   return (
     <figure className="mt-3 min-w-0 rounded-2xl border border-white/10 bg-white/[0.02] px-3 py-3 sm:px-4">
-      <figcaption className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/60">{defensivo ? "Gol u ocasión del rival, partido a partido · menos es mejor" : "Gol u ocasión, partido a partido"}</span>
+      {/* 17/12/2026 (estilo visual común, jueces): cabecera del kit (versalitas mono + ⓘ con cómo se lee), «menos es mejor» en Pastilla y la media en mono. */}
+      <figcaption className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">{defensivo ? "Gol u ocasión del rival, partido a partido" : "Gol u ocasión, partido a partido"}</span>
+          <InfoTip etiqueta="Cómo se lee: gol u ocasión, partido a partido">
+            Encima de cada columna, «a» sobre «b»: las que acaban en gol u ocasión{defensivo ? " del rival" : ""} (a) de las del partido (b); un 0 es la raya baja. Raya discontinua: la media. Con menos de {MUESTRA_COLUMNA} acciones, el % no basta para juzgar (un 4/4 o un 0/2): columna gris, tendencia. La tendencia de los 3 últimos, en «¿Va a mejor?».
+            {partidos.length > 8 ? " En el móvil, a la vista los 8 últimos." : ""}
+          </InfoTip>
+          {defensivo ? <Pastilla color={ESTADO.neutro}>▼ menos es mejor</Pastilla> : null}
+        </span>
         <span className="text-[12px] text-white/70">
-          Raya discontinua: la media, {pcTxt(media)} ({totalK} de {totalN} acciones)
-          {partidos.length > 8 && <span className="sm:hidden"> · a la vista, los 8 últimos</span>}
+          media <span className="font-mono tabular-nums">{pcTxt(media)}</span> <span className="font-mono tabular-nums text-white/50">({totalK}/{totalN})</span>
         </span>
       </figcaption>
       <div className="min-w-0 overflow-x-auto">
@@ -140,9 +148,6 @@ export function PeligroPorJornada({
           <li className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: COLOR_DESENLACE.oro }} aria-hidden />dorado: el último partido</li>
         ) : null}
       </ul>
-      <p className="mt-1 text-[12px] leading-snug text-white/60">
-        Encima de cada columna, «a» sobre «b»: las que acaban en gol u ocasión{defensivo ? " del rival" : ""} (a) de las del partido (b); un 0 es la raya baja. Con menos de {MUESTRA_COLUMNA} acciones, el % no basta para juzgar (un 4/4 o un 0/2). La tendencia de los 3 últimos, en «¿Va a mejor?».
-      </p>
     </figure>
   );
 }

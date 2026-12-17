@@ -19,6 +19,7 @@ import { useOptaLigero } from "@/hooks/useOptaLigero";
 import { CASTILLA_OPTA } from "@/lib/opta";
 import { casaEquipo } from "@/lib/opta-eventos";
 import { useAsoma } from "@/hooks/useAsoma";
+import { Bloque as BloqueKit, Delta } from "@/components/ui/kit";
 import { evolucionComparada, ultimoDe, ultimosCincoFrenteAntes, type PuntoComparado, type SerieComparada } from "@/lib/rivals/evolucion-comparada";
 
 const coma = (v: number) => v.toFixed(2).replace(".", ",");
@@ -73,35 +74,53 @@ function Bloque({ equipo }: { equipo: string }) {
   ].filter(Boolean);
 
   return (
-    <section id="x-idea-2120856076908118230-m" aria-label="Evolución comparada" className="portada-tarjeta portada-entra mt-8 min-w-0 px-4 py-4 sm:px-5">
-      <p className="flex flex-wrap items-baseline gap-x-2 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">
-        Evolución comparada · jornada a jornada
-        <span className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-white/60">
-          dato · Opta, {favor.partidosRival} {favor.partidosRival === 1 ? "partido" : "partidos"} suyos, media acumulada
-        </span>
-      </p>
-      <h3 className="fuente-club mt-1.5 text-[24px] font-bold uppercase leading-[1.05] text-white sm:text-[30px]">
-        {vFavor || vContra
+    /*
+    | ESTILO VISUAL COMÚN (17/12/2026, jueces): `Bloque` con el titular en una
+    | línea y la cifra de los últimos partidos; la definición del xG, la fuente
+    | y la comparación entera, al ⓘ; el cambio, en `Delta` neutro.
+    */
+    <BloqueKit
+      id="x-idea-2120856076908118230-m"
+      className="mt-8"
+      titulo="Evolución comparada · jornada a jornada"
+      frase={
+        vFavor || vContra
           ? `${nombreRival}: ${[
-              vFavor && palabra(vFavor, "más xG a favor", "menos xG a favor", "mismo xG a favor"),
-              vContra && palabra(vContra, "concede más", "concede menos", "concede lo mismo"),
+              vFavor && `${palabra(vFavor, "más xG a favor", "menos xG a favor", "mismo xG a favor")} (${coma(vFavor.ultimos)})`,
+              vContra && `${palabra(vContra, "concede más", "concede menos", "concede lo mismo")} (${coma(vContra.ultimos)})`,
             ]
               .filter(Boolean)
-              .join(", ")} en sus últimos partidos`
-          : `${nombreRival} y el Castilla, jornada a jornada`}
-      </h3>
-      <p className="mt-1 text-sm leading-6 text-white/70">
-        xG (goles esperados: lo que valen sus remates por la ocasión) por partido de {nombreRival} y del Castilla, la media hasta cada jornada.
-        {frase.length > 0 && ` ${nombreRival} ${frase.join(" y ")}.`}
-      </p>
-
+              .join(", ")} en sus últimos ${(vContra ?? vFavor)!.enUltimos}`
+          : `${nombreRival} y el Castilla, jornada a jornada`
+      }
+      info={
+        <>
+          Opta, {favor.partidosRival} {favor.partidosRival === 1 ? "partido" : "partidos"} suyos, media acumulada. xG (goles esperados: lo que valen sus remates por la ocasión) por partido de {nombreRival} y del Castilla, la media hasta cada jornada.
+          {frase.length > 0 && ` ${nombreRival} ${frase.join(" y ")}.`}
+        </>
+      }
+    >
+      {(vFavor || vContra) && (
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-white/65">
+          {vFavor && (
+            <span className="inline-flex items-center gap-1.5">
+              xG a favor, últimos {vFavor.enUltimos} frente a antes <Delta pct={vFavor.previos > 0 ? (vFavor.ultimos / vFavor.previos - 1) * 100 : null} />
+            </span>
+          )}
+          {vContra && (
+            <span className="inline-flex items-center gap-1.5">
+              xG en contra <Delta pct={vContra.previos > 0 ? (vContra.ultimos / vContra.previos - 1) * 100 : null} />
+            </span>
+          )}
+        </p>
+      )}
       <Leyenda rival={nombreRival} />
 
       <div className="mt-3 grid min-w-0 gap-3 md:grid-cols-2">
         <Grafico titulo="xG a favor por partido" nota="más es mejor" serie={favor} rival={nombreRival} />
         <Grafico titulo="xG en contra por partido" nota="menos es mejor" serie={contra} rival={nombreRival} />
       </div>
-    </section>
+    </BloqueKit>
   );
 }
 
@@ -168,7 +187,7 @@ function Grafico({ titulo, nota, serie, rival }: { titulo: string; nota: string;
     <figure className="portada-celda m-0 min-w-0 p-3">
       <figcaption className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2">
         <span className="text-[13px] font-semibold text-white">{titulo}</span>
-        <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/55">{nota}</span>
+        <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/55">{nota}</span>
       </figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} className="grafico-cabe block h-auto w-full" role="img" aria-label={`${titulo}: Castilla, ${rival} y la media del grupo por jornada`}>
         {marcas.map((m, i) => (

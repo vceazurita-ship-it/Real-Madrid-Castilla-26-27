@@ -28,6 +28,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { ChevronRight, Database } from "lucide-react";
+import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 
 import { COMPARADO, ORO, colorPercentil, tinta } from "@/components/data/graficas";
 import { useProximoRival } from "@/hooks/useAbpLigas";
@@ -184,8 +185,11 @@ export function OptaPortada() {
       {principal ? (
         <div className="mt-5 flex min-w-0 flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0 flex-1 basis-[280px]" style={{ boxShadow: `inset 3px 0 0 ${principal.color}`, paddingLeft: 14 }}>
-            <p className="fuente-club text-[22px] font-bold uppercase leading-tight text-white sm:text-[26px]">{principal.titular}</p>
-            <p className="mt-1 text-[13.5px] leading-snug text-white/70">{principal.base}</p>
+            {/* 17/12/2026 (estilo visual común): el titular con su cifra y, al ⓘ, la base (su media y la nuestra). */}
+            <p className="flex flex-wrap items-center gap-x-1.5">
+              <span className="fuente-club text-[22px] font-bold uppercase leading-tight text-white sm:text-[26px]">{principal.titular}</span>
+              <InfoTip etiqueta="De dónde sale">{principal.base}</InfoTip>
+            </p>
             <p className="mt-1.5 text-[14px] font-semibold leading-snug text-white">
               <span style={{ color: "var(--rmcf-gold-ink)" }}>→</span> {principal.orden}
             </p>
@@ -211,51 +215,54 @@ export function OptaPortada() {
             <span aria-hidden className="h-3 w-px bg-white/40" />
             mediana del grupo
           </span>
-          <span className="ml-auto font-semibold text-white/60">a la derecha, mejor →</span>
+          <span className="ml-auto inline-flex items-center gap-1 font-semibold text-white/60">
+            a la derecha, mejor →
+            {/* 17/12/2026 (estilo visual común): de dónde sale cada cifra, qué es cada métrica y su sentido, y la base de la tendencia, al ⓘ. */}
+            <InfoTip etiqueta="Cómo se lee: frente a frente">
+              <span className="block">Media por partido de la temporada, con todos sus partidos de Opta. Cada pista va del peor del grupo (izquierda) al mejor (derecha); la raya, la mediana.</span>
+              {nuestro.map((x) => (
+                <span key={x.a} className="mt-1 block">
+                  <b className="font-semibold text-white">{x.nombre}</b>
+                  {AYUDA[x.a] ? `: ${AYUDA[x.a]}` : ""}
+                  {SENTIDO[x.a] ? ` · ${SENTIDO[x.a]}` : ""}
+                </span>
+              ))}
+              {(() => {
+                const bN = baseAbp(filaNuestra, jugados);
+                const bS = rival ? baseAbp(filaSuya, jugadosSuyos) : null;
+                return bN?.texto || bS?.texto ? (
+                  <span className="mt-1.5 block">
+                    Pocos remates a balón parado, léase como tendencia: {bN?.texto ? `Castilla, ${bN.texto}` : ""}
+                    {bN?.texto && bS?.texto ? " · " : ""}
+                    {bS?.texto ? `${rival}, ${bS.texto}` : ""}
+                  </span>
+                ) : null;
+              })()}
+            </InfoTip>
+          </span>
         </div>
-        {/* 18/11/2026 (ronda 23, fútbol): de dónde sale cada cifra, para que no choque con la media «de los otros 11» del post del partido. */}
-        {/* 20/11/2026: los partidos de cada uno ya van en la cabecera; aquí sólo de dónde sale la cifra. */}
-        <p className="mt-1.5 text-[12px] leading-snug text-white/60">
-          Media por partido de la temporada, con todos sus partidos de Opta.
-        </p>
 
         <ul className="mt-3 divide-y divide-white/[0.06]">
           {nuestro.map((x) => {
             const r = suyo.find((s) => s.a === x.a);
             const tendencia = ES_TENDENCIA.has(x.a);
-            const bN = tendencia ? baseAbp(filaNuestra, jugados) : null;
-            const bS = tendencia && rival ? baseAbp(filaSuya, jugadosSuyos) : null;
             return (
               <li key={x.a}>
                 <Link
                   href={hrefFila}
                   onClick={abreFila}
-                  title={`${x.comoLeer} Abre ${equipoFila} en Análisis de datos.`}
+                  title={`${x.nombre}${AYUDA[x.a] ? ` (${AYUDA[x.a]})` : ""}${SENTIDO[x.a] ? ` · ${SENTIDO[x.a]}` : ""}. ${x.comoLeer} Abre ${equipoFila} en Análisis de datos.`}
                   className="group -mx-2 grid min-w-0 gap-x-4 gap-y-2 rounded-xl px-2 py-3 transition-colors hover:bg-white/[0.03] sm:grid-cols-[minmax(0,190px)_minmax(0,1fr)_auto_16px] sm:items-center"
                 >
                   <span className="block min-w-0">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="text-[14px] font-semibold leading-tight text-white/90">{x.nombre}</span>
-                      {tendencia ? (
-                        <span
-                          className="rounded-full border px-1.5 py-px text-[11px] font-semibold uppercase tracking-[0.08em]"
-                          style={{ borderColor: "rgba(217,119,6,.45)", color: "var(--rmcf-gold-ink)" }}
-                        >
-                          Tendencia
-                        </span>
-                      ) : null}
+                      {tendencia ? <Pastilla color={ESTADO.neutro} titulo="Pocos remates: léase como tendencia">tendencia</Pastilla> : null}
                     </span>
-                    {AYUDA[x.a] ? <span className="mt-0.5 block text-[12px] leading-snug text-white/60">{AYUDA[x.a]}</span> : null}
                   </span>
 
                   <span className="block min-w-0">
                     <Pista nuestro={x} suyo={rival ? r : undefined} hueca={tendencia} />
-                    {SENTIDO[x.a] ? (
-                      <span className="mt-0.5 flex justify-between text-[12px] font-semibold leading-none text-white/60">
-                        <span>peor</span>
-                        <span>{SENTIDO[x.a]} · mejor →</span>
-                      </span>
-                    ) : null}
                   </span>
 
                   <span className="flex items-baseline justify-between gap-4 tabular-nums sm:justify-end">
@@ -265,15 +272,7 @@ export function OptaPortada() {
 
                   <ChevronRight className="hidden h-4 w-4 text-white/35 transition-transform group-hover:translate-x-0.5 group-hover:text-white/70 sm:block" aria-hidden />
 
-                  {/* 17/11/2026 (ronda 21, análisis): la base de la tendencia, en la misma fila del gráfico. */}
-                  {bN?.texto || bS?.texto ? (
-                    <span className="block text-[12px] leading-snug text-white/65 sm:col-span-4">
-                      <span className="font-semibold" style={{ color: "var(--rmcf-gold-ink)" }}>Pocos remates, léase como tendencia:</span>{" "}
-                      {bN?.texto ? `Castilla, ${bN.texto}` : ""}
-                      {bN?.texto && bS?.texto ? " · " : ""}
-                      {bS?.texto ? `${rival}, ${bS.texto}` : ""}
-                    </span>
-                  ) : null}
+                  {/* 17/11/2026 (ronda 21, análisis): la base de la tendencia. 17/12/2026: al ⓘ de la leyenda. */}
                 </Link>
               </li>
             );
@@ -297,8 +296,10 @@ export function OptaPortada() {
           {/* 18/11/2026 (ronda 22, fútbol y marketing): cada lectura acaba en la orden del dato («→ qué hacemos»), no en un enlace que ya está en la botonera del rival; cada fila del gráfico abre su análisis. */}
           {resto.map((c) => (
             <div key={c.a} className="portada-celda min-w-0 p-3.5" style={{ boxShadow: `inset 3px 0 0 ${c.color}` }}>
-              <p className="text-[15px] font-semibold leading-snug text-white">{c.titular}</p>
-              <p className="mt-1 text-[13px] leading-snug text-white/70">{c.base}</p>
+              <p className="flex flex-wrap items-center gap-x-1.5">
+                <span className="text-[15px] font-semibold leading-snug text-white">{c.titular}</span>
+                <InfoTip etiqueta="De dónde sale">{c.base}</InfoTip>
+              </p>
               <p className="mt-1.5 text-[13.5px] font-semibold leading-snug text-white/90">
                 <span style={{ color: "var(--rmcf-gold-ink)" }}>→</span> {c.orden}
               </p>
@@ -359,7 +360,7 @@ function Valor({ x, color }: { x: FilaLab; color: string }) {
   const puesto = x.pos.puesto;
   return (
     <span className="min-w-[64px] text-right">
-      <span className="fuente-club block text-[22px] font-bold leading-none" style={{ color }}>
+      <span className="block font-mono text-[24px] font-bold leading-none tabular-nums sm:text-[26px]" style={{ color }}>
         {valorTexto(x)}
       </span>
       {puesto ? (

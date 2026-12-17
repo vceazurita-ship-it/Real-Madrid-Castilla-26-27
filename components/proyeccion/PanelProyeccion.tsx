@@ -32,6 +32,8 @@ import { COMO_SE_CUENTA_JUEGO, type ProyeccionJuego } from "@/lib/proyeccion/jue
 import type { PartidoObjetivo } from "@/lib/proyeccion/montaje";
 import { fuerteYFlojoDelRival } from "@/components/rivals/VistazoRival";
 import { useRivalPerfiles } from "@/hooks/useRivalPerfiles";
+import { ESTADO, InfoTip, ORO_CP, Pastilla } from "@/components/ui/kit";
+import { tinta } from "@/components/data/graficas";
 import { useOptaLigero } from "@/hooks/useOptaLigero";
 
 type Respuesta = {
@@ -154,21 +156,24 @@ function Cabecera({ partido, titulo, hasta, accion }: { partido: PartidoObjetivo
   );
 }
 
+/* 17/12/2026 (estilo visual común): «tendencia», pastilla gris del kit. */
 function Tendencia() {
   return (
-    <span className="ml-1 inline-block rounded border border-white/15 px-1 py-px align-middle text-[11px] font-medium uppercase tracking-wide text-white/50">
-      tendencia
+    <span className="ml-1 inline-flex align-middle">
+      <Pastilla color={ESTADO.neutro}>tendencia</Pastilla>
     </span>
   );
 }
 
-function Bloque({ titulo, icono, children, id }: { titulo: string; icono: ReactNode; children: ReactNode; id?: string }) {
+/* 17/12/2026 (estilo visual común): el rótulo en versalitas mono y, si lo hay, el ⓘ con lo que explica. */
+function Bloque({ titulo, icono, children, id, info }: { titulo: string; icono: ReactNode; children: ReactNode; id?: string; info?: ReactNode }) {
   return (
-    <div id={id} className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
-      <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/60">
+    <div id={id} className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+      <div className="mb-2 flex items-center gap-1.5">
         {icono}
-        {titulo}
-      </p>
+        <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C8A96B]">{titulo}</p>
+        {info && <InfoTip etiqueta={`Cómo se lee: ${titulo}`}>{info}</InfoTip>}
+      </div>
       {children}
     </div>
   );
@@ -205,10 +210,14 @@ function ComoSeCuenta({ lineas }: { lineas: string[] }) {
 
 function Punto({ titulo, frase, tendencia, tono }: { titulo: string; frase?: string | null; tendencia?: boolean; tono: "oro" | "rojo" | "verde" }) {
   if (!frase) return null;
-  const color = tono === "oro" ? "text-[#C8A96B]" : tono === "rojo" ? "text-rose-300" : "text-emerald-300";
+  /* 17/12/2026 (estilo visual común): el color en el punto, el texto en tinta (se lee en modo día). */
+  const color = tono === "oro" ? ORO_CP : tono === "rojo" ? ESTADO.mal : ESTADO.bien;
   return (
-    <div className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
-      <p className={`text-[11px] font-semibold uppercase tracking-wider ${color}`}>{titulo}</p>
+    <div className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+      <p className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-white/70">
+        <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
+        {titulo}
+      </p>
       <p className="mt-1 text-sm leading-snug text-white/80">
         {frase}
         {tendencia && <Tendencia />}
@@ -224,14 +233,18 @@ function Consignas({ titulo, icono, items }: { titulo: string; icono: ReactNode;
       <ol className="space-y-2.5">
         {items.map((v, i) => (
           <li key={v.clave} className="text-[15px] leading-snug">
+            {/* 17/12/2026 (estilo visual común, jueces): la orden de una línea a la vista; el dato, qué entrenamos y la base, al ⓘ. */}
             <p className="font-semibold text-white/90">
-              {i + 1}. {v.consigna}
+              <span className="font-mono tabular-nums text-white/55">{i + 1}.</span> {v.consigna}
               {v.tendencia && <Tendencia />}
+              <span className="ml-1 inline-flex align-middle">
+                <InfoTip etiqueta={`De dónde sale: ${v.consigna}`}>
+                  <span className="block">{v.frase}</span>
+                  {/* La base de cada línea (05/12/2026, jueces de análisis): fuente y partidos de cada lado. */}
+                  {v.base && <span className="mt-1 block">{v.base}</span>}
+                </InfoTip>
+              </span>
             </p>
-            {/* 14/12/2026 (2.ª vuelta, análisis y marketing): a 13 px como mínimo (salía a 8-9 en la captura). */}
-            <p className="mt-0.5 text-[13px] text-white/65">{v.frase}</p>
-            {/* La base de cada línea (05/12/2026, jueces de análisis): fuente y partidos de cada lado. */}
-            {v.base && <p className="mt-0.5 text-[12px] text-white/55">{v.base}</p>}
           </li>
         ))}
       </ol>
@@ -564,70 +577,61 @@ export function PanelJuego({
 
       {/* «Por qué», en tabla y la primera (16/11/2026; 17/11/2026, ronda 19: antes del texto de «Tipo de partido»): nosotros, el rival y la media, con el sentido. xG = goles esperados. */}
       {d.porqueTabla.length > 0 && (
-        <Bloque titulo="Por qué" icono={<Lightbulb size={13} className="text-[#C8A96B]" />}>
-          {/* En el móvil, una tarjeta por cifra: la tabla se cortaba por la derecha (16/11/2026, jueces). */}
-          <ul className="space-y-2 sm:hidden">
-            {d.porqueTabla.map((r) => (
-              <li key={r.cifra} className="rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-[13px]">
-                <p className="font-semibold text-white/90">
-                  {r.cifra} <span className="text-[11px] font-normal text-white/55">· {r.sentido}</span>
-                </p>
-                <p className="mt-0.5 tabular-nums text-white/75">
-                  Nosotros {r.nosotros} · {partido.rival} {r.rival} ({r.rivalEs}) · media {r.media}
-                </p>
-                <p className="tabular-nums text-white/90">
-                  Esperado <b>{r.esperado}</b> <span className="text-[11px] text-white/55">{r.consecuencia}</span>
-                </p>
-              </li>
-            ))}
+        <Bloque
+          titulo="Por qué"
+          icono={<Lightbulb size={13} className="text-[#C8A96B]" />}
+          info={
+            <>
+              <span className="block">
+                Barra oro: nosotros; punto blanco: {partido.rival}; raya: la media; ◆: lo esperado en este partido. Por partido en la temporada (Opta, {d.partidos.nos} partidos nuestros y {d.partidos.riv} del {partido.rival}){d.presion ? `; la media es la de los ${d.presion.de} equipos del grupo` : ""}. xG = goles esperados.
+              </span>
+              {/* La lectura (17/11/2026, ronda 19, jueces de análisis y marketing): eran seis párrafos antes de la tabla. */}
+              {[...d.porque, ...d.tipoPartido.slice(3)].map((t) => (
+                <span key={t} className="mt-1 block">{t}</span>
+              ))}
+              {d.comoSeCalcula && <span className="mt-1 block">{d.comoSeCalcula}</span>}
+            </>
+          }
+        >
+          {/*
+            17/12/2026 (estilo visual común, los tres jueces): la tabla de 5 × 5 y
+            las fichas del móvil pasan a una barra por cifra con nosotros (oro), el
+            rival (blanco), la media (raya) y lo esperado (rombo); las mismas
+            cifras debajo en mono. La nota, el porqué y el cálculo, al ⓘ.
+          */}
+          <ul className="space-y-3">
+            {d.porqueTabla.map((r) => {
+              const n = (t: string) => {
+                const v = parseFloat(t.replace(/[−–]/g, "-").replace(/[^\d,.-]/g, "").replace(",", "."));
+                return Number.isFinite(v) ? v : null;
+              };
+              const vs = [n(r.nosotros), n(r.rival), n(r.media), n(r.esperado)];
+              const tope = Math.max(...vs.map((v) => Math.abs(v ?? 0)), 0.0001) * 1.1;
+              const x = (v: number | null) => (v == null ? null : `${Math.max(0, Math.min(100, (v / tope) * 100))}%`);
+              const [xNos, xRiv, xMed, xEsp] = vs.map(x);
+              return (
+                <li key={r.cifra} className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto] sm:items-center">
+                  <p className="min-w-0 text-[13px] font-semibold text-white/90">
+                    {r.cifra} <span className="font-normal text-white/55">· {r.sentido}</span>
+                  </p>
+                  <div className="min-w-0">
+                    <div className="relative h-3 rounded-full bg-white/[0.06]" role="img" aria-label={`${r.cifra}: nosotros ${r.nosotros}, ${partido.rival} ${r.rival}, media ${r.media}, esperado ${r.esperado}`}>
+                      {xNos && <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: xNos, background: `${ORO_CP}99` }} />}
+                      {xMed && <span className="absolute -inset-y-1 w-px" style={{ left: xMed, background: tinta(0.6) }} />}
+                      {xRiv && <span className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-black/30 bg-white" style={{ left: xRiv }} />}
+                      {xEsp && <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border border-black/40" style={{ left: xEsp, background: ORO_CP }} />}
+                    </div>
+                    <p className="mt-0.5 font-mono text-[11px] tabular-nums text-white/60">
+                      nos {r.nosotros} · {partido.rival} {r.rival} <span className="font-sans">({r.rivalEs})</span> · media {r.media}
+                    </p>
+                  </div>
+                  <p className="font-mono text-sm tabular-nums text-white sm:text-right">
+                    ◆ <b>{r.esperado}</b> <span className="font-sans text-[11px] text-white/55">{r.consecuencia}</span>
+                  </p>
+                </li>
+              );
+            })}
           </ul>
-          <div className="-mx-1 hidden overflow-x-auto sm:block">
-            <table className="w-full min-w-[520px] text-sm">
-              <thead>
-                <tr className="border-b border-white/10 text-[11px] uppercase tracking-wider text-white/55">
-                  <th className="px-2 py-1.5 text-left font-semibold">Cifra · sentido</th>
-                  <th className="px-2 py-1.5 text-right font-semibold">Nosotros</th>
-                  <th className="px-2 py-1.5 text-right font-semibold">{partido.rival}</th>
-                  <th className="px-2 py-1.5 text-right font-semibold">Media</th>
-                  <th className="px-2 py-1.5 text-right font-semibold">Esperado</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.porqueTabla.map((r) => (
-                  <tr key={r.cifra} className="border-b border-white/5">
-                    <td className="px-2 py-1.5 text-white/85">
-                      {r.cifra} <span className="text-[11px] text-white/50">· {r.sentido}</span>
-                    </td>
-                    <td className="px-2 py-1.5 text-right tabular-nums text-white/80">{r.nosotros}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums text-white/80">
-                      {r.rival} <span className="text-[11px] text-white/50">{r.rivalEs}</span>
-                    </td>
-                    <td className="px-2 py-1.5 text-right tabular-nums text-white/60">{r.media}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums">
-                      <b className="text-white">{r.esperado}</b> <span className="text-[11px] text-white/50">{r.consecuencia}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-1 text-[11px] text-white/50">
-            Por partido en la temporada (Opta, {d.partidos.nos} partidos nuestros y {d.partidos.riv} del {partido.rival}){d.presion ? `; la media es la de los ${d.presion.de} equipos del grupo` : ""}.
-          </p>
-          {/* La lectura, plegada (17/11/2026, ronda 19, jueces de análisis y marketing): eran seis párrafos antes de la tabla. */}
-          {([...d.porque, ...d.tipoPartido.slice(3)].length > 0 || d.comoSeCalcula) && (
-            <details className="mt-2">
-              <summary className="cursor-pointer select-none text-[12px] font-semibold text-white/70 hover:text-white">Leer el porqué y cómo se calcula</summary>
-              {[...d.porque, ...d.tipoPartido.slice(3)].length > 0 && (
-                <ul className="mt-1.5 space-y-1 text-sm leading-snug text-white/75">
-                  {[...d.porque, ...d.tipoPartido.slice(3)].map((t) => (
-                    <li key={t}>{t}</li>
-                  ))}
-                </ul>
-              )}
-              {d.comoSeCalcula && <p className="mt-1.5 text-xs leading-snug text-white/65">{d.comoSeCalcula}</p>}
-            </details>
-          )}
         </Bloque>
       )}
 
@@ -643,17 +647,21 @@ export function PanelJuego({
             temporada (lib/proyeccion/presion.ts), la de Plantillas rivales y el
             Scout colectivo; la de Wyscout, sólo como 2.ª lectura.
           */}
+          {/* 17/12/2026 (estilo visual común, fútbol): la cifra de la presión en grande; qué es el PPDA y la 2.ª lectura de Wyscout, al ⓘ. */}
           {d.presion && (
-            <p className="mb-1.5 text-sm font-semibold leading-snug text-white/90">
-              Su presión en la temporada: PPDA (pases que nos deja dar antes de presionar; menos es más presión) {coma(d.presion.valor)}, {d.presion.puesto}.º de {d.presion.de} que más aprieta ({d.presion.proveedor}, temporada).
-              {d.presion.puesto <= Math.floor(d.presion.de * 0.3) && <span className="block font-normal text-white/80">Salir con superioridad atrás y tercer hombre; no regalar el pase al pivote de espaldas.</span>}
-              {/* La de Wyscout sólo si da otro puesto, y con el motivo (16/11/2026, ronda 17). */}
-              {rival?.ppda && rival.ppda.puesto !== d.presion.puesto && (
-                <span className="ml-1 text-xs font-normal text-white/55">
-                  Wyscout lo pone {rival.ppda.puesto}.º: cuenta distinto las acciones defensivas.
-                </span>
-              )}
-            </p>
+            <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-white/55">PPDA</span>
+              <span className="font-mono text-3xl font-bold leading-none tabular-nums text-white">{coma(d.presion.valor)}</span>
+              <span className="text-sm font-semibold text-white/85">
+                <span className="font-mono tabular-nums">{d.presion.puesto}.º</span> de {d.presion.de} que más aprieta
+              </span>
+              <InfoTip etiqueta="Qué es el PPDA">
+                PPDA: pases que nos deja dar antes de presionar; menos es más presión. {d.presion.proveedor}, temporada.
+                {/* La de Wyscout sólo si da otro puesto, y con el motivo (16/11/2026, ronda 17). */}
+                {rival?.ppda && rival.ppda.puesto !== d.presion.puesto ? ` Wyscout lo pone ${rival.ppda.puesto}.º: cuenta distinto las acciones defensivas.` : ""}
+              </InfoTip>
+              {d.presion.puesto <= Math.floor(d.presion.de * 0.3) && <span className="basis-full text-sm text-white/80">Salir con superioridad atrás y tercer hombre; no regalar el pase al pivote de espaldas.</span>}
+            </div>
           )}
           {/* Tres frases como mucho: posesión, ocasiones y presión. El estilo va dentro de «Por qué». */}
           <ul className="space-y-1 text-sm leading-snug text-white/85">
@@ -736,8 +744,11 @@ export function PanelJuego({
           <ul className="grid gap-3 md:grid-cols-2">
             {d.fases.filter((x) => x.consigna).map((x) => (
               <li key={x.titulo} className="min-w-0 text-sm leading-snug">
-                <p className="font-semibold text-white/90">{x.titulo}</p>
-                <p className="mt-0.5 text-[13px] text-white/65">{x.frase}</p>
+                {/* 17/12/2026 (estilo visual común): el título y la orden a la vista; el dato, al ⓘ. */}
+                <p className="flex items-center gap-1 font-semibold text-white/90">
+                  {x.titulo}
+                  {x.frase && <InfoTip etiqueta={`De dónde sale: ${x.titulo}`}>{x.frase}</InfoTip>}
+                </p>
                 {x.consigna && <p className="mt-0.5 text-white/85">{x.consigna}</p>}
               </li>
             ))}

@@ -86,12 +86,14 @@ import {
   ThumbsDown,
   ThumbsUp,
   TriangleAlert,
+  MoreHorizontal,
 } from "lucide-react";
 
 import type { LucideIcon } from "lucide-react";
 import { confirmar } from "@/lib/avisos";
 
 import { useTextosEntrenar } from "@/components/ui/textos-analisis";
+import { Desplegable, ESTADO, InfoTip, ORO_CP as ORO_DECIDE, Pastilla } from "@/components/ui/kit";
 /*
 |--------------------------------------------------------------------------
 | PLAN DE PARTIDO
@@ -1813,7 +1815,7 @@ export default function MatchPreparation() {
   const claveDelQueDecide = dueloQueDecide(duelosClave?.grupos)?.clave;
   const tresIdeas = (() => {
     /* Cada idea, con el enlace al dato que la sostiene y el rival puesto (16/11/2026, ronda 18). */
-    const ideas: { titulo: string; texto: string; base: string; enlaces?: { href: string; texto: string }[] }[] = [];
+    const ideas: { titulo: string; texto: string; base: string; cifra?: string; enlaces?: { href: string; texto: string }[] }[] = [];
     const equipoQ = rivalActivo?.EQUIPO ? `?equipo=${encodeURIComponent(String(rivalActivo.EQUIPO))}` : "";
     const salida = proyeccionJuego?.fases.find((f) => f.titulo === "Su salida ante nuestra presión" && f.consigna);
     if (salida)
@@ -1849,6 +1851,7 @@ export default function MatchPreparation() {
       ideas.push({
         titulo: "Su punto débil",
         texto: "El córner a favor: atacar el primer palo con bloqueo",
+        cifra: String(cornerEnContra.valor),
         base: `De los córners que le sacan, el ${cornerEnContra.valor} acaba en remate${cornerEnContra.base ? ` · ${cornerEnContra.base}` : ""} (${cornerEnContra.puesto}.º de ${cornerEnContra.de}${cornerEnContra.puesto === cornerEnContra.de ? ", el que más remates concede" : ""}; ${partidosW})${cornerEnContra.tendencia ? ", tendencia" : ""}.${
           nuestroCorner
             ? ` Nosotros rematamos el ${nuestroCorner.valor.toLocaleString("es-ES", { maximumFractionDigits: 1 })} %${nuestroCorner.base ? ` (${Math.round(nuestroCorner.base.arriba)} de ${Math.round(nuestroCorner.base.abajo)})` : ""}; objetivo, ${
@@ -1872,6 +1875,7 @@ export default function MatchPreparation() {
       ideas.push({
         titulo: "Su punto débil",
         texto: `Salir jugando desde atrás con calma: nos deja dar ${ppda} pases antes de presionar`,
+        cifra: ppda,
         base: `PPDA ${ppda} (pases que deja dar por cada acción defensiva; menos es más presión), ${p.puesto}.º de ${p.de} que más aprieta (${p.proveedor}, temporada); la misma cifra que «Tipo de partido».`,
         enlaces: [{ href: `/rivals${equipoQ}`, texto: "Cómo llega, en Plantillas →" }],
       });
@@ -1897,6 +1901,7 @@ export default function MatchPreparation() {
       ideas.push({
         titulo: "El duelo que decide",
         texto: duelo.consigna.split(" (")[0],
+        cifra: v == null ? undefined : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}`,
         base: `${duelo.titulo}, ${momento}: ${duelo.nuestros.join(" y ")} contra ${duelo.suyos.join(" y ")}${firma}.${duelo.base ? ` ${duelo.base.replace(/^Base, /, "").replace(/^m/, "M")}.` : ""}`,
         /* 20/11/2026 (jueces de fútbol): también la ficha de nuestro jugador y la del suyo (con sus cortes), no sólo el duelo. */
         enlaces: [
@@ -2670,20 +2675,22 @@ export default function MatchPreparation() {
             {/* 14/12/2026 (2.ª vuelta, los tres jueces): ni la franja ámbar ni «pendiente»; una línea gris de hasta dónde llega cada fuente. */}
             <PendienteFuente comoSello className="mt-2 max-w-3xl" />
 
-            <p className="mt-2 text-sm text-white/50">
-              Estrategia operativa de la jornada: contexto, plan de juego,
-              duelos y recursos de vídeo.
-            </p>
-
-            {/* Todo el rival a un toque, con este partido ya puesto: sus goles en vídeo, su último partido, el ABP, Duelos… (16/11/2026, ronda 18). */}
-            {rivalActivo && (
-              <AccesosDelRival
-                equipo={String(rivalActivo.EQUIPO ?? "")}
-                rivalId={String(rivalActivo.ID ?? "")}
-                aqui="/match-preparation"
-                className="mp-no-print mt-4"
-              />
-            )}
+            {/* 17/12/2026 (estilo visual común, marketing): la hilera de accesos del rival, en «Ir a ▾» junto a la línea de qué es. */}
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <p className="text-sm text-white/55">Contexto, plan de juego, duelos y recursos de vídeo de la jornada.</p>
+              {/* Todo el rival a un toque, con este partido ya puesto: sus goles en vídeo, su último partido, el ABP, Duelos… (16/11/2026, ronda 18). */}
+              {rivalActivo && (
+                <span className="mp-no-print">
+                  <Desplegable boton={<>Ir a <ChevronDown size={13} aria-hidden /></>} etiqueta={`Ir a otra pantalla de ${String(rivalActivo.EQUIPO ?? "el rival")}`} ancho={360} lado="izquierda">
+                    {() => (
+                      <div className="p-1.5">
+                        <AccesosDelRival equipo={String(rivalActivo.EQUIPO ?? "")} rivalId={String(rivalActivo.ID ?? "")} aqui="/match-preparation" />
+                      </div>
+                    )}
+                  </Desplegable>
+                </span>
+              )}
+            </div>
           </header>
 
           {/* «Los duelos, en una línea» se quitó (10/11/2026, jueces): repetía la sección «Duelos», que es la que queda, con su enlace al detalle. */}
@@ -3215,38 +3222,59 @@ export default function MatchPreparation() {
                 </div>
 
                 {!editando && tresIdeas.length > 0 && (
+                  /*
+                  | 17/12/2026 (estilo visual común, los tres jueces): cada idea, la orden
+                  | de titular y su cifra en grande; el «Dato» y la fuente, al ⓘ de la
+                  | tarjeta; los enlaces, en su «⋯»; las siglas, al ⓘ de la cabecera.
+                  */
                   <div className="mp-no-print" aria-label="Cómo le ganamos">
-                  <p className="mb-2 flex flex-wrap items-baseline gap-x-2 text-xs font-semibold uppercase tracking-[0.22em] text-[#C8A96B]">
-                    Cómo le ganamos
+                  <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <p className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">Cómo le ganamos</p>
                     {/* 14/12/2026 (2.ª vuelta, análisis): marcado como lectura del analista, no como dato. */}
-                    <span className="rounded-full border border-white/20 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-white/70">lectura del analista</span>
-                    <span className="text-[12px] font-normal normal-case tracking-normal text-white/55">la orden es nuestra; debajo, el dato del que sale y su pantalla</span>
-                  </p>
-                  {/* 14/12/2026 (2.ª vuelta, análisis): las siglas, explicadas en una línea antes de su primer uso. */}
-                  <p className="mb-2 text-[12px] leading-snug text-white/60">
-                    <b className="text-white/75">PPDA</b> pases que nos deja dar antes de presionar (menos, más presión) · <b className="text-white/75">xG</b> goles esperados · <b className="text-white/75">CP</b> ataque posicional · <b className="text-white/75">CR</b> contraataque · <b className="text-white/75">PTO</b> portero
-                  </p>
-                  <div className={`grid gap-3 sm:grid-cols-2 ${tresIdeas.length === 4 ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
-                    {tresIdeas.map((idea, i) => (
+                    <Pastilla color={ESTADO.neutro}>lectura del analista</Pastilla>
+                    <InfoTip etiqueta="Cómo se lee: Cómo le ganamos">
+                      <span className="block">La orden es nuestra; en el ⓘ de cada tarjeta, el dato del que sale y su fuente; en su «⋯», la pantalla.</span>
+                      {/* 14/12/2026 (2.ª vuelta, análisis): las siglas, explicadas. */}
+                      <span className="mt-1.5 block">
+                        <b>PPDA</b> pases que nos deja dar antes de presionar (menos, más presión) · <b>xG</b> goles esperados · <b>CP</b> ataque posicional · <b>CR</b> contraataque · <b>PTO</b> portero
+                      </span>
+                    </InfoTip>
+                  </div>
+                  <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${tresIdeas.length === 4 ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
+                    {tresIdeas.map((idea, i) => {
+                      const cifra = cifraDeLaIdea(idea);
+                      return (
                       /* 01/12/2026 (S23, modo día): fondo de tarjeta con borde como el resto (gris sobre gris), con el oro en el filo. */
-                      <div key={idea.titulo} className="min-w-0 rounded-2xl border border-white/10 border-l-[3px] border-l-[#C8A96B] bg-white/[0.03] p-4">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#C8A96B]">
-                          {i + 1} · {idea.titulo}
-                        </p>
-                        {/* Dato y decisión separados (17/11/2026, ronda 20, análisis): la orden es lectura nuestra; el dato, su origen. */}
-                        <p className="mt-1 text-[15px] font-semibold leading-snug text-white">{idea.texto}</p>
-                        {idea.base && <BaseDeLaIdea texto={idea.base} />}
-                        {idea.enlaces && idea.enlaces.length > 0 && (
-                          <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
-                            {idea.enlaces.map((e) => (
-                              <Link key={e.href} href={e.href} className="inline-block text-xs font-semibold text-[#C8A96B] hover:underline">
-                                {e.texto}
-                              </Link>
-                            ))}
+                      <div key={idea.titulo} className="flex min-w-0 flex-col gap-1.5 rounded-2xl border border-white/10 border-l-[3px] border-l-[#C8A96B] bg-white/[0.03] p-4">
+                        <div className="flex items-center gap-1">
+                          <p className="min-w-0 truncate font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-white/60">
+                            {i + 1} · {idea.titulo}
                           </p>
-                        )}
+                          {idea.base && (
+                            <InfoTip etiqueta={`De dónde sale: ${idea.titulo}`}>
+                              <BaseDeLaIdea texto={idea.base} />
+                            </InfoTip>
+                          )}
+                          {idea.enlaces && idea.enlaces.length > 0 && (
+                            <span className="ml-auto">
+                              <Desplegable boton={<MoreHorizontal size={16} />} etiqueta={`Ir a: ${idea.titulo}`} ancho={280}>
+                                {(cierra) =>
+                                  idea.enlaces!.map((e) => (
+                                    <Link key={e.href} href={e.href} onClick={cierra} role="menuitem" className="block rounded-lg px-2.5 py-2 text-white/85 hover:bg-white/[0.06] hover:text-white">
+                                      {e.texto}
+                                    </Link>
+                                  ))
+                                }
+                              </Desplegable>
+                            </span>
+                          )}
+                        </div>
+                        {cifra && <p className="font-mono text-3xl font-bold leading-none tabular-nums tracking-tight text-white">{cifra}</p>}
+                        {/* Dato y decisión separados (17/11/2026, ronda 20, análisis): la orden es lectura nuestra; el dato, su origen (al ⓘ). */}
+                        <p className="text-[15px] font-semibold leading-snug text-white">{idea.texto}</p>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                   </div>
                 )}
@@ -3356,8 +3384,9 @@ export default function MatchPreparation() {
                   <PanelProyeccion tipo="juego" equipo={String(rivalActivo.EQUIPO)} jornada={jornadaDelPlan} />
                   {/* 14/12/2026 (2.ª vuelta, análisis y marketing): plegados, para recortar la página; dentro, lo mismo de antes. */}
                   <details className="group mt-4 rounded-2xl border border-white/10 bg-white/[0.02] p-3">
+                    {/* 17/12/2026 (estilo visual común): el rótulo corto; el detalle, en su ⓘ. */}
                     <summary className="cursor-pointer select-none text-sm font-semibold text-white/80">
-                      Más del partido · si le dejamos tocar y el partido modelo (quién ya le hizo daño robándole alto)
+                      Más del partido · si le dejamos tocar y el partido modelo
                     </summary>
                     {/* Si le dejamos tocar, ¿se nos va? (18/11/2026): pases por posesión según el PPDA. */}
                     <PasesSegunPresion equipo={String(rivalActivo.EQUIPO)} />
@@ -3380,8 +3409,16 @@ export default function MatchPreparation() {
                     aria-expanded={abpAbierto}
                     className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left md:px-7"
                   >
+                    {/* 17/12/2026 (estilo visual común, análisis): la cifra clave en la cabecera plegada. */}
                     <span className="min-w-0">
-                      <span className="block text-lg font-bold">Balón parado</span>
+                      <span className="flex flex-wrap items-baseline gap-x-2 text-lg font-bold">
+                        Balón parado
+                        {cornerEnContra && (
+                          <span className="text-sm font-semibold text-white/80">
+                            · <span className="font-mono tabular-nums">{cornerEnContra.valor}</span> de los córners que le sacan acaba en remate
+                          </span>
+                        )}
+                      </span>
                       <span className="block text-xs text-white/60">
                         Qué hacemos a favor y en contra, cómo saca el córner y quién remata (Opta)
                       </span>
@@ -3396,7 +3433,7 @@ export default function MatchPreparation() {
                   {!abpAbierto && cornerEnContra && (
                     <div className="-mt-1 space-y-1 px-5 pb-4 text-[13px] leading-5 text-white/80 md:px-7">
                       <p>
-                        <b className="font-semibold text-[#C8A96B]">Córner a favor:</b> de los córners que le sacan, el {cornerEnContra.valor} acaba en remate ({cornerEnContra.puesto}.º de {cornerEnContra.de}, Wyscout).{" "}
+                        <b className="font-semibold text-white">Córner a favor:</b> de los córners que le sacan, el {cornerEnContra.valor} acaba en remate ({cornerEnContra.puesto}.º de {cornerEnContra.de}, Wyscout).{" "}
                         Qué hacemos: atacar el primer palo con bloqueo.
                       </p>
                       <p>
@@ -3592,29 +3629,28 @@ export default function MatchPreparation() {
                   const r = fraseRecuentoPartes(duelosClave.medidos - duelosClave.grupos.tendencia.length, duelosClave.conVentajaNuestra, duelosClave.conVentajaSuya, duelosClave.enLosDos);
 
                   return (
-                    <p className="mb-1 text-[15px] font-semibold text-white/90">
-                      {/* La misma frase que el titular de Duelos (17/11/2026, ronda 19, jueces de análisis): los de pocos minutos, aparte y antes de los dos puntos. */}
-                      {/* 14/12/2026 (2.ª vuelta, análisis): un solo recuento, «6 duelos: 1 para vigilar, 4 parejos, 1 con pocos minutos (tendencia)», igual que en Duelos. */}
-                      {duelosClave.medidos} {duelosClave.medidos === 1 ? "duelo" : "duelos"}
-                      {(r.partes.length > 0 || duelosClave.grupos.tendencia.length > 0) && ": "}
-                      {r.partes.map((p, i) => (
-                        <span key={p.grupo}>
-                          {i > 0 && ", "}
-                          <a href={`#duelos-${p.grupo}`} className="underline decoration-white/25 underline-offset-4 hover:text-[#C8A96B]">
-                            {p.texto}
-                          </a>
-                        </span>
+                    /* 17/12/2026 (estilo visual común, jueces): el recuento en pastillas (cada una lleva a su grupo) y la regla al ⓘ. */
+                    <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                      {/* La misma frase que el titular de Duelos (17/11/2026, ronda 19); 14/12/2026: un solo recuento, igual que en Duelos. */}
+                      <p className="text-[15px] font-semibold text-white/90">
+                        <span className="font-mono tabular-nums">{duelosClave.medidos}</span> {duelosClave.medidos === 1 ? "duelo" : "duelos"}
+                      </p>
+                      {r.partes.map((p) => (
+                        <a key={p.grupo} href={`#duelos-${p.grupo}`} className="rounded-full hover:opacity-80">
+                          <Pastilla color={p.grupo === "buscar" ? ESTADO.bien : p.grupo === "vigilar" ? ESTADO.mal : p.grupo === "doble" ? ESTADO.medio : ESTADO.neutro}>{p.texto}</Pastilla>
+                        </a>
                       ))}
                       {duelosClave.grupos.tendencia.length > 0 && (
-                        <span className="font-normal text-white/55">
-                          {r.partes.length > 0 ? ", " : ""}
-                          <a href="#duelos-tendencia" className="underline decoration-white/25 underline-offset-4 hover:text-[#C8A96B]">
-                            {duelosClave.grupos.tendencia.length} con pocos minutos (tendencia)
-                          </a>
-                        </span>
+                        <a href="#duelos-tendencia" className="rounded-full hover:opacity-80">
+                          <Pastilla color={ESTADO.neutro}>{duelosClave.grupos.tendencia.length} con pocos minutos (tendencia)</Pastilla>
+                        </a>
                       )}
-                      {r.partes.length > 0 && <span className="text-[13px] font-normal text-white/55"> · cada uno con nuestro balón y con el suyo; cuenta desde ±{UMBRAL_DUELO} de diferencia de percentil, como en Duelos</span>}
-                    </p>
+                      {r.partes.length > 0 && (
+                        <InfoTip etiqueta="Cómo se cuentan los duelos">
+                          Cada duelo con nuestro balón y con el suyo; cuenta desde ±{UMBRAL_DUELO} de diferencia de percentil, como en Duelos. El número es la diferencia de percentil: positivo, ventaja nuestra; negativo, suya.
+                        </InfoTip>
+                      )}
+                    </div>
                   );
                 })()}
                 {duelosClave && !editando && (() => {
@@ -3640,30 +3676,41 @@ export default function MatchPreparation() {
                       <b className="tabular-nums">{signo(modo === "buscar" ? d.conBalon : modo === "vigilar" ? d.sinBalon : d.valor)}</b> {d.titulo}: otra vez {d.nuestros.join(" y ")}, ahora contra {d.suyos.join(" y ")}.
                     </li>
                     ) : (
-                    <li key={d.clave} className="flex gap-2.5">
-                      {modo !== "doble" && modo !== "parejos" && (
-                        <b className={`w-10 shrink-0 tabular-nums ${modo === "tendencia" ? "text-white/60" : modo === "buscar" ? "text-emerald-300" : "text-rose-300"}`}>
-                          {signo(d.valor)}
-                        </b>
+                    /* 17/12/2026 (estilo visual común, jueces): la cifra en grande y en tinta, los nombres a su ficha, «Qué le decimos» en una línea; la base y «Qué entrenamos», al ⓘ. */
+                    <li key={d.clave} className="flex min-w-0 flex-col gap-1">
+                      {modo !== "doble" && modo !== "parejos" ? (
+                        <span className="font-mono text-3xl font-bold leading-none tabular-nums tracking-tight text-white">{signo(d.valor)}</span>
+                      ) : (
+                        <span className="font-mono text-xl font-bold leading-tight tabular-nums text-white">
+                          {signo(d.conBalon)} <span className="font-sans text-[12px] font-normal text-white/55">con nuestro balón</span>
+                          {" · "}
+                          {signo(d.sinBalon)} <span className="font-sans text-[12px] font-normal text-white/55">con el suyo</span>
+                        </span>
                       )}
 
                       <span className="min-w-0">
-                        <span className="block">{d.titulo}</span>
-                        {(modo === "doble" || modo === "parejos") && (
-                          <span className="block text-[13px] tabular-nums">
-                            <span className={modo === "doble" ? "text-emerald-300" : "text-white/70"}>{signo(d.conBalon)}</span>{" "}
-                            <span className="text-white/55">con nuestro balón</span>
-                            {" · "}
-                            <span className={modo === "doble" ? "text-rose-300" : "text-white/70"}>{signo(d.sinBalon)}</span>{" "}
-                            <span className="text-white/55">con el suyo</span>
-                          </span>
-                        )}
+                        <span className="flex items-center gap-1 font-semibold text-white/90">
+                          {d.titulo}
+                          {(() => {
+                            /* Qué entrenamos, con la tarea y el objetivo de la mediana de su puesto (17/11/2026, ronda 19): la misma consigna de Duelos. */
+                            const tarea = d.consigna.match(/Tarea: ([^.]+)\./)?.[1] ?? "";
+                            const objetivo = d.consigna.match(/Objetivo: ([^.]+(?:\.\d[^.]*)?)\./)?.[1] ?? "";
+                            const entrena = (tarea || objetivo) && verEntrenar ? [tarea, objetivo ? `objetivo: ${objetivo}` : ""].filter(Boolean).join("; ") : "";
+                            if (!d.base && !entrena) return null;
+                            return (
+                              <InfoTip etiqueta={`De dónde sale: ${d.titulo}`}>
+                                {d.base && <span className="block">{d.base}</span>}
+                                {entrena && <span className="mt-1 block"><b>Qué entrenamos:</b> {entrena}.</span>}
+                              </InfoTip>
+                            );
+                          })()}
+                        </span>
                         {/* Cada jugador, a su ficha (17/11/2026, ronda 20, marketing): los nuestros en Individual; los suyos, con sus vídeos. */}
-                        <span className="block text-[13px] text-white/60">
+                        <span className="block text-[13px] text-white/70">
                           {d.nuestros.map((n, i) => (
                             <span key={n}>
                               {i > 0 && " y "}
-                              <Link href={`/individual?nombre=${encodeURIComponent(n)}`} className="underline decoration-white/20 underline-offset-2 hover:text-[#C8A96B]">{n}</Link>
+                              <Link href={`/individual?nombre=${encodeURIComponent(n)}`} className="underline decoration-white/20 underline-offset-2 hover:text-white">{n}</Link>
                             </span>
                           ))}{" "}
                           contra{" "}
@@ -3673,32 +3720,19 @@ export default function MatchPreparation() {
                               <Link
                                 href={`/scout-rival-individual?${new URLSearchParams({ equipo: String(rivalActivo.EQUIPO ?? ""), jugador: n.replace(/\s*\(.*\)\s*$/, "") }).toString()}`}
                                 title={`La ficha y los vídeos de ${n}`}
-                                className="underline decoration-white/20 underline-offset-2 hover:text-[#C8A96B]"
+                                className="underline decoration-white/20 underline-offset-2 hover:text-white"
                               >
                                 {n}
                               </Link>
                             </span>
                           ))}
                         </span>
-                        {d.base && <span className="block text-[13px] text-white/50">{d.base}</span>}
-                        {/* La consigna de vestuario, sacada del enfrentamiento que más pierde (16/11/2026, fútbol). */}
                         {/* Una orden de una línea; la consigna entera (tarea y objetivo), en Duelos (16/11/2026, ronda 17). */}
                         {d.consigna && (
-                          <span className="mt-1 block text-[13px] leading-5 text-white/80">
-                            <b className="font-semibold text-[#C8A96B]">Qué le decimos:</b> {d.consigna.split(" (")[0]}
+                          <span className="mt-1 block text-[13px] leading-5 text-white/85">
+                            <b className="font-semibold text-white">Qué le decimos:</b> {d.consigna.split(" (")[0]}
                           </span>
                         )}
-                        {/* Qué entrenamos, con la tarea y el objetivo de la mediana de su puesto (17/11/2026, ronda 19, jueces de análisis): la misma consigna de Duelos. */}
-                        {(() => {
-                          const tarea = d.consigna.match(/Tarea: ([^.]+)\./)?.[1] ?? "";
-                          const objetivo = d.consigna.match(/Objetivo: ([^.]+(?:\.\d[^.]*)?)\./)?.[1] ?? "";
-                          if ((!tarea && !objetivo) || !verEntrenar) return null;
-                          return (
-                            <span className="mt-1 block text-[13px] leading-5 text-white/75">
-                              <b className="font-semibold text-[#C8A96B]">Qué entrenamos:</b> {[tarea, objetivo ? `objetivo: ${objetivo}` : ""].filter(Boolean).join("; ")}.
-                            </span>
-                          );
-                        })()}
                         {(lectura.etiquetas.get(d.clave) ?? []).map((e, i) => (
                           <span
                             key={`${e.campo}-${i}`}
@@ -3730,17 +3764,18 @@ export default function MatchPreparation() {
                     .filter((x) => !repetidos.has(x.d.clave) || x.d.clave === claveDelQueDecide)
                     .sort((x, y) => Number(y.d.clave === claveDelQueDecide) - Number(x.d.clave === claveDelQueDecide) || pesoDelDuelo(y.d) - pesoDelDuelo(x.d))
                     .slice(0, 3);
-                  const ETIQUETA = { buscar: ["Para buscar", "text-emerald-300"], doble: ["Doble cara", "text-[#C8A96B]"], vigilar: ["Para vigilar", "text-rose-300"] } as const;
+                  const ETIQUETA = { buscar: ["Para buscar", ESTADO.bien], doble: ["Doble cara", ESTADO.medio], vigilar: ["Para vigilar", ESTADO.mal] } as const;
 
                   return (
                     <>
                       {decisivos.length > 0 && (
-                        <div className="mb-4 grid gap-4 lg:grid-cols-3">
+                        <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
                           {decisivos.map(({ d, modo }) => (
-                            <div key={d.clave} id={`duelos-${modo}`} className="scroll-mt-56 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4">
-                              <p className={`text-[12px] font-semibold uppercase tracking-[0.2em] ${ETIQUETA[modo][1]}`}>
-                                {ETIQUETA[modo][0]}
-                                {d.clave === claveDelQueDecide && <span className="ml-1.5 rounded-full border border-current px-1.5 py-px text-[11px] tracking-normal">el que decide</span>}
+                            <div key={d.clave} id={`duelos-${modo}`} className="scroll-mt-56 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                              {/* 17/12/2026 (estilo visual común): qué es, en pastilla (antes, texto de color). */}
+                              <p className="flex flex-wrap items-center gap-1.5">
+                                <Pastilla color={ETIQUETA[modo][1]}>{ETIQUETA[modo][0]}</Pastilla>
+                                {d.clave === claveDelQueDecide && <Pastilla color={ORO_DECIDE} fuerte>el que decide</Pastilla>}
                               </p>
                               <ul className="mt-2 text-[14px] leading-6 text-white/85">{tarjeta(d, modo)}</ul>
                             </div>
@@ -4155,13 +4190,20 @@ function BaseDeLaIdea({ texto }: { texto: string }) {
     ? ["Opta", "Wyscout", "BeSoccer", "Hudl"].filter((f) => dato.toLowerCase().includes(f.toLowerCase()) && !fuente[1].toLowerCase().includes(f.toLowerCase()))
     : [];
 
+  /* 17/12/2026 (estilo visual común): va dentro del ⓘ de la tarjeta; en spans, que un <p> no cabe en el globo. */
   return (
     <>
-      <p className="mt-1 text-[13px] leading-snug text-white/70">
-        <b className="font-semibold text-white/80">Dato: </b>
+      <span className="block">
+        <b className="font-semibold">Dato: </b>
         {dato}
-      </p>
-      {fuente && <p className="mt-0.5 text-[12px] leading-snug text-white/60">{otras.length > 0 ? "Fuentes" : "Fuente"}: {fuente[1]}{otras.length > 0 ? ` · ${otras.join(" y ")}, donde lo dice el dato` : ""}</p>}
+      </span>
+      {fuente && <span className="mt-1 block">{otras.length > 0 ? "Fuentes" : "Fuente"}: {fuente[1]}{otras.length > 0 ? ` · ${otras.join(" y ")}, donde lo dice el dato` : ""}</span>}
     </>
   );
+}
+
+/** La cifra que se ve en grande en cada idea (17/12/2026): la que se le da o, si no, la primera del dato. */
+function cifraDeLaIdea(idea: { cifra?: string; base: string }) {
+  if (idea.cifra) return idea.cifra;
+  return idea.base.match(/[−+]?\d+(?:,\d+)?(?:\s?%)?/)?.[0]?.replace(/\s?%$/, " %") ?? "";
 }

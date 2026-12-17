@@ -123,6 +123,8 @@ import { useEscudos } from "@/hooks/useEscudos";
 import { useLento } from "@/hooks/useLento";
 import { useAdmin } from "@/hooks/useAdmin";
 import Link from "next/link";
+import { BarraBanda, Bloque, ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
+import { tinta } from "@/components/data/graficas";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
@@ -1754,9 +1756,23 @@ export default function ScoutRivalCollective() {
 
           {/* Lo esencial antes de recorrer las secciones: la primera línea de tres conclusiones (23/10/2026). */}
           {!modoEdicion && rivalActivo && esencial.length > 0 && (
-            <section aria-label="Lo esencial del rival" className="mb-6 rounded-2xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.06] px-5 py-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#C8A96B]">{esencial.length === 1 ? "Lo esencial" : `Lo esencial, en ${esencial.length === 2 ? "dos" : "tres"} ideas`}</p>
-              <ul className="mt-2 grid gap-3 md:grid-cols-3">
+            /* 17/12/2026 (estilo visual común): `Bloque` con la fuente al ⓘ y las barras frente a la mediana con `BarraBanda` (el rival en tinta: el oro es lo nuestro). */
+            <Bloque
+              className="mb-6"
+              titulo={esencial.length === 1 ? "Lo esencial" : `Lo esencial, en ${esencial.length === 2 ? "dos" : "tres"} ideas`}
+              info={
+                <>
+                  Fuente: las conclusiones que ha escrito el analista tras ver los partidos del rival
+                  {conclusionesVisibles.length > 0 ? "; el resto está abajo, en «Conclusiones»" : ""}.
+                </>
+              }
+              accion={
+                <Link href={enlacePlanDePartido(rivalActivo)} className="text-[12px] font-semibold text-white/70 hover:text-[#C8A96B] hover:underline">
+                  Plan de partido →
+                </Link>
+              }
+            >
+              <ul className="grid gap-3 md:grid-cols-3">
                 {esencial
                   .reduce<{ titulo: string; textos: string[] }[]>((grupos, e) => {
                     const g = grupos.find((x) => x.titulo === e.titulo);
@@ -1781,8 +1797,13 @@ export default function ScoutRivalCollective() {
               </ul>
               {contexto.length > 0 && (
                 /* Cada cifra en su línea y dicha como en el vestuario (29/10/2026). */
-                <div className="mt-3 border-t border-[#C8A96B]/15 pt-2 text-sm text-white/85">
-                  <p className="text-xs text-white/60">Wyscout, frente a la mediana de la liga{equiposLiga ? ` (sobre ${equiposLiga} equipos)` : ""}</p>
+                <div className="mt-3 border-t border-white/10 pt-2 text-sm text-white/85">
+                  <p className="flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">
+                    Frente a la mediana de la liga
+                    <InfoTip etiqueta="Cómo se leen las barras frente a la liga">
+                      Wyscout, frente a la mediana de la liga{equiposLiga ? ` (sobre ${equiposLiga} equipos)` : ""}. La raya es la mediana de la liga; la barra, el rival (llega a la raya cuando es igual que la mediana). La banda sombreada va del 80 % al 120 % de la mediana.
+                    </InfoTip>
+                  </p>
                   {/*
                     Barras con la marca de la mediana (20/11/2026, jueces de
                     análisis): antes eran líneas de texto. La barra llega a la
@@ -1805,35 +1826,20 @@ export default function ScoutRivalCollective() {
                         )}
                         <ul className="mt-2 space-y-2">
                           {contexto.map((f) => {
-                            const ancho = f.mediana > 0 ? Math.max(2, Math.min(100, (f.valor / (2 * f.mediana)) * 100)) : 0;
-
                             return (
                               <li key={f.nombre} className="min-w-0">
-                                {f.mediana > 0 && (
-                                  <span className="relative block h-2.5 rounded-full bg-white/10" aria-hidden>
-                                    <span className="absolute inset-y-0 left-0 rounded-full bg-[#C8A96B]" style={{ width: `${ancho}%` }} />
-                                    <span className="absolute -top-0.5 -bottom-0.5 left-1/2 w-0.5 bg-white/70" title="mediana de la liga" />
-                                  </span>
-                                )}
+                                {f.mediana > 0 && <BarraBanda pct={Math.max(2, (f.valor / f.mediana) * 100)} color={tinta(0.6)} alto_px={10} titulo="La raya es la mediana de la liga" />}
                                 <span className="mt-0.5 block text-[13px] leading-5 text-white/80">{lineaEstilo(f)}</span>
                               </li>
                             );
                           })}
                         </ul>
-                        <p className="mt-1 text-[11px] text-white/55">La raya blanca es la mediana de la liga; la barra, el rival.</p>
                       </>
                     );
                   })()}
                 </div>
               )}
-              <Link href={enlacePlanDePartido(rivalActivo)} className="mt-3 inline-block text-sm font-semibold text-[#C8A96B] hover:underline">
-                Ver Plan de partido →
-              </Link>
-              <p className="mt-2 text-xs text-white/40">
-                Fuente: las conclusiones que ha escrito el analista tras ver los partidos del rival
-                {conclusionesVisibles.length > 0 ? "; el resto está abajo, en «Conclusiones»" : ""}.
-              </p>
-            </section>
+            </Bloque>
           )}
 
 
@@ -1841,22 +1847,28 @@ export default function ScoutRivalCollective() {
               sello «↑ en Dónde hacerles daño» (30/10/2026): antes el texto se
               leía dos veces. */}
           {!modoEdicion && rivalActivo && dano.length > 0 && (
-            <section id="hacerles-dano" aria-label="Dónde hacerles daño" className="mb-6 scroll-mt-20 rounded-2xl border border-emerald-400/25 bg-emerald-400/[0.05] px-5 py-4">
-              {/* Titular sin versalitas ni espaciado (10/11/2026, jueces): a 390 px no se parte. La fuente, al lado. */}
-              <p className="flex flex-wrap items-baseline gap-x-2 text-base font-bold text-emerald-300">
-                Dónde hacerles daño
-                <span className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-semibold text-white/60">del analista, tras ver sus partidos</span>
-              </p>
+            /* 17/12/2026 (estilo visual común): `Bloque` en tinta (el verde sólo en el punto de la pastilla), la fuente y la nota al ⓘ. */
+            <Bloque
+              id="hacerles-dano"
+              className="mb-6 scroll-mt-20"
+              titulo="Dónde hacerles daño"
+              info="Del analista, tras ver sus partidos. Es lectura de vídeo, sin métrica detrás: las cifras de Wyscout de cada jugador están en su Ficha del rival y en Duelos."
+              accion={
+                <a href={`#campo-${dano[0].campo}`} className="text-[12px] font-semibold text-white/70 hover:text-[#C8A96B] hover:underline">
+                  Las tarjetas enteras ↓
+                </a>
+              }
+            >
               {/* 07/11/2026 (marketing): el rótulo lleva a su tarjeta; fuera el «Ver la tarjeta entera ↓» repetido y la frase meta. */}
-              <ul className="mt-2 grid gap-3 md:grid-cols-3">
+              <ul className="grid gap-3 md:grid-cols-3">
                 {dano.map((d, i) => (
                   <li key={d.campo} className="min-w-0">
                     {/* Un solo enlace al pie (16/11/2026, jueces de marketing): tres «↓» seguidos eran ruido. */}
-                    <p className="text-[12px] font-semibold text-white/65">{d.rotulo}</p>
+                    <Pastilla color={ESTADO.bien}>{d.rotulo}</Pastilla>
                     <p className="mt-0.5 text-sm leading-6 text-white/85">{conSiglas(sinPortero(sinErratas(conPlantilla(d.texto, nombresRival, fichasRival))))}</p>
                     {d.queHacemos && (
                       <p className="mt-1 text-sm leading-6 text-white/85">
-                        <b className="font-semibold text-emerald-300">Qué hacemos{d.deducido ? " (se deduce del campo)" : ""}:</b> {conSiglas(sinPortero(sinErratas(conPlantilla(d.queHacemos, nombresRival, fichasRival))))}
+                        <b className="font-semibold text-white">Qué hacemos{d.deducido ? " (se deduce del campo)" : ""}:</b> {conSiglas(sinPortero(sinErratas(conPlantilla(d.queHacemos, nombresRival, fichasRival))))}
                       </p>
                     )}
                     {d.campo === "OF_INICIO_CENTRAL_CAPACIDAD" && contrastePresion && (
@@ -1887,13 +1899,7 @@ export default function ScoutRivalCollective() {
                   {contrasteFichaUnico(dano.map((d) => conPlantilla(d.texto, nombresRival, fichasRival)))}
                 </p>
               )}
-              <p className="mt-2 text-xs text-white/60">
-                Es lectura de vídeo, sin métrica detrás: las cifras de Wyscout de cada jugador están en su Ficha del rival y en Duelos.{" "}
-                <a href={`#campo-${dano[0].campo}`} className="font-semibold text-emerald-300 hover:underline">
-                  Las tarjetas enteras, abajo ↓
-                </a>
-              </p>
-            </section>
+            </Bloque>
           )}
 
           {/*
@@ -1903,27 +1909,40 @@ export default function ScoutRivalCollective() {
             cada frase con su fuente.
           */}
           {!modoEdicion && equipoActivo && (peligro.length > 0 || amenaza.length > 0 || amenazaAbp) && (
-            <section aria-label="Cómo nos hacen daño" className="mb-6 rounded-2xl border border-rose-400/25 bg-rose-400/[0.05] px-5 py-4">
-              <p className="text-base font-bold text-rose-300">Cómo nos hacen daño</p>
-              <ul className={`mt-2 grid gap-3 ${peligro.length + amenaza.length + (amenazaAbp ? 1 : 0) >= 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+            /*
+            | 17/12/2026 (estilo visual común, jueces: «título en rojo o azul sobre
+            | fondo pintado, contraste por debajo de 4,5 en modo día»): `Bloque` en
+            | tinta, la fuente en una `Pastilla` (el color en el punto) y la base al ⓘ.
+            */
+            <Bloque
+              className="mb-6"
+              titulo="Cómo nos hacen daño"
+              frase={`${amenaza.length + (amenazaAbp ? 1 : 0) + peligro.length} ${amenaza.length + (amenazaAbp ? 1 : 0) + peligro.length === 1 ? "vía" : "vías"} de peligro: ${amenaza.length + (amenazaAbp ? 1 : 0)} del dato y ${peligro.length} del vídeo`}
+              info="Primero el dato (Opta y Wyscout, temporada), cada uno con su base en su ⓘ; después lo que ve el analista en vídeo. «Qué hacemos» es criterio de juego a partir de ese dato."
+            >
+              <ul className={`grid gap-3 ${peligro.length + amenaza.length + (amenazaAbp ? 1 : 0) >= 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
                 {amenaza.map((p) => (
                   <li key={p.clave} className="min-w-0">
-                    <span className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-semibold text-white/65">dato · Opta y Wyscout, temporada</span>
+                    <span className="flex items-center gap-1">
+                      <Pastilla color={ESTADO.mal}>dato · Opta y Wyscout</Pastilla>
+                      {p.base && <InfoTip etiqueta="Base del dato">Base: {p.base}</InfoTip>}
+                    </span>
                     <p className="mt-1 text-sm leading-6 text-white/85">{p.dato}.</p>
-                    {p.base && <p className="text-[12px] tabular-nums text-white/55">Base: {p.base}</p>}
                     <p className="mt-0.5 text-sm leading-6 text-white/85">
-                      <b className="font-semibold text-rose-300">Qué hacemos:</b> {p.orden.charAt(0).toUpperCase() + p.orden.slice(1)}.
+                      <b className="font-semibold text-white">Qué hacemos:</b> {p.orden.charAt(0).toUpperCase() + p.orden.slice(1)}.
                     </p>
                     <EnlacesAmenaza punto={p} equipo={equipoActivo} rivalId={String(rivalActivo?.ID ?? "")} />
                   </li>
                 ))}
                 {amenazaAbp && (
                   <li className="min-w-0">
-                    <span className="rounded-full border border-white/15 px-2 py-0.5 text-[12px] font-semibold text-white/65">dato · Wyscout, temporada</span>
+                    <span className="flex items-center gap-1">
+                      <Pastilla color={ESTADO.mal}>dato · Wyscout</Pastilla>
+                      <InfoTip etiqueta="Base del dato">Wyscout, temporada. Base: {amenazaAbp.base}</InfoTip>
+                    </span>
                     <p className="mt-1 text-sm leading-6 text-white/85">{amenazaAbp.dato}.</p>
-                    <p className="text-[12px] tabular-nums text-white/55">Base: {amenazaAbp.base}</p>
                     <p className="mt-0.5 text-sm leading-6 text-white/85">
-                      <b className="font-semibold text-rose-300">Qué hacemos:</b> {amenazaAbp.orden.charAt(0).toUpperCase() + amenazaAbp.orden.slice(1)}.
+                      <b className="font-semibold text-white">Qué hacemos:</b> {amenazaAbp.orden.charAt(0).toUpperCase() + amenazaAbp.orden.slice(1)}.
                     </p>
                     <Link
                       href={conRivalEnUrl("/scout-rival-abp", { equipo: equipoActivo, id: String(rivalActivo?.ID ?? "") })}
@@ -1939,15 +1958,15 @@ export default function ScoutRivalCollective() {
 
                   return (
                     <li key={d.campo} className="min-w-0">
-                      <span className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-semibold text-white/65">vídeo · del analista</span>
-                      <a href={`#campo-${d.campo}`} className="ml-2 text-[12px] font-semibold text-white/65 hover:text-rose-300 hover:underline">
+                      <Pastilla color={ESTADO.neutro}>vídeo · del analista</Pastilla>
+                      <a href={`#campo-${d.campo}`} className="ml-2 text-[12px] font-semibold text-white/65 hover:text-[#C8A96B] hover:underline">
                         {d.rotulo} ↓
                       </a>
                       <p className="mt-1 text-sm leading-6 text-white/85">{conSiglas(sinPortero(sinErratas(texto)))}</p>
                       {/* 11/11/2026 (marketing): como en «Dónde hacerles daño», cada tarjeta acaba en lo nuestro. */}
                       {d.queHacemos && (
                         <p className="mt-1 text-sm leading-6 text-white/85">
-                          <b className="font-semibold text-rose-300">Qué hacemos (se deduce del campo):</b> {d.queHacemos}
+                          <b className="font-semibold text-white">Qué hacemos (se deduce del campo):</b> {d.queHacemos}
                         </p>
                       )}
                       <FichasCitadas texto={texto} fichas={fichasRival} equipo={equipoActivo} rivalId={String(rivalActivo?.ID ?? "")} />
@@ -1955,7 +1974,7 @@ export default function ScoutRivalCollective() {
                   );
                 })}
               </ul>
-            </section>
+            </Bloque>
           )}
 
           {/*

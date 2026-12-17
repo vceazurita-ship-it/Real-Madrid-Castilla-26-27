@@ -16,6 +16,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { LineChart, Presentation } from "lucide-react";
 
 import { VerAccion } from "@/components/video/VerAccion";
+import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 import { ReproductorSeguido } from "@/components/video/ReproductorSeguido";
 import { desenlace, nombreDeAccion, type EnlaceAccionAbp, type FilaAbpCorte } from "@/lib/abp/cortes-abp";
 import { zonaLegible } from "@/lib/abp/accionFrase";
@@ -231,7 +232,8 @@ export function AccionesDelPartido({
           {vistas.map((a, i) => {
             const enlace = a.clave ? enlaces.get(a.clave) : undefined;
             const final = desenlace(a.fila);
-            const tono = final === "gol en contra" ? "text-rose-400" : final === "gol" || /marcamos$/.test(final) ? "text-emerald-400" : "text-white/70";
+            /* 17/12/2026 (estilo visual común, jueces): el desenlace en Pastilla (punto de color, texto en tinta), no texto rojo sobre rosa. */
+            const colorFinal = final === "gol en contra" ? ESTADO.mal : final === "gol" || /marcamos$/.test(final) ? ESTADO.bien : ESTADO.neutro;
             /* 10/11/2026 (jueces): el gol en contra, en una fila destacada y no sólo en rojo. */
             const destacada = final === "gol en contra";
             const trozosDetalle: ReactNode[] = [soloEnvio(a.fila), ...quienes(a.fila, fichaDe, enlacesVisibles)].filter(Boolean);
@@ -248,11 +250,12 @@ export function AccionesDelPartido({
             return (
               <li
                 key={a.clave ?? `${a.jornada}-${i}`}
-                className={`grid min-w-0 grid-cols-1 gap-1.5 px-3 py-3 ${columnas} md:items-start md:gap-4 ${destacada ? "border-l-4 border-rose-500 bg-rose-500/10" : ""}`}
+                className={`grid min-w-0 grid-cols-1 gap-1.5 px-3 py-3 ${columnas} md:items-start md:gap-4 ${destacada ? "border-l-4" : ""}`}
+                style={destacada ? { borderLeftColor: ESTADO.mal } : undefined}
               >
                 <div className="flex items-baseline gap-2">
                   {variosPartidos && <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[11px] font-medium text-white/60">{a.jornada}</span>}
-                  <span className="tabular-nums text-sm font-semibold text-[#C8A96B]">{a.fila.minuto}&apos;</span>
+                  <span className="font-mono tabular-nums text-sm font-semibold text-white">{a.fila.minuto}&apos;</span>
                 </div>
 
                 <div className="min-w-0 space-y-1">
@@ -269,10 +272,11 @@ export function AccionesDelPartido({
                         <Link
                           href={hrefPizarra(a.fila)}
                           title={`${pizarra.texto}${pizarra.rival ? ` · ${pizarra.rival}` : ""}`}
-                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-white/75 transition hover:bg-white/[0.06] hover:text-white"
+                          aria-label={pizarra.texto}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-white/75 transition hover:bg-white/[0.06] hover:text-white"
                         >
-                          <Presentation size={13} className="text-[#C8A96B]" aria-hidden />
-                          {pizarra.texto}
+                          {/* 17/12/2026 (estilo visual común): acción repetida en cada fila → icono con su nombre en el title. */}
+                          <Presentation size={14} className="text-[#C8A96B]" aria-hidden />
                         </Link>
                       ) : null}
                     </div>
@@ -288,9 +292,9 @@ export function AccionesDelPartido({
                   <span className="hidden md:block" aria-hidden />
                 ) : null}
 
-                <p className={`text-[13px] font-medium ${tono}`}>
+                <p className="text-[13px] font-medium">
                   <span className="font-normal text-white/45 md:hidden">Desenlace: </span>
-                  {final}
+                  <Pastilla color={colorFinal} fuerte={destacada}>{final}</Pastilla>
                 </p>
               </li>
             );
@@ -298,7 +302,13 @@ export function AccionesDelPartido({
         </ol>
       </div>
 
-      {glosario ? <p className="text-[12px] leading-snug text-white/55">{glosario}.</p> : null}
+      {/* 17/12/2026 (estilo visual común): el glosario, al ⓘ. */}
+      {glosario ? (
+        <p className="flex items-center gap-1 text-[12px] text-white/55">
+          Glosario de la lista
+          <InfoTip etiqueta="Glosario de la lista de acciones">{glosario}.</InfoTip>
+        </p>
+      ) : null}
 
       {plegable && (todas || vistas.length < acciones.length) ? (
         <button type="button" onClick={() => setTodas((x) => !x)} className="text-xs text-[#C8A96B] underline-offset-2 hover:underline">

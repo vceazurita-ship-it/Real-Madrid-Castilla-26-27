@@ -104,6 +104,20 @@ export function VideosDelRival({
   const contrario = ultimo ? (mismoEquipo(ultimo.local, rival) ? ultimo.visitante : ultimo.local) : "";
   const noEsElUltimo = Boolean(ultimo && ultimoJugado?.rival && !mismoEquipo(contrario, ultimoJugado.rival));
   const rotuloUltimo = noEsElUltimo ? "Último con vídeo" : "Su último partido";
+  /*
+  | 17/12/2026 (estilo visual común, fútbol: «dice “2-0 con CF Rayo
+  | Majadahonda” y perdió 0-2»): el resultado, leído desde el rival y con su
+  | verbo: «perdió 0-2 en CF Rayo Majadahonda» / «ganó 2-0 ante …».
+  */
+  const resultadoUltimo = (() => {
+    if (!ultimo) return "";
+    const enCasa = mismoEquipo(ultimo.local, rival);
+    const suyos = Number(enCasa ? ultimo.golesLocal : ultimo.golesVisitante);
+    const ajenos = Number(enCasa ? ultimo.golesVisitante : ultimo.golesLocal);
+    if (!Number.isFinite(suyos) || !Number.isFinite(ajenos)) return `${ultimo.golesLocal}-${ultimo.golesVisitante} con ${contrario}`;
+    const verbo = suyos > ajenos ? "ganó" : suyos < ajenos ? "perdió" : "empató";
+    return `${verbo} ${suyos}-${ajenos} ${enCasa ? "ante" : "en"} ${contrario}`;
+  })();
 
   const cierra = useCallback(() => setAbierto(null), []);
   const alVacio = useCallback(() => {
@@ -168,7 +182,7 @@ export function VideosDelRival({
                 <span className={TEXTO_CHIP}>
                   <span className="block">{rotuloUltimo}</span>
                   <span className={`${SUB_CHIP} tabular-nums`}>
-                    J{ultimo.jornada} · {ultimo.golesLocal}-{ultimo.golesVisitante} con {contrario}
+                    J{ultimo.jornada} · {resultadoUltimo}
                   </span>
                 </span>
               </a>

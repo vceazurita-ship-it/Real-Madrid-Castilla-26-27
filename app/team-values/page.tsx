@@ -4,7 +4,7 @@ import { olvidaCsv, traeCsv } from "@/lib/hojaCsv";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight, SearchX } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, ClipboardList, MoreHorizontal, SearchX } from "lucide-react";
 
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
@@ -29,7 +29,9 @@ import {
   useEditShortcuts,
 } from "@/components/ui/knowledge-kit";
 import { cn } from "@/lib/utils";
-import { VALORES_INDICE, VotosValores, hrefConductas, hrefSeguimientoDe, valorNombradoEn } from "@/components/cultura/ValoresIndice";
+import { HREF_SEGUIMIENTO, MAX_VOTOS, VALORES_INDICE, VotosValores, hrefConductas, hrefSeguimientoDe, valorNombradoEn } from "@/components/cultura/ValoresIndice";
+/* 17/12/2026 (estilo visual común): Bloque, ⓘ, Anillo, Pastilla, Segmentos, «⋯» y fila con fundido del kit. */
+import { Anillo, Bloque, Desplegable, ESTADO, FilaConFundido, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
 import { TOTAL_VOTOS_VALORES, votosDe } from "@/components/cultura/ResumenValores";
 import Link from "next/link";
 import { confirmar } from "@/lib/avisos";
@@ -185,14 +187,19 @@ function tituloElemento(t: string): string {
 }
 
 
-const TIPO_STYLES: Record<string, string> = {
-  VALOR: "bg-emerald-500/15 text-emerald-300 ring-emerald-500/25",
-  ANTIVALOR: "bg-red-500/15 text-red-300 ring-red-500/25",
-  INNEGOCIABLE: "bg-sky-500/15 text-sky-300 ring-sky-500/25",
-  INTOLERABLE: "bg-orange-500/15 text-orange-300 ring-orange-500/25",
+/* 17/12/2026 (estilo visual común; los tres jueces): el tipo es una `Pastilla` (el color
+   en el punto, el texto en tinta); antes, texto azul o naranja sobre fondo pastel. */
+const COLOR_TIPO: Record<string, string> = {
+  VALOR: ESTADO.bien,
+  ANTIVALOR: ESTADO.mal,
+  INNEGOCIABLE: ESTADO.bajo,
+  INTOLERABLE: ESTADO.mal,
 };
 
-const TIPO_POR_DEFECTO = "bg-[#C8A96B]/15 text-[#C8A96B] ring-[#C8A96B]/25";
+const colorTipo = (t: string) => COLOR_TIPO[t] ?? ORO_CP;
+
+/** Una fila del menú «⋯». */
+const ITEM_MENU = "block rounded-lg px-2.5 py-2 text-[13px] text-white/85 transition-colors hover:bg-white/[0.06] hover:text-white";
 
 export default function TeamValuesPage() {
   const [data, setData] = useState<CulturaItem[]>([]);
@@ -373,6 +380,20 @@ export default function TeamValuesPage() {
     [data, seccion],
   );
   const filtrando = !editing && (query.trim() !== "" || tipoActivo !== null);
+
+  /* 17/12/2026 (estilo visual común; guionista y marketing): en el móvil la línea de
+     etapas es una sola fila que se desliza; la etapa elegida se centra en ella (sólo
+     se mueve la fila, no la página). */
+  const lineaEtapas = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const ol = lineaEtapas.current;
+    const fila = ol?.parentElement;
+    const activa = ol?.querySelector<HTMLElement>("[data-activa]");
+    if (!fila || !activa || fila.scrollWidth <= fila.clientWidth) return;
+    const a = activa.getBoundingClientRect();
+    const f = fila.getBoundingClientRect();
+    fila.scrollLeft += a.left + a.width / 2 - (f.left + f.width / 2);
+  }, [seccion, secciones.length]);
 
   /* ------------------------------------------------------------ navegación */
 
@@ -599,29 +620,65 @@ export default function TeamValuesPage() {
   | línea con el dato y el enlace; las barras, plegadas para quien las quiera.
   */
   const masVotado = [...VALORES_INDICE].sort((a, b) => votosDe(b) - votosDe(a))[0];
+  /*
+  | 17/12/2026 (estilo visual común; los tres jueces): la votación es un `Bloque`
+  | con el titular UNA vez, la base al ⓘ, un solo botón en oro (Seguimiento) y el
+  | resto de enlaces en «⋯». Las barras, plegadas: el gráfico entero vive en
+  | /identidad-cultura y aquí se repetía.
+  */
   const votacion = !editing && masVotado ? (
-    /* 14/12/2026 (marketing): las barras abiertas de entrada; la votación es el dato de la pantalla. */
-    <details open className="group mt-6 rounded-2xl border border-[#C8A96B]/40 bg-[#C8A96B]/[0.07] px-4 py-3 sm:px-5">
-      <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 [&::-webkit-details-marker]:hidden">
-        <span className="text-[15px] font-semibold text-white">
-          {masVotado.titulo} encabeza la votación: {votosDe(masVotado)} de {TOTAL_VOTOS_VALORES} votos
-        </span>
-        <span className="text-[13px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]">
-          <span className="group-open:hidden">Ver las barras ▾</span>
+    <Bloque
+      className="mt-6"
+      titulo="La votación de los valores"
+      frase={
+        <>
+          {masVotado.titulo} encabeza: <span className="font-mono tabular-nums">{votosDe(masVotado)} de {TOTAL_VOTOS_VALORES}</span> votos
+        </>
+      }
+      info={
+        <>
+          Base: {TOTAL_VOTOS_VALORES} votos de la plantilla a los cinco valores; cada barra, contra el más votado ({MAX_VOTOS}). Pulsa un valor para ver sus
+          conductas. La votación entera, con lo que destruye cada valor, está en Cultura.
+        </>
+      }
+      accion={
+        <>
+          <Link
+            href={HREF_SEGUIMIENTO}
+            title="Seguimiento de los jugadores"
+            className={cn("inline-flex min-h-[36px] items-center rounded-lg bg-[#C8A96B] px-3 text-xs font-semibold text-[#0B0F14] transition hover:brightness-110", focusRing)}
+          >
+            Seguimiento →
+          </Link>
+          <Desplegable etiqueta="Más: conductas y documento" boton={<MoreHorizontal className="h-4 w-4" aria-hidden />}>
+            {(cierra) => (
+              <div role="none" className="flex flex-col">
+                <Link role="menuitem" href="/identidad-cultura#indice-valores" onClick={cierra} className={ITEM_MENU}>
+                  Conductas de cada valor y la votación entera →
+                </Link>
+                <Link role="menuitem" href="/identidad-cultura" onClick={cierra} className={ITEM_MENU}>
+                  Documento para la charla (PDF / PPT) →
+                </Link>
+                {/* 14/12/2026 (marketing, 2.ª vuelta): el documento de la charla, a un toque desde «Qué hacer hoy». */}
+                <Link role="menuitem" href="/identidad-cultura#diapo-1" onClick={cierra} className={ITEM_MENU}>
+                  Abrir el documento de los valores →
+                </Link>
+              </div>
+            )}
+          </Desplegable>
+        </>
+      }
+    >
+      <details className="group">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded text-xs font-semibold text-white/60 hover:text-white [&::-webkit-details-marker]:hidden">
+          <span className="group-open:hidden">Ver las barras de los cinco ▾</span>
           <span className="hidden group-open:inline">Ocultar las barras ▴</span>
-        </span>
-        <Link
-          href="/identidad-cultura#indice-valores"
-          className="text-[13px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
-        >
-          La votación entera →
-        </Link>
-      </summary>
-      <div className="mt-3">
-        {/* 14/12/2026 (marketing, 2.ª vuelta): el titular ya va en la línea de arriba; aquí no se repite. */}
-        <VotosValores compacto sinTitulo />
-      </div>
-    </details>
+        </summary>
+        <div className="mt-3">
+          <VotosValores soloBarras />
+        </div>
+      </details>
+    </Bloque>
   ) : null;
 
   /* Lo que se hace con la plantilla en la etapa elegida: sólo si la hoja lo trae. */
@@ -667,58 +724,72 @@ export default function TeamValuesPage() {
                 {/* 27/11/2026 (fútbol y guionista, ronda 9): en qué etapa está el
                     proceso y qué toca ahora, antes del titular de la etapa que se ve. */}
                 {etapaHoy && !editing && (
-                  <p className="text-sm font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]">
+                  <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C8A96B]">
                     {seccion === etapaHoy
-                      ? `Toca ahora · ${rotuloSeccion(etapaHoy)} · etapa ${secciones.indexOf(etapaHoy) + 1} de ${secciones.length}`
-                      : `El proceso está en ${rotuloSeccion(etapaHoy)}: ${TITULARES[etapaHoy] ?? rotuloSeccion(etapaHoy)}`}
+                      ? `Toca ahora · ${rotuloSeccion(etapaHoy)}`
+                      : `El proceso está en ${rotuloSeccion(etapaHoy)}`}
                     {seccion !== etapaHoy && (
                       <button
                         type="button"
                         onClick={() => irASeccion(etapaHoy)}
-                        className={cn("ml-2 rounded font-semibold underline-offset-2 hover:underline", focusRing)}
+                        className={cn("ml-2 rounded font-bold normal-case tracking-normal text-white/80 underline-offset-2 hover:text-white hover:underline", focusRing)}
                       >
                         Ir a la etapa →
                       </button>
                     )}
                   </p>
                 )}
-                <h1 className="mt-1 text-3xl font-bold leading-tight text-white sm:text-4xl lg:text-5xl">
-                  {seccion ? TITULARES[seccion] ?? rotuloSeccion(seccion) : ""}
-                </h1>
+                {/* 17/12/2026 (estilo visual común; los tres jueces): un `Anillo` con la
+                    etapa (5/6), el titular en una línea y, debajo, UNA frase con la cifra
+                    («Hoy: Puntualidad absoluta, 1 de 6»). La descripción y «qué hacer
+                    hoy / ya hecho», al ⓘ; con quién («Con el vestuario»), en `Pastilla`. */}
+                <div className="mt-1.5 flex min-w-0 items-center gap-3">
+                  {secciones.length > 1 && etapaIndex >= 0 && !editing && (
+                    <Anillo
+                      pct={((etapaIndex + 1) / secciones.length) * 100}
+                      color={ORO_CP}
+                      dentro={`${etapaIndex + 1}/${secciones.length}`}
+                      tam={48}
+                      grosor={5}
+                      etiqueta={`Etapa ${etapaIndex + 1} de ${secciones.length} de la hoja de ruta`}
+                    />
+                  )}
+                  <h1 className="min-w-0 text-2xl font-bold leading-tight text-white sm:text-3xl">
+                    {seccion ? TITULARES[seccion] ?? rotuloSeccion(seccion) : ""}
+                  </h1>
+                  {seccion && (
+                    <InfoTip etiqueta="Qué se hace en esta etapa">
+                      <span className="block">{DESCRIPCIONES[seccion] ?? DESCRIPCION_POR_DEFECTO}</span>
+                      {hechaPorVotacion && !editing && (
+                        <span className="mt-1.5 block">
+                          {/* 10/12/2026 (marketing): qué hacer hoy (el primer contenido de la etapa) y lo hecho después. */}
+                          {seccion === etapaHoy
+                            ? `${primeroHoy ? `Qué hacer hoy: empezar por «${primeroHoy}», ${totalSeccion > 1 ? `el primero de los ${totalSeccion} contenidos de la etapa (en orden, debajo)` : "el contenido de la etapa"}. ` : ""}Ya hecho: hasta ${rotuloSeccion(hechaPorVotacion)}, con la votación de los valores (${TOTAL_VOTOS_VALORES} votos de la plantilla).`
+                            : secciones.indexOf(seccion) <= secciones.indexOf(hechaPorVotacion)
+                              ? "Etapa hecha: la votación de los valores ya cerró."
+                              : "Etapa por hacer."}
+                        </span>
+                      )}
+                    </InfoTip>
+                  )}
+                </div>
 
-                {fechaEtapa && (
-                  <p className="mt-2 text-sm font-medium text-[#C8A96B]">
-                    {fechaEtapa}
-                  </p>
-                )}
-
-                {/* 05/12/2026 (marketing): si la descripción repite el titular, sólo queda con quién («Con el vestuario.»). */}
-                <p className="mt-3 max-w-2xl text-sm text-gray-400 lg:text-base">
-                  {descripcionSinRepetir(DESCRIPCIONES[seccion] ?? (seccion ? DESCRIPCION_POR_DEFECTO : ""), TITULARES[seccion] ?? "")}
-                </p>
-
-                {hechaPorVotacion && !editing && (
-                  <p className="mt-2 max-w-2xl text-sm text-gray-300">
-                    {/* 10/12/2026 (marketing): la entradilla dice qué hacer hoy
-                        (el primer contenido de la etapa) y lo hecho va después. */}
-                    {seccion === etapaHoy
-                      ? `${primeroHoy ? `Qué hacer hoy: empezar por «${primeroHoy}», ${totalSeccion > 1 ? `el primero de los ${totalSeccion} contenidos de la etapa (en orden, debajo)` : "el contenido de la etapa"}. ` : ""}Ya hecho: hasta ${rotuloSeccion(hechaPorVotacion)}, con la votación de los valores (${TOTAL_VOTOS_VALORES} votos de la plantilla).`
-                      : secciones.indexOf(seccion) <= secciones.indexOf(hechaPorVotacion)
-                        ? "Etapa hecha: la votación de los valores ya cerró."
-                        : "Etapa por hacer."}
-                    {/* 14/12/2026 (marketing, 2.ª vuelta): el documento de la charla, a un toque desde «Qué hacer hoy». */}
-                    {seccion === etapaHoy && (
-                      <>
-                        {" "}
-                        <Link
-                          href="/identidad-cultura#diapo-1"
-                          className="font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
-                        >
-                          Abrir el documento de los valores →
-                        </Link>
-                      </>
+                {!editing && seccion && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {seccion === etapaHoy && primeroHoy && (
+                      <p className="mr-1 text-base font-semibold text-white">
+                        Hoy: {primeroHoy}
+                        {totalSeccion > 1 && <span className="font-mono font-normal tabular-nums text-white/55"> · 1 de {totalSeccion}</span>}
+                      </p>
                     )}
-                  </p>
+                    {/* 05/12/2026 (marketing): de la descripción, sólo con quién («Con el vestuario»). */}
+                    {DESCRIPCIONES[seccion]?.includes(":") && (
+                      <Pastilla color={ORO_CP} titulo={descripcionSinRepetir(DESCRIPCIONES[seccion], TITULARES[seccion] ?? "")}>
+                        {DESCRIPCIONES[seccion].split(":")[0]}
+                      </Pastilla>
+                    )}
+                    {fechaEtapa && <Pastilla color={ESTADO.neutro}>{fechaEtapa}</Pastilla>}
+                  </div>
                 )}
               </div>
 
@@ -730,10 +801,15 @@ export default function TeamValuesPage() {
             {/* 16/11/2026: la hoja de ruta como línea de proceso: las seis
                 etapas en orden, con su fecha si la hoja la trae; la que se ve,
                 en oro. En el móvil sustituye a la rejilla del rail. */}
+            {/* 17/12/2026 (estilo visual común; los tres jueces): en el móvil, una sola fila
+                que se desliza (`FilaConFundido`) con la etapa elegida centrada; antes, 3 + 3
+                en dos filas sin conexión. El estado de cada etapa, en `Pastilla`. */}
             {secciones.length > 1 && (
+              <FilaConFundido etiqueta="Hoja de ruta de la cultura" className="mt-6 pb-1">
               <ol
+                ref={lineaEtapas}
                 aria-label="Hoja de ruta de la cultura"
-                className="mt-6 grid grid-cols-3 gap-y-4 sm:flex sm:gap-0"
+                className="flex w-full min-w-max sm:min-w-0"
               >
                 {secciones.map((s, i) => {
                   const activa = s === seccion;
@@ -752,12 +828,12 @@ export default function TeamValuesPage() {
                   const primero = deLaEtapa[0] ? tituloElemento(deLaEtapa[0].TITULO) : "";
 
                   return (
-                    <li key={s} className="relative min-w-0 flex-1">
+                    <li key={s} data-activa={activa ? "1" : undefined} className="relative w-32 shrink-0 sm:w-auto sm:min-w-0 sm:flex-1">
                       {i > 0 && (
                         <span
                           aria-hidden
                           className={cn(
-                            "absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2 max-sm:hidden",
+                            "absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2",
                             hecha || activa ? "bg-[#C8A96B]" : "bg-white/15",
                           )}
                         />
@@ -770,50 +846,49 @@ export default function TeamValuesPage() {
                       >
                         <span
                           className={cn(
-                            "flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold tabular-nums",
+                            "flex h-8 w-8 items-center justify-center rounded-full font-mono text-sm font-bold tabular-nums",
                             activa
                               ? "bg-[#C8A96B] text-black shadow-[0_6px_18px_-8px_rgba(200,169,107,0.9)]"
                               : hecha
-                                ? "bg-[#C8A96B]/25 text-[color:var(--rmcf-gold-ink,#C8A96B)]"
-                                : "bg-[#11161C] text-gray-300 ring-1 ring-white/15",
+                                ? "bg-[#C8A96B]/25 text-white"
+                                : "bg-[#121820] text-white/70 ring-1 ring-white/15",
                           )}
                         >
                           {i + 1}
                         </span>
-                        <span className={cn("text-sm leading-tight", activa ? "font-semibold text-white" : "text-gray-300")}>
+                        <span className={cn("text-sm leading-tight", activa ? "font-semibold text-white" : "text-white/75")}>
                           {rotuloSeccion(s)}
                         </span>
-                        {fecha && <span className="text-[12px] text-gray-400">{fecha}</span>}
+                        {fecha && <span className="font-mono text-[11px] tabular-nums text-white/50">{fecha}</span>}
                         {primero ? (
-                          <span className="max-w-full break-words text-[12px] leading-snug text-gray-400">
+                          <span className="line-clamp-2 max-w-full break-words text-[12px] leading-snug text-white/55">
                             {primero}
                             {/* 14/12/2026 (los tres jueces): «+5» no tenía unidad. */}
                             {n > 1 && (
-                              <span className="tabular-nums text-gray-500" title={`${n - 1} contenido${n - 1 === 1 ? "" : "s"} más en esta etapa`}>
+                              <span className="font-mono tabular-nums text-white/45" title={`${n - 1} contenido${n - 1 === 1 ? "" : "s"} más en esta etapa`}>
                                 {" "}y {n - 1} más
                               </span>
                             )}
                           </span>
                         ) : (
-                          <span className={cn("text-[12px] tabular-nums", filtrando ? "text-gray-500" : "text-gray-400")}>
+                          <span className={cn("font-mono text-[11px] tabular-nums", filtrando ? "text-white/40" : "text-white/55")}>
                             {n} contenido{n === 1 ? "" : "s"}
                           </span>
                         )}
                         {estadoEtapa && (
-                          <span
-                            className={cn(
-                              "rounded-full px-2 py-0.5 text-[12px] font-semibold ring-1",
-                              estadoEtapa === "En curso" || estadoEtapa === "Toca ahora" ? "bg-sky-500/15 text-sky-300 ring-sky-500/30" : estadoEtapa === "Hecha" ? "text-[color:var(--rmcf-gold-ink,#C8A96B)] ring-[#C8A96B]/30" : "text-gray-400 ring-white/15",
-                            )}
+                          <Pastilla
+                            color={estadoEtapa === "Hecha" ? ESTADO.bien : estadoEtapa === "Por hacer" ? ESTADO.neutro : ORO_CP}
+                            fuerte={estadoEtapa === "Toca ahora" || estadoEtapa === "En curso"}
                           >
                             {estadoEtapa}
-                          </span>
+                          </Pastilla>
                         )}
                       </button>
                     </li>
                   );
                 })}
               </ol>
+              </FilaConFundido>
             )}
 
             {!editing && conLaPlantilla && (
@@ -832,52 +907,32 @@ export default function TeamValuesPage() {
                 className="mt-6 max-w-md"
               />
             )}
+            {/* 17/12/2026 (estilo visual común; los tres jueces): el filtro por tipo con
+                `Segmentos` (antes, texto azul y naranja sobre fondo pastel); el color, en el punto. */}
             {!editing && tipos.length > 1 && (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setTipoFiltro(null)}
-                  aria-pressed={tipoActivo === null}
-                  className={cn(
-                    "rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition-colors",
-                    focusRing,
-                    tipoActivo === null
-                      ? "bg-white/[0.12] text-white ring-white/20"
-                      : "text-gray-400 ring-white/10 hover:text-white",
-                  )}
-                >
-                  Todos
-                </button>
+              <div className="mt-3">
+                <Segmentos
+                  etiqueta="Filtrar por tipo"
+                  valor={tipoActivo ?? ""}
+                  onCambia={(k) => setTipoFiltro(k || null)}
+                  opciones={[
+                    { k: "", t: "Todos" },
+                    ...tipos.map((t) => {
+                      const total = data.filter((r) => r.SECCION === seccion && r.TIPO === t).length;
 
-                {tipos.map((t) => {
-                  const total = data.filter(
-                    (r) => r.SECCION === seccion && r.TIPO === t,
-                  ).length;
-
-                  return (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setTipoFiltro(tipoActivo === t ? null : t)}
-                      aria-pressed={tipoActivo === t}
-                      className={cn(
-                        "rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition-colors",
-                        focusRing,
-                        TIPO_STYLES[t] ?? TIPO_POR_DEFECTO,
-                        tipoActivo === t
-                          ? "ring-2"
-                          : "opacity-70 hover:opacity-100",
-                      )}
-                    >
-                      {t}
-                      {total > 0 && (
-                        <span className="ml-1.5 tabular-nums opacity-70">
-                          {total}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
+                      return {
+                        k: t,
+                        n: total > 0 ? total : undefined,
+                        t: (
+                          <>
+                            <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: colorTipo(t) }} />
+                            {t.charAt(0) + t.slice(1).toLowerCase()}
+                          </>
+                        ),
+                      };
+                    }),
+                  ]}
+                />
               </div>
             )}
 
@@ -933,27 +988,51 @@ export default function TeamValuesPage() {
                     {contenidos.map((p) => (
                       <li
                         key={p.ID}
-                        className="group rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.05] to-white/[0.02] p-4 transition-all hover:border-[#C8A96B]/40 hover:bg-white/[0.05] lg:rounded-3xl lg:p-6"
+                        className="group rounded-2xl border border-white/10 bg-white/[0.03] p-3 transition-all hover:border-[#C8A96B]/40 sm:p-4"
                       >
-                        <div className="flex min-w-0 items-start gap-4">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[#C8A96B] text-xs font-bold tabular-nums text-black lg:h-12 lg:w-12 lg:text-lg">
-                            {p.ORDEN}
-                          </div>
+                        {/* 17/12/2026 (estilo visual común; los tres jueces): tarjeta compacta. El
+                            número es una marca en mono (antes, cuadrado oro grande), el tipo una
+                            `Pastilla` y los enlaces, iconos en la esquina. */}
+                        <div className="flex min-w-0 items-start gap-3">
+                          <span className="w-6 shrink-0 pt-0.5 font-mono text-sm font-bold tabular-nums text-white/45">
+                            {String(p.ORDEN).padStart(2, "0")}
+                          </span>
 
                           <div className="min-w-0 flex-1">
-                            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-                              <h3 className="break-words text-base font-semibold text-white lg:text-lg">
+                            <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <h3 className="min-w-0 break-words text-base font-semibold text-white">
                                 <Highlight text={tituloElemento(p.TITULO)} query={query} />
                               </h3>
 
                               {p.TIPO && tipos.length > 1 && (
-                                <span
-                                  className={cn(
-                                    "inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-medium ring-1",
-                                    TIPO_STYLES[p.TIPO] ?? TIPO_POR_DEFECTO,
-                                  )}
-                                >
-                                  {p.TIPO}
+                                <Pastilla color={colorTipo(p.TIPO)}>{p.TIPO.charAt(0) + p.TIPO.slice(1).toLowerCase()}</Pastilla>
+                              )}
+
+                              {/* 14/12/2026 (fútbol y marketing): los estándares (innegociables e
+                                  intolerables) llevan a su seguimiento y a sus conductas en Cultura. */}
+                              {!editing && (p.TIPO === "INNEGOCIABLE" || p.TIPO === "INTOLERABLE") && (
+                                <span className="ml-auto flex shrink-0 items-center gap-1">
+                                  <Link
+                                    href={hrefSeguimientoDe(tituloElemento(p.TITULO))}
+                                    title={`Seguimiento de los jugadores filtrado por «${tituloElemento(p.TITULO).toLowerCase()}»`}
+                                    aria-label={`Seguimiento: ${tituloElemento(p.TITULO)}`}
+                                    className={cn("inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-white/60 transition hover:border-[#C8A96B]/50 hover:text-white", focusRing)}
+                                  >
+                                    <ClipboardList className="h-4 w-4" aria-hidden />
+                                  </Link>
+                                  {(() => {
+                                    const v = valorNombradoEn(`${tituloElemento(p.TITULO)} ${p.CONTENIDO ?? ""}`);
+                                    return (
+                                      <Link
+                                        href={v ? hrefConductas(v) : "/identidad-cultura#indice-valores"}
+                                        title={v ? `Conductas de ${v.titulo}` : "Las conductas de cada valor"}
+                                        aria-label={v ? `Conductas de ${v.titulo}` : "Las conductas de cada valor"}
+                                        className={cn("inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-white/60 transition hover:border-[#C8A96B]/50 hover:text-white", focusRing)}
+                                      >
+                                        <BookOpen className="h-4 w-4" aria-hidden />
+                                      </Link>
+                                    );
+                                  })()}
                                 </span>
                               )}
                             </div>
@@ -977,40 +1056,9 @@ export default function TeamValuesPage() {
                               </>
                             ) : (
                               <>
-                                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-300 lg:text-base">
+                                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-white/70">
                                   <Highlight text={p.CONTENIDO} query={query} />
                                 </p>
-
-                                {/* 27/11/2026 (guionista, ronda 9): sin los enlaces al
-                                    seguimiento y a las conductas en la tarjeta
-                                    «Conductas reales»: ya están bajo la votación. */}
-                                {/* 14/12/2026 (fútbol y marketing): los estándares (innegociables e
-                                    intolerables) sí llevan a su seguimiento, el mismo destino que
-                                    el botón «Seguimiento» de los valores en Cultura. */}
-                                {(p.TIPO === "INNEGOCIABLE" || p.TIPO === "INTOLERABLE") && (
-                                  <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-                                    <Link
-                                      href={hrefSeguimientoDe(tituloElemento(p.TITULO))}
-                                      title={`Seguimiento de los jugadores filtrado por «${tituloElemento(p.TITULO).toLowerCase()}»`}
-                                      className="inline-flex text-[13px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
-                                    >
-                                      Seguimiento →
-                                    </Link>
-                                    {/* 14/12/2026 (marketing, 2.ª vuelta): y sus conductas en Cultura (la del valor que nombre, o el índice). */}
-                                    {(() => {
-                                      const v = valorNombradoEn(`${tituloElemento(p.TITULO)} ${p.CONTENIDO ?? ""}`);
-                                      return (
-                                        <Link
-                                          href={v ? hrefConductas(v) : "/identidad-cultura#indice-valores"}
-                                          title={v ? `Conductas de ${v.titulo}` : "Las conductas de cada valor"}
-                                          className="inline-flex text-[13px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
-                                        >
-                                          Ver conductas →
-                                        </Link>
-                                      );
-                                    })()}
-                                  </span>
-                                )}
 
                                 {/* Ficha de la dinámica: sólo lo que la hoja traiga. */}
                                 {(limpio(p.DURACION) || limpio(p.MATERIAL) || limpio(p.ENTREGA)) && (

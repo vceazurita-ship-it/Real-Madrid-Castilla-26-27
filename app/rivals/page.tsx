@@ -1,6 +1,7 @@
 "use client";
 
 import { Antetitulo } from "@/components/ui/Migas";
+import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 import dynamic from "next/dynamic";
 import { traeJson } from "@/lib/hojaCsv";
 import { CampoVectorial } from "@/components/rivals/CampoVectorial";
@@ -3769,6 +3770,11 @@ export default function RivalPlayersPage() {
         texto: `${tabla.puesto}.º con ${tabla.puntos} ${tabla.puntos === 1 ? "punto" : "puntos"}${forma.length >= 3 ? `, ${ganados === 0 ? "ninguna victoria" : `${ganados} ${ganados === 1 ? "victoria" : "victorias"}`} en sus últimos ${forma.length}` : ""}`,
         ancla: "#como-llega",
         color: "var(--rmcf-gold-ink, #C8A96B)",
+        /* 17/12/2026 (estilo visual común): la cifra en grande, con sus últimos resultados en el micrográfico (3 la victoria, 1 el empate). */
+        cifra: `${tabla.puesto}.º`,
+        unidad: `${tabla.puntos} ${tabla.puntos === 1 ? "pt" : "pts"}`,
+        pie: forma.length >= 3 ? `${ganados === 0 ? "ninguna victoria" : `${ganados} ${ganados === 1 ? "victoria" : "victorias"}`} en sus últimos ${forma.length}` : undefined,
+        serie: forma.length >= 2 ? forma.map((r) => ({ v: r.resultado === "G" ? 3 : r.resultado === "E" ? 1 : 0.15, titulo: r.resultado === "G" ? "Ganó" : r.resultado === "E" ? "Empató" : "Perdió" })) : undefined,
       });
     }
 
@@ -3779,7 +3785,20 @@ export default function RivalPlayersPage() {
         arma.clave === "centros" && barra
           ? `el centro${arma.jugador ? `, con ${arma.jugador}` : ""}: ${coma(barra.valor)} ${barra.nombre.toLowerCase()} (mediana del grupo ${coma(barra.mediana)})`
           : arma.dato.replace(/\s*\([^()]*\)\s*$/, "");
-      claves.push({ rotulo: "Su arma", texto, fuente: arma.clave === "xg" ? "Opta, temporada" : "Wyscout, temporada", color: chipInk("#F87171") });
+      claves.push({
+        rotulo: "Su arma",
+        texto,
+        fuente: arma.clave === "xg" ? "Opta, temporada" : "Wyscout, temporada",
+        color: chipInk("#F87171"),
+        /* 17/12/2026 (estilo visual común): con barra, su cifra en grande y el cambio frente a la mediana del grupo (neutro). */
+        ...(barra
+          ? {
+              cifra: coma(barra.valor),
+              pie: `${barra.nombre.toLowerCase()} · mediana ${coma(barra.mediana)}`,
+              frenteMediana: barra.mediana ? (barra.valor / barra.mediana - 1) * 100 : null,
+            }
+          : {}),
+      });
     }
 
     const flojo = perfilesRival ? fuerteYFlojoDelRival(selectedTeam, perfilesRival.aspectos ?? [], perfilesRival.equipos ?? 0, tablasOpta).flojo : "";
@@ -5432,9 +5451,18 @@ export default function RivalPlayersPage() {
 
                         {/* 16/12/2026 (jueces de fútbol): el once a mano contra lo habitual, arriba del campo y con el sugerido a un toque. */}
                         {pitchPlayers.length > 0 && onceAManoContraLoHabitual && (
-                          <p role="status" className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-2.5 py-1.5 text-[13px] leading-snug" style={{ borderColor: "color-mix(in srgb, #F59E0B 45%, transparent)", color: chipInk("#F59E0B") }}>
-                            <AlertTriangle size={13} aria-hidden className="shrink-0" />
-                            <span className="min-w-0 flex-1 basis-60">{onceAManoContraLoHabitual}</span>
+                          /*
+                          | 17/12/2026 (estilo visual común, jueces): el aviso ocupaba media
+                          | pantalla del móvil y repetía «su sistema más usado». Ahora una
+                          | `Pastilla` ámbar con lo corto, la frase entera al ⓘ y el botón.
+                          */
+                          <p role="status" className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] leading-snug">
+                            <Pastilla color={ESTADO.medio} titulo={onceAManoContraLoHabitual}>
+                              {once.doc.dibujo && dibujoSuyo && once.doc.dibujo !== dibujoSuyo && !casaConAnalista
+                                ? `${once.doc.dibujo} marcado · el habitual ${dibujoSuyo}${baseDelSistema ? ` (${baseDelSistema})` : ""}`
+                                : "Once marcado distinto de lo habitual"}
+                            </Pastilla>
+                            <InfoTip etiqueta="Por qué el aviso del once">{onceAManoContraLoHabitual}</InfoTip>
                             <button
                               type="button"
                               data-export-hide
@@ -5444,7 +5472,7 @@ export default function RivalPlayersPage() {
                                 void sugerirOnce();
                               }}
                               title={`Proponer el once de ${equipoDelOnce} con los últimos onces que ha sacado (se pregunta antes de sustituir el marcado; después se cambia a mano)`}
-                              className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border border-current px-2.5 py-0.5 text-[12px] font-semibold transition hover:bg-amber-400/10 disabled:opacity-50"
+                              className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border border-white/15 px-2.5 py-0.5 text-[12px] font-semibold text-white/80 transition hover:border-[#C8A96B]/60 hover:text-white disabled:opacity-50"
                             >
                               {sugiriendo ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Wand2 size={12} aria-hidden />}
                               Once probable sugerido
@@ -5565,7 +5593,8 @@ export default function RivalPlayersPage() {
                           {/* 15/12/2026 (jueces): junto al selector, una sola línea con cuál se dibuja y por qué (antes, dos avisos con Wyscout/Opta y BeSoccer). */}
                           {pitchPlayers.length > 0 && porQueElDibujo && (
                             <span role="status" className="flex min-w-0 flex-1 basis-[16rem] flex-wrap items-center gap-x-2 gap-y-1 text-[12px] leading-snug text-white/65">
-                              <span className="min-w-0">{porQueElDibujo}</span>
+                              {/* 17/12/2026 (jueces de fútbol): con el aviso del once a mano encima, «su sistema más usado» salía dos veces; entonces sólo lo dice la pastilla. */}
+                              {!(onceAManoContraLoHabitual && once.doc.dibujo && dibujoSuyo && once.doc.dibujo !== dibujoSuyo && !casaConAnalista) && <span className="min-w-0">{porQueElDibujo}</span>}
                               {/* Volver a su sistema: en el móvil, aquí; en el escritorio, en «Más» (14/12/2026, 3.ª vuelta, marketing). */}
                               {once.doc.dibujo && dibujoSuyo && once.doc.dibujo !== dibujoSuyo && (
                                 <button

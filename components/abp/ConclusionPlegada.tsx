@@ -13,7 +13,9 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { ChevronDown, Lightbulb } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+
+import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 
 import { useTextosEntrenar, esFraseEntrenar, quitaTarea, quitaFrasesTarea } from "@/components/ui/textos-analisis";
 export function ConclusionPlegada({
@@ -25,6 +27,7 @@ export function ConclusionPlegada({
   enlace,
   className = "",
   aLaVista = 2,
+  info,
 }: {
   titular?: string;
   /** 27/11/2026 (jueces, ronda 10): la base del titular, en su propia línea debajo («Base: 59 acciones frente a 40 del resto»). */
@@ -38,6 +41,8 @@ export function ConclusionPlegada({
   className?: string;
   /** 20/11/2026 (ronda 7): cuántas lecturas van a la vista antes de «N lecturas más» (por defecto, dos, como hasta ahora). */
   aLaVista?: number;
+  /** 17/12/2026 (estilo visual común): definiciones y notas del gráfico, al ⓘ de la cabecera (junto a la base). Opcional. */
+  info?: ReactNode;
 }) {
   const [abierto, setAbierto] = useState(false);
   /* 13/12/2026: «Qué entrenamos» sólo con el interruptor de Ajustes encendido. */
@@ -68,8 +73,8 @@ export function ConclusionPlegada({
   const tareaLinea = trozos.find((linea) => !/^(Objetivo|Se cuenta|Base)\b/i.test(linea));
   const objetivoLinea = trozos.find((linea) => /^Objetivo\b/i.test(linea));
   const plegadasDeOrden = trozos.filter((linea) => linea !== tareaLinea && linea !== objetivoLinea);
+  /* 17/12/2026 (estilo visual común): la base del titular va al ⓘ de la cabecera, no a una lectura más. */
   const resto = [
-    ...(titular && base ? [base] : []),
     ...plegadasDeOrden,
     ...frases.filter((f) => f !== orden),
   ];
@@ -80,24 +85,29 @@ export function ConclusionPlegada({
   if (!titular && !frases.length) return null;
 
   return (
-    <section aria-label="Conclusión" className={`min-w-0 rounded-2xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.05] px-4 py-3 sm:px-5 ${className}`}>
+    /*
+    | 17/12/2026 (estilo visual común, jueces): con la cabecera del Bloque del kit
+    | (versalitas mono oro + ⓘ con la base y las definiciones) y la muestra corta
+    | en Pastilla gris «tendencia», no en texto.
+    */
+    <section aria-label="Conclusión" className={`min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5 ${className}`}>
       {grafico ? <div className="mb-3 min-w-0">{grafico}</div> : null}
-      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.2em]" style={{ color: "var(--rmcf-gold-ink)" }}>
-        <Lightbulb size={12} aria-hidden />
-        Conclusión
-        {marca ? (
-          <span className="ml-1 rounded-full px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-white/70" style={{ background: "rgb(var(--rmcf-ink-rgb) / .07)" }}>
-            {marca}
-          </span>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">Conclusión</h3>
+        {(titular && base) || info ? (
+          <InfoTip etiqueta="Cómo se lee: Conclusión">
+            {titular && base ? <span className="block">{base}</span> : null}
+            {info ? <span className={`block ${titular && base ? "mt-1.5" : ""}`}>{info}</span> : null}
+          </InfoTip>
         ) : null}
-      </p>
+        {marca ? <Pastilla color={ESTADO.neutro}>{marca}</Pastilla> : null}
+      </div>
       {titular ? (
         <p className="mt-1 text-base font-semibold leading-snug text-white/90 md:text-lg [overflow-wrap:anywhere]">
           {orden ? <span className="mr-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Qué pasa</span> : null}
           {titular}
         </p>
       ) : null}
-      {titular && base && !orden ? <p className="mt-0.5 text-[12px] leading-snug text-white/65">{base}</p> : null}
       {orden ? (
         <div className="mt-1.5 space-y-1 text-[13px] leading-snug text-white/80 [overflow-wrap:anywhere]">
           {tareaLinea ? (

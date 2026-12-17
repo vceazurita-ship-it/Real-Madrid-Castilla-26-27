@@ -31,7 +31,8 @@ import { findInforme, type InformeDoc } from "@/lib/rivals/informe";
 import type { Puesto } from "@/lib/data-analisis/individual";
 import type { RasgoCorto } from "@/lib/rivals/youtube-listas";
 import { AccesosDelRival } from "@/components/rivals/AccesosDelRival";
-import { Pestanas, usePestanaUrl } from "@/components/analisis/Pestanas";
+import { usePestanaUrl } from "@/components/analisis/Pestanas";
+import { ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
 import { PanelVisionados } from "@/components/visionados/PanelVisionados";
 
 import { EsqueletoPantalla, EstadoVacio } from "@/components/ui/estados";
@@ -613,16 +614,17 @@ export default function ScoutRivalIndividual() {
           </header>
 
           <div className="mt-5">
-            <Pestanas
+            {/* Pestañas como `Segmentos` del kit (17/12/2026, estilo visual común; jueces: «Clips / Lista del canal / Visionados con Segmentos»). */}
+            <Segmentos
               etiqueta="Clips individuales"
               valor={vista}
               onCambia={setVista}
               opciones={[
-                { clave: "clips", label: "Clips", icono: IconoVideo },
+                { k: "clips", t: <><IconoVideo size={14} aria-hidden /> Clips</> },
                 /* La lista del canal, secundaria (17/11/2026, ronda 21, análisis): se empareja sola; aquí se cambia. */
-                { clave: "lista", label: "Lista del canal", corto: "Lista", icono: ListVideo },
+                { k: "lista", t: <><ListVideo size={14} aria-hidden /> <span className="sm:hidden">Lista</span><span className="hidden sm:inline">Lista del canal</span></> },
                 /* Sin la cifra suelta (16/11/2026, marketing): «Visionados 499» no decía de qué; dentro se explica quién y cuándo. */
-                { clave: "visionados", label: "Visionados en YouTube", corto: "Visionados", icono: Eye },
+                { k: "visionados", t: <><Eye size={14} aria-hidden /> <span className="sm:hidden">Visionados</span><span className="hidden sm:inline">Visionados en YouTube</span></> },
               ]}
             />
           </div>
@@ -707,7 +709,7 @@ export default function ScoutRivalIndividual() {
                   </label>
                 )}
                 {equipo && esElProximo(orden, equipo) && (
-                  <span className="rounded-full bg-[#C8A96B] px-1.5 py-px text-xs font-bold uppercase tracking-wider text-black">Próximo</span>
+                  <Pastilla color={ORO_CP} fuerte>Próximo</Pastilla>
                 )}
               </div>
             )}

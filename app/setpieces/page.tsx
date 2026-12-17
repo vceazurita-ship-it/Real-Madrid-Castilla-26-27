@@ -39,6 +39,7 @@ import { ConmutadorVista, useVistaAnalisis } from "@/components/ui/VistaVisual";
 import { FrenteAlRival } from "@/components/analisis/FrenteAlRival";
 import { BarraReparto, COLOR_DESENLACE, VisualAbp, type CategoriaVisual, type FilaVisualAbp } from "@/components/abp/VisualAbp";
 import { ConclusionPlegada } from "@/components/abp/ConclusionPlegada";
+import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 import { PeligroPorJornada } from "@/components/abp/PeligroPorJornada";
 import { lecturaRapida } from "@/lib/abp/lectura-rapida";
 import { patronEnvio } from "@/lib/abp/accionFrase";
@@ -5395,48 +5396,70 @@ function Card({
   /** 10/11/2026 (jueces): la cifra de la temporada, para que un «0» tenga contra qué leerse. */
   referencia?: string;
 }) {
-  const Caja = onClick ? "button" : "div";
+  /*
+  | 17/12/2026 (estilo visual común, jueces): la tarjeta, con la forma de `Heroe`
+  | del kit: etiqueta en versalitas mono, la cifra grande en Geist Mono, la base
+  | en mono con la Pastilla gris «tendencia» cuando es corta, y la
+  | explicación y la referencia de la temporada o de Opta, al ⓘ.
+  */
   /* Un solo umbral y una sola palabra en toda la pantalla (10/11/2026): «tendencia» por debajo de MUESTRA_FIRME. */
   const corta = Boolean(muestra && (muestra.de < MUESTRA_FIRME || (pocosCasos && muestra.n < 5)));
+  const explicacion = hint ?? "";
+  const info = explicacion || referencia ? (
+    <>
+      {explicacion ? <span className="block">{explicacion}{/[.!?»]$/.test(explicacion) ? "" : "."}</span> : null}
+      {referencia ? <span className={`block ${explicacion ? "mt-1.5" : ""}`}>{referencia}</span> : null}
+    </>
+  ) : null;
 
   return (
-    <Caja
-      {...(onClick ? { type: "button" as const, onClick, title: PULSA } : {})}
-      className={`rounded-2xl md:rounded-3xl border bg-white/[0.03] p-4 md:p-6 text-left ${
-        activo ? "border-[#C8A96B]" : "border-white/10"
-      } ${onClick ? "cursor-pointer transition hover:bg-white/[0.05]" : ""}`}
+    <div
+      {...(onClick
+        ? {
+            role: "button",
+            tabIndex: 0,
+            onClick,
+            title: PULSA,
+            "aria-pressed": activo,
+            onKeyDown: (e: React.KeyboardEvent) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick();
+              }
+            },
+          }
+        : {})}
+      className={`relative flex min-w-0 flex-col gap-1.5 rounded-2xl border bg-white/[0.03] p-3 text-left sm:p-4 ${activo ? "border-[#C8A96B]" : "border-white/10"} ${
+        onClick ? "cursor-pointer transition hover:bg-white/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8A96B]" : ""
+      }`}
     >
-      <p className="text-sm text-zinc-400">
-        {title}
+      <div className="flex min-w-0 items-center gap-1">
+        <span className="min-w-0 truncate font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50" title={title}>
+          {title}
+        </span>
+        {info ? (
+          <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+            <InfoTip etiqueta={`Cómo se lee: ${title}`}>{info}</InfoTip>
+          </span>
+        ) : null}
+      </div>
+
+      <p
+        className="break-words font-mono text-2xl font-bold leading-none tabular-nums tracking-tight sm:text-3xl xl:text-4xl"
+        style={{ color: corta ? "rgb(var(--rmcf-ink-rgb) / .55)" : undefined }}
+      >
+        {value}
       </p>
 
-      <h3
-  className="
-    mt-3 md:mt-4
-    text-xl md:text-2xl
-    font-semibold
-    break-words
-    leading-tight
-  "
->
-        {corta ? (
-          <span style={{ color: "rgb(var(--rmcf-ink-rgb) / .55)" }}>{value}</span>
-        ) : (
-          value
-        )}
-      </h3>
-
-      {muestra && (!muestra.soloBase || corta) && (
-        <p className="mt-2 text-[12px] font-medium leading-snug text-white/60">
-          {muestra.soloBase ? `${muestra.de} ${muestra.unidad}` : `${muestra.n} de ${muestra.de} ${muestra.unidad}`}
-          {corta ? " · tendencia" : ""}
-        </p>
-      )}
-      {hint && (
-        <p className={`${muestra ? "mt-1" : "mt-2"} text-[12px] leading-snug text-white/55`}>{hint}</p>
-      )}
-      {referencia && <p className="mt-1 text-[12px] leading-snug text-white/55">{referencia}</p>}
-    </Caja>
+      {(muestra && (!muestra.soloBase || corta)) || corta ? (
+        <div className="mt-auto flex min-w-0 flex-wrap items-center gap-1.5 pt-0.5 text-[12px] text-white/60">
+          {muestra && (!muestra.soloBase || corta) ? (
+            <span className="font-mono tabular-nums">{muestra.soloBase ? `${muestra.de} ${muestra.unidad}` : `${muestra.n} de ${muestra.de} ${muestra.unidad}`}</span>
+          ) : null}
+          {corta ? <Pastilla color={ESTADO.neutro}>tendencia</Pastilla> : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

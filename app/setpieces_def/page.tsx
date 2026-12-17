@@ -43,6 +43,7 @@ import { ConmutadorVista, useVistaAnalisis } from "@/components/ui/VistaVisual";
 import { FrenteAlRival } from "@/components/analisis/FrenteAlRival";
 import { BarraReparto, COLOR_DESENLACE, VisualAbp, type CategoriaVisual, type FilaVisualAbp } from "@/components/abp/VisualAbp";
 import { ConclusionPlegada } from "@/components/abp/ConclusionPlegada";
+import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 import { PeligroPorJornada } from "@/components/abp/PeligroPorJornada";
 import { zonaFaltaEnPalabras } from "@/lib/abp/informe-micro";
 
@@ -3060,19 +3061,20 @@ const tituloCruceZonas = (() => {
     const fuera = peligroTotal - peligroZonas;
     const nombreL = lider.nombre.charAt(0).toUpperCase() + lider.nombre.slice(1);
     const tendencia = peligroZonas < MUESTRA_FIRME;
+    /* 17/12/2026 (estilo visual común, jueces): titular de una línea con la cifra; la frase entera y la base, al ⓘ. */
     return {
-      titulo: `${tendencia ? "Tendencia · " : ""}${nombreL} recibe ${lider.envios} de los ${enArea} envíos que caen en el área (${Math.round((lider.envios / enArea) * 100)} %) y es la zona con menos gente, ${cifra(lider.gente, 1)} jugadores de media → ${tendencia ? "vigilarla: " : ""}meter un hombre más en el ${lider.nombre}`,
+      titulo: `${tendencia ? "Tendencia · " : ""}${nombreL}: ${lider.envios} de ${enArea} envíos con ${cifra(lider.gente, 1)} de los nuestros → un hombre más`,
       /* 14/12/2026 (jueces, tercera vuelta, análisis): una sola línea de base, bajo el mapa, que ata las tres cuentas (acciones, envíos al área y ocupación). */
-      pie: `Base: ${filas.length} acciones del rival. ${enArea} caen en las cuatro zonas del área (las ${filas.length - enArea} restantes, fuera: en corto, a la barrera o sin zona apuntada); la ocupación, en las ${conEstructura.length} con la estructura apuntada. De las ${peligroTotal} en gol u ocasión suya, ${peligroZonas} caen en las zonas y ${lider.peligro} en ${lider.nombre}${fuera > 0 ? ` (${fuera === 1 ? "la restante" : `las ${fuera} restantes`}, fuera)` : ""}.`,
+      pie: `${nombreL} recibe ${lider.envios} de los ${enArea} envíos que caen en el área (${Math.round((lider.envios / enArea) * 100)} %) y es la zona con menos gente, ${cifra(lider.gente, 1)} jugadores de media → ${tendencia ? "vigilarla: " : ""}meter un hombre más en el ${lider.nombre}. Base: ${filas.length} acciones del rival. ${enArea} caen en las cuatro zonas del área (las ${filas.length - enArea} restantes, fuera: en corto, a la barrera o sin zona apuntada); la ocupación, en las ${conEstructura.length} con la estructura apuntada. De las ${peligroTotal} en gol u ocasión suya, ${peligroZonas} caen en las zonas y ${lider.peligro} en ${lider.nombre}${fuera > 0 ? ` (${fuera === 1 ? "la restante" : `las ${fuera} restantes`}, fuera)` : ""}.`,
     };
   }
   const nombre = masEnvios.nombre.charAt(0).toUpperCase() + masEnvios.nombre.slice(1);
   const peligroTotal = filas.filter(LECTOR.peligro).length;
   return {
-    titulo: `${nombre}: recibe ${masEnvios.envios} de los ${enArea} envíos que caen en el área (${Math.round((masEnvios.envios / enArea) * 100)} %) y la defendemos con ${cifra(masEnvios.gente, 1)} jugadores de media, la zona con menos gente${
+    titulo: `${nombre}: ${masEnvios.envios} de ${enArea} envíos con ${cifra(masEnvios.gente, 1)} de los nuestros → un hombre más`,
+    pie: `${nombre}: recibe ${masEnvios.envios} de los ${enArea} envíos que caen en el área (${Math.round((masEnvios.envios / enArea) * 100)} %) y la defendemos con ${cifra(masEnvios.gente, 1)} jugadores de media, la zona con menos gente${
       masEnvios.peligro && peligroTotal ? `; ahí nacen ${masEnvios.peligro} de las ${peligroTotal} que acaban en gol u ocasión suya` : ""
-    } → un jugador más en ${masEnvios.nombre}`,
-    pie: undefined as string | undefined,
+    } → un jugador más en ${masEnvios.nombre}.` as string | undefined,
   };
 })();
 
@@ -5055,77 +5057,72 @@ function Card({
   /** La media de las jornadas anteriores, para leer la cifra (10/11/2026). */
   referencia?: string;
 }) {
-  const Caja = onClick ? "button" : "div";
-  /* Un solo umbral y una sola palabra (10/11/2026): «tendencia» por debajo de MUESTRA_FIRME, en gris y sin juicio. */
+  /*
+  | 17/12/2026 (estilo visual común, jueces): la tarjeta, con la forma de `Heroe`
+  | del kit: etiqueta en versalitas mono, la cifra grande en Geist Mono, la base
+  | en mono con la Pastilla gris «tendencia» cuando es corta, el sentido en Pastilla, y la
+  | explicación y la referencia de la temporada o de Opta, al ⓘ.
+  */
+  /* Un solo umbral y una sola palabra en toda la pantalla (10/11/2026): «tendencia» por debajo de MUESTRA_FIRME. */
   const corta = Boolean(muestra && (muestra.de < MUESTRA_FIRME || (pocosCasos && muestra.n < 5)));
+  const sentido = hint && /(?:más|menos) es mejor$/.test(hint) ? (hint.endsWith("menos es mejor") ? "▼ menos es mejor" : "▲ más es mejor") : null;
+  const explicacion = hint ? hint.replace(/\s·\s(?:más|menos) es mejor$/, "") : "";
+  const info = explicacion || referencia ? (
+    <>
+      {explicacion ? <span className="block">{explicacion}{/[.!?»]$/.test(explicacion) ? "" : "."}</span> : null}
+      {referencia ? <span className={`block ${explicacion ? "mt-1.5" : ""}`}>{referencia}</span> : null}
+    </>
+  ) : null;
 
   return (
-    <Caja
-      {...(onClick ? { type: "button" as const, onClick, title: PULSA } : {})}
-      className={`
-        min-h-[96px]
-        sm:min-h-[112px]
-        rounded-[20px]
-        sm:rounded-[24px]
-        border
-        bg-white/[0.03]
-        p-3
-        sm:p-4
-        flex
-        flex-col
-        justify-start
-        text-left
-        ${activo ? "border-[#C8A96B]" : "border-white/10"}
-        ${onClick ? "cursor-pointer transition hover:bg-white/[0.05]" : ""}
-      `}
+    <div
+      {...(onClick
+        ? {
+            role: "button",
+            tabIndex: 0,
+            onClick,
+            title: PULSA,
+            "aria-pressed": activo,
+            onKeyDown: (e: React.KeyboardEvent) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick();
+              }
+            },
+          }
+        : {})}
+      className={`relative flex min-w-0 flex-col gap-1.5 rounded-2xl border bg-white/[0.03] p-3 text-left sm:p-4 ${activo ? "border-[#C8A96B]" : "border-white/10"} ${
+        onClick ? "cursor-pointer transition hover:bg-white/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8A96B]" : ""
+      }`}
     >
-      {/* 29/10/2026: el título reserva dos líneas y el número va justo debajo
-          (sin mt-auto): en «ABP 7» la cifra caía al fondo y no se alineaba
-          con las tarjetas de título largo. */}
-      <p className="min-h-[2.4em] text-[11px] sm:text-xs text-zinc-400 leading-tight">
-        {title}
+      <div className="flex min-w-0 items-center gap-1">
+        <span className="min-w-0 truncate font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50" title={title}>
+          {title}
+        </span>
+        {info ? (
+          <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+            <InfoTip etiqueta={`Cómo se lee: ${title}`}>{info}</InfoTip>
+          </span>
+        ) : null}
+      </div>
+
+      <p
+        className="break-words font-mono text-2xl font-bold leading-none tabular-nums tracking-tight sm:text-3xl xl:text-4xl"
+        style={{ color: corta ? "rgb(var(--rmcf-ink-rgb) / .55)" : undefined }}
+      >
+        {value}
       </p>
 
-      <h3
-        className="
-          mt-1
-          pt-1
-          text-lg
-          sm:text-xl
-          xl:text-2xl
-          font-semibold
-          leading-none
-          text-white
-        "
-      >
-        {corta ? (
-          <span style={{ color: "rgb(var(--rmcf-ink-rgb) / .55)" }}>{value}</span>
-        ) : (
-          value
-        )}
-      </h3>
-
-      {/* 05/12/2026 (jueces): el sentido como ▼/▲ de color y la base en la misma línea. */}
-      {muestra && (
-        <p className="mt-1.5 text-[12px] font-medium leading-snug text-white/60">
-          {/* 10/12/2026 (jueces): sin «▼» delante de la base, que se leía como caída; el sentido va una vez, abajo. */}
-          {muestra.soloBase ? `${muestra.de} ${muestra.unidad}` : `${muestra.n} de ${muestra.de} ${muestra.unidad}`}
-          {corta ? " · tendencia" : ""}
-        </p>
-      )}
-      {referencia && <p className="mt-1 text-[12px] leading-snug text-white/55">{referencia}</p>}
-      {hint && (
-        <p className={`${muestra ? "mt-1" : "mt-1.5"} text-[11px] leading-snug text-white/35`}>
-          {hint.replace(/\s·\s(?:más|menos) es mejor$/, "")}
-          {muestra && /(?:más|menos) es mejor$/.test(hint) ? (hint.endsWith("menos es mejor") ? " · ▼ menos es mejor" : " · ▲ más es mejor") : ""}
-        </p>
-      )}
-      {hint && !muestra && /(?:más|menos) es mejor$/.test(hint) && (
-        <p className="mt-0.5 text-[11px] font-medium leading-snug" style={{ color: "var(--rmcf-gold-ink)" }}>
-          {hint.endsWith("menos es mejor") ? "▼ menos es mejor" : "▲ más es mejor"}
-        </p>
-      )}
-    </Caja>
+      {(muestra && (!muestra.soloBase || corta)) || corta || sentido ? (
+        <div className="mt-auto flex min-w-0 flex-wrap items-center gap-1.5 pt-0.5 text-[12px] text-white/60">
+          {muestra && (!muestra.soloBase || corta) ? (
+            <span className="font-mono tabular-nums">{muestra.soloBase ? `${muestra.de} ${muestra.unidad}` : `${muestra.n} de ${muestra.de} ${muestra.unidad}`}</span>
+          ) : null}
+          {corta ? <Pastilla color={ESTADO.neutro}>tendencia</Pastilla> : null}
+          {sentido ? <Pastilla color={ESTADO.neutro}>{sentido}</Pastilla> : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

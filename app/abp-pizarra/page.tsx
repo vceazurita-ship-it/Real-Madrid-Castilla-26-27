@@ -220,7 +220,8 @@ import { esPortero } from "@/lib/abp/pizarra-jugador";
 const CLAVE_SUELTA = "suelta:";
 import { siglasQueChocan, siglasSinChoque } from "@/lib/abp/siglas";
 import { traeJson } from "@/lib/hojaCsv";
-import { CLASE_ENLACE_RIVAL, EnlacesDelRival } from "@/components/abp/EnlacesDelRival";
+import { CLASE_ENLACE_RIVAL_NEUTRO, EnlacesDelRival } from "@/components/abp/EnlacesDelRival";
+import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 import { VideoJugada } from "@/components/abp/pizarra/VideoJugada";
 import {
   RecibeDelLaboratorio,
@@ -2946,7 +2947,21 @@ export default function PizarraAbpPage() {
             <AbpHeader
               area="RMCF Castilla · Balón parado"
               title="Pizarra ABP"
-              lead="Las diapositivas del partido: quién va en cada puesto de cada acción, sobre el campo y en el panel. Se copia del partido anterior y se rellena sola con los puestos que ya ha visto."
+              /* 17/12/2026 (estilo visual común, jueces): un titular corto con la cifra (rival · diapositivas); el párrafo, al ⓘ. */
+              lead={
+                <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                  {partido ? (
+                    <span className="font-mono tabular-nums text-white/75">
+                      {rivalCorto(tablero?.rival || partido.opponent)} · {tablero?.slides.length ?? 0} {(tablero?.slides.length ?? 0) === 1 ? "diapositiva" : "diapositivas"}
+                    </span>
+                  ) : (
+                    <span>Las diapositivas del partido</span>
+                  )}
+                  <InfoTip etiqueta="Qué es la Pizarra ABP">
+                    Las diapositivas del partido: quién va en cada puesto de cada acción, sobre el campo y en el panel. Se copia del partido anterior y se rellena sola con los puestos que ya ha visto.
+                  </InfoTip>
+                </span>
+              }
               aside={
                 <SaveState
                   status={status}
@@ -3158,6 +3173,8 @@ export default function PizarraAbpPage() {
                 /* 27/11/2026 (jueces, ronda 11): también el microciclo de ABP y, si hay córner defensivo, «Quién marca a quién» (la propuesta de marcas de esa lámina). */
                 incluye={["abp", "goles", "encaja", "plan", "microciclo"]}
                 golesComoChip
+                /* 17/12/2026 (estilo visual común, jueces): chips en tinta y borde suave del kit, sin el azul propio. */
+                neutro
                 /* 14/12/2026 (marketing): tres a la vista (su ABP, sus goles y cómo le marcan); el resto, en «Más». */
                 principales={["abp", "goles", "encaja"]}
                 rotulo={`${rivalCorto(tablero?.rival || partido.opponent)} ·`}
@@ -3166,7 +3183,7 @@ export default function PizarraAbpPage() {
                   tablero && tablero.slides.some((s) => s.plantilla === "corner-def") ? (
                     <button
                       type="button"
-                      className={CLASE_ENLACE_RIVAL}
+                      className={CLASE_ENLACE_RIVAL_NEUTRO}
                       title="Abre la lámina del córner defensivo, con la propuesta de quién marca a quién"
                       onClick={() => setPedida(tablero.slides.findIndex((s) => s.plantilla === "corner-def"))}
                     >
@@ -3463,9 +3480,12 @@ export default function PizarraAbpPage() {
                     {/* 16/11/2026 (jueces): el rótulo en tinta del tema (en blanco no se
                         leía en modo día), sin la «@» y con lo que se copia contado. */}
                     <div className="min-w-0 flex-1 text-sm text-white/80">
-                      <b className="font-semibold" style={{ color: "rgb(var(--rmcf-ink-rgb))" }}>
-                        Pizarra sin empezar.
-                      </b>{" "}
+                      {/* 17/12/2026 (estilo visual común, jueces): el estado, en Pastilla. */}
+                      <span className="mr-1.5 inline-block align-middle">
+                        <Pastilla color={ESTADO.medio} fuerte>
+                          Pizarra sin empezar
+                        </Pastilla>
+                      </span>
                       {/*
                         14/12/2026 (fútbol y marketing): una frase de vestuario y el
                         botón; lo que antes iba en el párrafo (de dónde sale la

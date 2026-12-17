@@ -25,6 +25,10 @@ const CLASE =
 /** 27/11/2026 (ronda 11): el mismo aspecto para los botones que la pantalla añade a la fila. */
 export const CLASE_ENLACE_RIVAL = CLASE;
 
+/** 17/12/2026 (estilo visual común, Pizarra ABP): el mismo chip en tinta y borde suave del kit, sin el azul propio. Con la prop `neutro`. */
+export const CLASE_ENLACE_RIVAL_NEUTRO =
+  "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-3 py-1 text-xs font-semibold text-white/80 transition hover:bg-white/[0.08] hover:text-white max-sm:min-h-11";
+
 /* 27/11/2026 (ronda 11, Pizarra ABP): «microciclo», el microciclo de ABP de la semana; sólo sale si se pide en `incluye`. */
 export type EnlaceDelRival = "abp" | "goles" | "encaja" | "plan" | "pizarra" | "microciclo";
 
@@ -38,6 +42,7 @@ export function EnlacesDelRival({
   golesComoChip = false,
   sinAnalisisDeGoles = false,
   principales,
+  neutro = false,
 }: {
   equipo: string;
   /** El ID de la hoja RIVALES (`RIV-NN`), sin el prefijo `riv-`. */
@@ -57,7 +62,10 @@ export function EnlacesDelRival({
    * `extra` y «Sus goles») se pliegan en «Más». Sin la prop, todos a la vista.
    */
   principales?: EnlaceDelRival[];
+  /** 17/12/2026 (estilo visual común): chips en tinta y borde suave en vez del azul. Opcional: sin ella, como siempre. */
+  neutro?: boolean;
 }) {
+  const CLASE_FILA = neutro ? CLASE_ENLACE_RIVAL_NEUTRO : CLASE;
   const nombre = equipo.trim();
   if (!nombre) return null;
   const id = (rivalId ?? "").replace(/^riv-/i, "").trim();
@@ -80,12 +88,12 @@ export function EnlacesDelRival({
   const pinta = (uno: (typeof enlaces)[number]) =>
     /* 18/11/2026: los goles se ven en el pop-up, sin salir de la pantalla. */
     uno.lado ? (
-      <BotonGolesEnVideo key={uno.clave} equipo={nombre} lado={uno.lado} className={CLASE}>
+      <BotonGolesEnVideo key={uno.clave} equipo={nombre} lado={uno.lado} className={CLASE_FILA}>
         {uno.icono}
         {uno.texto.replace(/^▶ /, "")}
       </BotonGolesEnVideo>
     ) : (
-      <Link key={uno.clave} href={uno.href} className={CLASE}>
+      <Link key={uno.clave} href={uno.href} className={CLASE_FILA}>
         {uno.icono}
         {uno.texto.replace(/^▶ /, "")}
       </Link>
@@ -94,7 +102,7 @@ export function EnlacesDelRival({
   const susGoles =
     !sinAnalisisDeGoles &&
     enlaces.some((uno) => uno.lado) &&
-    (golesComoChip ? <EnlaceComoSonSusGoles equipo={nombre} texto="Sus goles" className={CLASE} /> : <EnlaceComoSonSusGoles equipo={nombre} />);
+    (golesComoChip ? <EnlaceComoSonSusGoles equipo={nombre} texto="Sus goles" className={CLASE_FILA} /> : <EnlaceComoSonSusGoles equipo={nombre} />);
 
   const aLaVista = principales ? enlaces.filter((uno) => principales.includes(uno.clave)) : enlaces;
   const plegados = principales ? enlaces.filter((uno) => !principales.includes(uno.clave)) : [];
@@ -107,7 +115,7 @@ export function EnlacesDelRival({
       {principales ? (
         cuantosMas > 0 ? (
           <details className="group relative">
-            <summary className={`${CLASE} cursor-pointer list-none border-white/15 bg-white/[0.04] text-white/70 [&::-webkit-details-marker]:hidden`}>
+            <summary className={`${CLASE_FILA} cursor-pointer list-none border-white/15 bg-white/[0.04] text-white/70 [&::-webkit-details-marker]:hidden`}>
               <MoreHorizontal size={13} aria-hidden />
               Más ({cuantosMas})
             </summary>

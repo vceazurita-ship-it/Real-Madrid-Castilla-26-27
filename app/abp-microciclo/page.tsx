@@ -27,7 +27,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Brain,
-  CalendarDays,
   ClipboardCopy,
   Dumbbell,
   Flame,
@@ -42,7 +41,10 @@ import {
   PieChart as PestanaPieChart,
   Trophy as PestanaTrophy,
   MoreHorizontal,
+  Pencil,
+  ChevronDown,
 } from "lucide-react";
+import { Bloque, Desplegable, ESTADO, Pastilla, Segmentos } from "@/components/ui/kit";
 
 import { BocetoDialog } from "@/components/abp/microciclo/BocetoDialog";
 import { InformeMicroDialog, type DatosDelMicro, type ResultadoIncrustado } from "@/components/abp/InformeMicroDialog";
@@ -68,7 +70,6 @@ import {
   Notice,
   Panel,
   SaveState,
-  Segmented,
   StatCard,
 } from "@/components/abp/ui";
 import { Pestanas, usePestanaUrl } from "@/components/analisis/Pestanas";
@@ -181,8 +182,6 @@ type MicroOpcion = {
   /** Tiene plan de ABP guardado. */
   planificado: boolean;
 };
-
-const VER_TODOS_MICROS = "__todos__";
 
 /* Sin tildes y en minúscula, para casar el rival del calendario con el del micro. */
 const llaveRival = (nombre: string) => nombre.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -1777,8 +1776,8 @@ export default function AbpMicrocicloPage() {
                   : "grid-cols-[minmax(0,1fr)_6.5rem] sm:grid-cols-[minmax(0,1fr)_150px]"
               }`}
             >
-              <label className="block min-w-0">
-                <span className="mb-1.5 block text-[10px] uppercase tracking-[0.16em] text-white/40">
+              <div className="block min-w-0">
+                <span className="mb-1.5 block font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">
                   Microciclo
                 </span>
 
@@ -1789,37 +1788,74 @@ export default function AbpMicrocicloPage() {
                 | micros futuros con plan guardado la llevaban como si
                 | estuvieran cerrados.
                 */}
-                <select
-                  value={claveActiva}
-                  onChange={(event) => {
-                    if (event.target.value === VER_TODOS_MICROS) setTodosLosMicros(true);
-                    else setSeleccion(event.target.value);
-                  }}
-                  disabled={!micros.length}
-                  className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white outline-none transition focus:border-[#C8A96B]/50 disabled:opacity-40"
-                >
-                  {microsDelSelector.map(({ micro, cerrado }) => (
-                    <option
-                      key={micro.clave}
-                      value={micro.clave}
-                      className="bg-[#11161C]"
+                {/*
+                | 17/12/2026 (estilo visual común, jueces): el <select> nativo pasa a
+                | un Desplegable del kit, con la semana elegida marcada en oro; las
+                | mismas opciones (vecinos, «✓» de cerrada, «(nuevo)» y «Ver todos»).
+                */}
+                {(() => {
+                  const rotulo = (micro: (typeof microsDelSelector)[number]["micro"]) =>
+                    /* La jornada junto al micro: el título dice «Jornada 9» y la lista «Micro 18». 28/11/2026: corta, como en /abp-pizarra. */
+                    jornadaDeMicro.has(micro.clave)
+                      ? `J${jornadaDeMicro.get(micro.clave)} · ${micro.rival ? nombreMicro(nombreCorto(micro.rival)) : "sin rival"} · M${micro.micro}`
+                      : `Micro ${micro.micro} · ${micro.rival ? nombreMicro(nombreCorto(micro.rival)) : "sin rival"}`;
+                  const activo = microsDelSelector.find(({ micro }) => micro.clave === claveActiva);
+                  if (!micros.length)
+                    return (
+                      <div className="flex min-h-[38px] w-full items-center rounded-xl border border-white/10 bg-white/[0.04] px-3 text-sm text-white/40">Sin microciclos</div>
+                    );
+                  return (
+                    <Desplegable
+                      etiqueta="Elegir microciclo"
+                      lado="izquierda"
+                      ancho={320}
+                      className="!flex w-full !justify-between !rounded-xl !px-3 !text-sm"
+                      boton={
+                        <>
+                          <span className="min-w-0 truncate text-left font-medium text-white">
+                            {activo ? `${rotulo(activo.micro)}${activo.cerrado ? " ✓" : ""}${activo.micro.enRegistro ? "" : " (nuevo)"}` : "Elige un microciclo"}
+                          </span>
+                          <ChevronDown size={14} aria-hidden className="shrink-0 text-white/50" />
+                        </>
+                      }
                     >
-                      {/* La jornada junto al micro: el título dice «Jornada 9» y la lista «Micro 18». */}
-                      {/* 28/11/2026 (jueces, estilo): corta, como en /abp-pizarra («J14 · Majadahonda · M18»): a 390 px se cortaba el rival. */}
-                      {jornadaDeMicro.has(micro.clave)
-                        ? `J${jornadaDeMicro.get(micro.clave)} · ${micro.rival ? nombreMicro(nombreCorto(micro.rival)) : "sin rival"} · M${micro.micro}`
-                        : `Micro ${micro.micro} · ${micro.rival ? nombreMicro(nombreCorto(micro.rival)) : "sin rival"}`}
-                      {cerrado ? " ✓" : ""}
-                      {micro.enRegistro ? "" : " (nuevo)"}
-                    </option>
-                  ))}
-                  {microsDelSelector.length < micros.length ? (
-                    <option value={VER_TODOS_MICROS} className="bg-[#11161C]">
-                      {`Ver todos (${micros.length})…`}
-                    </option>
-                  ) : null}
-                </select>
-              </label>
+                      {(cierra) => (
+                        <div className="max-h-[60vh] overflow-y-auto">
+                          {microsDelSelector.map(({ micro, cerrado }) => (
+                            <button
+                              key={micro.clave}
+                              type="button"
+                              role="menuitemradio"
+                              aria-checked={micro.clave === claveActiva}
+                              onClick={() => {
+                                setSeleccion(micro.clave);
+                                cierra();
+                              }}
+                              className={`flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-[13px] transition hover:bg-white/[0.06] ${
+                                micro.clave === claveActiva ? "bg-[#C8A96B]/15 font-semibold text-white" : "text-white/75"
+                              }`}
+                            >
+                              <span className="min-w-0 flex-1 truncate">{rotulo(micro)}</span>
+                              {cerrado ? <Pastilla color={ESTADO.bien}>jugado</Pastilla> : null}
+                              {micro.enRegistro ? null : <Pastilla color={ESTADO.neutro}>nuevo</Pastilla>}
+                            </button>
+                          ))}
+                          {microsDelSelector.length < micros.length ? (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => setTodosLosMicros(true)}
+                              className="mt-1 flex min-h-[38px] w-full items-center rounded-lg border-t border-white/10 px-2.5 text-left text-[13px] text-white/65 hover:bg-white/[0.06] hover:text-white"
+                            >
+                              {`Ver todos (${micros.length})…`}
+                            </button>
+                          ) : null}
+                        </div>
+                      )}
+                    </Desplegable>
+                  );
+                })()}
+              </div>
 
               {rivalALaVista && (
               <label className="col-span-2 block min-w-0 sm:order-none sm:col-span-1 max-sm:order-last">
@@ -1893,55 +1929,94 @@ export default function AbpMicrocicloPage() {
                 Informe de la semana
               </Button>
 
-              {/* En el móvil, seis botones ocupaban media pantalla antes del
-                  tablero (30/10/2026, expertos): a la vista los dos de uso
-                  diario y el resto detrás de «Más». */}
-              <span className={`contents ${masAcciones ? "" : "max-sm:hidden"}`}>
-
-              <Button
-                icon={Share2}
-                onClick={() => setExportando(true)}
-                disabled={!claveActiva}
-                title="Exportar sólo la planificación de la semana (imagen, WhatsApp o correo)"
-              >
-                Exportar planificación
-              </Button>
-              </span>
-
-              {/* 07/11/2026 (jueces): lo de una vez por semana —importar,
-                  copiar, crear— va detrás de «Más» también en el ordenador. */}
-              <span className={`contents ${masAcciones ? "" : "hidden"}`}>
-              <Button
-                icon={Download}
-                onClick={() => setImportando(true)}
-                disabled={!tareasAbpDelMicro.length}
-                title={
-                  tareasAbpDelMicro.length
-                    ? "Traer las tareas de ABP ya registradas de este microciclo"
-                    : "Este microciclo no tiene tareas de ABP en la hoja de registro"
+              {/*
+              | 17/12/2026 (estilo visual común, jueces): exportar, importar, copiar,
+              | crear y escribir el rival, en un solo menú «⋯» (antes «Más» abría
+              | cuatro botones de texto). Nada se quita: cada uno es una fila.
+              */}
+              <Desplegable
+                etiqueta="Más acciones del microciclo"
+                boton={
+                  <>
+                    <MoreHorizontal size={15} aria-hidden />
+                    <span className="max-sm:sr-only">Más</span>
+                  </>
                 }
+                ancho={300}
               >
-                Importar del registro
-                {tareasAbpDelMicro.length ? ` (${tareasAbpDelMicro.length})` : ""}
-              </Button>
-
-              <Button
-                icon={ClipboardCopy}
-                onClick={() => setCopiando(true)}
-                disabled={!claveActiva || !opcionesCopia.length}
-                title="Traer a esta semana los bloques de otro microciclo, atados por MD"
-              >
-                Copiar de otro micro
-              </Button>
-
-              <Button icon={Plus} onClick={() => creaMicro()}>
-                Nuevo microciclo
-              </Button>
-              </span>
-
-              <Button icon={MoreHorizontal} onClick={() => setMasAcciones((v) => !v)} aria-pressed={masAcciones}>
-                {masAcciones ? "Menos" : "Más"}
-              </Button>
+                {(cierra) => (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!claveActiva}
+                      onClick={() => {
+                        setExportando(true);
+                        cierra();
+                      }}
+                      title={"Exportar sólo la planificación de la semana (imagen, WhatsApp o correo)"}
+                      className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-[13px] text-white/80 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-40"
+                    >
+                      <Share2 size={14} aria-hidden />
+                      Exportar planificación
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!tareasAbpDelMicro.length}
+                      onClick={() => {
+                        setImportando(true);
+                        cierra();
+                      }}
+                      title={tareasAbpDelMicro.length ? "Traer las tareas de ABP ya registradas de este microciclo" : "Este microciclo no tiene tareas de ABP en la hoja de registro"}
+                      className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-[13px] text-white/80 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-40"
+                    >
+                      <Download size={14} aria-hidden />
+                      Importar del registro{tareasAbpDelMicro.length ? ` (${tareasAbpDelMicro.length})` : ""}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!claveActiva || !opcionesCopia.length}
+                      onClick={() => {
+                        setCopiando(true);
+                        cierra();
+                      }}
+                      title={"Traer a esta semana los bloques de otro microciclo, atados por MD"}
+                      className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-[13px] text-white/80 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-40"
+                    >
+                      <ClipboardCopy size={14} aria-hidden />
+                      Copiar de otro micro
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={false}
+                      onClick={() => {
+                        creaMicro();
+                        cierra();
+                      }}
+                      className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-[13px] text-white/80 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-40"
+                    >
+                      <Plus size={14} aria-hidden />
+                      Nuevo microciclo
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={false}
+                      onClick={() => {
+                        setMasAcciones((v) => !v);
+                        cierra();
+                      }}
+                      className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2.5 text-left text-[13px] text-white/80 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-40"
+                    >
+                      <Pencil size={14} aria-hidden />
+                      {masAcciones ? "Ocultar el rival a mano" : "Escribir el rival a mano"}
+                    </button>
+                  </>
+                )}
+              </Desplegable>
             </div>
           </div>
 
@@ -2055,23 +2130,48 @@ export default function AbpMicrocicloPage() {
               {/* ====================== SEMANA ===================== */}
 
               <div className="mt-6">
-                <Panel
-                  title="La semana"
-                  subtitle={
-                    vistaSemana !== "compacta"
-                      ? "Cada bloque enseña todo lo que se trabaja, para que un pantallazo se entienda sin entrar en la app. Pulsa uno para editarlo y arrástralo para cambiarlo de día."
-                      : "Fichas cortas, para mover bloques de día. Pulsa uno para editarlo; cada uno se puede duplicar o quitar."
+                {/*
+                | 17/12/2026 (estilo visual común, jueces): Bloque con titular de una
+                | línea y la cifra; cómo se usa, las siglas y la carga, al ⓘ; el
+                | selector de vista con Segmentos del kit.
+                */}
+                <Bloque
+                  titulo="La semana"
+                  frase={
+                    totales.minutos > 0
+                      ? `${Math.round(totales.minutos)}′ de balón parado en ${entradas.length} ${entradas.length === 1 ? "tarea" : "tareas"}`
+                      : entradas.length
+                        ? `${entradas.length} ${entradas.length === 1 ? "tarea puesta" : "tareas puestas"}, aún sin minutos`
+                        : "Semana sin tareas de balón parado"
                   }
-                  icon={CalendarDays}
-                  action={
-                    <Segmented
-                      ariaLabel="Cómo se ven los bloques"
-                      value={vistaSemana}
-                      onChange={setVistaSemana}
-                      options={[
-                        { key: "auto" as const, label: "Según el día" },
-                        { key: "completa" as const, label: "Ficha completa" },
-                        { key: "compacta" as const, label: "Compacta" },
+                  info={
+                    <>
+                      <span className="block">
+                        {vistaSemana !== "compacta"
+                          ? "Cada bloque enseña todo lo que se trabaja, para que un pantallazo se entienda sin entrar en la app. Pulsa uno para editarlo y arrástralo para cambiarlo de día."
+                          : "Fichas cortas, para mover bloques de día. Pulsa uno para editarlo; cada uno se puede duplicar o quitar."}
+                      </span>
+                      <span className="mt-1.5 block">
+                        <b>En las fichas:</b> Ofensivo / Defensivo = el lado que se trabaja · Campo = en el campo · Hoja = viene del registro de tareas · borde ámbar = le falta intensidad o criterio.
+                      </span>
+                      <span className="mt-1.5 block">
+                        PRE y POST = vídeo antes o después del campo · INTRA = vídeo durante la tarea · Vídeo = sesión de vídeo · Ataca = la carencia de la temporada que trabaja la tarea (Mantiene, si es una fortaleza; Tendencia, con menos de 15 casos) · ✓ = aceptar el criterio de éxito propuesto.
+                      </span>
+                      <span className="mt-1.5 block">
+                        <b>Al pie de cada día:</b> carga = minutos × intensidad (1-10) · mental = minutos × exigencia cognitiva (1-10). Más carga es más trabajo, no mejor. La barrita: oro atacando, azul defendiendo. Intensidad y exigencia de cada ficha son lo planificado.
+                      </span>
+                    </>
+                  }
+                  accion={
+                    <Segmentos
+                      etiqueta="Cómo se ven los bloques"
+                      valor={vistaSemana}
+                      onCambia={setVistaSemana}
+                      pequeño
+                      opciones={[
+                        { k: "auto" as const, t: "Según el día" },
+                        { k: "completa" as const, t: "Completa" },
+                        { k: "compacta" as const, t: "Compacta" },
                       ]}
                     />
                   }
@@ -2103,27 +2203,13 @@ export default function AbpMicrocicloPage() {
                     </details>
                   )}
 
-                  {/* 29/10/2026: las siglas de las fichas, explicadas una sola vez. */}
+                  {/* 29/10/2026: las siglas de las fichas, explicadas una sola vez (desde el 17/12/2026, en el ⓘ del bloque). */}
                   {/* 30/10/2026 (expertos): plegada en «Leyenda», no un párrafo de siglas encima del tablero. */}
                   {/* 07/11/2026 (jueces): siempre a la vista y corta; las fichas ya
                       dicen «ofensivo» y «defensivo» en palabras en todos los días. */}
                   {/* 20/11/2026 (jueces, ronda 4): en el móvil iba antes del primer día y medía siete renglones: plegada en «Leyenda». */}
                   {/* 27/11/2026 (jueces, ronda 9): plegada también en el ordenador; la semana, lo primero. */}
                   {/* 14/12/2026 (jueces, tercera vuelta, marketing): las cuatro etiquetas de las fichas, a la vista en una línea; el resto, plegado. */}
-                  <p className="mb-1.5 text-[12px] leading-snug text-white/65">
-                    <span className="font-semibold text-white/80">En las fichas:</span> OFENSIVO / DEFENSIVO = el lado que se trabaja · CAMPO = en el campo · HOJA = viene del registro de tareas · borde ámbar = le falta intensidad o criterio
-                  </p>
-                  <details className="mb-2">
-                    <summary className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-full border border-white/12 px-3 py-1 text-[12px] font-semibold text-white/75">
-                      Más siglas y la carga
-                    </summary>
-                    <p className="mt-2 text-[12px] leading-relaxed text-white/60">
-                      PRE y POST = vídeo antes o después del campo · INTRA = vídeo durante la tarea · VÍDEO = sesión de vídeo · CAMPO = en el campo · HOJA = viene del registro de tareas · Ataca = la carencia de la temporada que trabaja la tarea (Mantiene, si es una fortaleza; Tendencia, con menos de 15 casos) · borde ámbar = le falta intensidad o criterio de éxito
-                      <br />
-                      <span className="font-semibold text-white/75">Al pie de cada día · </span>
-                      carga = minutos × intensidad (1-10) · mental = minutos × exigencia cognitiva (1-10). Más carga es más trabajo, no mejor. La barrita: oro atacando, azul defendiendo. Intensidad y exigencia de cada ficha son lo planificado.
-                    </p>
-                  </details>
 
                   <SemanaGrid
                     dias={planVisto.dias}
@@ -2158,7 +2244,7 @@ export default function AbpMicrocicloPage() {
                       }))
                     }
                   />
-                </Panel>
+                </Bloque>
               </div>
 
               {/* 17/11/2026 (jueces, ronda 20): la semana y su carga primero; la revisión y la carga, debajo. */}
@@ -2363,25 +2449,28 @@ export default function AbpMicrocicloPage() {
                   icon={TriangleAlert}
                   action={
                     <div className="flex flex-wrap items-center gap-2">
-                      <Segmented
-                        ariaLabel="Lado"
-                        value={filtroLado}
-                        onChange={setFiltroLado}
-                        options={[
-                          { key: "todos" as const, label: "Todo" },
-                          { key: "ofensivo" as const, label: "Ofensivo" },
-                          { key: "defensivo" as const, label: "Defensivo" },
+                      {/* 17/12/2026 (estilo visual común): filtros con Segmentos del kit. */}
+                      <Segmentos
+                        etiqueta="Lado"
+                        valor={filtroLado}
+                        onCambia={setFiltroLado}
+                        pequeño
+                        opciones={[
+                          { k: "todos" as const, t: "Todo" },
+                          { k: "ofensivo" as const, t: "Ofensivo" },
+                          { k: "defensivo" as const, t: "Defensivo" },
                         ]}
                       />
 
-                      <Segmented
-                        ariaLabel="Orden"
-                        value={orden}
-                        onChange={setOrden}
-                        options={[
-                          { key: "urgencia" as const, label: "Urgencia" },
-                          { key: "minutos" as const, label: "Minutos" },
-                          { key: "catalogo" as const, label: "Catálogo" },
+                      <Segmentos
+                        etiqueta="Orden"
+                        valor={orden}
+                        onCambia={setOrden}
+                        pequeño
+                        opciones={[
+                          { k: "urgencia" as const, t: "Urgencia" },
+                          { k: "minutos" as const, t: "Minutos" },
+                          { k: "catalogo" as const, t: "Catálogo" },
                         ]}
                       />
                     </div>

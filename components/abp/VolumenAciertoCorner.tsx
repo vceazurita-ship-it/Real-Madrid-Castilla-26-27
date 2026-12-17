@@ -24,7 +24,7 @@
 */
 
 import { useCallback, useMemo, useState } from "react";
-import { Target } from "lucide-react";
+import { SlidersHorizontal, Target } from "lucide-react";
 
 import { Panel } from "@/components/abp/ui";
 import { EscudoPunto, ladoEscudo, useEscudos } from "@/components/data/graficas";
@@ -36,6 +36,7 @@ import { casaEquipo } from "@/lib/opta-eventos";
 import { gruposDePartidos } from "@/lib/opta-abp";
 import { nombreEquipo } from "@/lib/rivals/nombre-equipo";
 import { chipInk } from "@/lib/theme";
+import { Desplegable, ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 
 type PuntoCorner = { id: string; nombre: string; partidos: number; corners: number; goles: number; x: number; y: number };
 
@@ -188,11 +189,48 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
 
   return (
     <Panel id={id} title="Volumen o acierto en el córner" subtitle="Su córner a favor frente a los equipos de su grupo · Opta" icon={Target}>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      {/*
+      | 17/12/2026 (estilo visual común, los tres jueces): la conclusión en una
+      | línea con las dos cifras, el plan sin balón debajo y el gráfico a todo
+      | el ancho; la frase, las bases y el «puede no coincidir», al ⓘ; los
+      | mandos de nombres y escudos, en un menú.
+      */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        <Pastilla color={l.riesgo ? ESTADO.alto : ESTADO.neutro} fuerte>{l.titulo}</Pastilla>
+        <p className="min-w-0 text-base font-semibold leading-snug text-white sm:text-lg">
+          <span className="font-mono tabular-nums">{coma(rival.x)}</span> córners/partido ({puestoX}.º de {puntos.length}) ·{" "}
+          <span className="font-mono tabular-nums">{coma(rival.y)}</span> goles por 100 ({puestoY}.º)
+        </p>
+        <InfoTip etiqueta="Cómo se lee: volumen o acierto en el córner">
+          <span className="block">{l.frase}</span>
+          <span className="mt-1.5 block">{cifras}.</span>
+          {rival.goles < 2 && perfil !== "acierto" && perfil !== "ambos" && (
+            <span className="mt-1.5 block">Con {rival.goles === 0 ? "ningún gol" : "un gol"} de córner no se afirma que sea de acierto: es tendencia.</span>
+          )}
+          <span className="mt-1.5 block">
+            Sólo cuentan los goles cuyo primer remate o segunda jugada nace del córner (Opta), sin penaltis. Media de córners: la de los {puntos.length} equipos; media de goles: todos los de córner de la liga entre todos sus córners. Las rayas del gráfico son las dos medias.
+          </span>
+          {/* 10/12/2026 (fútbol): «4 goles» aquí y «2 goles en 72 córners» en «Cómo marca de córner»; se dice por qué. */}
+          <span className="mt-1.5 block">
+            Puede no coincidir con «Cómo marca de córner»: aquí cuenta el resumen de goles de córner de Opta (también los que llegan tras varios toques); allí, sólo los remates atados a su córner evento a evento, con su propia fecha de corte.
+          </span>
+        </InfoTip>
+        <span className="ml-auto">
+          <Desplegable boton={<SlidersHorizontal size={15} />} etiqueta="Nombres y escudos del gráfico" ancho={340}>
+            {() => (
+              <div className="p-1.5">
+                <InterruptorNombres equipos rotulos={rotulos} onRotulos={setRotulos} cuantos={puntos.length} {...(hayEscudos ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
+              </div>
+            )}
+          </Desplegable>
+        </span>
+      </div>
+      <p className="mt-2 flex flex-wrap items-baseline gap-x-2 text-[13px] leading-snug text-white/85">
+        <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-white/50">{l.riesgo ? "Aviso · plan sin balón" : "Plan sin balón"}</span>
+        <span className="min-w-0">{l.plan}</span>
+      </p>
+      <div className="mt-3">
         <div ref={refCaja} className="min-w-0">
-          <div className="mb-2">
-            <InterruptorNombres equipos rotulos={rotulos} onRotulos={setRotulos} cuantos={puntos.length} {...(hayEscudos ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
-          </div>
           <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto h-auto w-full max-w-[760px] text-white" role="img" aria-label="Córners a favor por partido frente a goles de córner por cada 100 córners" onMouseLeave={() => setEncima(null)}>
             {ticksX.map((v) => (
               <g key={`x${v}`}>
@@ -254,30 +292,7 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
           <p className="mt-1 min-h-[1.25rem] text-[12px] text-white/60">
             {activo && activo.id !== rival.id
               ? `${activo.nombre} · ${coma(activo.x)} córners por partido · ${coma(activo.y)} goles por 100 córners (${activo.goles} en ${activo.corners})`
-              : "Toca o pasa por un punto para ver quién es. Las rayas son las medias de la liga."}
-          </p>
-        </div>
-
-        <div className="min-w-0 space-y-2.5 text-[13.5px] leading-relaxed text-white/80">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">Qué es</p>
-          <p className="text-lg font-bold" style={{ color: chipInk(ORO) }}>{l.titulo}</p>
-          <p>{l.frase}</p>
-          <p className="text-white/65">{cifras}.</p>
-          <div
-            className={`rounded-xl border px-3 py-2.5 ${l.riesgo ? "border-[var(--rmcf-rate-low)]/40 bg-[var(--rmcf-rate-low)]/10" : "border-white/10 bg-white/[0.03]"}`}
-          >
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{l.riesgo ? "Aviso · plan sin balón" : "Plan sin balón"}</p>
-            <p className="mt-1 text-white/85">{l.plan}</p>
-          </div>
-          {rival.goles < 2 && perfil !== "acierto" && perfil !== "ambos" && (
-            <p className="text-[12px] text-white/50">Con {rival.goles === 0 ? "ningún gol" : "un gol"} de córner no se afirma que sea de acierto: es tendencia.</p>
-          )}
-          <p className="text-[12px] text-white/45">
-            Sólo cuentan los goles cuyo primer remate o segunda jugada nace del córner (Opta), sin penaltis. Media de córners: la de los {puntos.length} equipos; media de goles: todos los de córner de la liga entre todos sus córners.
-          </p>
-          {/* 10/12/2026 (fútbol): «4 goles» aquí y «2 goles en 72 córners» en «Cómo marca de córner»; se dice por qué. */}
-          <p className="text-[12px] text-white/45">
-            Puede no coincidir con «Cómo marca de córner»: aquí cuenta el resumen de goles de córner de Opta (también los que llegan tras varios toques); allí, sólo los remates atados a su córner evento a evento, con su propia fecha de corte.
+              : "Toca o pasa por un punto para ver quién es."}
           </p>
         </div>
       </div>

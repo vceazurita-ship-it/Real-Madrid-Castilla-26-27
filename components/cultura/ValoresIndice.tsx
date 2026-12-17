@@ -18,8 +18,9 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
+import { Bloque, ESTADO, ORO_CP } from "@/components/ui/kit";
+
 import { DOCUMENTO_VALORES } from "@/lib/cultura/documentos/valores";
-import { COLORES_CULTURA } from "@/lib/cultura/modelo";
 import type { Valor } from "@/lib/cultura/modelo";
 import { TOTAL_VOTOS_VALORES, votosDe } from "@/components/cultura/ResumenValores";
 
@@ -56,7 +57,7 @@ const afinDe = (v: Pick<Valor, "votos">) => {
 export const hrefConductas = (v: ValorIndice) => `/identidad-cultura#diapo-${v.diapositiva}`;
 
 const MAX_ANTI = Math.max(1, ...VALORES_INDICE.flatMap((v) => antivaloresDe(v.antivalores).map((a) => a.votos ?? 0)));
-const MAX_VOTOS = Math.max(1, ...VALORES_INDICE.map(votosDe));
+export const MAX_VOTOS = Math.max(1, ...VALORES_INDICE.map(votosDe));
 
 /*
 | 17/11/2026 (fútbol, marketing y guionista): los antivalores llevan su base
@@ -104,130 +105,137 @@ function irA(n: number) {
 | al pie. El valor sin votos en contra nombra su antivalor «(lo propone el
 | documento)», sin anunciar la falta de votos.
 */
+/*
+| 17/12/2026 (estilo visual común; los tres jueces): el gráfico va en un
+| `Bloque` del kit. «Votos de la plantilla…», «Pulsa un valor…» y la nota del
+| ◇ y del * salen del flujo al ⓘ (en el gráfico quedan las marcas, con su
+| title). Los números 01–05 en tinta mono (en rojo parecían alarmas); el rojo
+| se queda en las barras de lo que lo destruye, y es el de `ESTADO.mal`. Cifras
+| en mono tabular.
+*/
 export function ValoresIndice() {
   if (!VALORES_INDICE.length) return null;
 
+  const hayRombo = VALORES_INDICE.some((v) => antivaloresDelValor(v).tambien.length > 0);
+  const hayAfin = VALORES_INDICE.some((v) => Boolean(afinDe(v)));
+
   return (
-    <section aria-labelledby="indice-valores" className="min-w-0" lang="es">
-      <h2 id="indice-valores" className="text-lg font-semibold leading-snug text-white sm:text-xl">
-        {/* 27/11/2026 (guionista, ronda 9): la conclusión va en el titular de la
-            pantalla; aquí, qué enseña el gráfico. */}
-        Cada valor, frente a lo que lo destruye
-      </h2>
-      <p className="mt-1 text-xs text-gray-400">
-        Votos de la plantilla: {TOTAL_VOTOS_VALORES} a los valores y {TOTAL_VOTOS_ANTIVALORES} a lo que los destruye, contados aparte.
-        Cada barra se mide contra el más votado de su lado ({MAX_VOTOS} en los valores, {MAX_ANTI} en lo que los destruye).
-        Pulsa un valor para ver sus conductas.
-      </p>
-
-      <div className="mt-3 hidden grid-cols-[minmax(0,1fr)_minmax(0,13rem)_minmax(0,1fr)] gap-4 text-[11px] font-semibold uppercase tracking-[0.12em] md:grid" aria-hidden>
-        <span className="text-right text-red-400">Lo que lo destruye</span>
-        <span className="text-center text-gray-400">Valor</span>
-        <span className="text-[color:var(--rmcf-gold-ink,#C8A96B)]">Lo votaron</span>
-      </div>
-
-      <ol className="mt-2 divide-y divide-white/10 border-y border-white/10">
-        {VALORES_INDICE.map((v) => {
-          const n = votosDe(v);
-          const anti = antivaloresDelValor(v);
-          const afin = afinDe(v);
-
-          return (
-            <li
-              key={v.numero}
-              className="grid min-w-0 gap-x-4 gap-y-2 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,13rem)_minmax(0,1fr)] md:items-center"
-            >
-              {/* El valor, en el centro (primero en el móvil) */}
-              <div className="min-w-0 md:order-2 md:text-center">
-                <button
-                  type="button"
-                  onClick={() => irA(v.diapositiva)}
-                  title={`Conductas de ${v.titulo}`}
-                  className="inline-flex min-w-0 items-baseline gap-2 rounded text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8A96B] md:flex-col md:items-center md:gap-0.5 md:text-center"
-                >
-                  <span className="text-2xl font-black leading-none tabular-nums text-red-400" aria-hidden>
-                    {String(v.numero).padStart(2, "0")}
-                  </span>
-                  {/* 14/12/2026 (marketing, 2.ª vuelta): el nombre es el enlace a sus
-                      conductas (subrayado y flecha); fuera los chips «Sus conductas» y
-                      «Seguimiento» repetidos en cada fila: el seguimiento va una vez,
-                      en la barra de arriba. */}
-                  <span className="inline-flex min-w-0 items-center gap-1 hyphens-auto text-sm font-bold uppercase tracking-wide text-white underline decoration-[#C8A96B]/50 underline-offset-4 sm:text-base">
-                    {v.titulo}
-                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[color:var(--rmcf-gold-ink,#C8A96B)]" aria-hidden />
-                  </span>
-                </button>
-              </div>
-
-              {/* Sus votos, a la derecha. 27/11/2026 (ronda 9): con margen a la
-                  derecha para que el ⋮ flotante no tape la cifra en escritorio. */}
-              <div className="min-w-0 md:order-3 lg:pr-14">
-                <span className="flex items-center gap-2">
-                  <span className="h-3 min-w-0 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
-                    <span className="block h-full rounded-full bg-[#C8A96B]" style={{ width: `${(n / MAX_VOTOS) * 100}%` }} />
-                  </span>
-                  <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-white">
-                    {n} de {TOTAL_VOTOS_VALORES}
-                    {/* 14/12/2026 (marketing, 2.ª vuelta): los votos afines, sólo con su
-                        marca aquí; la explicación, una vez bajo el gráfico. */}
-                    {afin ? <sup className="ml-0.5 text-[color:var(--rmcf-gold-ink,#C8A96B)]" title={afin}>*</sup> : null}
-                  </span>
-                </span>
-              </div>
-
-              {/* Lo que lo destruye, a la izquierda y en espejo */}
-              <div className="min-w-0 space-y-1 md:order-1">
-                {anti.conVotos.map((a) => (
-                  <span key={a.nombre} className="flex min-w-0 items-center gap-2 text-sm md:flex-row-reverse">
-                    <span className="shrink-0 whitespace-nowrap text-gray-200">
-                      {a.nombre} <span className="tabular-nums text-gray-400">{a.votos}</span>
-                    </span>
-                    <span className="flex h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-white/[0.08] md:justify-end">
-                      <span className="block h-full rounded-full" style={{ width: `${(a.votos / MAX_ANTI) * 100}%`, background: COLORES_CULTURA.granate }} />
-                    </span>
-                  </span>
-                ))}
-                {/* 27/11/2026 (fútbol, ronda 9): el antivalor que añade el documento
-                    va en su fila, con el rombo y sin barra de votos. */}
-                {/* 10/12/2026 (guionista y marketing): sin el texto «sin votos»;
-                    el nombre con su rombo y la barra vacía, como una fila más del
-                    gráfico. El porqué va en el title. */}
-                {/* 14/12/2026 (fútbol, marketing y guionista): con su 0 a la vista,
-                    como las demás filas, y el rombo explicado bajo el gráfico. */}
-                {anti.tambien.map((nombre) => (
-                  <span key={nombre} title="Lo añadió el cuerpo técnico; la plantilla no lo votó" className="flex min-w-0 items-center gap-2 text-sm md:flex-row-reverse">
-                    <span className="shrink-0 whitespace-nowrap text-gray-200">
-                      <span aria-hidden className="mr-1 text-red-400">◇</span>
-                      {nombre} <span className="tabular-nums text-gray-400">0</span>
-                    </span>
-                    <span aria-hidden className="block h-2 min-w-0 flex-1 rounded-full bg-white/[0.08]" />
-                  </span>
-                ))}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-
-      {/* 27/11/2026 (guionista y fútbol, ronda 9): los votos afines y el antivalor
-          que añade el documento se rotulan en su propia fila. 14/12/2026 (los tres
-          jueces): una sola nota debajo con lo que significan el rombo y «no suman». */}
-      {(() => {
-        const hayRombo = VALORES_INDICE.some((v) => antivaloresDelValor(v).tambien.length > 0);
-        const hayAfin = VALORES_INDICE.some((v) => Boolean(afinDe(v)));
-        if (!hayRombo && !hayAfin) return null;
-        return (
-          <p className="mt-3 text-xs leading-relaxed text-gray-400">
-            {hayRombo ? "◇ Lo añadió el cuerpo técnico: la plantilla no lo votó (0 votos). " : ""}
-            {hayAfin
-              ? `* No suman: ${VALORES_INDICE.filter((v) => afinDe(v))
+    <div lang="es" className="min-w-0">
+      <Bloque
+        id="indice-valores"
+        titulo="Cada valor, frente a lo que lo destruye"
+        info={
+          <>
+            <span className="block">
+              Votos de la plantilla: {TOTAL_VOTOS_VALORES} a los valores y {TOTAL_VOTOS_ANTIVALORES} a lo que los destruye, contados aparte. Cada barra se mide contra el más
+              votado de su lado ({MAX_VOTOS} en los valores, {MAX_ANTI} en lo que los destruye). Pulsa un valor para ver sus conductas.
+            </span>
+            {hayRombo && <span className="mt-1.5 block">◇ Lo añadió el cuerpo técnico: la plantilla no lo votó (0 votos).</span>}
+            {hayAfin && (
+              <span className="mt-1.5 block">
+                * No suman:{" "}
+                {VALORES_INDICE.filter((v) => afinDe(v))
                   .map((v) => `${afinDe(v).replace(/^\+(\d+) a (.+)$/, "$1 votos a «$2»")} (junto a ${v.titulo.toLowerCase()})`)
-                  .join(" y ")}. La plantilla los escribió como un valor aparte, así que no entran en el recuento de ninguno de los cinco.`
-              : ""}
-          </p>
-        );
-      })()}
-    </section>
+                  .join(" y ")}
+                . La plantilla los escribió como un valor aparte, así que no entran en el recuento de ninguno de los cinco.
+              </span>
+            )}
+          </>
+        }
+      >
+        <div className="hidden grid-cols-[minmax(0,1fr)_minmax(0,13rem)_minmax(0,1fr)] gap-4 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50 md:grid" aria-hidden>
+          <span className="inline-flex items-center justify-end gap-1.5">
+            <span className="h-2 w-2 rounded-full" style={{ background: ESTADO.mal }} />
+            Lo que lo destruye
+          </span>
+          <span className="text-center">Valor</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full" style={{ background: ORO_CP }} />
+            Lo votaron
+          </span>
+        </div>
+
+        <ol className="mt-2 divide-y divide-white/10 border-y border-white/10">
+          {VALORES_INDICE.map((v) => {
+            const n = votosDe(v);
+            const anti = antivaloresDelValor(v);
+            const afin = afinDe(v);
+
+            return (
+              <li
+                key={v.numero}
+                className="grid min-w-0 gap-x-4 gap-y-2 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,13rem)_minmax(0,1fr)] md:items-center"
+              >
+                {/* El valor, en el centro (primero en el móvil) */}
+                <div className="min-w-0 md:order-2 md:text-center">
+                  <button
+                    type="button"
+                    onClick={() => irA(v.diapositiva)}
+                    title={`Conductas de ${v.titulo}: abre su diapositiva en la vista previa`}
+                    className="inline-flex min-w-0 items-baseline gap-2 rounded text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8A96B] md:flex-col md:items-center md:gap-0.5 md:text-center"
+                  >
+                    <span className="font-mono text-xl font-bold leading-none tabular-nums text-white/45" aria-hidden>
+                      {String(v.numero).padStart(2, "0")}
+                    </span>
+                    {/* 14/12/2026 (marketing, 2.ª vuelta): el nombre es el enlace a sus conductas. */}
+                    <span className="inline-flex min-w-0 items-center gap-1 hyphens-auto text-sm font-bold uppercase tracking-wide text-white underline decoration-[#C8A96B]/50 underline-offset-4 sm:text-base">
+                      {v.titulo}
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[color:var(--rmcf-gold-ink,#C8A96B)]" aria-hidden />
+                    </span>
+                  </button>
+                </div>
+
+                {/* Sus votos, a la derecha. 27/11/2026 (ronda 9): con margen a la
+                    derecha para que el ⋮ flotante no tape la cifra en escritorio. */}
+                <div className="min-w-0 md:order-3 lg:pr-14">
+                  <span className="flex items-center gap-2">
+                    <span className="h-3 min-w-0 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
+                      <span className="block h-full rounded-full bg-[#C8A96B]" style={{ width: `${(n / MAX_VOTOS) * 100}%` }} />
+                    </span>
+                    <span className="shrink-0 whitespace-nowrap font-mono text-sm font-semibold tabular-nums text-white">
+                      {n} de {TOTAL_VOTOS_VALORES}
+                      {/* 14/12/2026 (marketing, 2.ª vuelta): los votos afines, sólo con su marca; la explicación, en el ⓘ. */}
+                      {afin ? (
+                        <sup className="ml-0.5 text-white/60" title={`${afin} (no suman)`}>
+                          *
+                        </sup>
+                      ) : null}
+                    </span>
+                  </span>
+                </div>
+
+                {/* Lo que lo destruye, a la izquierda y en espejo */}
+                <div className="min-w-0 space-y-1 md:order-1">
+                  {anti.conVotos.map((a) => (
+                    <span key={a.nombre} className="flex min-w-0 items-center gap-2 text-sm md:flex-row-reverse">
+                      <span className="shrink-0 whitespace-nowrap text-white/85">
+                        {a.nombre} <span className="font-mono tabular-nums text-white/55">{a.votos}</span>
+                      </span>
+                      <span className="flex h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-white/[0.08] md:justify-end">
+                        <span className="block h-full rounded-full" style={{ width: `${(a.votos / MAX_ANTI) * 100}%`, background: ESTADO.mal }} />
+                      </span>
+                    </span>
+                  ))}
+                  {/* 27/11/2026 (fútbol, ronda 9) y 14/12/2026: el antivalor que añade el
+                      documento va en su fila, con el rombo y su 0; el porqué, en el title y el ⓘ. */}
+                  {anti.tambien.map((nombre) => (
+                    <span key={nombre} title="Lo añadió el cuerpo técnico; la plantilla no lo votó" className="flex min-w-0 items-center gap-2 text-sm md:flex-row-reverse">
+                      <span className="shrink-0 whitespace-nowrap text-white/85">
+                        <span aria-hidden className="mr-1 text-white/55">
+                          ◇
+                        </span>
+                        {nombre} <span className="font-mono tabular-nums text-white/55">0</span>
+                      </span>
+                      <span aria-hidden className="block h-2 min-w-0 flex-1 rounded-full bg-white/[0.08]" />
+                    </span>
+                  ))}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </Bloque>
+    </div>
   );
 }
 
@@ -281,11 +289,45 @@ export const hrefSeguimientoDe = (titulo: string) => `${HREF_SEGUIMIENTO}?buscar
  * debajo la fila de acciones (seguimiento, conductas, documento) que antes
  * vivía escondida dentro de una tarjeta del método.
  */
-export function VotosValores({ compacto = false, sinTitulo = false }: { compacto?: boolean; sinTitulo?: boolean } = {}) {
+export function VotosValores({ compacto = false, sinTitulo = false, soloBarras = false }: { compacto?: boolean; sinTitulo?: boolean; soloBarras?: boolean } = {}) {
   if (!VALORES_INDICE.length) return null;
 
   const orden = [...VALORES_INDICE].sort((a, b) => votosDe(b) - votosDe(a));
   const primero = orden[0];
+
+  /* 17/12/2026 (estilo visual común; /team-values): sólo las barras, en el kit (número en
+     tinta mono, sin flecha: la fila entera se pulsa). El titular, la base y los enlaces los
+     pone quien lo usa, en su Bloque, su ⓘ y su «⋯». */
+  if (soloBarras) {
+    return (
+      <ol className="space-y-1.5" aria-label="Votos de la plantilla a cada valor">
+        {orden.map((v) => {
+          const n = votosDe(v);
+
+          return (
+            <li key={v.numero}>
+              <Link
+                href={hrefConductas(v)}
+                title={`Conductas de ${v.titulo}`}
+                className="grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_auto] items-center gap-3 rounded-lg py-0.5 text-sm transition-colors hover:bg-white/[0.04] sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto]"
+              >
+                <span className="min-w-0 truncate font-semibold leading-tight text-white">
+                  <span className="mr-1.5 font-mono tabular-nums text-white/45">{v.numero}</span>
+                  {v.titulo}
+                </span>
+                <span className="h-2.5 overflow-hidden rounded-full bg-white/[0.08]">
+                  <span className={`block h-full rounded-full ${v === primero ? "bg-[#C8A96B]" : "bg-[#C8A96B]/55"}`} style={{ width: `${(n / MAX_VOTOS) * 100}%` }} />
+                </span>
+                <span className="whitespace-nowrap text-right font-mono text-[13px] tabular-nums text-white/85">
+                  {n} de {TOTAL_VOTOS_VALORES}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    );
+  }
 
   return (
     <section aria-labelledby="votos-valores" className="min-w-0">

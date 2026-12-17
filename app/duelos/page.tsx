@@ -21,7 +21,8 @@ import { Antetitulo } from "@/components/ui/Migas";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useCallback, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, CircleDot, RotateCcw, Swords } from "lucide-react";
+import { ChevronDown, ChevronUp, CircleDot, MoreHorizontal, RotateCcw, Swords } from "lucide-react";
+import { Desplegable, ESTADO, InfoTip, Pastilla, Segmentos } from "@/components/ui/kit";
 
 import { AccesosDelRival } from "@/components/rivals/AccesosDelRival";
 import { EsqueletoPantalla } from "@/components/ui/estados";
@@ -65,7 +66,7 @@ import type { RatingsSeason } from "@/lib/ratings/types";
 import {
   DUELOS_VACIO,
   fraseMomentos,
-  fraseRecuentoDuelos,
+  fraseRecuentoPartes,
   HUECO_VACIO,
   UMBRAL_DUELO,
   ZONAS,
@@ -710,12 +711,13 @@ export default function DuelosPage() {
   const vigilar = vigilarTodos.filter(fiable);
   /* Lo mismo que el Plan de partido (useDuelosClave): tendencia = se inclina, pero con poca muestra. */
   const tendencias = new Set([...atacarTodos, ...vigilarTodos].filter((d) => !fiable(d)).map((d) => d.def.clave));
-  const recuentoBase = fraseRecuentoDuelos(
+  /* 17/12/2026 (estilo visual común): el recuento, en partes, para pintarlo en pastillas; la misma cuenta que el Plan (fraseRecuentoPartes). */
+  const partesRecuento = fraseRecuentoPartes(
     pintados.length - tendencias.size,
     atacar.length,
     vigilar.length,
     atacar.filter((a) => vigilar.some((v) => v.def.clave === a.def.clave)).length,
-  ).replace(/^\d+ duelos? medidos?/, `${pintados.length} ${pintados.length === 1 ? "duelo medido" : "duelos medidos"}`);
+  ).partes;
 
   const cargando = jugadores === null || plantillasLeidas === null || (!equipoVisto && !proximoListo);
   /* «Ver lo nuevo» de las ideas de X (23/11/2026): el plano del regate y el carril del extremo, en la primera tarjeta que los lleva. */
@@ -748,37 +750,35 @@ export default function DuelosPage() {
             </div>
             {/* 07/12/2026 (el analista): si Wyscout aún no tiene nuestro último partido, se dice. */}
             <PendienteFuente fuente="wyscout" className="mt-3 max-w-3xl" />
-            <p className="mt-3 max-w-3xl text-sm text-white/55">
-              Nuestro once contra el once probable del rival, duelo a duelo: dónde les podemos hacer daño y dónde nos lo pueden
-              hacer.
-              <Explicativo> Cada jugador se mide contra los de su puesto en la categoría (Wyscout, esta temporada).</Explicativo>
-            </p>
-            {/* El dato arriba (10/11/2026, jueces): el recuento es el titular; la clave del percentil, debajo. */}
+            {/* 17/12/2026 (estilo visual común, jueces): una línea de qué es; el recuento en pastillas y todo el método en un solo ⓘ (antes, dos «Cómo se cuenta»). */}
+            <p className="mt-3 max-w-3xl text-sm text-white/55">Nuestro once contra su once probable, duelo a duelo.</p>
             {!cargando && equipoVisto && pintados.length > 0 && (
-              <p className="mt-3 max-w-3xl text-lg font-semibold leading-snug text-white sm:text-xl">
-                {/*
-                  27/11/2026 (ronda 10, análisis): la MISMA frase que el Plan de partido
-                  («5 duelos medidos y 1 con pocos minutos (tendencia): 2 para buscar…»),
-                  con la misma cuenta, y sin «momentos» en el titular.
-                */}
-                {/* 14/12/2026 (2.ª vuelta, análisis): un solo recuento, «6 duelos: 1 para vigilar, 4 parejos, 1 con pocos minutos (tendencia)», igual que en el Plan. */}
-                Contra {equipoVisto}: {pintados.length} {pintados.length === 1 ? "duelo" : "duelos"}
-                {/: /.test(recuentoBase) ? `: ${recuentoBase.replace(/^[^:]*: /, "")}` : ""}
-                {tendencias.size ? `${/: /.test(recuentoBase) ? ", " : ": "}${tendencias.size} con pocos minutos (tendencia)` : ""}
-                {" "}
-                <span className="text-sm font-normal text-white/50">
-                  · Cuenta desde ±{UMBRAL_DUELO} de diferencia de percentil, como en el Plan de partido; tendencia: menos de 450′ en un lado. Minutos y puesto de cada rival: Wyscout y su ficha, los mismos de Ficha del rival.
+              <div className="mt-3 flex max-w-4xl flex-wrap items-center gap-x-3 gap-y-2">
+                <p className="text-lg font-semibold leading-snug text-white sm:text-xl">
+                  Contra {equipoVisto}: <span className="font-mono tabular-nums">{pintados.length}</span> {pintados.length === 1 ? "duelo" : "duelos"}
+                </p>
+                <span className="flex flex-wrap items-center gap-1.5">
+                  {partesRecuento.map((p) => (
+                    <Pastilla key={p.grupo} color={p.grupo === "buscar" ? ESTADO.bien : p.grupo === "vigilar" ? ESTADO.mal : p.grupo === "doble" ? ESTADO.medio : ESTADO.neutro}>
+                      {p.texto}
+                    </Pastilla>
+                  ))}
+                  {tendencias.size > 0 && <Pastilla color={ESTADO.neutro}>{tendencias.size} tendencia</Pastilla>}
+                  <InfoTip etiqueta="Cómo se cuenta">
+                    <span className="block">
+                      Duelo: un hueco del once contra su par. Para buscar: ganamos con nuestro balón; para vigilar: perdemos con el suyo; de doble cara: las dos cosas. Cuenta desde ±{UMBRAL_DUELO} de diferencia de percentil, como en el Plan de partido.
+                    </span>
+                    <span className="mt-1.5 block">{fraseMomentos(pintados.length, atacar.length, vigilar.length)}</span>
+                    <span className="mt-1.5 block">
+                      Cada cifra es un percentil: P73 es mejor que el 73 % de los jugadores de su puesto con al menos 90′ (P100, el mejor). Un +45 son 45 puntos a favor nuestro; un −28, 28 a favor del rival.
+                    </span>
+                    <span className="mt-1.5 block">
+                      Tendencia: menos de 450′ de Wyscout en un lado; el duelo no se destaca y va en «Con pocos minutos». Minutos y puesto de cada rival: Wyscout y su ficha, los mismos de Ficha del rival. Cada jugador se mide contra los de su puesto en la categoría (Wyscout, esta temporada).
+                    </span>
+                  </InfoTip>
                 </span>
-              </p>
+              </div>
             )}
-            {/* Plegado (27/11/2026, jueces, ronda 9): en el móvil la explicación del percentil ocupaba una pantalla antes del dato. */}
-            <details className="mt-2 max-w-3xl text-[12px] text-white/55">
-              <summary className="cursor-pointer select-none font-semibold text-[var(--rmcf-gold-ink,#C8A96B)]">Cómo se cuenta</summary>
-              <p className="mt-1">
-                Cada cifra es un percentil: P73 es mejor que el 73 % de los jugadores de su puesto con al menos 90′. Un +45 son
-                45 puntos de percentil a favor nuestro; un −28, 28 a favor del rival. Con pocos minutos, la cifra es menos fiable.
-              </p>
-            </details>
 
             {/* El Plan, sus goles en vídeo y el resto del rival, con él puesto (16/11/2026, ronda 18). */}
             {equipoVisto && <AccesosDelRival equipo={equipoVisto} aqui="/duelos" className="mt-4" />}
@@ -813,46 +813,17 @@ export default function DuelosPage() {
                   {new Date(proximo.cuando).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" })}
                 </span>
               )}
-              {/* 01/12/2026 (S23): en el móvil, tres partes iguales a todo el ancho y textos cortos; se salía por la derecha. */}
-              <div className="grid w-full grid-cols-3 items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-0.5 sm:flex sm:w-auto" role="group" aria-label="Quién tiene el balón">
-                {(
-                  [
-                    { key: "nuestro", label: "Balón: Castilla", corto: "Nuestro", color: "#C8A96B" },
-                    { key: "suyo", label: `Balón: ${equipoVisto || "rival"}`, corto: "Suyo", color: "#F29A8C" },
-                    { key: "ambos", label: "Los dos", corto: "Ambos", color: tinta(0.9) },
-                  ] as const
-                ).map((o) => (
-                  <button
-                    key={o.key}
-                    type="button"
-                    aria-pressed={modo === o.key}
-                    onClick={() => setModo(o.key)}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition sm:px-2.5 ${modo === o.key ? "bg-white/10" : "text-white/50 hover:text-white"}`}
-                    style={modo === o.key ? { color: o.color } : undefined}
-                  >
-                    <CircleDot size={12} />
-                    <span className="sm:hidden">{o.corto}</span>
-                    <span className="hidden sm:inline">{o.label}</span>
-                  </button>
-                ))}
-              </div>
-              <span className={`ml-auto flex-wrap items-center gap-x-3 gap-y-1 text-xs ${cargando ? "hidden" : "flex"}`}>
-                {/* El recuento va una vez, en el titular de arriba (16/11/2026, análisis): aquí salía repetido. */}
-                {/*
-                  «Momentos», no duelos (29/10/2026): un duelo puede contar a favor con
-                  balón y en contra sin él. 07/11/2026 (jueces): «5 a favor · 5 en
-                  contra» sumaba 10 de 16 sin decir por qué; ahora la frase cuenta los
-                  16 y dice el umbral que decide cuál cuenta.
-                */}
-                {/* 08/11/2026 (jueces): la explicación, plegada; arriba sólo el recuento con el dato. */}
-                <details className="basis-full text-xs text-white/50">
-                  <summary className="cursor-pointer select-none text-white/55 hover:text-white">Cómo se cuenta</summary>
-                  <span className="mt-1 block">
-                    Duelo: un hueco del once contra su par. Para buscar: ganamos con nuestro balón; para vigilar: perdemos con el
-                    suyo; de doble cara: las dos cosas. {fraseMomentos(pintados.length, atacar.length, vigilar.length)} Con menos de 450′ de Wyscout en uno de los lados, el duelo no se destaca: va en «Con pocos minutos».
-                  </span>
-                </details>
-              </span>
+              {/* 17/12/2026 (estilo visual común): el selector del balón con Segmentos; el «Cómo se cuenta» de aquí se fundió con el ⓘ del titular. */}
+              <Segmentos
+                etiqueta="Quién tiene el balón"
+                valor={modo}
+                onCambia={(k) => setModo(k)}
+                opciones={[
+                  { k: "nuestro", t: <><span className="sm:hidden">Nuestro</span><span className="hidden sm:inline">Balón: Castilla</span></> },
+                  { k: "suyo", t: <><span className="sm:hidden">Suyo</span><span className="hidden sm:inline">Balón: {equipoVisto || "rival"}</span></> },
+                  { k: "ambos", t: <><span className="sm:hidden">Ambos</span><span className="hidden sm:inline">Los dos</span></> },
+                ]}
+              />
               {!cargando && temporada === undefined && (
                 <span className="basis-full text-xs text-white/45">
                   Nuestro once: propuesto con los minutos de Wyscout; pasa al último once en cuanto llegue Valoraciones.
@@ -917,87 +888,94 @@ export default function DuelosPage() {
                   const tres = decide ? [decide, ...tresSinDecide.filter((d) => d !== decide)].slice(0, 3) : tresSinDecide;
                   if (!tres.length) return null;
                   return (
-                    <div className="mt-6 rounded-2xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.05] p-4">
-                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#C8A96B]">Qué hacemos · {buscamos ? (tres.length === 1 ? "el que buscamos" : "el que buscamos y los que vigilamos") : tres.length === 1 ? "el duelo que más pesa" : `los ${tres.length} duelos que más pesan`}</p>
-                      <p className="mt-0.5 text-xs text-white/55">El número es la diferencia de percentil con su par: positivo, ventaja nuestra; negativo, ventaja suya.</p>
-                      {/* 05/12/2026 (jueces de análisis): la cabecera cuenta todos los medidos y aquí van sólo los que más pesan; se dice y se enlaza al resto. */}
-                      {validos.length > tres.length && (
-                        <p className="mt-0.5 text-xs text-white/55">
-                          Se destacan {tres.length} de {pintados.length - tendencias.size}.{" "}
+                    /*
+                    | 17/12/2026 (estilo visual común, jueces de fútbol y análisis): tres
+                    | fichas con la diferencia en grande, la pastilla de qué es y la orden al
+                    | vestuario en una línea; el minutaje, el puesto y «qué entrenamos», al ⓘ
+                    | de cada ficha; su ficha y vídeo, en el «⋯».
+                    */
+                    <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">
+                          Qué hacemos · {buscamos ? (tres.length === 1 ? "el que buscamos" : "el que buscamos y los que vigilamos") : tres.length === 1 ? "el duelo que más pesa" : `los ${tres.length} duelos que más pesan`}
+                        </h3>
+                        <InfoTip etiqueta="Cómo se lee: Qué hacemos">
+                          El número es la diferencia de percentil con su par: positivo, ventaja nuestra; negativo, ventaja suya. «El que decide» es el mismo que abre el Plan de partido. Se destacan {tres.length} de {pintados.length - tendencias.size}.
+                        </InfoTip>
+                        {/* 05/12/2026 (jueces de análisis): la cabecera cuenta todos los medidos y aquí van sólo los que más pesan; se enlaza al resto. */}
+                        {validos.length > tres.length && (
                           <a
                             href="#duelos-tarjetas"
                             onClick={() => setVerTarjetas(true)}
-                            className="font-semibold underline decoration-white/25 underline-offset-2 hover:text-[#C8A96B]"
+                            className="ml-auto text-xs font-semibold text-white/70 underline decoration-white/25 underline-offset-2 hover:text-white"
                           >
-                            Los {pintados.length - tendencias.size}, tarjeta a tarjeta ↓
+                            Los <span className="font-mono tabular-nums">{pintados.length - tendencias.size}</span>, tarjeta a tarjeta ↓
                           </a>
-                        </p>
-                      )}
-                      <ol className="mt-2 grid gap-3 md:grid-cols-3">
-                        {tres.map((d, i) => {
+                        )}
+                      </div>
+                      <ol className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
+                        {tres.map((d) => {
                           const sentido = d === buscamos ? "con" : sentidoDeLaConsigna(d);
                           const esElQueDecide = d === decide;
                           const v = sentido === "sin" ? d.sinBalon : d.conBalon;
+                          const c = consignaDelDuelo(d, sentido);
+                          /* Y qué se entrena, si la consigna trae su tarea (16/11/2026, ronda 18, fútbol), con el objetivo de la mediana de su puesto (17/11/2026). */
+                          const tarea = c.split(" Tarea: ")[1]?.split(" Objetivo: ")[0]?.replace(/\.$/, "");
+                          const objetivo = c.split(" Objetivo: ")[1]?.replace(/\.$/, "");
+                          /* 27/11/2026 (ronda 10, marketing): la consigna de vestuario, una frase para el jugador. */
+                          const orden = ordenCorta(c);
+                          const quien = d.nuestros.map((j) => apellidoDe(j)).join(" y ");
+                          const que = orden.includes(": ") ? orden.slice(orden.indexOf(": ") + 2) : orden;
+                          const cierre = (v ?? 0) >= 0 ? "ahí le ganamos" : "ahí es donde nos pueden ganar";
                           return (
-                            <li key={d.def.clave} className="min-w-0">
+                            <li key={d.def.clave} className="flex min-w-0 flex-col gap-1.5 rounded-2xl border border-white/10 bg-white/[0.03] p-3" style={esElQueDecide ? { borderColor: "rgba(200,169,107,0.55)" } : undefined}>
+                              <div className="flex items-center gap-1.5">
+                                <Pastilla color={(v ?? 0) >= 0 ? ESTADO.bien : ESTADO.mal} fuerte={esElQueDecide}>
+                                  {esElQueDecide ? "el que decide" : (v ?? 0) >= 0 ? "buscamos" : "vigilamos"}
+                                </Pastilla>
+                                <InfoTip etiqueta={`De dónde sale: ${quien}`}>
+                                  <span className="block font-mono tabular-nums">{minutajeDe(d)}</span>
+                                  <span className="mt-1 block">{d.def.titulo} · {sentido === "sin" ? "con su balón" : "con nuestro balón"}</span>
+                                  {tarea && verEntrenar && (
+                                    <span className="mt-1 block">
+                                      <b>Qué entrenamos:</b> {tarea}{objetivo ? `; objetivo: ${objetivo}` : ""}.
+                                    </span>
+                                  )}
+                                </InfoTip>
+                                {/* Su ficha y su vídeo con el rival ya elegido (27/11/2026, ronda 10, análisis). */}
+                                <span className="ml-auto">
+                                  <Desplegable boton={<MoreHorizontal size={16} />} etiqueta={`Fichas y vídeo: ${quien}`} ancho={240}>
+                                    {(cierra) =>
+                                      d.suyos.map((j) => (
+                                        <Link key={j.clave} href={fichaDe(j, false, equipoVisto)} onClick={cierra} role="menuitem" className="block rounded-lg px-2.5 py-2 text-white/85 hover:bg-white/[0.06] hover:text-white">
+                                          {apellidoDe(j)}: su ficha y vídeo ›
+                                        </Link>
+                                      ))
+                                    }
+                                  </Desplegable>
+                                </span>
+                              </div>
                               <button type="button" onClick={() => eligeYMuestra(d.def.clave)} className="w-full text-left">
-                                <span className="flex items-baseline justify-between gap-2 text-sm font-semibold text-white/90">
-                                  {/* Los nombres delante y el puesto debajo (17/11/2026, ronda 20): el mismo rótulo que en las cajas de abajo. */}
-                                  <span className="min-w-0">
-                                    {/* 14/12/2026 (3.ª vuelta, fútbol): sin «1.» cuando sólo hay uno. */}
-                                    {tres.length > 1 ? `${i + 1}. ` : ""}
+                                <span className="flex items-baseline gap-2">
+                                  <span className="font-mono text-4xl font-bold leading-none tabular-nums tracking-tight text-white">{firmaN(v)}</span>
+                                  <span className="min-w-0 text-sm font-semibold leading-snug text-white/90">
                                     {d.nuestros.map((j) => apellidoDe(j)).join(" y ")} <span className="font-normal text-white/50">vs</span> {d.suyos.map((j) => apellidoDe(j)).join(" y ")}
-                                    {esElQueDecide && <span className="mt-1 block w-fit rounded-full border border-[#C8A96B]/50 px-1.5 py-px text-[11px] font-semibold text-[#C8A96B] sm:ml-1.5 sm:mt-0 sm:inline">el que decide, como en el Plan</span>}
                                   </span>
                                 </span>
-                                {/* 14/12/2026 (3.ª vuelta, fútbol y análisis): la cifra y el minutaje en una frase que se lee: «−25 · Joan 1085′ y Mario Rivas 1027′ frente a Juárez 472′ (Wyscout)». */}
-                                <span className="mt-0.5 block text-[13px] tabular-nums text-white/70">
-                                  <b style={{ color: (v ?? 0) >= 0 ? MEJOR : PEOR }}>{firmaN(v)}</b> · {minutajeDe(d)}
-                                </span>
-                                <span className="block text-xs text-white/55">{d.def.titulo} · {sentido === "sin" ? "con su balón" : "con nuestro balón"}</span>
-                                {/* Y qué se entrena, si la consigna trae su tarea (16/11/2026, ronda 18, fútbol). */}
-                                {(() => {
-                                  const c = consignaDelDuelo(d, sentido);
-                                  const tarea = c.split(" Tarea: ")[1]?.split(" Objetivo: ")[0]?.replace(/\.$/, "");
-                                  /* Con el objetivo de la mediana de su puesto, en la misma unidad (17/11/2026, ronda 19, jueces de fútbol). */
-                                  const objetivo = c.split(" Objetivo: ")[1]?.replace(/\.$/, "");
-                                  return tarea && verEntrenar ? (
-                                    <span className="mt-0.5 block text-[13px] leading-snug text-white/70">
-                                      <b className="text-white/85">Qué entrenamos:</b> {tarea}{objetivo ? `; objetivo: ${objetivo}` : ""}.
-                                    </span>
-                                  ) : null;
-                                })()}
-                                {/*
-                                  27/11/2026 (ronda 10, marketing): la consigna de vestuario, una frase
-                                  para el jugador; la orden de arriba es la del cuerpo técnico.
-                                */}
-                                {(() => {
-                                  /* 14/12/2026 (3.ª vuelta, marketing): la orden iba dos veces (suelta y en «Al vestuario»); ahora una. */
-                                  const orden = ordenCorta(consignaDelDuelo(d, sentido));
-                                  const quien = d.nuestros.map((j) => apellidoDe(j)).join(" y ");
-                                  const que = orden.includes(": ") ? orden.slice(orden.indexOf(": ") + 2) : orden;
-                                  if (!que || !quien) return orden ? <span className="mt-1 block text-[13px] leading-snug text-white/85">{orden}</span> : null;
-                                  const cierre = (v ?? 0) >= 0 ? "ahí le ganamos" : "ahí es donde nos pueden ganar";
-                                  return (
-                                    <span className="mt-1 block text-[13px] leading-snug" style={{ color: ORO }}>
-                                      <b>Al vestuario:</b> «{quien}, {que.charAt(0).toLowerCase() + que.slice(1)}: {cierre}».
-                                    </span>
-                                  );
-                                })()}
+                                {/* 14/12/2026 (3.ª vuelta, marketing): la orden una vez, en «Al vestuario». */}
+                                {que && quien ? (
+                                  <span className="mt-1.5 block text-[13px] leading-snug text-white/85">
+                                    <b className="text-white">Al vestuario:</b> «{quien}, {que.charAt(0).toLowerCase() + que.slice(1)}: {cierre}».
+                                  </span>
+                                ) : orden ? (
+                                  <span className="mt-1.5 block text-[13px] leading-snug text-white/85">{orden}</span>
+                                ) : null}
                               </button>
-                              {/* Su ficha y su vídeo con el rival ya elegido (27/11/2026, ronda 10, análisis): fuera del botón, que no se anidan enlaces. */}
-                              <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[12px]">
-                                {d.suyos.map((j) => (
-                                  <Link key={j.clave} href={fichaDe(j, false, equipoVisto)} className="font-semibold hover:underline" style={{ color: ORO }}>
-                                    {apellidoDe(j)}: su ficha y vídeo ›
-                                  </Link>
-                                ))}
-                              </span>
                             </li>
                           );
                         })}
                       </ol>
-                    </div>
+                    </section>
                   );
                 })()}
 
@@ -1055,7 +1033,10 @@ export default function DuelosPage() {
                       )}
                       {/* La clave de los «P73» de las tarjetas, siempre a la vista:
                           la explicación larga de abajo se puede apagar (19/10/2026). */}
-                      <span className="basis-full sm:basis-auto sm:ml-auto">P73 = mejor que el 73 % de los de su puesto (P100, el mejor)</span>
+                      {/* 17/12/2026 (estilo visual común): la clave del percentil, al ⓘ. */}
+                      <span className="sm:ml-auto">
+                        <InfoTip etiqueta="Qué es P73" lado="arriba">P73 = mejor que el 73 % de los de su puesto (P100, el mejor).</InfoTip>
+                      </span>
                       {/* «Medular −2» no decía qué mide (07/11/2026, análisis); 16/11/2026: y quién gana con la cifra que se ve. */}
                       {(() => {
                         const m = duelosVistos.find((d) => d.def.tipo === "medio-medio" && d.veredicto !== "sin-datos");
@@ -1562,7 +1543,7 @@ function BarraDosExtremos({ titulo, nuestro, suyo }: { titulo: string; nuestro: 
         <span className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${nuestro}%`, background: ORO }} />
         <span className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-black/30 bg-white" style={{ left: `${suyo}%` }} />
       </span>
-      <span className="tabular-nums">
+      <span className="font-mono text-[12px] tabular-nums">
         <b style={{ color: ORO }} className={nuestro >= suyo ? "font-extrabold" : "font-normal"}>P{nuestro}</b> · <span className={suyo > nuestro ? "font-bold text-white/90" : ""}>P{suyo}</span>
       </span>
     </span>
@@ -1596,12 +1577,18 @@ function Claves({
 }) {
   return (
     <div className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-4" style={{ borderTopColor: color, borderTopWidth: 3 }}>
-      <p className="text-sm font-semibold" style={{ color }}>
-        {titulo}
-      </p>
-      <p className="mt-0.5 text-xs text-white/50">
-        <span style={{ color: ORO }}>●</span> nuestro · <span className="text-white/80">●</span> suyo, en percentil de su puesto · minutos en Wyscout del que menos ha jugado, nuestro / suyo
-      </p>
+      {/* 17/12/2026 (estilo visual común): título en tinta, la leyenda en una sola regla por bloque y el resto al ⓘ (antes, una cabecera de tabla en cada fila que en el móvil se partía en tres líneas). */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <p className="text-sm font-semibold text-white">{titulo}</p>
+        <InfoTip etiqueta={`Cómo se lee: ${titulo}`}>
+          Cada fila es un enfrentamiento: el punto oro es el nuestro y el blanco el suyo, en percentil de su puesto (0 a 100); a la derecha, los dos percentiles. Bajo los nombres, los minutos en Wyscout del que menos ha jugado, nuestro / suyo.
+        </InfoTip>
+        <span className="ml-auto inline-flex items-center gap-2 font-mono text-[11px] tabular-nums text-white/55" aria-hidden>
+          <span><span style={{ color: ORO }}>●</span> nuestro</span>
+          <span><span className="text-white/80">●</span> suyo</span>
+          <span>P0–100</span>
+        </span>
+      </div>
       {lista.length === 0 ? (
         <p className="mt-2 text-sm text-white/45">{vacio}</p>
       ) : (
@@ -1671,7 +1658,7 @@ function FilasClaves({
                   {/* Con poca muestra, la cifra va en gris y con el aviso pegado (30/10/2026). */}
                   <span className="shrink-0 text-right">
                     <b
-                      className="tabular-nums"
+                      className="font-mono tabular-nums"
                       style={{ color: pocaMuestra ? "var(--rmcf-muted, #9CA3AF)" : color }}
                       title={tambien ? `Con el balón nuestro ${firmaN(d.conBalon)}; con el suyo ${firmaN(d.sinBalon)}` : undefined}
                     >
@@ -1688,12 +1675,6 @@ function FilasClaves({
                 {/* Una regla por enfrentamiento: la distancia se ve sin leer (10/11/2026, jueces). */}
                 {marcadas.length ? (
                   <span className="mt-1 block">
-                    {/* 14/12/2026 (3.ª vuelta, marketing): en tabla, con cabecera. */}
-                    <span className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] gap-2 text-[11px] font-semibold uppercase tracking-wider text-white/45" aria-hidden>
-                      <span>Enfrentamiento</span>
-                      <span>0 · percentil · 100</span>
-                      <span>nuestro · suyo</span>
-                    </span>
                     {marcadas.map((f) => (
                       <BarraDosExtremos key={f.titulo} titulo={f.titulo} nuestro={f.nuestro} suyo={f.suyo} />
                     ))}
@@ -1707,19 +1688,25 @@ function FilasClaves({
                   </span>
                 )}
               </button>
-              {/* Su ficha y sus vídeos a un toque (17/11/2026, ronda 20, marketing): fuera del botón, que no se anidan enlaces. */}
-              <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[12px]">
-                {/* También la nuestra (20/11/2026, jueces de fútbol): «Aguado: su ficha», en Individual. */}
-                {d.nuestros.map((j) => (
-                  <Link key={`n-${j.clave}`} href={fichaDe(j, true, equipo)} className="font-semibold text-white/75 hover:text-white hover:underline">
-                    {apellidoDe(j)}: su ficha
-                  </Link>
-                ))}
-                {d.suyos.map((j) => (
-                  <Link key={j.clave} href={fichaDe(j, false, equipo)} className="font-semibold text-[#C8A96B] hover:underline">
-                    {apellidoDe(j)}: su ficha y vídeo
-                  </Link>
-                ))}
+              {/* Su ficha y sus vídeos a un toque (17/11/2026, ronda 20, marketing); 17/12/2026 (estilo visual común, análisis: «un único enlace por duelo»): todas, en un «⋯». */}
+              <span className="mt-1 flex justify-end">
+                <Desplegable boton={<><MoreHorizontal size={14} /><span className="text-[11px]">Fichas</span></>} etiqueta={`Fichas y vídeo: ${d.nuestros.map((j) => apellidoDe(j)).join(" y ")} vs ${d.suyos.map((j) => apellidoDe(j)).join(" y ")}`} ancho={240}>
+                  {(cierra) => (
+                    <>
+                      {/* También la nuestra (20/11/2026, jueces de fútbol): «Aguado: su ficha», en Individual. */}
+                      {d.nuestros.map((j) => (
+                        <Link key={`n-${j.clave}`} href={fichaDe(j, true, equipo)} onClick={cierra} role="menuitem" className="block rounded-lg px-2.5 py-2 text-white/80 hover:bg-white/[0.06] hover:text-white">
+                          {apellidoDe(j)}: su ficha
+                        </Link>
+                      ))}
+                      {d.suyos.map((j) => (
+                        <Link key={j.clave} href={fichaDe(j, false, equipo)} onClick={cierra} role="menuitem" className="block rounded-lg px-2.5 py-2 text-white/85 hover:bg-white/[0.06] hover:text-white">
+                          {apellidoDe(j)}: su ficha y vídeo
+                        </Link>
+                      ))}
+                    </>
+                  )}
+                </Desplegable>
               </span>
             </li>
             );
@@ -2118,21 +2105,29 @@ function Robadores({ lista: listaEntera, equipo, huecoDe }: { lista: RoboJugador
   return (
     <div id="x-idea-2121150280536306151-1" className="portada-tarjeta portada-entra min-w-0 p-4" style={{ borderLeftColor: PEOR, borderLeftWidth: 4 }}>
       <div className="min-w-0">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">Dónde nos pueden hacer daño · quién nos roba el balón</p>
-        <p className="fuente-club mt-1 text-[22px] font-bold leading-[1.1] text-white sm:text-[26px]">
+        {/* 17/12/2026 (estilo visual común, jueces): una cifra en el titular; el ajuste a la posesión y el método, al ⓘ. */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">Dónde nos pueden hacer daño · quién nos roba el balón</p>
+          <InfoTip etiqueta="Cómo se lee: quién nos roba el balón">
+            <span className="block">
+              Interceptaciones por 90′ de Wyscout, frente a los de su puesto con 90′ o más. Robador: P{UMBRAL_ROBADOR} o más ajustado, con 450′ o más. La barra es su percentil; la raya, P{UMBRAL_ROBADOR}.
+            </span>
+            {posesion != null && <span className="mt-1.5 block">«Ajustado» las lleva a un partido con el balón a medias: {lecturaDelAjuste(posesion).frase}</span>}
+            {primero?.percentilBruto != null && (
+              <span className="mt-1.5 block">
+                {apellidoDe(primero.jugador)}: P{primero.percentil} ajustado a la posesión, P{primero.percentilBruto} en bruto.
+              </span>
+            )}
+          </InfoTip>
+        </div>
+        <p className="mt-1 text-lg font-semibold leading-snug text-white sm:text-xl">
           {primero
-            ? `${apellidoDe(primero.jugador)}: P${primero.percentil} ajustado a la posesión${primero.percentilBruto != null ? ` (P${primero.percentilBruto} en bruto)` : ""}`
+            ? <>{apellidoDe(primero.jugador)}, el que más nos roba: <span className="font-mono tabular-nums">P{primero.percentil}</span> de su puesto</>
             : lista.some((r) => r.robador)
               ? `Robadores: ${lista.filter((r) => r.robador).map((r) => apellidoDe(r.jugador)).join(", ")}`
               : `Nadie de ${equipo || "su once"} llega al P${UMBRAL_ROBADOR} de su puesto`}
         </p>
       </div>
-      {/* La población y qué es «ajustado», en una línea fija (16/11/2026, ronda 17). */}
-      <p className="mt-1 text-xs leading-snug text-white/60">
-        Interceptaciones por 90′ de Wyscout, frente a los de su puesto con 90′ o más. Robador: P{UMBRAL_ROBADOR} o más ajustado, con 450′ o más. La barra es su percentil; la raya, P{UMBRAL_ROBADOR}.
-        {/* La frase sigue al signo de la cuenta (21/11/2026, jueces): con el 56 % el ajuste sube; antes decía «con menos balón». */}
-        {posesion != null && ` «Ajustado» las lleva a un partido con el balón a medias: ${lecturaDelAjuste(posesion).frase}`}
-      </p>
       {lista.length > 0 && (
         <ol className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2.5 md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
           {lista.map((r, i) => (

@@ -21,6 +21,7 @@
 | (`resumenDelOnce` de app/rivals/page.tsx); aquí sólo se pinta.
 */
 
+import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -221,10 +222,29 @@ export function ResumenDelOnce({
       className="min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.025]"
     >
       <header className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-white/10 px-4 py-3">
+        {/*
+        | ESTILO VISUAL COMÚN (17/12/2026, jueces): titular de una línea con la
+        | cifra («3 peligros y 1 punto débil en su once»), las etiquetas como
+        | `Pastilla` (el color en el punto) y la leyenda al ⓘ.
+        */}
         <span className="min-w-0">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.25em] text-[#C8A96B]">El once de un vistazo</h2>
+          <span className="flex items-center gap-1">
+            <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">El once de un vistazo</h2>
+            <InfoTip etiqueta="Cómo se lee: el once de un vistazo">
+              <span className="block">Pincha un nombre para ver el porqué. {capital(LEYENDA_JERARQUIA)}.</span>
+              {cortos.length > 0 && (
+                <span className="mt-1 block">
+                  Muestra corta: menos de 450′ en Wyscout ({cortos.map((f) => `${f.nombre}, ${f.muestraCorta}`).join("; ")}); su «peligro» se lee «a vigilar (tendencia)».
+                </span>
+              )}
+            </InfoTip>
+          </span>
           {/* 15/12/2026 (jueces): el dibujo ya lo dicen el campograma y su línea de estado. */}
-          <p className="mt-0.5 text-[13px] text-white/60">Pincha un nombre para ver el porqué</p>
+          {peligros.length + explotables.length > 0 && (
+            <p className="mt-0.5 text-base font-semibold leading-snug text-white">
+              <span className="font-mono tabular-nums">{peligros.length}</span> {peligros.length === 1 ? "peligro" : "peligros"} y <span className="font-mono tabular-nums">{explotables.length}</span> {explotables.length === 1 ? "punto débil" : "puntos débiles"} en su once
+            </p>
+          )}
         </span>
         {/* 27/11/2026 (ronda 11, marketing): el once dibujado está en el campograma; aquí, a un toque. */}
         {/* 15/12/2026 (jueces): en el móvil se cortaba por la derecha; ahora parte en dos líneas. */}
@@ -289,10 +309,9 @@ export function ResumenDelOnce({
               fuera de su sitio
             </span>
           )}
-          {cortos.length > 0 && <span>{ancho ? "Muestra corta" : "* muestra corta"}: menos de 450′ en Wyscout ({cortos.map((f) => `${f.nombre}, ${f.muestraCorta}`).join("; ")}); su «peligro» se lee «a vigilar (tendencia)»</span>}
+          {!ancho && cortos.length > 0 && <span>* muestra corta</span>}
         </p>
-        {/* El criterio, en la leyenda (18/11/2026, ronda 23). */}
-        <p className="mt-0.5 text-[12px] leading-snug text-white/60">{capital(LEYENDA_JERARQUIA)}.</p>
+        {/* El criterio y la muestra corta, al ⓘ de la cabecera (17/12/2026, estilo visual común). */}
       </div>
 
       <div className={`min-w-0 space-y-1.5 px-4 pb-3 pt-2 text-[13px] leading-snug text-white/75 ${ancho ? "md:pt-3" : ""}`}>
@@ -308,18 +327,22 @@ export function ResumenDelOnce({
               </span>
             </p>
             {activa.muestraCorta && (
-              <p className="mt-1 text-[12px] font-semibold text-amber-300">Muestra corta: {activa.muestraCorta} en Wyscout (menos de 450′), léelo como tendencia.</p>
+              <p className="mt-1">
+                <Pastilla color={ESTADO.neutro}>Muestra corta: {activa.muestraCorta} en Wyscout · tendencia</Pastilla>
+              </p>
             )}
             {activa.veredicto && (
               <p className="mt-1">
-                <span className={`font-semibold ${activa.veredicto.tipo === "peligro" ? (activa.muestraCorta ? "text-amber-300" : "text-red-300") : "text-emerald-300"}`}>
-                  {activa.veredicto.tipo === "peligro"
-                    ? activa.muestraCorta
-                      ? "▲ A vigilar (tendencia): "
-                      : "▲ Peligro: "
-                    : activa.muestraCorta
-                      ? "▼ Explotable (tendencia): "
-                      : "▼ Explotable: "}
+                <span className="mr-1.5">
+                  <Pastilla color={activa.veredicto.tipo === "peligro" ? (activa.muestraCorta ? ESTADO.medio : ESTADO.mal) : ESTADO.bien}>
+                    {activa.veredicto.tipo === "peligro"
+                      ? activa.muestraCorta
+                        ? "▲ A vigilar (tendencia)"
+                        : "▲ Peligro"
+                      : activa.muestraCorta
+                        ? "▼ Explotable (tendencia)"
+                        : "▼ Explotable"}
+                  </Pastilla>
                 </span>
                 {activa.veredicto.porque}
                 {activa.veredicto.base && <span className="text-white/50"> · {activa.veredicto.base}</span>}
@@ -359,10 +382,10 @@ export function ResumenDelOnce({
                     onClick={() => setElegida(f.clave)}
                     className="flex w-full min-w-0 items-baseline gap-2 rounded-lg px-1.5 py-1 text-left transition hover:bg-white/[0.05]"
                   >
-                    <span
-                      className={`shrink-0 rounded-full border px-1.5 py-px text-[12px] font-bold ${peligro ? (corta ? "border-amber-300/60 text-amber-300" : "border-red-400/60 text-red-300") : "border-emerald-400/60 text-emerald-300"}`}
-                    >
-                      {peligro ? (corta ? "▲ a vigilar (tendencia)" : "▲ peligro") : corta ? "▼ explotable (tendencia)" : "▼ explotable"}
+                    <span className="shrink-0">
+                      <Pastilla color={peligro ? (corta ? ESTADO.medio : ESTADO.mal) : ESTADO.bien}>
+                        {peligro ? (corta ? "▲ a vigilar" : "▲ peligro") : corta ? "▼ explotable" : "▼ explotable"}
+                      </Pastilla>
                     </span>
                     <span className="min-w-0">
                       <b className="font-semibold text-white">
@@ -371,7 +394,7 @@ export function ResumenDelOnce({
                       </b>
                       {/* Corta, «métrica · valor · percentil» (20/11/2026, ronda 5, marketing): se partía en 4-5 líneas; el porqué entero, al tocarla. */}
                       <span className="text-white/65"> · {f.veredicto?.corto || f.veredicto?.porque}</span>
-                      {corta && <span className="text-amber-300"> · muestra corta</span>}
+                      {corta && <span className="text-white/50"> · tendencia</span>}
                     </span>
                   </button>
                 </li>

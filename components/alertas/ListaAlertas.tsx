@@ -28,6 +28,7 @@ import {
   type PartidoParaAlerta,
 } from "@/lib/alertas/modelo";
 import { STAFF } from "@/lib/quiniela/staff";
+import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 import { comoNuestro, type PartidoCastilla } from "@/lib/castilla/calendario";
 import { buscaJornada, type JornadaRival } from "@/lib/abp/jornada";
 import { confirmar } from "@/lib/avisos";
@@ -673,7 +674,8 @@ export default function ListaAlertas({
                     type="button"
                     onClick={() => onAlternarActiva(alerta)}
                     disabled={bloqueada}
-                    className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#C8A96B] px-3.5 py-1.5 text-[13px] font-semibold text-[#0B0F14] transition hover:brightness-110 disabled:opacity-40"
+                    /* 17/12/2026 (estilo visual común): neutro; el único oro de la pantalla es «Revisar y reactivar». */
+                    className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#C8A96B]/50 px-3.5 py-1.5 text-[13px] font-semibold text-white/85 transition hover:bg-[#C8A96B]/10 disabled:opacity-40"
                   >
                     <BellRing className="h-3.5 w-3.5" aria-hidden />
                     Reactivar
@@ -839,8 +841,9 @@ export default function ListaAlertas({
           {/* 14/12/2026 (fútbol): en 390 px se partía en dos columnas; el texto secundario fluye debajo. */}
           <summary className="inline-flex min-h-10 max-w-full cursor-pointer select-none list-none flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-2xl border border-white/12 bg-white/[0.03] px-3.5 py-2 text-[13px] font-semibold text-white/75 transition hover:text-white [&::-webkit-details-marker]:hidden">
             <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
-            {`Editar las silenciadas (${silenciadas.length})`}
-            <span className="basis-full pl-[22px] font-medium text-white/60 sm:basis-auto sm:pl-0">texto, a quién va y enlaces del partido</span>
+            {/* 17/12/2026 (estilo visual común): sólo el título con su cifra; lo que añade, al pasar el ratón. */}
+            <span title="Texto, a quién va y enlaces del partido">{"Editar las silenciadas "}<span className="font-mono tabular-nums">{`(${silenciadas.length})`}</span></span>
+            <span className="sr-only">: texto, a quién va y enlaces del partido</span>
           </summary>
 
           {/* Agrupadas por partido (10/11/2026, análisis), ya en orden de salida. */}
@@ -909,8 +912,12 @@ export default function ListaAlertas({
           <summary className="flex cursor-pointer select-none list-none flex-wrap items-center gap-x-1.5 gap-y-1 rounded-xl px-2 py-2 text-[13px] leading-relaxed text-white/60 transition hover:text-white [&::-webkit-details-marker]:hidden">
             <span className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.03] px-3.5 font-semibold text-white/80">
               <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
-              {archivoCaducadas ? `Archivo (${caducadas.length}) · darle fecha nueva` : `Caducadas (${caducadas.length})`}
+              {archivoCaducadas ? `Archivo (${caducadas.length})` : `Caducadas (${caducadas.length})`}
             </span>
+            {/* 17/12/2026 (estilo visual común): el estado en una Pastilla y la frase larga, al ⓘ (tocarlo no pliega el cajón). */}
+            <Pastilla color={ESTADO.neutro}>{caducadas.length === 1 ? "caducada" : "caducadas"}</Pastilla>
+            <span onClick={(e) => e.preventDefault()} className="inline-flex">
+            <InfoTip etiqueta="Qué son las caducadas">
             {caducadas
               .map((a) => `«${tituloLegible(sinPrefijo(a.titulo))}»${fechaValida(a.ultimoEnvio) ? ` (salió el ${fechaDeSalida(a.ultimoEnvio)})` : ""}`)
               .join(", ")}
@@ -922,6 +929,9 @@ export default function ListaAlertas({
               : caducadas.length === 1
                 ? "su fecha ya pasó: necesita una nueva"
                 : "sus fechas ya pasaron: necesitan una nueva"}
+            .
+            </InfoTip>
+            </span>
             {caducadas.length === 1 ? (
               <button
                 type="button"

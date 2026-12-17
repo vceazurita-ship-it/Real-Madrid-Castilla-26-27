@@ -20,6 +20,7 @@ import { useEffect, useMemo, useState } from "react";
 import { COMPARADO, MEJOR, ORO, PEOR, tinta } from "@/components/data/graficas";
 import { FONDO_ROTULO, InterruptorNombres, colocaRotulos, type ModoRotulos } from "@/components/data/visual/InterruptorNombres";
 import { useAsoma } from "@/hooks/useAsoma";
+import { Bloque as BloqueKit, ESTADO, Heroe, Pastilla, Segmentos } from "@/components/ui/kit";
 import { useRivalSquads } from "@/hooks/useRivalSquads";
 import { mismoClub } from "@/lib/rivals/mismoClub";
 import { nombreDeRival } from "@/lib/rivals/nombre-jugador";
@@ -113,10 +114,11 @@ function Bloque({ equipo }: { equipo: string }) {
 
   if (!jugadores) {
     return (
-      <section aria-label="Su 9" aria-busy="true" className="portada-tarjeta min-w-0 px-4 py-4 sm:px-5">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">Su 9 · rematador o referencia aérea</p>
-        <p className="mt-1 text-sm text-white/60">Leyendo los delanteros de la categoría…</p>
-      </section>
+      <div aria-busy="true">
+        <BloqueKit titulo="Su 9 · rematador o referencia aérea">
+          <p className="text-sm text-white/60">Leyendo los delanteros de la categoría…</p>
+        </BloqueKit>
+      </div>
     );
   }
   if (!plano) return null;
@@ -153,39 +155,45 @@ function Bloque({ equipo }: { equipo: string }) {
           : `${apellido(nueve.jugador)}: ni remata ni gana arriba más que la media`;
 
   return (
-    <section aria-label="Su 9" className="portada-tarjeta portada-entra min-w-0 px-4 py-4 sm:px-5">
-      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">
-        Su 9 · rematador o referencia aérea
-        <span className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-white/60">
-          dato · Wyscout y Opta, esta temporada
-        </span>
-        {nueve.poca && (
-          <span className="rounded-full border border-amber-400/40 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-amber-300">
-            {nueve.minutos}′ · tendencia
+    /*
+    | ESTILO VISUAL COMÚN (17/12/2026, jueces): `Bloque` con el titular en una
+    | línea (sin mayúsculas de cartel), las tres cifras en `Heroe` con su puesto
+    | y la mediana, y las definiciones al ⓘ. Sin duelos aéreos (0 y 0 %), no se
+    | pinta un «0,00»: se dice «sin dato».
+    */
+    <BloqueKit
+      titulo="Su 9 · rematador o referencia aérea"
+      frase={titular}
+      accion={nueve.poca ? <Pastilla color={ESTADO.neutro} titulo="Pocos minutos: tendencia, no patrón">{nueve.minutos}′ · tendencia</Pastilla> : undefined}
+      info={
+        <>
+          <span className="block">
+            Wyscout y Opta, esta temporada. {nueve.jugador} ({nueve.minutos}′{nueve.altura ? ` · ${nueve.altura} cm` : ""}): {coma(nueve.aereos)} duelos aéreos ganados por 90 ({Math.round(nueve.aereosPct)} %; {rAer.puesto}.º de {rAer.de}) y {coma(nueve.npxg)} xG sin penaltis por 90 ({rXg.puesto}.º), con {coma(nueve.npg)} goles sin penaltis por 90. Mediana de los delanteros: {coma(plano.medianaAereos)} y {coma(plano.medianaNpxg)}.
           </span>
-        )}
-      </p>
-      <h3 className="fuente-club mt-1.5 text-[24px] font-bold uppercase leading-[1.05] text-white sm:text-[30px]">{titular}</h3>
-      <p className="mt-1 text-sm leading-6 text-white/70">
-        {nueve.jugador} ({nueve.minutos}′{nueve.altura ? ` · ${nueve.altura} cm` : ""}): {coma(nueve.aereos)} duelos aéreos ganados por 90 ({Math.round(nueve.aereosPct)} %; {rAer.puesto}.º de {rAer.de}) y{" "}
-        {coma(nueve.npxg)} xG sin penaltis por 90 ({rXg.puesto}.º), con {coma(nueve.npg)} goles sin penaltis por 90. Mediana de los delanteros: {coma(plano.medianaAereos)} y {coma(plano.medianaNpxg)}.
-      </p>
+          <span className="mt-1 block">
+            Duelos aéreos ganados por 90 = duelos aéreos por 90 × % ganados; xG sin penaltis por 90 = (xG − {coma(XG_PENALTI)} por penalti lanzado) / minutos × 90; goles sin penaltis por 90, el de Wyscout. Rayas: mediana de los delanteros de la categoría con {MINUTOS_NUEVE}′ o más (sin los del rival). «Rematador»: xG sin penaltis por 90 en la mediana o por encima; «referencia aérea»: duelos aéreos ganados por 90 en la mediana o por encima. Su 9, el delantero suyo con más minutos (se puede elegir otro). Cabeza: sus remates de Opta sin penaltis. Balones que recibe: pases completados de su equipo que acaban en el área y le llegan a él, en sus últimos partidos con evento a evento. Nuestro central: el del Castilla con más % de duelos aéreos ganados (con volumen; {MINUTOS_NUEVE}′ o más si hay).
+          </span>
+        </>
+      }
+    >
+      <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3">
+        <Heroe
+          etiqueta="Duelos aéreos ganados /90"
+          valor={nueve.aereos > 0 || nueve.aereosPct > 0 ? coma(nueve.aereos) : "—"}
+          pie={nueve.aereos > 0 || nueve.aereosPct > 0 ? `${Math.round(nueve.aereosPct)} % ganados · ${rAer.puesto}.º de ${rAer.de} · mediana ${coma(plano.medianaAereos)}` : "sin dato de duelos aéreos en Wyscout"}
+        />
+        <Heroe etiqueta="xG sin penaltis /90" valor={coma(nueve.npxg)} pie={`${rXg.puesto}.º de ${rXg.de} · mediana ${coma(plano.medianaNpxg)}`} />
+        <Heroe etiqueta="Goles sin penaltis /90" valor={coma(nueve.npg)} pie={`${nueve.minutos}′ jugados`} />
+      </div>
 
       {plano.suyos.length > 1 && (
-        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Elegir su delantero">
-          {plano.suyos.map((p) => (
-            <button
-              key={p.jugador}
-              type="button"
-              aria-pressed={p.jugador === nueve.jugador}
-              onClick={() => setElegido({ equipo, jugador: p.jugador })}
-              className={`rounded-full border px-2.5 py-1 text-[12px] font-semibold transition ${
-                p.jugador === nueve.jugador ? "border-white/40 bg-white/10 text-white" : "border-white/10 text-white/65 hover:border-white/25"
-              }`}
-            >
-              {apellido(p.jugador)} <span className="tabular-nums text-white/45">{p.minutos}′</span>
-            </button>
-          ))}
+        <div className="mt-3 min-w-0">
+          <Segmentos
+            etiqueta="Elegir su delantero"
+            valor={nueve.jugador}
+            onCambia={(jugador) => setElegido({ equipo, jugador })}
+            opciones={plano.suyos.map((p) => ({ k: p.jugador, t: apellido(p.jugador), n: p.minutos }))}
+          />
         </div>
       )}
 
@@ -193,19 +201,7 @@ function Bloque({ equipo }: { equipo: string }) {
         <figure className="portada-celda m-0 min-w-0 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[12px] font-semibold text-white/80">Los {plano.categoria.length} delanteros de la categoría con {MINUTOS_NUEVE}′ o más</p>
-            <div className="flex gap-1" role="group" aria-label="Eje vertical">
-              {(["npxg", "npg"] as Eje[]).map((e) => (
-                <button
-                  key={e}
-                  type="button"
-                  aria-pressed={eje === e}
-                  onClick={() => setEje(e)}
-                  className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${eje === e ? "border-white/40 bg-white/10 text-white" : "border-white/10 text-white/60"}`}
-                >
-                  {e === "npxg" ? "xG s/p" : "Goles s/p"}
-                </button>
-              ))}
-            </div>
+            <Segmentos<Eje> etiqueta="Eje vertical" pequeño valor={eje} onCambia={setEje} opciones={[{ k: "npxg", t: "xG s/p" }, { k: "npg", t: "Goles s/p" }]} />
           </div>
           <Plano plano={plano} nueve={nueve} eje={eje} />
         </figure>
@@ -221,9 +217,9 @@ function Bloque({ equipo }: { equipo: string }) {
               <p className="text-[12px] leading-5 text-white/65">
                 Gana el {Math.round(central.aereosPct)} % de sus duelos aéreos ({coma(central.aereos)} por 90 · {central.minutos}′{central.altura ? ` · ${central.altura} cm` : ""}).{" "}
                 {central.aereosPct >= nueve.aereosPct ? (
-                  <span style={{ color: MEJOR }}>Más que {apellido(nueve.jugador)} ({Math.round(nueve.aereosPct)} %).</span>
+                  <Pastilla color={MEJOR}>Más que {apellido(nueve.jugador)} ({Math.round(nueve.aereosPct)} %)</Pastilla>
                 ) : (
-                  <span style={{ color: NARANJA }}>Menos que {apellido(nueve.jugador)} ({Math.round(nueve.aereosPct)} %): hay que cortar el centro antes.</span>
+                  <Pastilla color={NARANJA} titulo="Hay que cortar el centro antes">Menos que {apellido(nueve.jugador)} ({Math.round(nueve.aereosPct)} %): cortar el centro antes</Pastilla>
                 )}
               </p>
               {centrales.length > 1 && (
@@ -239,14 +235,7 @@ function Bloque({ equipo }: { equipo: string }) {
         </div>
       </div>
 
-      <p className="mt-2 text-[11px] leading-5 text-white/55">
-        Wyscout, esta temporada: duelos aéreos ganados por 90 = duelos aéreos por 90 × % ganados; xG sin penaltis por 90 = (xG − {coma(XG_PENALTI)} por penalti lanzado) / minutos × 90; goles sin
-        penaltis por 90, el de Wyscout. Rayas: mediana de los delanteros de la categoría con {MINUTOS_NUEVE}′ o más (sin los del rival). «Rematador»: xG sin penaltis por 90 en la mediana o
-        por encima; «referencia aérea»: duelos aéreos ganados por 90 en la mediana o por encima. Su 9, el delantero suyo con más minutos (se puede elegir otro). Cabeza: sus remates de Opta sin
-        penaltis. Balones que recibe: pases completados de su equipo que acaban en el área y le llegan a él, en sus últimos partidos con evento a evento. Nuestro central: el del Castilla con
-        más % de duelos aéreos ganados (con volumen; {MINUTOS_NUEVE}′ o más si hay).
-      </p>
-    </section>
+    </BloqueKit>
   );
 }
 

@@ -513,7 +513,7 @@ export default function SeasonWorkspace({ area }: Props) {
                 <div className="mb-4 rounded-2xl border border-white/10 bg-[#11161D] px-4 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     {/* 20/11/2026 (ronda 7, marketing): el archivo, en segundo plano, debajo de la semana en curso. */}
-                    <span className={`min-w-0 font-medium ${area === "general" ? "text-[12.5px] uppercase tracking-[0.12em] text-white/65" : "text-sm text-white/75"}`}>
+                    <span className={`min-w-0 font-medium ${area === "general" ? "font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]" : "text-sm text-white/75"}`}>
                       {area === "general" ? "Archivo · últimas semanas con material" : "Últimas semanas con material"}
                     </span>
 
@@ -733,8 +733,18 @@ function TarjetaSemana({
       ) : null}
       {/* 11/12/2026 (fútbol: «Semana 6 · 3 PDF enseña sólo Multas»): los demás, a un toque, en su semana. */}
       {s.ultimo && (s.imagenes ?? 0) + (s.pdfs ?? 0) > 1 ? (
-        <button type="button" onClick={onSelect} className="mt-0.5 inline-flex min-h-8 items-center text-[12.5px] font-medium text-[#C8A96B] hover:underline">
-          {`+${(s.imagenes ?? 0) + (s.pdfs ?? 0) - 1} más en esa semana`}
+        /* 17/12/2026 (estilo visual común, marketing): en el general, un contador en chip («+2»), no una frase. */
+        <button
+          type="button"
+          onClick={onSelect}
+          title={`${(s.imagenes ?? 0) + (s.pdfs ?? 0) - 1} más en esa semana`}
+          className={
+            miniatura
+              ? "mt-1 inline-flex min-h-7 items-center rounded-full border border-white/15 bg-white/[0.04] px-2 font-mono text-[12px] font-semibold tabular-nums text-white/80 hover:border-[#C8A96B]/50"
+              : "mt-0.5 inline-flex min-h-8 items-center text-[12.5px] font-medium text-[#C8A96B] hover:underline"
+          }
+        >
+          {miniatura ? `+${(s.imagenes ?? 0) + (s.pdfs ?? 0) - 1} más` : `+${(s.imagenes ?? 0) + (s.pdfs ?? 0) - 1} más en esa semana`}
         </button>
       ) : null}
 

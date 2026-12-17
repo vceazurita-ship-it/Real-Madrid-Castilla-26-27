@@ -21,6 +21,7 @@ import { CLAVE_CALENDARIO, comoNuestro, type PartidoCastilla } from "@/lib/casti
 import ListaAlertas, { cuandoRelativo, listaDestino, nombresDestino } from "./ListaAlertas";
 import { aJornada, type FilaRival, type JornadaRival } from "@/lib/abp/jornada";
 import { traeJson } from "@/lib/hojaCsv";
+import { Anillo, Desplegable, ESTADO, InfoTip, ORO_CP, Pastilla } from "@/components/ui/kit";
 
 /**
  * Todo el manejo de tareas con alerta, sin decidir dónde se pinta.
@@ -432,6 +433,73 @@ export default function GestorAlertas({ pantalla = false }: { pantalla?: boolean
         | cuándo el primero. Sin repetir el nombre de la primera tarea, que ya
         | está en su tarjeta.
         */
+        pantalla ? (
+          /*
+            17/12/2026 (estilo visual común, los tres jueces): en la pantalla, el
+            estado es un bloque del kit: Anillo (salen / con fecha), un titular de
+            una línea con la cifra, Pastillas de estado y un solo botón en oro.
+            Lo que explica (qué son, cuándo sale la primera, las caducadas), al ⓘ.
+          */
+          (() => {
+            const activas = alertas.filter((a) => a.activa).length;
+            const total = activas + nSilenciadas;
+            const fechaHoy = ahora > 0 ? new Date(ahora).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "").replace(",", "") : "";
+            const titular =
+              nSilenciadas > 0
+                ? `${nSilenciadas === 1 ? "1 correo" : `${nSilenciadas} correos`}${jornadaSilenciadas ? ` de la ${jornadaSilenciadas}` : ""} ${nSilenciadas === 1 ? "silenciado" : "silenciados"} · hoy no sale ninguno`
+                : fechaHoy
+                  ? `Hoy, ${fechaHoy}: no sale ningún correo`
+                  : "No sale ningún correo";
+            return (
+              <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5">
+                <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                  {total > 0 ? (
+                    <Anillo pct={(activas / total) * 100} color={ORO_CP} dentro={`${activas}/${total}`} etiqueta={`${activas} de ${total} correos con fecha salen`} />
+                  ) : null}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2">
+                      <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">Estado de los correos</h2>
+                      <InfoTip etiqueta="Cómo se lee el estado de los correos">
+                        Recordatorios que salen solos por correo, aunque no tengas la app abierta, hasta que los silencies. El anillo: cuántos de los correos con fecha van a salir.
+                        {primeraAlReactivar ? ` Si las reactivas, la primera sale ${cuandoRelativo(primeraAlReactivar.cuando, ahora)}.` : ""}
+                        {nSilenciadas > 0 ? ` Reactivarlas manda ${nSilenciadas === 1 ? "1 correo" : `${nSilenciadas} correos`} a ${personasAlReactivar === 1 ? "1 persona" : `${personasAlReactivar} personas`}.` : " Las caducadas necesitan fecha nueva para volver a salir."}
+                        {nCaducadas > 0 ? (nCaducadas === 1 ? " 1 caducada, al pie." : ` ${nCaducadas} caducadas, al pie.`) : ""}
+                      </InfoTip>
+                    </div>
+                    <p className="mt-1 text-base font-semibold leading-snug text-white sm:text-lg">{titular}</p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {activas > 0 ? <Pastilla color={ESTADO.bien}>{`${activas} ${activas === 1 ? "sale" : "salen"}`}</Pastilla> : null}
+                      {nSilenciadas > 0 ? <Pastilla color={ESTADO.neutro}>{`${nSilenciadas} ${nSilenciadas === 1 ? "silenciada" : "silenciadas"}`}</Pastilla> : null}
+                      {nCaducadas > 0 ? <Pastilla color={ESTADO.medio}>{`${nCaducadas} ${nCaducadas === 1 ? "caducada" : "caducadas"}`}</Pastilla> : null}
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {nSilenciadas > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmaReactivar(true)}
+                      disabled={ocupada !== null || comprobando}
+                      title={`${nSilenciadas === 1 ? "1 correo" : `${nSilenciadas} correos`} a ${personasAlReactivar === 1 ? "1 persona" : `${personasAlReactivar} personas`}`}
+                      className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-xl bg-[#C8A96B] px-4 text-[13.5px] font-semibold text-[#0B0F14] transition hover:brightness-110 disabled:opacity-40"
+                    >
+                      <BellRing className="h-4 w-4 shrink-0" aria-hidden />
+                      {nSilenciadas === 1 ? "Revisar y reactivar la silenciada" : `Revisar y reactivar las ${nSilenciadas}`}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={abrirNueva}
+                    className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-white/15 px-3 text-[13px] font-medium text-white/80 transition hover:bg-white/[0.06] hover:text-white"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden />
+                    Nueva tarea con alerta
+                  </button>
+                </div>
+              </section>
+            );
+          })()
+        ) : (
         <div className="rounded-2xl border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-4 py-3.5 text-[14px] leading-relaxed text-white/80">
           {/*
             27/11/2026 (marketing, ronda 11): una sola frase, sin el «·» que
@@ -519,6 +587,7 @@ export default function GestorAlertas({ pantalla = false }: { pantalla?: boolean
           {/* 27/11/2026 (fútbol, ronda 11): fuera «Tu día, en la portada»; ya está bajo el título de la página. */}
           </div>
         </div>
+        )
       )}
 
       {!cargando && resumen && (
@@ -886,6 +955,25 @@ function SemanaDeAlertas({
     return d;
   };
 
+  /*
+  | 17/12/2026 (estilo visual común, fútbol: «el lunes 14 sale como MD-6 aquí y
+  | como MD+2 en la portada»): la misma regla que la tira de la portada; los dos
+  | días siguientes a un partido son MD+1 y MD+2 (si el próximo queda a más de
+  | dos días); de ahí en adelante, la cuenta atrás MD-n.
+  */
+  const rotuloMD = (d: number) => {
+    if (d === 0) return "MD";
+    const f = fechaDe(d);
+    if (f && d > 2) {
+      for (const k of [1, 2]) {
+        const antes = new Date(f.getTime());
+        antes.setDate(antes.getDate() - k);
+        if (partidos.some((p) => String(p.cuando).slice(0, 10) === clave(antes))) return `MD+${k}`;
+      }
+    }
+    return `MD-${d}`;
+  };
+
   /* Los días agrupados: cada día con avisos (y el del partido) va solo; los vacíos seguidos, juntos. */
   /* 11/12/2026 (fútbol y marketing: «el MD sin avisos ocupa media rejilla»): el día del partido sin avisos también va a la línea «Sin avisos», en su propio trozo. */
   const tramos = semana.reduce<{ vacios: boolean; dias: number[] }[]>((acc, d) => {
@@ -930,6 +1018,14 @@ function SemanaDeAlertas({
           <>
             {/* 20/11/2026 (ronda 7, análisis): «Semana del siguiente partido» y la fecha de hoy, para que se vea que la de hoy ya no es esta. */}
             {rotuloAhora ? "Semana siguiente con avisos" : "Semana del próximo partido"} · <span className="normal-case tracking-normal text-white/85">{rotulo}</span>
+            {/* 17/12/2026 (estilo visual común): la leyenda de la tira, al ⓘ. */}
+            <InfoTip etiqueta="Cómo se lee la semana de las alertas">
+              <span className="flex flex-col gap-1">
+                <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-full bg-[#C8A96B]" aria-hidden /> sale</span>
+                <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-full border border-[#C8A96B]" aria-hidden /> silenciada</span>
+                <span>Toca un día para ir a su tarjeta. MD = día de partido; MD+1 y MD+2, los dos días después del anterior.</span>
+              </span>
+            </InfoTip>
             {ahora > 0 ? (
               <span className="normal-case tracking-normal text-white/60">
                 {" · hoy "}
@@ -969,13 +1065,14 @@ function SemanaDeAlertas({
                 type="button"
                 disabled={!del.length}
                 onClick={() => del[0] && abrir(del[0])}
-                title={`${esPartido ? "MD" : `MD-${d}`}${f ? ` · ${dia(f)}` : ""} · ${del.length ? del.map((a) => `${nombre(a)}${a.activa ? "" : " (silenciada)"}`).join(", ") : "sin avisos"}`}
+                title={`${rotuloMD(d)}${f ? ` · ${dia(f)}` : ""} · ${del.length ? del.map((a) => `${nombre(a)}${a.activa ? "" : " (silenciada)"}`).join(", ") : "sin avisos"}`}
                 className={`flex min-h-14 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-0.5 py-1.5 text-center transition ${
                   esPartido ? "border-[#C8A96B]/60 bg-[#C8A96B]/10" : del.length ? "border-white/20 bg-white/[0.04] hover:border-white/40" : "border-white/[0.08]"
                 } ${esHoy ? "ring-2 ring-white/60" : ""}`}
               >
-                <span className={`text-[11px] font-bold uppercase leading-none tracking-[0.04em] ${esPartido ? "text-[#C8A96B]" : "text-white/70"}`}>{esPartido ? "MD" : `MD-${d}`}</span>
-                <span className="text-[11px] leading-none text-white/60">{f ? f.toLocaleDateString("es-ES", { weekday: "short", day: "numeric" }).replace(/\./g, "").replace(",", "") : ""}</span>
+                <span className={`font-mono text-[11px] font-bold uppercase leading-none tracking-[0.02em] ${esPartido ? "text-[#C8A96B]" : "text-white/70"}`}>{rotuloMD(d)}</span>
+                {/* 17/12/2026 (estilo visual común): hoy, dicho y no sólo con el aro. */}
+                <span className={`text-[11px] leading-none ${esHoy ? "font-bold uppercase text-white" : "text-white/60"}`}>{esHoy ? "hoy" : f ? f.toLocaleDateString("es-ES", { weekday: "short", day: "numeric" }).replace(/\./g, "").replace(",", "") : ""}</span>
                 <span className="flex min-h-2.5 flex-wrap items-center justify-center gap-0.5" aria-hidden>
                   {del.map((a) => (
                     <span key={a.id} className={`inline-block h-2.5 w-2.5 rounded-full ${a.activa ? "bg-[#C8A96B]" : "border border-[#C8A96B]"}`} />
@@ -986,25 +1083,29 @@ function SemanaDeAlertas({
           );
         })}
       </ol>
-      <p className="-mt-1.5 mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/60">
-        <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full bg-[#C8A96B]" aria-hidden /> sale</span>
-        <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full border border-[#C8A96B]" aria-hidden /> silenciada</span>
-        <span>· toca un día para ir a su tarjeta</span>
-      </p>
       {/* 14/12/2026 (los tres jueces): lo que completan estos correos, con el rival ya elegido. */}
       {nuestro ? (
-        <nav aria-label="Preparar este partido" className="mb-3 flex flex-wrap items-center gap-1.5">
-          {[
-            { href: `/rivals?equipo=${encodeURIComponent(nuestro.rival)}`, texto: `Ficha del ${nuestro.rival}` },
-            { href: "/match-preparation", texto: nuestro.jornada ? `Plan de partido J${nuestro.jornada}` : "Plan de partido" },
-            { href: "/microcycles?informe=previa", texto: "Informe previa" },
-            { href: "/", texto: "Mis tareas" },
-          ].map((e) => (
-            <Link key={e.href} href={e.href} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/12 bg-white/[0.03] px-2.5 text-[12.5px] font-medium text-white/80 transition hover:bg-white/[0.06] hover:text-white">
-              {e.texto}
-              <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            </Link>
-          ))}
+        /* 17/12/2026 (estilo visual común): los cuatro enlaces, en un «Ir a ▾» con el rival ya elegido. */
+        <nav aria-label="Preparar este partido" className="mb-3 flex">
+          <Desplegable etiqueta={`Preparar el partido ${nuestro.jornada ? `J${nuestro.jornada}` : ""}`.trim()} boton={<>Ir a ▾</>} lado="izquierda" ancho={260}>
+            {(cierra) => (
+              <ul className="grid gap-0.5">
+                {[
+                  { href: `/rivals?equipo=${encodeURIComponent(nuestro.rival)}`, texto: `Ficha del ${nuestro.rival}` },
+                  { href: "/match-preparation", texto: nuestro.jornada ? `Plan de partido J${nuestro.jornada}` : "Plan de partido" },
+                  { href: "/microcycles?informe=previa", texto: "Informe previa" },
+                  { href: "/", texto: "Mis tareas" },
+                ].map((e) => (
+                  <li key={e.href}>
+                    <Link href={e.href} onClick={cierra} role="menuitem" className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-2.5 text-[13px] font-medium text-white/85 hover:bg-white/[0.06] hover:text-white">
+                      {e.texto}
+                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-white/45" aria-hidden />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Desplegable>
         </nav>
       ) : null}
       {/* 20/11/2026 (ronda 7, análisis y marketing): los días con avisos, el doble de anchos (las horas se partían, «06:1 / 5»). */}
@@ -1031,7 +1132,7 @@ function SemanaDeAlertas({
               }`}
             >
               <p className={`text-[12px] font-bold uppercase tracking-[0.08em] ${esPartido ? "text-[#C8A96B]" : del.length ? "text-white/75" : "text-white/50"}`}>
-                {esPartido ? "MD" : `MD-${d}`}
+                {rotuloMD(d)}
                 {fecha ? <span className="ml-1.5 font-semibold normal-case tracking-normal text-white/60">{fecha}</span> : null}
               </p>
               {esPartido && nuestro ? (
@@ -1046,7 +1147,7 @@ function SemanaDeAlertas({
                         type="button"
                         onClick={() => abrir(a)}
                         title={a.activa ? "Va a salir · abrir su tarjeta" : "Silenciada · abrir su tarjeta"}
-                        className={`flex min-h-9 w-full min-w-0 flex-col items-start gap-0.5 rounded-xl px-2.5 py-1.5 text-left text-[13px] font-semibold leading-tight transition ${!a.activa && onReactivar && salida(a) ? "pr-28" : ""} ${
+                        className={`flex min-h-9 w-full min-w-0 flex-col items-start gap-0.5 rounded-xl px-2.5 py-1.5 text-left text-[13px] font-semibold leading-tight transition ${!a.activa && onReactivar && salida(a) ? "pr-12" : ""} ${
                           a.activa
                             ? "bg-[#C8A96B] text-[#0B0F14] hover:brightness-110"
                             : "border border-dashed border-white/30 text-white/70 hover:border-white/50 hover:text-white/85"
@@ -1055,7 +1156,7 @@ function SemanaDeAlertas({
                         {/* La hora, entera y en negrita, en su renglón; el título debajo; y a quién llega, con sus iniciales. */}
                         <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                           {a.activa ? <BellRing className="h-3.5 w-3.5 shrink-0" aria-hidden /> : <BellOff className="h-3.5 w-3.5 shrink-0" aria-hidden />}
-                          {hora(salida(a)) ? <b className="font-bold tabular-nums">{hora(salida(a))}</b> : null}
+                          {hora(salida(a)) ? <b className="font-mono font-bold tabular-nums">{hora(salida(a))}</b> : null}
                         </span>
                         <span className="min-w-0 [overflow-wrap:anywhere]">{nombre(a)}</span>
                         {(() => {
@@ -1083,10 +1184,12 @@ function SemanaDeAlertas({
                           type="button"
                           onClick={() => onReactivar(a)}
                           disabled={ocupada !== null}
-                          className="absolute right-1.5 top-1.5 inline-flex min-h-8 items-center gap-1 rounded-full border border-[#C8A96B]/50 px-2.5 text-[12.5px] font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/10 disabled:opacity-40"
+                          /* 17/12/2026 (estilo visual común): «Reactivar» repetido, como icono con su nombre al pasar. */
+                          title={`Reactivar «${nombre(a)}»`}
+                          aria-label={`Reactivar «${nombre(a)}»`}
+                          className="absolute right-1.5 top-1.5 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#C8A96B]/50 text-white/85 transition hover:bg-[#C8A96B]/10 disabled:opacity-40"
                         >
-                          <BellRing className="h-3.5 w-3.5" aria-hidden />
-                          Reactivar
+                          <BellRing className="h-4 w-4" aria-hidden />
                         </button>
                       ) : null}
                     </li>

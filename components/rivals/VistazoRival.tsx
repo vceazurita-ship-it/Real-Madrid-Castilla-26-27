@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import { ArrowUpRight, Goal, Trophy, UserX } from "lucide-react";
 
 import { chipInk } from "@/lib/theme";
+import { BarraBanda, InfoTip, Pastilla } from "@/components/ui/kit";
 import { useOptaLigero } from "@/hooks/useOptaLigero";
 import type { TablasOpta } from "@/lib/cifras-equipo";
 import { aspectosConCifraPrincipal, fraseDeAspecto } from "@/lib/rivals/cifra-principal";
@@ -309,15 +310,14 @@ function MiniBarras({ barras, color }: { barras: { nombre: string; valor: number
   return (
     <div className="mt-1.5 grid min-w-0 gap-1.5" role="list" aria-label="Sus centros frente a la mediana del grupo">
       {barras.map((b) => {
-        const tope = Math.max(b.valor, b.mediana) * 1.25 || 1;
+        /* 17/12/2026 (estilo visual común): `BarraBanda` del kit (la raya, la mediana del grupo = 100 %; la banda, de 80 a 120 %). */
         return (
           <div key={b.nombre} role="listitem" className="grid min-w-0 grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_auto] items-center gap-2 text-[12px]">
             <span className="truncate text-white/65">{b.nombre}</span>
-            <span className="relative h-2.5 min-w-0 rounded-full" style={{ background: "color-mix(in srgb, currentColor 10%, transparent)" }}>
-              <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(100 * b.valor) / tope}%`, background: color }} />
-              <span aria-hidden className="absolute -inset-y-1 w-0.5 rounded-full bg-white/80" style={{ left: `${(100 * b.mediana) / tope}%` }} title={`Mediana del grupo: ${coma(b.mediana)}${b.unidad ? ` ${b.unidad}` : ""}`} />
+            <span className="min-w-0">
+              <BarraBanda pct={b.mediana > 0 ? (100 * b.valor) / b.mediana : null} color={color} alto_px={10} titulo={`Mediana del grupo: ${coma(b.mediana)}${b.unidad ? ` ${b.unidad}` : ""}`} />
             </span>
-            <span className="tabular-nums text-white/80">
+            <span className="font-mono tabular-nums text-white/80">
               <b className="font-semibold text-white">{coma(b.valor)}{b.unidad ? ` ${b.unidad}` : ""}</b>
               <span className="text-white/55"> · mediana {coma(b.mediana)}</span>
             </span>
@@ -607,7 +607,7 @@ export function VistazoRival({
       className="mt-6 min-w-0 rounded-2xl border border-white/10 bg-white/[0.025] p-3 sm:p-4"
     >
       <header className="mb-3 flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="min-w-0 truncate text-xs font-semibold uppercase tracking-[0.25em] text-[#C8A96B]">
+        <h2 className="min-w-0 truncate font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">
           Cómo llega {equipo}
         </h2>
 
@@ -809,12 +809,37 @@ export function VistazoRival({
 
       {aspectos.length > 0 && (
         <div className="mt-3 min-w-0">
-          <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-white/50">
-            {/* Una sola fórmula de población, como la portada (18/11/2026, ronda 23): «grupo de 20 equipos». */}
-            Lo que le hace distinto · frente a su {equipos > 0 ? `grupo de ${equipos} equipos` : "grupo"}
-            {/* 16/12/2026 (jueces de análisis): cada bloque, con su población en el título. */}
-            {partidosWyscout > 0 ? ` · sus ${partidosWyscout} ${partidosWyscout === 1 ? "partido" : "partidos"}` : ""}
-          </p>
+          {/*
+          | ESTILO VISUAL COMÚN (17/12/2026, jueces): el título en versalitas mono
+          | con su ⓘ; la leyenda del puesto («1.º de 20») y la base (Wyscout, el
+          | PPDA de Opta), dentro del ⓘ en vez de dos párrafos a la vista.
+          */}
+          <div className="mb-1.5 flex flex-wrap items-center gap-x-1">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">
+              {/* Una sola fórmula de población, como la portada (18/11/2026, ronda 23): «grupo de 20 equipos». */}
+              Lo que le hace distinto · frente a su {equipos > 0 ? `grupo de ${equipos} equipos` : "grupo"}
+              {/* 16/12/2026 (jueces de análisis): cada bloque, con su población en el título. */}
+              {partidosWyscout > 0 ? ` · sus ${partidosWyscout} ${partidosWyscout === 1 ? "partido" : "partidos"}` : ""}
+            </p>
+            {equipos > 0 && (
+              <InfoTip etiqueta="Cómo se lee cada barra de «Lo que le hace distinto»">
+                <span className="block">
+                  «1.º de {equipos}» es el mejor del grupo en esa cifra y «{equipos}.º de {equipos}», el peor: en las que llevan «menos es mejor», el 1.º es el que menos tiene.
+                </span>
+                <span className="mt-1 block">El punto es el rival y la raya, la mediana del grupo: a la derecha, mejor. Pasa el ratón por cada cifra para ver su base.</span>
+                <span className="mt-1 block">
+                  Wyscout, esta temporada, frente a los {equipos} equipos del grupo.
+                  {partidosWyscout > 0 ? ` Medias por partido en sus ${partidosWyscout} ${partidosWyscout === 1 ? "partido" : "partidos"} de Wyscout.` : ""}
+                  {(() => {
+                    const ppda = aspectos.flatMap((x) => x.filas).find((f) => f.proveedor === "Opta" && /ppda/i.test(f.nombre));
+                    return ppda
+                      ? ` El PPDA es el de Opta: pases que deja dar al rival entre acciones defensivas, sumados en la temporada (menos es más presión); es el proveedor que manda en presión. Wyscout lo cuenta con otra definición${ppda.segunda ? ` y le da ${cifraAspecto(ppda.segunda.valor, ppda.unidad)}` : ""}.`
+                      : "";
+                  })()}
+                </span>
+              </InfoTip>
+            )}
+          </div>
 
           {/*
             27/11/2026 (ronda 11, análisis y marketing): la frase «destaca en…,
@@ -828,45 +853,6 @@ export function VistazoRival({
 
             return conDato ? <p className="mb-1 text-[15px] font-semibold leading-snug text-white sm:text-base">{conDato}.</p> : null;
           })()}
-          {equipos > 0 && (
-            <p className="mb-1.5 text-[13px] leading-snug text-white/65">
-              «1.º de {equipos}» es el mejor del grupo en esa cifra y «{equipos}.º de {equipos}», el peor: en las que llevan «menos es mejor», el 1.º es el que menos tiene.
-            </p>
-          )}
-
-          {/* Primero la frase, luego los dos grupos: una lista de «p15 · p80» no se leía (guion, 21/10). */}
-          {/* Sin la frase que repetía el titular (16/11/2026, jueces de fútbol): se abre con «Fuerte en» y «Flojo en». */}
-          {/*
-            El puesto se lee solo (08/11/2026, análisis): no hay que fiarse de «Fuerte/Flojo».
-            11/11/2026 (jueces, marketing): una sola leyenda, en vez de «peor que 18 de los 20» en cada fila,
-            y con la base de las cifras («por partido» en cuántos partidos de Wyscout).
-          */}
-          {equipos > 0 && (
-            /*
-              18/11/2026 (ronda 23, fútbol y marketing): una línea a la vista y la
-              metodología (medias, el PPDA de Opta frente al de Wyscout) en «Ver base».
-            */
-            /* 20/11/2026 (ronda 5, marketing): la leyenda larga, también dentro de «Ver base». */
-            <div className="mb-2 text-[13px] text-white/60">
-              <details className="min-w-0">
-                <summary className="cursor-pointer text-[13px] font-semibold text-white/55 hover:text-white">Ver base: cómo se lee cada barra</summary>
-                <p className="mt-0.5 text-[13px] text-white/60">
-                  El punto es el rival y la raya, la mediana del grupo: a la derecha, mejor. «1.º de {equipos}», el mejor del grupo.
-                </p>
-                <p className="mt-0.5 text-[13px] text-white/55">
-                  Wyscout, esta temporada, frente a los {equipos} equipos del grupo.
-                  {partidosWyscout > 0 ? ` Medias por partido en sus ${partidosWyscout} ${partidosWyscout === 1 ? "partido" : "partidos"} de Wyscout.` : ""}
-                  {(() => {
-                    const ppda = aspectos.flatMap((x) => x.filas).find((f) => f.proveedor === "Opta" && /ppda/i.test(f.nombre));
-                    return ppda
-                      ? ` El PPDA es el de Opta: pases que deja dar al rival entre acciones defensivas, sumados en la temporada (menos es más presión); es el proveedor que manda en presión. Wyscout lo cuenta con otra definición${ppda.segunda ? ` y le da ${cifraAspecto(ppda.segunda.valor, ppda.unidad)}` : ""}.`
-                      : "";
-                  })()}
-                </p>
-              </details>
-            </div>
-          )}
-
           {/*
             16/11/2026 (jueces): sólo entra lo que está entre los 6 primeros
             («Fuerte en») o los 6 últimos («Flojo en») de los 20 —el servidor
@@ -888,8 +874,8 @@ export function VistazoRival({
               })
               .map((grupo) => (
                 <div key={grupo.titulo} className="min-w-0">
-                  <p className="mb-1 text-xs font-semibold uppercase tracking-[0.14em]" style={{ color: chipInk(grupo.color) }}>
-                    {grupo.titulo}
+                  <p className="mb-1">
+                    <Pastilla color={grupo.color}>{grupo.titulo}</Pastilla>
                   </p>
                   {[grupo.vista, grupo.plegada].map((lista, plegada) => {
                     if (lista.length === 0) return null;
@@ -900,8 +886,8 @@ export function VistazoRival({
                       <li
                         key={a.aspecto}
                         title={`${a.explica}. ${a.filas.map((f) => `${f.nombre}: p${f.percentil}`).join(" · ")}`}
-                        className="flex min-w-0 flex-col gap-0.5 rounded-2xl border px-3 py-1.5 text-sm"
-                        style={{ borderColor: `${grupo.color}55`, background: `${grupo.color}14` }}
+                        className="flex min-w-0 flex-col gap-0.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-1.5 text-sm"
+                        style={{ borderLeft: `3px solid ${grupo.color}` }}
                       >
                         <span className="min-w-0 break-words font-medium">{a.aspecto}</span>
                         {/* Su puesto en una barra (17/11/2026, jueces de marketing): lleno, el 1.º; vacío, el último. */}
@@ -949,21 +935,34 @@ export function VistazoRival({
                           const filtradas = a.filas.filter(enSuTercio);
                           return filtradas.length > 0 ? filtradas : a.filas.slice(0, 1);
                         })().map((f) => (
-                          <span key={f.nombre} className="text-[13px] leading-snug tabular-nums text-white/70">
+                          /* 17/12/2026 (estilo visual común): a la vista, nombre, cifra, mediana y puesto; la base y el proveedor, al pasar el ratón. */
+                          <span
+                            key={f.nombre}
+                            className="text-[13px] leading-snug text-white/70"
+                            title={[
+                              /ppda/i.test(f.nombre) ? "Pases que deja dar antes de presionar; menos es más presión" : "",
+                              /* La base y el proveedor (16/11/2026, jueces de fútbol): «25 de 56 en 12 partidos», «Opta». */
+                              esFilaGoles(f.nombre)
+                                ? `${f.partidos ?? partidosWyscout} partidos · BeSoccer, la misma cuenta de Cómo juega`
+                                : f.base && f.unidad === "porcentaje"
+                                  ? `${Math.round(f.base.arriba)} de ${Math.round(f.base.abajo)}${f.partidos ? ` en ${f.partidos} partidos` : ""}`
+                                  : partidosWyscout > 0 && porPartido(f.nombre, f.unidad)
+                                    ? `${partidosWyscout} partidos`
+                                    : "",
+                              f.proveedor === "Opta" ? "Opta" : "Wyscout",
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          >
                             {nombreDeFila(a.aspecto, f.nombre)}
-                            {/ppda/i.test(f.nombre) && f.proveedor === "Opta" ? " de Opta" : ""}
-                            {/* Dicho la vez que sale (27/11/2026, ronda 9, fútbol). */}
-                            {/ppda/i.test(f.nombre) ? " (pases que deja dar antes de presionar; menos es más presión)" : ""}: <b className="font-semibold text-white/85">{cifraAspecto(f.valor, f.unidad, decimalesFila(f))}</b>
+                            {/ppda/i.test(f.nombre) && f.proveedor === "Opta" ? " de Opta" : ""}: <b className="font-mono font-semibold tabular-nums text-white/85">{cifraAspecto(f.valor, f.unidad, decimalesFila(f))}</b>
                             {porPartido(f.nombre, f.unidad)}
                             {/* El sentido, si menos es mejor (17/11/2026, jueces de análisis: «pérdidas 120,5» no decía hacia dónde). */}
-                            {!/ppda/i.test(f.nombre) && ((f.valor > f.mediana && f.percentil < 50) || (f.valor < f.mediana && f.percentil > 50)) ? " (menos es mejor)" : ""} · mediana {cifraAspecto(f.mediana, f.unidad, decimalesFila(f))}
-                            {equipos > 0 ? ` · ${puestoDeFila(f, equipos)}.º de ${f.de ?? equipos}` : ""}
-                            {/* La base y el proveedor (16/11/2026, jueces de fútbol): «25 de 56 en 12 partidos», «Opta». */}
-                            {esFilaGoles(f.nombre)
-                              ? ` · ${f.partidos ?? partidosWyscout} partidos · BeSoccer, la misma cuenta de Cómo juega`
-                              : f.base && f.unidad === "porcentaje" ? ` · ${Math.round(f.base.arriba)} de ${Math.round(f.base.abajo)}${f.partidos ? ` en ${f.partidos} partidos` : ""}` : partidosWyscout > 0 && porPartido(f.nombre, f.unidad) ? ` · ${partidosWyscout} partidos` : ""}
-                            {/* 18/11/2026 (ronda 23, fútbol): en la fila basta «PPDA de Opta»; el porqué va en «Ver base». */}
-                            {f.proveedor === "Opta" && !/ppda/i.test(f.nombre) ? " · Opta" : ""}
+                            {!/ppda/i.test(f.nombre) && ((f.valor > f.mediana && f.percentil < 50) || (f.valor < f.mediana && f.percentil > 50)) ? " (menos es mejor)" : ""}
+                            <span className="font-mono tabular-nums text-white/55">
+                              {" "}· mediana {cifraAspecto(f.mediana, f.unidad, decimalesFila(f))}
+                              {equipos > 0 ? ` · ${puestoDeFila(f, equipos)}.º de ${f.de ?? equipos}` : ""}
+                            </span>
                           </span>
                         ))}
                       </li>
@@ -1023,9 +1022,14 @@ export function VistazoRival({
             .filter((b) => b.lista.length > 0 || (b.clave === "defensa" && amenaza.length > 0))
             .map((bloque) => (
               <div key={bloque.clave} className="min-w-0">
-                <p className="mb-1.5 flex flex-wrap items-baseline gap-x-2 text-xs font-semibold uppercase tracking-[0.16em]" style={{ color: chipInk(bloque.color) }}>
+                {/* 17/12/2026 (estilo visual común): el título en tinta con el color en el punto; por qué no coinciden las bases, al ⓘ. */}
+                <p className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">
+                  <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: bloque.color }} aria-hidden />
                   {bloque.titulo}
-                  <span className="text-[13px] font-medium normal-case tracking-normal text-white/55">{bloque.sub}</span>
+                  <span className="font-sans text-[13px] font-medium normal-case tracking-normal text-white/55">{bloque.sub}</span>
+                  <InfoTip etiqueta={`Cómo se lee: ${bloque.titulo}`}>
+                    Las bases cambian de un bloque a otro porque cada uno cuenta con su fuente y su ventana (la de cada título): «Lo que le hace distinto» compara sus partidos con los equipos del grupo; aquí cuentan sus centros de la temporada y los duelos, por minutos de cada jugador.
+                  </InfoTip>
                   {/* 16/12/2026 (jueces de análisis): la población del bloque, una, en el título (de qué fuente y qué ventana salen sus cifras). */}
                   {(() => {
                     const textos = [...bloque.amenazas.flatMap((p) => [p.dato, p.base ?? ""]), ...bloque.lista.flatMap((d) => [d.base ?? "", d.cifra ?? "", d.duelo?.base ?? ""])].join(" ");
@@ -1043,7 +1047,7 @@ export function VistazoRival({
                     const delDuelo = p === bloque.amenazaDecide ? bloque.decideD?.duelo : undefined;
 
                     return (
-                      <li key={p.clave} className="min-w-0 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: `${bloque.color}44`, background: `${bloque.color}0f` }}>
+                      <li key={p.clave} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm" style={{ borderLeft: `3px solid ${bloque.color}` }}>
                         <p className="font-medium text-white">{p.orden.charAt(0).toUpperCase() + p.orden.slice(1)}.</p>
                         {delDuelo && <ChipDuelo d={delDuelo} equipo={equipo} decide explicacion={false} />}
                         {/* 20/11/2026 (ronda 7, marketing): el dato en dos renglones, el resto con «Ver más».
@@ -1079,10 +1083,6 @@ export function VistazoRival({
                 <EnlacesTarjeta equipo={equipo} rivalId={rivalId} enContra={bloque.clave === "defensa"} soloComunes />
               </div>
             ))}
-          {/* 16/12/2026 (jueces de análisis): por qué no coinciden las bases de un bloque a otro. */}
-          <p className="text-[12px] leading-snug text-white/55 lg:col-span-2">
-            Las bases cambian de un bloque a otro porque cada uno cuenta con su fuente y su ventana (la de cada título): «Lo que le hace distinto» compara sus partidos con los equipos del grupo; aquí cuentan sus centros de la temporada y los duelos, por minutos de cada jugador.
-          </p>
         </div>
       )}
 

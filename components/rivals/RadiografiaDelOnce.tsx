@@ -20,6 +20,7 @@ import { useMemo } from "react";
 import { useCuentaHudl } from "@/components/rivals/ClipsDeHudl";
 import { LINEAS, anclaDe, rangoDePuesto } from "@/components/rivals/VideosDelCanal";
 import { MEJOR, PEOR } from "@/components/data/graficas";
+import { Bloque, ESTADO, Pastilla } from "@/components/ui/kit";
 import type { JugadorPlantilla, RasgoCorto } from "@/lib/rivals/youtube-listas";
 import { LEYENDA_JERARQUIA, MINUTOS_TENDENCIA, jerarquiaDelOnce } from "@/lib/rivals/metricas-del-puesto";
 import { dibujoDeCampo } from "@/lib/rivals/campograma-motor";
@@ -159,108 +160,143 @@ export function RadiografiaDelOnce({
     soloHudl > 0 ? `${soloHudl === ordenados.length - conCorte.length && conCorte.length > 0 ? "los otros " : ""}${soloHudl} con sus clips de Hudl` : "",
   ].filter(Boolean);
 
+  /*
+  | ESTILO VISUAL COMÚN (17/12/2026, jueces de la tanda visual): el titular en una
+  | línea, peligros y explotables como `Pastilla` (el color en el punto, el texto
+  | en tinta: en modo día el verde y el naranja sobre blanco no se leían), la
+  | leyenda y la fuente al ⓘ del bloque, y cada fila con una sola línea de texto:
+  | contra quién se le compara pasa al `title` del puesto.
+  */
+  const pastilla = (tipo: "peligro" | "explotable", x: { j: JugadorPlantilla; r: RasgoCorto }) => (
+    <a
+      key={`${tipo}-${x.j.hoja ?? x.j.nombre}`}
+      href={`#${anclaDe(x.j.nombre)}`}
+      onClick={(e) => {
+        const destino = document.getElementById(anclaDe(x.j.nombre));
+
+        if (!destino) return;
+        e.preventDefault();
+        destino.scrollIntoView({ behavior: "smooth", block: "start" });
+      }}
+      className="max-w-full"
+    >
+      <Pastilla color={tipo === "peligro" ? MEJOR : PEOR} titulo={capital(frase(x))}>
+        {tipo === "peligro" ? "▲" : "▼"} {x.j.nombre}
+        {x.r.cifra ? <span className="ml-1 font-mono tabular-nums text-white/70">{x.r.cifra}</span> : null}
+      </Pastilla>
+    </a>
+  );
+
   return (
-    <section className={`min-w-0 rounded-3xl border border-white/10 bg-white/[0.03] p-4 sm:p-5 ${className}`} aria-label={`Radiografía del once probable de ${equipo}`}>
-      <h2 className="text-lg font-semibold text-white sm:text-xl">
-        {titular}
-        {detalle.length > 0 && <span className="font-normal text-white/70">; {detalle.join(" y ")}</span>}
-        .
-      </h2>
-      {(peligros.length > 0 || explotables.length > 0) && (
-        <div className="mt-1.5 space-y-0.5 text-[15px] leading-snug text-white/85">
-          {peligros.length > 0 && (
-            <p>
-              <b style={{ color: MEJOR }}>▲ {peligros.length === 1 ? "Peligro" : "Peligros"}:</b> {lista(peligros.map(frase))}.
-            </p>
-          )}
-          {explotables.length > 0 && (
-            <p>
-              <b style={{ color: PEOR }}>▼ {explotables.length === 1 ? "Explotable" : "Explotables"}:</b> {lista(explotables.map(frase))}.
-            </p>
-          )}
-        </div>
-      )}
-      <p className="mt-1 text-[12px] leading-relaxed text-white/55">
-        {fuente}. En cada fila, <span style={{ color: MEJOR }}>● su mejor cifra</span> y <span style={{ color: PEOR }}>● la peor</span> entre las métricas clave de su puesto, contra los de su puesto en la categoría (Wyscout, esta temporada): a la derecha, mejor; la raya es la mediana. Peligro y explotable: {LEYENDA_JERARQUIA}.
-      </p>
+    <div role="region" className={`min-w-0 ${className}`} aria-label={`Radiografía del once probable de ${equipo}`}>
+      <Bloque
+        titulo="Su once probable, uno a uno"
+        frase={
+          <>
+            {titular}
+            {detalle.length > 0 && <span className="font-normal text-white/60"> · {detalle.join(" · ")}</span>}
+          </>
+        }
+        info={
+          <>
+            <span className="block">{fuente}.</span>
+            <span className="mt-1 block">
+              En cada fila, ● su mejor cifra (verde) y ● la peor (naranja) entre las métricas clave de su puesto, contra los de su puesto en la categoría (Wyscout, esta temporada): a la derecha, mejor; la raya es la mediana. Pasa el ratón por el puesto para ver contra cuántos se le compara y sus minutos.
+            </span>
+            <span className="mt-1 block">Peligro y explotable: {LEYENDA_JERARQUIA}.</span>
+            {peligros.length > 0 && <span className="mt-1 block">▲ {lista(peligros.map(frase))}.</span>}
+            {explotables.length > 0 && <span className="mt-1 block">▼ {lista(explotables.map(frase))}.</span>}
+          </>
+        }
+      >
+        {(peligros.length > 0 || explotables.length > 0) && (
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            {peligros.length > 0 && <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">{peligros.length === 1 ? "Peligro" : "Peligros"}</span>}
+            {peligros.map((x) => pastilla("peligro", x))}
+            {explotables.length > 0 && <span className="ml-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">{explotables.length === 1 ? "Explotable" : "Explotables"}</span>}
+            {explotables.map((x) => pastilla("explotable", x))}
+          </div>
+        )}
 
-      {/* Por líneas del dibujo (18/11/2026): las mismas filas del campograma de /rivals. */}
-      <ol className="mt-3 min-w-0 space-y-2">
-        {grupos.map((grupo) => (
-          <li key={grupo.titulo} className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#C8A96B]">
-              {grupo.titulo} · {grupo.jugadores.length}
-            </p>
-            <ol className="grid min-w-0 grid-cols-1 gap-x-6 lg:grid-cols-2">
-        {grupo.jugadores.map(({ j, codigo, hueco }) => {
-          const fuerte = j.rasgos?.find((r) => r.signo === "▲");
-          const flojo = j.rasgos?.find((r) => r.signo === "▼");
-          const canal = cortes?.[j.nombre] ?? 0;
-          const deHudl = hudl[j.hoja ?? j.nombre] ?? 0;
-          /* El puesto de su once (Palmberg, pivote), el mismo de /rivals; con el de origen si es otro. */
-          const puesto = j.rol || hueco || j.puesto;
-          const veredicto = veredictos.get(j.hoja ?? j.nombre);
-
-          return (
-            <li key={j.hoja ?? j.nombre} className="min-w-0 border-t border-white/[0.06] py-2">
-              <div className="flex min-w-0 items-baseline gap-2">
-                <span className="w-8 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-white/40" title={hueco || grupo.titulo}>
-                  {codigo}
-                </span>
-                {j.dorsal && <span className="shrink-0 text-[12px] font-semibold tabular-nums text-[#C8A96B]">{j.dorsal}</span>}
-                <a
-                  href={`#${anclaDe(j.nombre)}`}
-                  onClick={(e) => {
-                    const destino = document.getElementById(anclaDe(j.nombre));
-
-                    if (!destino) return;
-                    e.preventDefault();
-                    destino.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }}
-                  className="min-w-0 truncate text-sm font-semibold text-white hover:text-[#C8A96B] hover:underline"
-                >
-                  {j.nombre}
-                </a>
-                <span className="ml-auto flex shrink-0 gap-1.5 text-[11px] tabular-nums text-white/60">
-                  {canal > 0 && <span title="Cortes suyos en la lista del canal">▶ {canal}</span>}
-                  {deHudl > 0 && <span title="Clips suyos de Hudl para ver o bajar">⬇ {deHudl} Hudl</span>}
-                </span>
-              </div>
-              {/* Una sola frase (18/11/2026, ronda 23): «Pivote en su once; se le compara con 123 medios · 683′ en Wyscout». */}
-              <p className="ml-10 text-[12px] leading-snug text-white/55">
-                {veredicto && (
-                  <b className="mr-1.5 font-semibold" style={{ color: veredicto === "peligro" ? MEJOR : PEOR }}>
-                    {veredicto === "peligro" ? "▲ Peligro" : "▼ Explotable"}
-                  </b>
-                )}
-                {capital([puesto, j.poblacion].filter(Boolean).join("; "))}
-                {!j.poblacion && (j.minutosWyscout ?? MINUTOS_TENDENCIA) < MINUTOS_TENDENCIA ? ` · ${j.minutosWyscout}′ en Wyscout · tendencia` : ""}
+        {/* Por líneas del dibujo (18/11/2026): las mismas filas del campograma de /rivals. */}
+        <ol className="mt-3 min-w-0 space-y-3">
+          {grupos.map((grupo) => (
+            <li key={grupo.titulo} className="min-w-0">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C8A96B]">
+                {grupo.titulo} · <span className="tabular-nums">{grupo.jugadores.length}</span>
               </p>
-              {(fuerte || flojo) && (
-                <div className="ml-10 min-w-0">
-                  <Pista fuerte={fuerte} flojo={flojo} />
-                  <p className="text-[12px] leading-snug tabular-nums">
-                    {fuerte && (
-                      <span style={{ color: MEJOR }}>
-                        ▲ {fuerte.corta} <b>{fuerte.marca}</b>
-                      </span>
-                    )}
-                    {fuerte && flojo && <span className="text-white/35"> · </span>}
-                    {flojo && (
-                      <span style={{ color: PEOR }}>
-                        ▼ {flojo.corta} <b>{flojo.marca}</b>
-                      </span>
-                    )}
-                  </p>
-                </div>
-              )}
+              <ol className="grid min-w-0 grid-cols-1 gap-x-6 lg:grid-cols-2">
+                {grupo.jugadores.map(({ j, codigo, hueco }) => {
+                  const fuerte = j.rasgos?.find((r) => r.signo === "▲");
+                  const flojo = j.rasgos?.find((r) => r.signo === "▼");
+                  const canal = cortes?.[j.nombre] ?? 0;
+                  const deHudl = hudl[j.hoja ?? j.nombre] ?? 0;
+                  /* El puesto de su once (Palmberg, pivote), el mismo de /rivals; con el de origen si es otro. */
+                  const puesto = j.rol || hueco || j.puesto;
+                  const veredicto = veredictos.get(j.hoja ?? j.nombre);
+                  const tendencia = (j.minutosWyscout ?? MINUTOS_TENDENCIA) < MINUTOS_TENDENCIA;
+                  const baseFila = capital([puesto, j.poblacion].filter(Boolean).join("; ")) + (!j.poblacion && j.minutosWyscout ? ` · ${j.minutosWyscout}′ en Wyscout` : "");
+
+                  return (
+                    <li key={j.hoja ?? j.nombre} className="min-w-0 border-t border-white/[0.06] py-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="w-8 shrink-0 font-mono text-[11px] font-semibold uppercase tracking-wide text-white/45" title={hueco || grupo.titulo}>
+                          {codigo}
+                        </span>
+                        {j.dorsal && <span className="shrink-0 font-mono text-[12px] font-semibold tabular-nums text-white/70">{j.dorsal}</span>}
+                        <a
+                          href={`#${anclaDe(j.nombre)}`}
+                          onClick={(e) => {
+                            const destino = document.getElementById(anclaDe(j.nombre));
+
+                            if (!destino) return;
+                            e.preventDefault();
+                            destino.scrollIntoView({ behavior: "smooth", block: "start" });
+                          }}
+                          className="min-w-0 shrink truncate text-sm font-semibold text-white hover:text-[#C8A96B] hover:underline"
+                        >
+                          {j.nombre}
+                        </a>
+                        {puesto && (
+                          <span className="hidden min-w-0 truncate text-[11px] text-white/50 sm:inline" title={baseFila}>
+                            {capital(puesto)}
+                          </span>
+                        )}
+                        {veredicto && <Pastilla color={veredicto === "peligro" ? MEJOR : PEOR}>{veredicto === "peligro" ? "Peligro" : "Explotable"}</Pastilla>}
+                        {tendencia && <Pastilla color={ESTADO.neutro} titulo={`${j.minutosWyscout ?? 0}′ en Wyscout: muestra corta`}>tendencia</Pastilla>}
+                        <span className="ml-auto flex shrink-0 gap-1.5 font-mono text-[11px] tabular-nums text-white/60">
+                          {canal > 0 && <span title="Cortes suyos en la lista del canal">▶ {canal}</span>}
+                          {deHudl > 0 && <span title="Clips suyos de Hudl para ver o bajar">⬇ {deHudl}</span>}
+                        </span>
+                      </div>
+                      {(fuerte || flojo) && (
+                        <div className="ml-10 min-w-0">
+                          <Pista fuerte={fuerte} flojo={flojo} />
+                          <p className="flex min-w-0 flex-wrap gap-x-3 text-[12px] leading-snug text-white/75" title={baseFila}>
+                            {fuerte && (
+                              <span className="min-w-0">
+                                <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: MEJOR }} aria-hidden />
+                                {fuerte.corta} <span className="font-mono tabular-nums text-white/55">{fuerte.marca}</span>
+                              </span>
+                            )}
+                            {flojo && (
+                              <span className="min-w-0">
+                                <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: PEOR }} aria-hidden />
+                                {flojo.corta} <span className="font-mono tabular-nums text-white/55">{flojo.marca}</span>
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                      )}
+                      {!fuerte && !flojo && <p className="ml-10 truncate text-[12px] text-white/50" title={baseFila}>{baseFila}</p>}
+                    </li>
+                  );
+                })}
+              </ol>
             </li>
-          );
-        })}
-            </ol>
-          </li>
-        ))}
-      </ol>
-    </section>
+          ))}
+        </ol>
+      </Bloque>
+    </div>
   );
 }

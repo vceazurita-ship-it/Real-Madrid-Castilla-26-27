@@ -16,18 +16,18 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CheckCircle2, CircleAlert, Plus, TriangleAlert } from "lucide-react";
+import { Plus } from "lucide-react";
 
-import { Panel } from "@/components/abp/ui";
+import { Bloque, ESTADO, Pastilla } from "@/components/ui/kit";
 import { DIAS, LADO_COLOR, LADO_LABEL, etiquetaTrabajo, fmtMin, type DiaKey, type Trabajo } from "@/lib/abp/microciclo";
-import { chipInk } from "@/lib/theme";
 import { enFrase } from "@/lib/abp/primera-plural";
 import type { LecturaAspecto, LecturaPartido, PuntoRevision, TonoRevision } from "@/lib/abp/semana-revision";
 
-const ICONO: Record<TonoRevision, { Icono: typeof CheckCircle2; clase: string; etiqueta: string }> = {
-  alerta: { Icono: TriangleAlert, clase: "text-rose-300", etiqueta: "Hay que corregirlo" },
-  aviso: { Icono: CircleAlert, clase: "text-amber-300", etiqueta: "Conviene mirarlo" },
-  bien: { Icono: CheckCircle2, clase: "text-emerald-300", etiqueta: "Bien" },
+/* 17/12/2026 (estilo visual común): la gravedad, en el punto de color de una Pastilla con texto en tinta; antes, iconos y texto de color. */
+const ICONO: Record<TonoRevision, { color: string; etiqueta: string; corta: string }> = {
+  alerta: { color: ESTADO.mal, etiqueta: "Hay que corregirlo", corta: "Corregir" },
+  aviso: { color: ESTADO.medio, etiqueta: "Conviene mirarlo", corta: "Mirar" },
+  bien: { color: ESTADO.bien, etiqueta: "Bien", corta: "Bien" },
 };
 
 export function RevisionSemana({
@@ -55,7 +55,7 @@ export function RevisionSemana({
     return (
       <details className="rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3">
         <summary className="flex min-h-[40px] cursor-pointer select-none flex-wrap items-center gap-x-2 text-sm font-semibold text-white/80">
-          <CheckCircle2 size={15} className="shrink-0 text-emerald-300" aria-hidden />
+          <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: ESTADO.bien }} />
           Cierre de la semana
           <span className="text-[12px] font-normal text-white/55">
             {pendientes
@@ -67,10 +67,10 @@ export function RevisionSemana({
           {[...puntos]
             .sort((a, b) => (a.tono === "bien" ? 1 : 0) - (b.tono === "bien" ? 1 : 0))
             .map((punto) => {
-              const { Icono, clase, etiqueta } = ICONO[punto.tono];
+              const { color, etiqueta } = ICONO[punto.tono];
               return (
                 <li key={punto.id} className="flex min-w-0 items-start gap-2.5 px-3 py-2">
-                  <Icono size={14} className={`mt-0.5 shrink-0 ${clase}`} aria-label={etiqueta} />
+                  <span role="img" aria-label={etiqueta} title={etiqueta} className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />
                   <div className="min-w-0">
                     <p className="text-[12.5px] font-medium leading-snug text-white">{punto.titulo}</p>
                     <p className="mt-0.5 whitespace-pre-line text-[11.5px] leading-snug text-white/60">{punto.detalle}</p>
@@ -143,19 +143,19 @@ export function RevisionSemana({
   }
 
   return (
-    <Panel
-      title="Revisión de la semana"
-      subtitle={
+    <Bloque
+      titulo="Revisión de la semana"
+      frase={
         pendientes
           ? `${pendientes} ${pendientes === 1 ? "cosa que mirar" : "cosas que mirar"} antes de cerrarla`
           : "Lista para cerrarla"
       }
-      icon={pendientes ? CircleAlert : CheckCircle2}
+      info="Lo que miraría un entrenador de balón parado antes de cerrar el microciclo: lo que hay que corregir (punto rojo), lo que conviene mirar (ámbar) y lo que ya está bien (verde). Cada aviso que habla de una tarea la abre de un toque."
     >
       {visibles.length > 0 && (
       <ul className="divide-y divide-white/[0.06] rounded-xl border border-white/10 bg-white/[0.02]">
         {visibles.map((punto, indice) => {
-          const { Icono, clase, etiqueta } = ICONO[punto.tono];
+          const { color, etiqueta, corta } = ICONO[punto.tono];
           const compacto = !todos && indice >= TOPE;
 
           const abre =
@@ -169,7 +169,9 @@ export function RevisionSemana({
               className="flex min-w-0 flex-col gap-1.5 px-3 py-2.5 md:flex-row md:items-start md:gap-4"
             >
               <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                <Icono size={15} className={`mt-0.5 shrink-0 ${clase}`} aria-label={etiqueta} />
+                <span className="mt-0.5 shrink-0">
+                  <Pastilla color={color} titulo={etiqueta}>{corta}</Pastilla>
+                </span>
 
                 <div className="min-w-0 flex-1">
                   <p className={`${compacto ? "text-[12px] font-medium" : "text-[12.5px] font-semibold"} leading-snug text-white`}>{punto.titulo}</p>
@@ -220,7 +222,7 @@ export function RevisionSemana({
                       <Link
                         key={enlace.href}
                         href={enlace.href}
-                        className="rounded-lg border border-sky-400/30 bg-sky-400/[0.06] px-2 py-1 text-[11px] font-medium text-sky-300 transition hover:bg-sky-400/15 max-sm:min-h-9"
+                        className="rounded-lg border border-white/12 px-2 py-1 text-[11px] font-medium text-white/75 transition hover:border-white/25 hover:text-white max-sm:min-h-9"
                       >
                         {enlace.rotulo}
                       </Link>
@@ -290,7 +292,7 @@ export function RevisionSemana({
                 .join(" ")}
         </button>
       )}
-    </Panel>
+    </Bloque>
   );
 }
 
@@ -314,24 +316,20 @@ function Fila({ uno }: { uno: LecturaAspecto }) {
   */
   const base =
     uno.veredicto === "bien"
-      ? { texto: uno.lado === "ofensivo" ? "Dio peligro" : "Sin peligro suyo", clase: "text-emerald-300" }
+      ? { texto: uno.lado === "ofensivo" ? "Dio peligro" : "Sin peligro suyo", color: ESTADO.bien }
       : uno.veredicto === "mal"
-        ? { texto: uno.goles ? "Nos marcaron" : "Nos crearon peligro", clase: "text-rose-300" }
-        : { texto: "No dio peligro", clase: "text-white/55" };
+        ? { texto: uno.goles ? "Nos marcaron" : "Nos crearon peligro", color: ESTADO.mal }
+        : { texto: "No dio peligro", color: ESTADO.neutro };
 
+  /* 17/12/2026 (estilo visual común): con pocos casos, Pastilla gris «tendencia». */
   const marca =
     uno.acciones > 0 && uno.acciones < 5 && !uno.goles
-      ? { texto: `${base.texto} · pocos casos (${uno.acciones})`, clase: "text-white/45" }
+      ? { texto: `${base.texto} · tendencia (${uno.acciones})`, color: ESTADO.neutro }
       : base;
 
   return (
     <li className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 border-b border-white/[0.06] py-2 last:border-b-0">
-      <span
-        className="rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide"
-        style={{ backgroundColor: `${color}1F`, color: chipInk(color) }}
-      >
-        {LADO_LABEL[uno.lado]}
-      </span>
+      <Pastilla color={color}>{LADO_LABEL[uno.lado]}</Pastilla>
 
       <span className="min-w-0 flex-1 text-[12.5px] font-medium text-white">{uno.label}</span>
 
@@ -339,9 +337,9 @@ function Fila({ uno }: { uno: LecturaAspecto }) {
         <span className="text-[11px] tabular-nums text-white/45">{fmtMin(Math.round(uno.minutos))} en la semana</span>
       )}
 
-      <span className="text-[11.5px] tabular-nums text-white/65">{lectura}</span>
+      <span className="font-mono text-[11.5px] tabular-nums text-white/65">{lectura}</span>
 
-      <span className={`text-[11px] font-semibold ${marca.clase}`}>{marca.texto}</span>
+      <Pastilla color={marca.color}>{marca.texto}</Pastilla>
     </li>
   );
 }
@@ -439,14 +437,11 @@ export function LecturaDelPartido({
   const ambas = lectura.trabajado.length > 0 && lectura.sinTrabajar.length > 0;
 
   return (
-    <Panel
-      title="Lo que dejó el partido"
-      subtitle={`${rival}${marcador ? ` · ${marcador}` : ""} · lo trabajado en la semana, en el partido`}
-      icon={CheckCircle2}
+    <Bloque
+      titulo={`Lo que dejó el partido · ${rival}${marcador ? ` ${marcador}` : ""}`}
+      frase={frase.resultado || undefined}
+      info="Lo trabajado en la semana, aspecto por aspecto, frente a lo que pasó en el partido; y lo que no se trabajó y acabó en gol u ocasión. Con menos de cinco acciones es tendencia (gris)."
     >
-      {frase.resultado && (
-        <p className="mb-1 text-[13px] font-semibold leading-snug text-white">{frase.resultado}</p>
-      )}
 
       {frase.goles && <p className="mb-1 text-[12.5px] leading-snug text-white/75">{frase.goles}</p>}
 
@@ -486,6 +481,6 @@ export function LecturaDelPartido({
           {lectura.noSalio.join(", ")}.
         </p>
       )}
-    </Panel>
+    </Bloque>
   );
 }

@@ -26,6 +26,7 @@
 import { useState, type ReactNode } from "react";
 
 import { Lamina, TituloConclusion } from "@/components/ui/VistaVisual";
+import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 import { tinta } from "@/components/data/graficas";
 import { formatoPorcentaje, numeroCorto, type MetricaComparada } from "@/components/abp/ComparativaPartido";
 import { comparaCronologico } from "@/lib/abp/analisis";
@@ -558,12 +559,15 @@ function tituloComparativa(filas: FilaComparada[], datos: ComparativaVisualDatos
     const cifra = pct
       ? `${fmt(mayor.m.actual ?? 0)}${mayor.m.n !== undefined && mayor.m.de !== undefined ? ` (${mayor.m.n} de ${mayor.m.de})` : ""} frente a ${fmt(mayor.m.media ?? 0)} de media`
       : `${mayor.m.n !== undefined && mayor.m.de !== undefined ? `${mayor.m.n} de ${mayor.m.de}${mayor.m.unidad ? ` ${mayor.m.unidad}` : ""}` : fmt(mayor.m.actual ?? 0)}, frente a ${fmt(mayor.m.media ?? 0)} de media por partido`;
-    return `Con menos de ${datos.muestraMinima} ${datos.unidadMuestra ?? mayor.m.unidad ?? "acciones"}, sólo tendencia: ${nombre(mayor)}, ${cifra}`;
+    /* 17/12/2026 (estilo visual común, jueces): el titular empieza por la cifra; «tendencia» (con menos de N) va en una Pastilla gris al lado. */
+    return `${mayor.m.nombre}: ${cifra}`;
   }
   return filas.some((f) => f.juicio === "igual") ? `En la línea de ${datos.rotuloMedia}` : "";
 }
 
 const COLOR_JUICIO: Record<string, string> = { mejor: "var(--rmcf-dif-mejor)", peor: "var(--rmcf-dif-peor)" };
+/** 17/12/2026 (estilo visual común): el juicio en Pastilla (punto de color, texto en tinta). */
+const ESTADO_JUICIO: Record<string, string> = { mejor: ESTADO.bien, peor: ESTADO.mal, igual: ESTADO.neutro, tendencia: ESTADO.neutro };
 const ORO_PUNTO = "#C8A96B";
 
 /*
@@ -578,6 +582,8 @@ function ComparativaBarras({ filas, destacada, siempre = [] }: { filas: FilaComp
   const aLaVista = clave ? ordenadas.filter((f, i) => i === 0 || f.juicio === "mejor" || f.juicio === "peor" || siempre.includes(f.m.clave)) : ordenadas;
   const vistas = todas || aLaVista.length >= ordenadas.length - 1 ? ordenadas : aLaVista;
   const ocultas = ordenadas.length - vistas.length;
+  /* 17/12/2026 (jueces): con todo en tendencia, la Pastilla va una vez en el titular, no en cada fila. */
+  const soloTendencias = filas.every((f) => f.juicio !== "mejor" && f.juicio !== "peor");
   return (
     <>
     <ul className="min-w-0 space-y-3.5">
@@ -603,9 +609,8 @@ function ComparativaBarras({ filas, destacada, siempre = [] }: { filas: FilaComp
               </span>
               <span className="min-w-0 tabular-nums">
                 {/* 14/12/2026 (jueces, tercera vuelta): una tendencia no lleva color de veredicto: cifra en tinta y punto hueco gris. */}
-                <span className="text-[13px] font-bold" style={{ color: juicio === "mejor" || juicio === "peor" ? color : juicio === "tendencia" ? "rgb(var(--rmcf-ink-rgb) / .8)" : "var(--rmcf-gold-ink)" }}>
-                  {fmt(actual)}
-                </span>
+                {/* 17/12/2026 (estilo visual común): la cifra en tinta y en mono; el color va en el punto de la tira y en la Pastilla. */}
+                <span className="font-mono text-[13px] font-bold text-white">{fmt(actual)}</span>
                 {/* 27/11/2026 (jueces, ronda 11): la base del partido, en la misma línea que el valor («18,2 % (4 de 22)»). */}
                 {m.de !== undefined && m.n !== undefined ? (
                   <span className="text-white/60">
@@ -614,13 +619,10 @@ function ComparativaBarras({ filas, destacada, siempre = [] }: { filas: FilaComp
                     {m.unidad ? ` ${m.unidad}` : ""})
                   </span>
                 ) : null}
-                <span className="text-white/60"> · media {fmt(media)}</span>
-                {juicio ? (
-                  <span
-                    className="ml-1.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold"
-                    style={{ color: COLOR_JUICIO[juicio] ?? "rgb(var(--rmcf-ink-rgb) / .65)", background: "rgb(var(--rmcf-ink-rgb) / .06)" }}
-                  >
-                    {juicio}
+                <span className="text-white/60"> · media <span className="font-mono">{fmt(media)}</span></span>
+                {juicio && !(juicio === "tendencia" && soloTendencias) ? (
+                  <span className="ml-1.5 inline-block align-middle">
+                    <Pastilla color={ESTADO_JUICIO[juicio] ?? ESTADO.neutro}>{juicio}</Pastilla>
                   </span>
                 ) : null}
               </span>
@@ -668,7 +670,7 @@ function ComparativaBarras({ filas, destacada, siempre = [] }: { filas: FilaComp
 
 function LeyendaComparativa({ muestraMinima, unidad }: { muestraMinima: number; unidad?: string }) {
   return (
-    <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/60">
+    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/60">
       <span className="inline-flex items-center gap-1">
         <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: ORO_PUNTO }} aria-hidden /> este partido
       </span>
@@ -678,8 +680,11 @@ function LeyendaComparativa({ muestraMinima, unidad }: { muestraMinima: number; 
       <span className="inline-flex items-center gap-1">
         <span className="inline-block h-2.5 w-5 rounded-full" style={{ background: "rgb(var(--rmcf-ink-rgb) / .15)" }} aria-hidden /> del partido más bajo al más alto
       </span>
-      <span>· círculo hueco: tendencia, menos de {muestraMinima} {unidad ?? "acciones"} en el partido</span>
-    </p>
+      {/* 17/12/2026 (estilo visual común): la regla de la tendencia, al ⓘ. */}
+      <InfoTip etiqueta="Cómo se lee: ¿Es lo de siempre?">
+        Cada fila: este partido (punto) frente a la media de los anteriores (raya) y la franja del partido más bajo al más alto. Círculo hueco: tendencia, menos de {muestraMinima} {unidad ?? "acciones"} en el partido. «▲ más es mejor» / «▼ menos es mejor» dice el sentido de cada cifra.
+      </InfoTip>
+    </div>
   );
 }
 
@@ -758,6 +763,7 @@ export function VisualAbp({
     ? comparativa.metricas.map((m) => juzgaFila(m, comparativa.muestraMinima)).filter((f): f is FilaComparada => f !== null)
     : [];
   const tituloComparada = comparativa && filasComparadas.length ? tituloComparativa(filasComparadas, comparativa) : "";
+  const comparadaTendencia = Boolean(comparativa && filaTendenciaCitada(filasComparadas, comparativa));
 
   /*
   | 16/11/2026 (jueces, ronda 18): el campo va el primero —«dónde cae no puede
@@ -779,9 +785,14 @@ export function VisualAbp({
             </TituloConclusion>
           )}
           {/* 14/12/2026 (tercera vuelta): `pieDebajo`, la base en una sola línea bajo el mapa. */}
-          {pieMapa && !mapa.sinTitular && !mapa.pieDebajo ? <p className="-mt-2 mb-3 text-[12px] leading-snug text-white/65">{pieMapa}</p> : null}
+          {/* 17/12/2026 (estilo visual común, jueces): la base del titular, al ⓘ («Base y detalle»), no un párrafo a la vista. */}
+          {pieMapa && !mapa.sinTitular ? (
+            <p className="-mt-2 mb-3 flex items-center gap-1 text-[12px] text-white/55">
+              Base y detalle
+              <InfoTip etiqueta={`Base: ${mapa.pregunta}`}>{pieMapa}</InfoTip>
+            </p>
+          ) : null}
           {mapa.nodo}
-          {pieMapa && !mapa.sinTitular && mapa.pieDebajo ? <p className="mt-3 border-t border-white/10 pt-2 text-[12px] leading-snug text-white/65">{pieMapa}</p> : null}
         </Lamina>
       ) : null}
       {acciones && accionesConComparativa && comparativa && tituloComparada ? (
@@ -791,6 +802,13 @@ export function VisualAbp({
           <div className="mt-5 border-t border-white/10 pt-4">
             <TituloConclusion pregunta="¿Es lo de siempre?" fuente={`${comparativa.partido} · frente a ${comparativa.rotuloMedia}`}>
               {tituloComparada}
+              {comparadaTendencia ? (
+                <span className="ml-2 inline-block align-middle">
+                  <Pastilla color={ESTADO.neutro} titulo={`Con menos de ${comparativa.muestraMinima} ${comparativa.unidadMuestra ?? "acciones"} en el partido, sólo tendencia`}>
+                    tendencia
+                  </Pastilla>
+                </span>
+              ) : null}
             </TituloConclusion>
             <ComparativaBarras
               filas={filasComparadas}
@@ -811,6 +829,13 @@ export function VisualAbp({
         <Lamina>
           <TituloConclusion pregunta="¿Es lo de siempre?" fuente={`${comparativa.partido} · frente a ${comparativa.rotuloMedia}`}>
             {tituloComparada}
+            {comparadaTendencia ? (
+              <span className="ml-2 inline-block align-middle">
+                <Pastilla color={ESTADO.neutro} titulo={`Con menos de ${comparativa.muestraMinima} ${comparativa.unidadMuestra ?? "acciones"} en el partido, sólo tendencia`}>
+                  tendencia
+                </Pastilla>
+              </span>
+            ) : null}
           </TituloConclusion>
           <ComparativaBarras
             filas={filasComparadas}

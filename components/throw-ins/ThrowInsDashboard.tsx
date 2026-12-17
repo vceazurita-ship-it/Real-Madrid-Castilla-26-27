@@ -25,6 +25,7 @@ import { ConmutadorVista, useVistaAnalisis } from "@/components/ui/VistaVisual";
 import { FrenteAlRival } from "@/components/analisis/FrenteAlRival";
 import { BarraReparto, COLOR_DESENLACE, VisualAbp, type CategoriaVisual, type FilaVisualAbp } from "@/components/abp/VisualAbp";
 import { ConclusionPlegada } from "@/components/abp/ConclusionPlegada";
+import { Segmentos } from "@/components/ui/kit";
 import { enlaceTareaAbp } from "@/lib/abp/enlace-tarea";
 import { RelacionadoAbp } from "@/components/abp/RelacionadoAbp";
 import { capturaNodo, fotograma } from "@/lib/export/captura";
@@ -2295,20 +2296,7 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                         ¿Cómo acaban? · {filters.JORNADA ? `${filters.JORNADA}, ${filtered.length} saques del vídeo` : `la temporada, ${filtered.length} saques del vídeo`}
                       </p>
                       <BarraReparto filas={filasVisual} categorias={categoriasVisual} />
-                      {/* 27/11/2026 (jueces, ronda 10): qué cuenta cada palabra, junto a la barra. */}
-                      <p className="mt-2 text-[12px] leading-snug text-white/65">
-                        {isOffensive ? (
-                          <>
-                            <b className="font-semibold text-white/85">Conservamos</b>: la jugada del saque acaba con el balón para nosotros (llegue o no arriba).{" "}
-                            <b className="font-semibold text-white/85">Llegan a último tercio</b>: acaba cerca de su área, en ocasión o en gol.
-                          </>
-                        ) : (
-                          <>
-                            <b className="font-semibold text-white/85">Recuperamos</b>: la jugada del saque rival acaba con el balón para nosotros.{" "}
-                            <b className="font-semibold text-white/85">Le llega a último tercio</b>: su jugada acaba cerca de nuestra área, en ocasión o en gol.
-                          </>
-                        )}
-                      </p>
+                      {/* 27/11/2026 (jueces, ronda 10): qué cuenta cada palabra; desde el 17/12/2026 (estilo visual común), en el ⓘ de la conclusión. */}
                       {/* 27/11/2026 (jueces, ronda 11): la hoja y Opta, dichas aquí arriba en una línea (antes sólo al final). */}
                       {!filters.JORNADA ? <NotaBasesBanda lado={isOffensive ? "favor" : "contra"} hoja={saquesHoja} /> : null}
                       {/* 14/12/2026 (jueces, tercera vuelta): la zona de la conclusión, a un toque: abre sus saques con su vídeo bajo el mapa. */}
@@ -2330,21 +2318,17 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                       ) : null}
                       {/* 05/12/2026 (jueces): un solo conmutador temporada / último partido, que también sirve para volver. */}
                       {jornadaPorDefecto && (!filters.JORNADA || filters.JORNADA === jornadaPorDefecto) ? (
-                        <div role="group" aria-label="Qué se mira" className="mt-2 inline-flex min-w-0 flex-wrap rounded-full border border-white/10 p-0.5 text-[12px] font-semibold">
-                          {[
-                            { activo: !filters.JORNADA, rotulo: "Temporada", pulsa: () => quitar(["JORNADA"]) },
-                            { activo: filters.JORNADA === jornadaPorDefecto, rotulo: `Último partido (${jornadaPorDefecto})`, pulsa: () => setFilters((f) => ({ ...f, JORNADA: jornadaPorDefecto })) },
-                          ].map((op) => (
-                            <button
-                              key={op.rotulo}
-                              type="button"
-                              aria-pressed={op.activo}
-                              onClick={op.pulsa}
-                              className={`min-h-9 rounded-full px-3 py-1.5 transition ${op.activo ? "bg-[#C8A96B]/20 text-white" : "text-white/70 hover:bg-white/[0.05]"}`}
-                            >
-                              {op.rotulo}
-                            </button>
-                          ))}
+                        /* 17/12/2026 (estilo visual común): con Segmentos del kit. */
+                        <div className="mt-2">
+                          <Segmentos
+                            etiqueta="Qué se mira"
+                            valor={filters.JORNADA ? "ultimo" : "temporada"}
+                            onCambia={(v) => (v === "temporada" ? quitar(["JORNADA"]) : setFilters((f) => ({ ...f, JORNADA: jornadaPorDefecto })))}
+                            opciones={[
+                              { k: "temporada", t: "Temporada" },
+                              { k: "ultimo", t: `Último partido (${jornadaPorDefecto})` },
+                            ]}
+                          />
                         </div>
                       ) : null}
                     </>
@@ -2355,6 +2339,17 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                   conclusiones.zona === 1 || conclusiones.zona === 2 || conclusiones.zona === 3 ? (`banda-z${conclusiones.zona}` as const) : null,
                   isOffensive ? "ofensivo" : "defensivo",
                 )}
+                info={
+                  isOffensive ? (
+                    <>
+                      <b>Conservamos</b>: la jugada del saque acaba con el balón para nosotros (llegue o no arriba). <b>Llegan a último tercio</b>: acaba cerca de su área, en ocasión o en gol.
+                    </>
+                  ) : (
+                    <>
+                      <b>Recuperamos</b>: la jugada del saque rival acaba con el balón para nosotros. <b>Le llega a último tercio</b>: su jugada acaba cerca de nuestra área, en ocasión o en gol.
+                    </>
+                  )
+                }
                 /* 05/12/2026 (jueces): la conclusión a dos líneas (qué pasa y qué entrenamos); las demás lecturas, plegadas. */
                 aLaVista={0}
                 className="mb-2"

@@ -16,6 +16,7 @@ import { useMemo } from "react";
 import { COMPARADO, tinta } from "@/components/data/graficas";
 import { useOptaLigero } from "@/hooks/useOptaLigero";
 import { useAsoma } from "@/hooks/useAsoma";
+import { Bloque as BloqueKit, Delta, Pastilla } from "@/components/ui/kit";
 import { CASTILLA_OPTA } from "@/lib/opta";
 import { casaEquipo } from "@/lib/opta-eventos";
 import { fechaCorta } from "@/lib/opta-analisis";
@@ -63,30 +64,29 @@ function Contenido({ equipo }: { equipo: string }) {
   const color = etiqueta === "más reactivo" ? REACTIVO : PROTAGONISTA;
 
   return (
-    <section id="x-idea-2122305355028074817-1" aria-label="¿Ha cambiado su modelo?" className="portada-tarjeta portada-entra mt-8 min-w-0 px-4 py-4 sm:px-5">
-      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">
-        ¿Ha cambiado su modelo?
-        <span className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-white/60">
-          dato · Opta, {serie.length} {serie.length === 1 ? "partido" : "partidos"} suyos
-        </span>
-      </p>
-      {/* Como el original de X («Tendencias del equipo»): el equipo, su etiqueta en una píldora y cada cambio «antes → ahora» en una ficha con su flecha. */}
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <h3 className="fuente-club text-[26px] font-bold uppercase leading-[1.05] text-white sm:text-[32px]">
-          {!resto ? nombre : etiqueta ? `${nombre}, ${etiqueta}` : `${nombre} juega igual`}
-        </h3>
-        {etiqueta && (
-          <span
-            className="rounded-full border px-2.5 py-0.5 text-[12px] font-bold uppercase tracking-[0.08em]"
-            style={{ color: chipInk(color), borderColor: chipInk(color), background: `${color}1A` }}
-          >
-            {etiqueta}
-          </span>
-        )}
-      </div>
-      <p className="mt-1 text-sm leading-6 text-white/70">{titular}</p>
+    /*
+    | ESTILO VISUAL COMÚN (17/12/2026, jueces): `Bloque` con el titular en una
+    | línea y la cifra del PPDA; la etiqueta en `Pastilla`, la explicación y la
+    | fuente al ⓘ, y cada cambio «antes → ahora» con su `Delta` neutro.
+    */
+    <BloqueKit
+      id="x-idea-2122305355028074817-1"
+      className="mt-8"
+      titulo="¿Ha cambiado su modelo?"
+      frase={
+        !resto
+          ? `${nombre}: todavía sin un «antes» con el que comparar`
+          : `${etiqueta ? `${nombre}, ${etiqueta}` : `${nombre} juega igual`}${resto.ppda != null && ultimos.ppda != null ? `: PPDA ${dec(resto.ppda)} → ${dec(ultimos.ppda)}` : ""}`
+      }
+      accion={etiqueta ? <Pastilla color={color} fuerte>{etiqueta}</Pastilla> : undefined}
+      info={
+        <>
+          Opta, {serie.length} {serie.length === 1 ? "partido" : "partidos"} suyos. {titular}
+        </>
+      }
+    >
       {resto && (
-        <ul className="mt-2.5 flex flex-wrap gap-2" aria-label={`Últimos ${ultimos.partidos} frente al resto de la temporada`}>
+        <ul className="flex flex-wrap gap-2" aria-label={`Últimos ${ultimos.partidos} frente al resto de la temporada`}>
           <Ficha
             nombre="PPDA (presión)"
             antes={resto.ppda}
@@ -166,7 +166,7 @@ function Contenido({ equipo }: { equipo: string }) {
           </div>
         </details>
       )}
-    </section>
+    </BloqueKit>
   );
 }
 
@@ -175,15 +175,18 @@ function Ficha({ nombre, antes, ahora, d, marcado, color }: { nombre: string; an
   if (antes == null || ahora == null) return null;
   const flecha = ahora > antes ? "▲" : ahora < antes ? "▼" : "=";
   return (
+    /* 17/12/2026 (estilo visual común): texto en tinta, el color del cambio marcado sólo en el borde y el punto; el cambio en `Delta` neutro. */
     <li
-      className="inline-flex items-baseline gap-1.5 rounded-full border px-3 py-1 text-[13px] tabular-nums"
-      style={marcado ? { color: chipInk(color), borderColor: chipInk(color), background: `${color}14` } : { color: tinta(0.75), borderColor: tinta(0.2) }}
+      className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] text-white/80"
+      style={marcado ? { borderColor: `${color}88`, background: `${color}14` } : { borderColor: tinta(0.2) }}
+      title={`${nombre}: ${flecha} ${dec(antes, d)} → ${dec(ahora, d)}`}
     >
-      <span aria-hidden>{flecha}</span>
+      {marcado && <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden />}
       <span className="font-semibold">{nombre}</span>
-      <span className="fuente-club text-[15px] font-bold">
+      <span className="font-mono text-[13px] font-bold tabular-nums text-white">
         {dec(antes, d)} → {dec(ahora, d)}
       </span>
+      {antes !== 0 && <Delta pct={(ahora / antes - 1) * 100} />}
     </li>
   );
 }

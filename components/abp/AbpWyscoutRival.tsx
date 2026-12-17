@@ -32,6 +32,7 @@ import { casaEquipo } from "@/lib/opta-eventos";
 import { golesAbpOpta, gruposDePartidos } from "@/lib/opta-abp";
 
 import { Entrenar } from "@/components/ui/textos-analisis";
+import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 import { useAmenazaDelRival } from "@/components/rivals/AmenazaDelRival";
 /* Un color por origen del gol (24/11/2026); la jugada, neutra. */
 const ORIGEN_GOL = [
@@ -1257,8 +1258,6 @@ export function AbpWyscoutRival({
     return { corta, lee };
   };
 
-  /* La leyenda ▲/▼ sólo si alguna celda lleva flecha (16/11/2026, tercera vuelta, fútbol). */
-  const flechasVolumen = volumen.some((v) => [v.favor, v.contra].some((f) => f && leeVolumen(f).lee.bueno !== null));
   const hayEstilo = aspectos.some((a) => a.filas.filter(enTarjeta).map(orientada).some((f) => f.mejorAlto == null));
 
   const esperaQuien =
@@ -1371,16 +1370,33 @@ export function AbpWyscoutRival({
     const enlace = muchos !== arriba ? "pero" : "y";
     /* 10/12/2026 (fútbol): «mucho» sólo en el cuarto de arriba, como en el resto del área. */
     const verboMapa = comun ? verboCentra(comun.cuanto) : muchos ? "centra mucho" : "centra poco";
+    /*
+    | 17/12/2026 (estilo visual común, sólo /scout-rival-area): el titular en una
+    | línea con los dos puestos; el adjetivo, la base («75 precisos de 241») y la
+    | leyenda de los ejes, al ⓘ.
+    */
     const conclusion = suyo
-      ? `${nombreEquipo(suyo.equipo)} ${verboMapa} ${enlace} ${deAcierto}: ${puestoEn(suyo.x, con.map((p) => p.x))}.º de ${con.length} en volumen y ${puestoEn(suyo.y, con.map((p) => p.y))}.º en acierto${baseAcierto}`
+      ? `${nombreEquipo(suyo.equipo)}: ${puestoEn(suyo.x, con.map((p) => p.x))}.º de ${con.length} en volumen, ${puestoEn(suyo.y, con.map((p) => p.y))}.º en acierto`
       : `Cuánto centra y con qué acierto, frente a los ${con.length} de la liga`;
     return (
       <div className="mb-4 min-w-0 border-b border-white/10 pb-4">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">Cuánto centra y con qué acierto, frente a los {con.length} de la liga</p>
-        <p className="mt-0.5 text-base font-bold text-white sm:text-lg">{conclusion}</p>
-        <p className="mb-2 text-[12px] text-white/60">
-          Centros laterales por partido (eje horizontal) y centros precisos % (vertical), en percentil dentro de la liga: arriba a la derecha, los que centran mucho y bien.
-          {" "}<span style={{ color: "#4F8FE8" }}>●</span> {equipo} · <span style={{ color: "#D8B45A" }}>●</span> Real Madrid Castilla. Wyscout, esta temporada.
+        <div className="flex flex-wrap items-center gap-x-2">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">Cuánto centra y con qué acierto</p>
+          <InfoTip etiqueta="Cómo se lee: cuánto centra y con qué acierto">
+            {suyo ? (
+              <span className="block">
+                {nombreEquipo(suyo.equipo)} {verboMapa} {enlace} {deAcierto}{baseAcierto}.
+              </span>
+            ) : null}
+            <span className="mt-1 block">
+              Centros laterales por partido (eje horizontal) y centros precisos % (vertical), en percentil dentro de los {con.length} de la liga: arriba a la derecha, los que centran mucho y bien. ● azul, {equipo}; ● oro, Real Madrid Castilla. Wyscout, esta temporada.
+            </span>
+          </InfoTip>
+        </div>
+        <p className="mt-1 text-base font-semibold leading-snug text-white sm:text-lg">{conclusion}</p>
+        <p className="mb-2 mt-1 flex flex-wrap gap-x-3 text-[12px] text-white/60">
+          <span><span style={{ color: "#4F8FE8" }} aria-hidden>●</span> {equipo}</span>
+          <span><span style={{ color: "#D8B45A" }} aria-hidden>●</span> Real Madrid Castilla</span>
         </p>
         <MapaDosEjes
           puntos={puntos}
@@ -1393,20 +1409,30 @@ export function AbpWyscoutRival({
   })();
 
   const pintaBloque = (b: BloqueCentros) => (
-                <div key={b.rotulo} className="space-y-0.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{b.rotulo}</p>
-                  <p>
-                    <b className="text-white">Qué hacemos: </b>
-                    {/* 20/11/2026 (jueces, ronda 5): quién centra, al abrir la frase, para no leerla al revés. */}
-                    {b.rotulo.startsWith("Su ataque") ? (
-                      /* 11/12/2026 (jueces): concordancia; «Cuando ellos centran: centra…» mezclaba plural y singular. */
-                      <>Cuando nos centran, el rival {b.frase}.</>
-                    ) : b.rotulo.startsWith("Nuestro ataque") ? (
-                      <>Cuando les centramos: {b.frase}.</>
-                    ) : (
-                      <>{b.frase.charAt(0).toUpperCase() + b.frase.slice(1)}.</>
-                    )}
-                  </p>
+                <div key={b.rotulo} className="space-y-1">
+                  <p className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">{b.rotulo}</p>
+                  {/*
+                  | 17/12/2026 (estilo visual común, jueces de fútbol): «Cuando nos
+                  | centran, el rival el centro es una de sus vías» era una frase rota.
+                  | En «Su ataque», el porqué va en una `Pastilla` y la orden debajo,
+                  | en una línea; en «Nuestro ataque», la orden con su dato.
+                  */}
+                  {b.rotulo.startsWith("Su ataque") && b.frase.includes(": ") ? (
+                    <>
+                      <Pastilla color={ESTADO.medio} fuerte>
+                        {b.frase.slice(0, b.frase.indexOf(": ")).charAt(0).toUpperCase() + b.frase.slice(1, b.frase.indexOf(": "))}
+                      </Pastilla>
+                      <p>
+                        <b className="text-white">Qué hacemos: </b>
+                        {b.frase.slice(b.frase.indexOf(": ") + 2)}.
+                      </p>
+                    </>
+                  ) : (
+                    <p>
+                      <b className="text-white">Qué hacemos: </b>
+                      {b.frase.charAt(0).toUpperCase() + b.frase.slice(1)}.
+                    </p>
+                  )}
                   <Entrenar>
                   <p>
                     <b className="text-white">Qué entrenamos: </b>
@@ -1515,12 +1541,16 @@ export function AbpWyscoutRival({
               {/* Dos columnas, cada una con su rótulo (05/12/2026, jueces de análisis): «cuando nos centran» y «cuando les centramos» se leían al revés. */}
               <div className={`grid gap-3 ${centros.bloques.length > 1 ? "md:grid-cols-2" : ""}`}>
                 {centros.bloques.map((b) => (
-                  <div key={b.rotulo} className="min-w-0 rounded-xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.05] px-3 py-2">
+                  <div key={b.rotulo} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
                     {pintaBloque(b)}
                   </div>
                 ))}
               </div>
-              <p className="text-[12px] text-white/55">La cifra es de Wyscout; la decisión y la tarea son criterio de juego a partir de ella.</p>
+              {/* La nota de la base, al ⓘ (17/12/2026, estilo visual común). */}
+              <p className="flex items-center gap-1 text-[12px] text-white/55">
+                Fuente y criterio
+                <InfoTip etiqueta="De dónde sale «Qué hacemos»">La cifra es de Wyscout; la decisión y la tarea son criterio de juego a partir de ella.</InfoTip>
+              </p>
             </div>
           )}
 
@@ -1544,11 +1574,22 @@ export function AbpWyscoutRival({
             | faltas y penaltis por partido, los suyos y los que le sacan, contra
             | la mediana de los 20 y con el sentido (▲ le conviene, ▼ no).
             */
+            /*
+            | 17/12/2026 (estilo visual común, sólo /scout-rival-abp: este bloque
+            | es de ambito "abp"): de tabla con texto en verde y rojo a barras
+            | frente a su mediana (raya), la cifra en mono y la lectura con un
+            | punto de color y el texto en tinta; la leyenda, al ⓘ.
+            */
             <div className="mb-4 border-b border-white/10 pb-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">Cuánto balón parado hay · por partido</p>
+              <div className="flex flex-wrap items-center gap-x-2">
+                <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-white/50">Cuánto balón parado hay · por partido</p>
+                <InfoTip etiqueta="Cómo se lee: cuánto balón parado hay">
+                  Cada barra es su cifra por partido frente a la mediana de la liga (la raya). ▲ le conviene · ▼ no le conviene: más a favor es mejor para él, más en contra es peor. El punto de color es para nosotros: verde, nos conviene; rojo, no. Con menos de {POCOS_CASOS} casos, tendencia sin flecha.
+                </InfoTip>
+              </div>
               <table className="mt-1.5 w-full table-fixed text-sm text-white/85">
                 <thead>
-                  <tr className="text-left text-[11px] text-white/50">
+                  <tr className="text-left text-[11px] text-white/55">
                     <th className="w-[22%] py-0.5 pr-2 font-semibold sm:w-[24%]" />
                     <th className="py-0.5 pr-2 font-semibold">Los suyos (a favor)</th>
                     <th className="py-0.5 font-semibold">Los que le sacan (en contra)</th>
@@ -1572,22 +1613,30 @@ export function AbpWyscoutRival({
                         return (
                           <td key={i} className="py-1.5 pr-2">
                             {/* 01/12/2026 (S23): cifra grande y la mediana debajo en el móvil; en línea desde sm. */}
-                            <span className="text-base font-semibold tabular-nums text-white sm:text-sm">{cifra1(fila.valor, fila.unidad)}</span>
+                            <span className="font-mono text-base font-bold tabular-nums text-white sm:text-sm">{cifra1(fila.valor, fila.unidad)}</span>
                             {total != null && (
-                              <span className="ml-1 text-[11px] text-white/55">
+                              <span className="ml-1 font-mono text-[11px] tabular-nums text-white/55">
                                 ({total} en {fila.partidos})
                               </span>
                             )}
-                            <span className="block text-[11px] text-white/55 sm:ml-1.5 sm:inline">mediana {cifra1(fila.mediana, fila.unidad)}</span>
-                            <span
-                              className="block text-[11px]"
-                              style={{
-                                /* 20/11/2026 (ronda 4): el color, para nosotros (lo que le conviene a él, nos perjudica). */
-                                color: lee.bueno === true ? "var(--rmcf-rate-low, #DC2626)" : lee.bueno === false ? "var(--rmcf-rate-good, #15803D)" : undefined,
-                              }}
-                            >
-                              {lee.bueno === true ? "▲ " : lee.bueno === false ? "▼ " : ""}
-                              {lee.texto}
+                            <span className="block font-mono text-[11px] tabular-nums text-white/55 sm:ml-1.5 sm:inline">mediana {cifra1(fila.mediana, fila.unidad)}</span>
+                            {/* La barra frente a su mediana (la raya, en el centro de la escala: hasta 2 × mediana). */}
+                            {fila.mediana != null && fila.mediana > 0 && (
+                              <span className="relative mt-1 block h-1.5 w-full max-w-[220px] rounded-full bg-white/[0.06]" aria-hidden>
+                                <span
+                                  className="absolute inset-y-0 left-0 rounded-full"
+                                  style={{ width: `${Math.min(100, (fila.valor / (fila.mediana * 2)) * 100)}%`, background: lee.bueno === true ? ESTADO.mal : lee.bueno === false ? ESTADO.bien : ESTADO.neutro }}
+                                />
+                                <span className="absolute -inset-y-0.5 left-1/2 w-px bg-white/60" />
+                              </span>
+                            )}
+                            <span className="mt-0.5 flex items-start gap-1.5 text-[11px] text-white/75">
+                              {/* 20/11/2026 (ronda 4): el color, para nosotros (lo que le conviene a él, nos perjudica); 17/12/2026: en el punto, no en el texto. */}
+                              {lee.bueno !== null && <span className="mt-1 inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: lee.bueno ? ESTADO.mal : ESTADO.bien }} aria-hidden />}
+                              <span className="min-w-0">
+                                {lee.bueno === true ? "▲ " : lee.bueno === false ? "▼ " : ""}
+                                {lee.texto}
+                              </span>
                             </span>
                           </td>
                         );
@@ -1596,11 +1645,7 @@ export function AbpWyscoutRival({
                   ))}
                 </tbody>
               </table>
-              {flechasVolumen && (
-                <p className="mt-1 text-[11px] text-white/50">
-                  ▲ le conviene · ▼ no le conviene: más a favor es mejor para él, más en contra es peor. El color es para nosotros: verde, nos conviene; rojo, no.
-                </p>
-              )}
+              {/* La leyenda ▲/▼ pasó al ⓘ del rótulo (17/12/2026). */}
             </div>
           )}
 

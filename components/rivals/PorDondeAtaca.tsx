@@ -12,6 +12,7 @@ import { fichaRivalPath, playerKey } from "@/lib/rivals/once";
 import { BANDAS, TIPOS_ACCION, type PorDondeAtaca as Datos } from "@/lib/rivals/por-donde-ataca";
 import { nombrePropio } from "@/lib/rivals/dano";
 import { conTildes } from "@/lib/rivals/tildes";
+import { Bloque, ORO_CP } from "@/components/ui/kit";
 
 /*
 | «Por dónde ataca» (13/11/2026): sus centros, regates, pases al área y
@@ -155,7 +156,7 @@ export function PorDondeAtaca({
     <Link
       key={jugador}
       href={`/scout-rival-individual?${new URLSearchParams({ equipo, jugador: visto(jugador) }).toString()}`}
-      className="ml-1 inline-flex items-center rounded-full border border-sky-400/30 px-1.5 py-px align-middle text-[11px] font-semibold text-sky-300 hover:border-sky-300"
+      className="ml-1 inline-flex items-center rounded-full border border-white/15 px-1.5 py-px align-middle text-[11px] font-semibold text-white/80 hover:border-[#C8A96B]/60 hover:text-white"
       title={`Los cortes de ${jugador} en Sus jugadores en vídeo`}
     >
       {rotulo}
@@ -179,7 +180,7 @@ export function PorDondeAtaca({
     return (
       <>
         {href ? (
-          <Link href={href} className={`${clase} hover:text-sky-300 hover:underline`} title={`Abrir la ficha de ${jugador} en Ficha del rival`}>
+          <Link href={href} className={`${clase} hover:text-[#C8A96B] hover:underline`} title={`Abrir la ficha de ${jugador} en Ficha del rival`}>
             {texto}
           </Link>
         ) : (
@@ -190,68 +191,69 @@ export function PorDondeAtaca({
     );
   };
 
-  if (compacto) {
-    return (
-      <section id="x-idea-2120920359637856312-1" aria-label="Por dónde ataca" className="mb-6 rounded-2xl border border-sky-400/25 bg-sky-400/[0.05] px-5 py-3">
-        <p className="flex flex-wrap items-baseline gap-x-2 text-base font-bold text-sky-300">
-          Por dónde ataca
-          <span className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-semibold text-white/60">dato · Wyscout, temporada</span>
-        </p>
-        <p className="mt-1 text-sm leading-6 text-white/85">
-          {reparto}
-          {porFuera}
-          {carga && (
-            <>
-              {" "}
-              El {carga.parte} % {carga.tipo.deQue} sale de {nombre(carga.lider!.jugador, carga.lider!.posicion, "font-semibold text-white")}.
-            </>
-          )}
-        </p>
-        <Link href={conRivalEnUrl("/scout-rival-area", { equipo, id: rivalId })} className="mt-1 inline-block text-sm font-semibold text-sky-300 hover:underline">
-          Banda a banda y quién carga cada una, en Sus centros ›
-        </Link>
-      </section>
-    );
-  }
-
-  return (
-    <section aria-label="Por dónde ataca" className="portada-tarjeta portada-entra mb-6 px-4 py-4 sm:px-5">
-      <p className="flex flex-wrap items-baseline gap-x-2 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">
-        Por dónde ataca · sus tres carriles
-        <span className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-white/60">dato · Wyscout, temporada</span>
-      </p>
-      {/*
-        Un titular, de la cifra mayor (27/11/2026, jueces de fútbol, ronda 9):
-        «Carga la banda izquierda» salía encima de «su ataque pasa más por el
-        centro: 46 %». Si el carril con más acciones es el centro, manda él y
-        la banda que carga por fuera va detrás.
-      */}
-      {(carga || masCargado) && (
-        <h3 className="fuente-club mt-1.5 text-[24px] font-bold uppercase leading-[1.05] text-white sm:text-[30px]">
-          {masCargado?.key === "centro"
-            ? `Ataca por dentro: ${pctCarril("centro")} %${dominante ? `; por fuera, la ${dominante}` : ""}`
-            : dominante
-              ? `Carga la banda ${dominante}`
-              : carga
-                ? `El ${carga.parte} % ${carga.tipo.deQue} es de ${visto(carga.lider!.jugador)}`
-                : masCargado
-                  ? `Su ataque pasa por ${nombreCarril(masCargado.key)}`
-                  : ""}
-        </h3>
-      )}
-
-      <p className="mt-1 text-sm leading-6 text-white/80">
+  /*
+  | ESTILO VISUAL COMÚN (17/12/2026, jueces): `Bloque` con titular de una línea
+  | y el reparto escrito, las bases y la nota de los centros, al ⓘ. El campo y
+  | las barras pasan del azul claro (fuera de la paleta) al oro con cifras en mono.
+  */
+  const titular =
+    masCargado?.key === "centro"
+      ? `Ataca por dentro: ${pctCarril("centro")} %${dominante ? `; por fuera, la ${dominante}` : ""}`
+      : dominante
+        ? `Carga la banda ${dominante}: ${dominante === "izquierda" ? parteIzq : 100 - parteIzq} % de lo que hace por fuera`
+        : carga
+          ? `El ${carga.parte} % ${carga.tipo.deQue} es de ${visto(carga.lider!.jugador)}`
+          : masCargado
+            ? `Su ataque pasa por ${nombreCarril(masCargado.key)}: ${pctCarril(masCargado.key)} %`
+            : "";
+  const explicacion = (
+    <>
+      <span className="block">
         {reparto}
         {porFuera}
         {carga && (
           <>
             {" "}
-            El {carga.parte} % {carga.tipo.deQue} sale de {nombre(carga.lider!.jugador, carga.lider!.posicion, "font-semibold text-white")}{" "}
-            por la banda {carga.banda}.
+            El {carga.parte} % {carga.tipo.deQue} sale de {visto(carga.lider!.jugador)}, por la banda {carga.banda}.
           </>
         )}
-      </p>
+      </span>
+      <span className="mt-1 block">
+        Wyscout, temporada. Sus {datos.contados} jugadores de campo con minutos esta temporada. El lado sale del puesto principal en Wyscout (laterales, carrileros y extremos a su banda; el resto, al centro); los centros, del lado desde el que se centra. El % es sobre el total del equipo. Pincha un nombre para abrir su ficha.
+        {/* 20/11/2026 (jueces de fútbol, /rivals y Área): 207 aquí y 208 en las barras del equipo. Son dos descargas de Wyscout distintas. */}
+        {total.centros > 0 &&
+          ` Sus ${total.centros} centros son la suma jugador a jugador; se rehacen con el «por 90» de cada uno y sus minutos, y el redondeo puede separarlos en uno o dos de la cifra del equipo en Wyscout (la de las barras de centros).`}
+      </span>
+    </>
+  );
 
+  if (compacto) {
+    return (
+      <Bloque
+        id="x-idea-2120920359637856312-1"
+        className="mb-6"
+        titulo="Por dónde ataca"
+        frase={titular || undefined}
+        info={explicacion}
+        accion={
+          <Link href={conRivalEnUrl("/scout-rival-area", { equipo, id: rivalId })} className="text-[12px] font-semibold text-white/70 hover:text-[#C8A96B] hover:underline">
+            Banda a banda, en Sus centros ›
+          </Link>
+        }
+      >
+        {/* La tira izquierda · centro · derecha, como en Área (jueces): el mismo reparto del campo. */}
+        <TiraCarriles izquierda={pctCarril("izquierda")} centro={pctCarril("centro")} derecha={pctCarril("derecha")} />
+        {carga && (
+          <p className="mt-2 text-[13px] text-white/75">
+            El <span className="font-mono tabular-nums">{carga.parte} %</span> {carga.tipo.deQue}: {nombre(carga.lider!.jugador, carga.lider!.posicion, "font-semibold text-white")}
+          </p>
+        )}
+      </Bloque>
+    );
+  }
+
+  return (
+    <Bloque className="mb-6" titulo="Por dónde ataca · sus tres carriles" frase={titular || undefined} info={explicacion}>
       <CampoCarriles
         partes={BANDAS.map(({ key, label }) => {
           const parte = datos.bandas.find((b) => b.banda === key);
@@ -287,8 +289,8 @@ export function PorDondeAtaca({
           if (!parte) return null;
 
           return (
-            <li key={key} className="min-w-0 rounded-xl border border-white/[0.08] bg-white/[0.02] px-3 py-2.5">
-              <p className="text-[12px] font-bold uppercase tracking-wide text-white/70">{label}</p>
+            <li key={key} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-white/60">{label}</p>
               <ul className="mt-1.5 space-y-2">
                 {/* «Centros 0 % (0)» en el carril central no dice nada (05/12/2026, jueces de fútbol): fuera. */}
                 {TIPOS_ACCION.filter((t) => !(key === "centro" && t.key === "centros" && !parte.acciones[t.key])).map((t) => (
@@ -316,13 +318,7 @@ export function PorDondeAtaca({
         })}
       </ul>
 
-      <p className="mt-2 text-xs leading-5 text-white/50">
-        Sus {datos.contados} jugadores de campo con minutos esta temporada. El lado sale del puesto principal en Wyscout (laterales, carrileros y extremos a su banda; el resto, al centro); los centros, del lado desde el que se centra. El % es sobre el total del equipo. Pincha un nombre para abrir su ficha.
-        {/* 20/11/2026 (jueces de fútbol, /rivals y Área): 207 aquí y 208 en las barras del equipo. Son dos descargas de Wyscout distintas. */}
-        {total.centros > 0 &&
-          ` Sus ${total.centros} centros son la suma jugador a jugador; se rehacen con el «por 90» de cada uno y sus minutos, y el redondeo puede separarlos en uno o dos de la cifra del equipo en Wyscout (la de las barras de centros).`}
-      </p>
-    </section>
+    </Bloque>
   );
 }
 
@@ -355,8 +351,8 @@ function CampoCarriles({
             const k = p.suma / max;
             return (
               <g key={p.key}>
-                <rect x={i * ancho} y={0} width={ancho} height={52.5} style={{ fill: `rgb(56 189 248 / ${(0.1 + 0.55 * k).toFixed(2)})` }} />
-                <text x={i * ancho + ancho / 2} y={16} textAnchor="middle" style={{ fill: "rgb(var(--rmcf-ink-rgb) / 0.95)", fontSize: p === carga ? 9 : 7.2, fontWeight: 800 }}>
+                <rect x={i * ancho} y={0} width={ancho} height={52.5} style={{ fill: ORO_CP, fillOpacity: Number((0.12 + 0.6 * k).toFixed(2)) }} />
+                <text x={i * ancho + ancho / 2} y={16} textAnchor="middle" style={{ fill: "rgb(var(--rmcf-ink-rgb) / 0.95)", fontSize: p === carga ? 9 : 7.2, fontWeight: 800, fontFamily: "var(--font-geist-mono), ui-monospace, monospace" }}>
                   {Math.round((p.suma / total) * 100)}%
                 </text>
                 <text x={i * ancho + ancho / 2} y={24.5} textAnchor="middle" style={{ fill: "rgb(var(--rmcf-ink-rgb) / 0.7)", fontSize: 4.2, fontWeight: 700 }}>
@@ -392,6 +388,31 @@ function CampoCarriles({
   );
 }
 
+/** La tira izquierda · centro · derecha (17/12/2026): tres tramos del ancho de su %, en oro por intensidad y la cifra en mono. */
+function TiraCarriles({ izquierda, centro, derecha }: { izquierda: number; centro: number; derecha: number }) {
+  const max = Math.max(izquierda, centro, derecha, 1);
+  const tramos = [
+    { k: "Izq.", v: izquierda },
+    { k: "Centro", v: centro },
+    { k: "Der.", v: derecha },
+  ];
+
+  return (
+    <div className="flex w-full min-w-0 overflow-hidden rounded-lg border border-white/10" role="img" aria-label={`Izquierda ${izquierda} %, centro ${centro} %, derecha ${derecha} %`}>
+      {tramos.map((t) => (
+        <div
+          key={t.k}
+          className="flex min-w-[64px] flex-col items-center justify-center py-1.5"
+          style={{ flexGrow: Math.max(1, t.v), flexBasis: 0, background: `${ORO_CP}${Math.round(0x18 + (0x66 - 0x18) * (t.v / max)).toString(16).padStart(2, "0")}` }}
+        >
+          <span className="font-mono text-sm font-bold tabular-nums text-white">{t.v} %</span>
+          <span className="text-[11px] text-white/65">{t.k}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Fila({
   etiqueta,
   parte,
@@ -409,12 +430,12 @@ function Fila({
     <li className="min-w-0">
       <div className="flex items-baseline justify-between gap-2 text-[13px]">
         <span className="text-white/70">{etiqueta}</span>
-        <span className="tabular-nums font-semibold text-white">
-          {p} %<span className="ml-1 text-[11px] font-normal text-white/45">({parte})</span>
+        <span className="font-mono font-semibold tabular-nums text-white">
+          {p} %<span className="ml-1 text-[11px] font-normal text-white/50">({parte})</span>
         </span>
       </div>
       <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-white/[0.08]" aria-hidden>
-        <div className="h-full rounded-full bg-sky-400/70" style={{ width: `${p}%` }} />
+        <div className="h-full rounded-full" style={{ width: `${p}%`, background: ORO_CP }} />
       </div>
       {children && <p className="mt-0.5 truncate text-[12px]">{children}</p>}
     </li>

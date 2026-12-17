@@ -314,8 +314,9 @@ export function UltimoPartido3D() {
         <div className="grid grid-cols-3 gap-2 sm:contents">
           {cifras.map(([t, a, b]) => (
             <div key={t} className="portada-celda min-w-0 px-2.5 py-2.5 sm:px-3">
-              <p className="break-words text-[12px] font-semibold uppercase leading-tight tracking-[0.06em] text-white/65 sm:tracking-[0.12em]">{t}</p>
-              <p className="fuente-club mt-1 whitespace-nowrap text-[21px] font-bold leading-none tabular-nums text-white sm:text-[26px]">
+              {/* 17/12/2026 (estilo visual común): rótulo y cifra del kit (Geist Mono, tabular). */}
+              <p className="break-words font-mono text-[10px] font-bold uppercase leading-tight tracking-[0.14em] text-white/55 sm:tracking-[0.2em]">{t}</p>
+              <p className="mt-1 whitespace-nowrap font-mono text-[20px] font-bold leading-none tabular-nums tracking-tight text-white sm:text-[26px]">
                 {a} <span className="text-white/40">–</span> {b}
               </p>
               <p className="mt-1 break-words text-[12px] leading-snug text-white/60">
@@ -333,11 +334,12 @@ export function UltimoPartido3D() {
             <Link
               href={c.href}
               className="portada-celda portada-viva group flex h-full min-w-0 flex-col px-3 py-2.5 leading-snug"
-              title={c.href === hrefPost ? "Abre el análisis de este partido" : "Abre este partido con sus mapas"}
+              /* 17/12/2026 (estilo visual común, análisis: «un titular con cifra cada uno, sin segunda línea»): la base, al pasar el ratón. */
+              title={`${c.base ? `${c.base}. ` : ""}${c.href === hrefPost ? "Abre el análisis de este partido" : "Abre este partido con sus mapas"}`}
             >
-              <span className="text-[12px] font-semibold uppercase tracking-[0.1em] text-white/60">{c.tema}</span>
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/55">{c.tema}</span>
               <span className="mt-0.5 text-[15px] font-bold text-white">{c.dato}</span>
-              {c.base ? <span className="mt-0.5 text-[12.5px] text-white/65">{c.base}</span> : null}
+              {c.base ? <span className="sr-only">{c.base}</span> : null}
               <span className="mt-auto flex items-start gap-1 pt-1.5 text-[13px] font-semibold text-white/90">
                 <span style={{ color: "var(--rmcf-gold-ink)" }}>→</span>
                 <span className="min-w-0 flex-1">{c.entrenar}</span>

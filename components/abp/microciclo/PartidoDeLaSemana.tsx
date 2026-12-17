@@ -14,6 +14,7 @@
 import Link from "next/link";
 import { ArrowRight, CalendarClock, ChevronDown, ClipboardList, Film, Flag, LayoutTemplate, Play, Sparkles, Swords } from "lucide-react";
 
+import { Anillo, ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 import { EscudoEquipo } from "@/components/rivals/EscudoEquipo";
 import { BotonGolesEnVideo, EnlaceComoSonSusGoles } from "@/components/rivals/BotonGolesEnVideo";
 import type { PartidoNuestro } from "@/lib/castilla/calendario";
@@ -120,26 +121,16 @@ export function PartidoDeLaSemana({
             : resultado.tono === "perdido"
               ? `Perdido ${resultado.texto}`
               : `Empate ${resultado.texto}`,
-        clase:
-          resultado.tono === "ganado"
-            ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
-            : resultado.tono === "perdido"
-              ? "border-rose-400/30 bg-rose-400/10 text-rose-300"
-              : "border-white/15 bg-white/[0.05] text-white/70",
+        color: resultado.tono === "ganado" ? ESTADO.bien : resultado.tono === "perdido" ? ESTADO.mal : ESTADO.neutro,
       }
     : faltan != null && faltan >= 0
       ? {
           texto: faltan === 0 ? "Hoy" : faltan === 1 ? "Mañana" : `Faltan ${faltan} días`,
-          clase: "border-[#C8A96B]/40 bg-[#C8A96B]/10 text-[#C8A96B]",
+          color: "#C8A96B",
         }
       : null;
 
-  /* La barra del objetivo: hasta el máximo, con el mínimo marcado. */
-  const tope = Math.max(objetivo.maximo, minutos, 1);
-  const lleno = Math.min(100, (minutos / tope) * 100);
-  const marcaMinimo = (objetivo.minimo / tope) * 100;
-
-  /* Con la semana vacía no se pinta «0′», la barra ni su marca —se leía como
+    /* Con la semana vacía no se pinta «0′», la barra ni su marca —se leía como
      una raya suelta—: una línea con el objetivo y el botón del boceto. */
   const vacia = minutos === 0;
 
@@ -147,10 +138,11 @@ export function PartidoDeLaSemana({
     vacia
       ? null
       : minutos < objetivo.minimo
-        ? { texto: `faltan ${objetivo.minimo - minutos}′`, clase: "text-amber-300" }
+        ? { texto: `faltan ${Math.round(objetivo.minimo - minutos)}′`, color: ESTADO.medio }
         : minutos > objetivo.maximo
-          ? { texto: `${minutos - objetivo.maximo}′ de más`, clase: "text-amber-300" }
-          : { texto: "dentro del objetivo", clase: "text-emerald-300" };
+          ? { texto: `${Math.round(minutos - objetivo.maximo)}′ de más`, color: ESTADO.alto }
+          : { texto: "dentro del objetivo", color: ESTADO.bien };
+  const colorEstado = estadoMinutos?.color ?? ESTADO.medio;
 
   const ladoTotal = porLado.ofensivo + porLado.defensivo;
   const pctOf = ladoTotal ? Math.round((porLado.ofensivo / ladoTotal) * 100) : 0;
@@ -172,7 +164,7 @@ export function PartidoDeLaSemana({
         )}
 
         <div className="min-w-0">
-          <p className="text-[10px] uppercase tracking-[0.18em] text-white/40">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">
             {partido ? `Jornada ${partido.jornada} · ${partido.lado === "casa" ? "en casa" : "fuera"}` : "Rival de la semana"}
           </p>
 
@@ -187,11 +179,7 @@ export function PartidoDeLaSemana({
                 {cuandoSeJuega(partido.cuando)}
               </span>
 
-              {chip && (
-                <span className={`rounded-full border px-2 py-0.5 text-[10.5px] font-semibold ${chip.clase}`}>
-                  {chip.texto}
-                </span>
-              )}
+              {chip && <Pastilla color={chip.color}>{chip.texto}</Pastilla>}
             </p>
           )}
 
@@ -214,139 +202,94 @@ export function PartidoDeLaSemana({
 
       {/* ------------------------- LA SEMANA ------------------------- */}
 
-      {vacia ? (
-        <div className="min-w-0">
-          <p className="text-[10px] uppercase tracking-[0.18em] text-white/40">Balón parado de la semana</p>
-
-          {/*
-          | 14/12/2026 (jueces, tercera vuelta, análisis): no un «Objetivo: 60-67′»
-          | suelto, sino lo planificado frente al objetivo, en barra, con la
-          | marca del mínimo y las tareas que aún no tienen minutos.
-          */}
-          <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 text-sm text-white/80">
-            <span className="text-xl font-semibold tabular-nums text-white">0′</span>
-            <span className="text-white/60">planificados de {objetivo.minimo}-{objetivo.maximo}′</span>
-            {sinTiempo > 0 ? (
-              <span className="text-[12px] text-amber-300">
-                · {sinTiempo === 1 ? "1 tarea puesta" : `${sinTiempo} tareas puestas`} sin minutos, que aún no suman
-              </span>
-            ) : null}
-          </p>
-          <div
-            className="relative mt-2 h-2 rounded-full bg-white/[0.07]"
-            role="meter"
-            aria-label="Minutos de balón parado frente al objetivo"
-            aria-valuemin={0}
-            aria-valuemax={objetivo.maximo}
-            aria-valuenow={0}
-          >
-            <span aria-hidden className="absolute -top-0.5 h-3 w-px bg-white/50" style={{ left: `${(objetivo.minimo / Math.max(objetivo.maximo, 1)) * 100}%` }} />
-          </div>
-          {/* 10/12/2026 (jueces): también con la semana vacía, de dónde sale el objetivo (90-100′ × 4/6 = 60-67′). */}
-          {objetivo.diasEntreno ? (
-            <p className="mt-0.5 text-[11px] leading-snug tabular-nums text-white/55 [overflow-wrap:anywhere]">
-              Base: 90-100′ en 6 días de sesión (cuerpo técnico)
-              {objetivo.diasEntreno < 6 ? ` × ${objetivo.diasEntreno}/6 = ${objetivo.minimo}-${objetivo.maximo}′` : ""}
-            </p>
-          ) : null}
-
-          {onProponer && (
-            <button
-              type="button"
-              onClick={onProponer}
-              className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl bg-[#C8A96B] px-3.5 py-2 text-[13px] font-semibold text-black transition hover:brightness-110"
-            >
-              <Sparkles size={14} aria-hidden />
-              Proponer boceto
-            </button>
-          )}
-        </div>
-      ) : (
+      {/*
+      | 17/12/2026 (estilo visual común, jueces): los minutos de la semana como
+      | cifra protagonista con su anillo frente al objetivo; el estado y las
+      | tareas sin minutos en Pastilla, y la base del objetivo (90-100′ × días/6),
+      | la media de los micros anteriores y la regla de mitad y mitad, al ⓘ.
+      */}
       <div className="min-w-0">
-        <p className="text-[10px] uppercase tracking-[0.18em] text-white/40">Balón parado de la semana</p>
+        <div className="flex items-center gap-1">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">Balón parado de la semana</p>
+          <InfoTip etiqueta="De dónde sale el objetivo">
+            {objetivo.diasEntreno ? (
+              <>
+                Base: 90-100′ en 6 días de sesión (cuerpo técnico)
+                {objetivo.diasEntreno < 6 ? ` × ${objetivo.diasEntreno}/6 = ${objetivo.minimo}-${objetivo.maximo}′` : ""}.{" "}
+              </>
+            ) : null}
+            {mediaMinutos ? `Media de ${mediaMinutos.n} ${mediaMinutos.n === 1 ? "micro anterior" : "micros anteriores"}: ${mediaMinutos.valor}′. ` : ""}
+            El anillo es lo planificado frente al mínimo del objetivo. Las tareas sin minutos no suman, y las puestas en un día sin sesión (el partido, un descanso) no cuentan.
+            {ladoTotal > 0 ? " Las tareas que atacan y defienden a la vez cuentan mitad y mitad." : ""}
+          </InfoTip>
+        </div>
 
-        {/* 29/10/2026: una sola línea con la cifra, el objetivo y cómo va
-            (antes «72′ de más (139′ − 67′ máximo)» repetía lo de debajo), y
-            de dónde sale el objetivo, para que no parezca un número suelto. */}
-        {/*
-        | 27/11/2026 (jueces, ronda 9): una sola frase con la base («65′ en 4
-        | días: dentro de 60-67′») y la fórmula del objetivo, plegada debajo.
-        */}
-        <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 text-sm text-white/80">
-          <span className="text-xl font-semibold tabular-nums text-white">{Math.round(minutos)}′</span>
-          {objetivo.diasEntreno ? (
-            <span className="text-white/60">
-              en {objetivo.diasEntreno} {objetivo.diasEntreno === 1 ? "día" : "días"}:
-            </span>
-          ) : null}
-          {estadoMinutos && (
-            <span className={`text-[13px] font-medium ${estadoMinutos.clase}`}>
-              {estadoMinutos.texto === "dentro del objetivo"
-                ? `dentro de ${objetivo.minimo}-${objetivo.maximo}′`
-                : `${estadoMinutos.texto} (objetivo ${objetivo.minimo}-${objetivo.maximo}′)`}
-            </span>
-          )}
-          {minutosFueraDeSesion > 0 ? (
-            <span className="text-[12px] text-amber-300">+{Math.round(minutosFueraDeSesion)}′ en un día sin sesión, que no cuentan</span>
-          ) : null}
-        </p>
-
-        {/* 05/12/2026 (jueces): la base del objetivo, a la vista y con la cuenta
-            (90-100′ × 4/6 = 60-67′); lo demás sigue plegado. */}
-        {objetivo.diasEntreno ? (
-          <p className="mt-0.5 text-[11px] leading-snug tabular-nums text-white/55 [overflow-wrap:anywhere]">
-            Base: 90-100′ en 6 días de sesión (cuerpo técnico)
-            {objetivo.diasEntreno < 6
-              ? ` × ${objetivo.diasEntreno}/6 = ${objetivo.minimo}-${objetivo.maximo}′`
-              : ""}
-            {mediaMinutos ? ` · media de ${mediaMinutos.n} ${mediaMinutos.n === 1 ? "micro anterior" : "micros anteriores"}: ${mediaMinutos.valor}′` : ""}
-          </p>
-        ) : null}
-
-        <div
-          className="relative mt-2 h-2 rounded-full bg-white/[0.07]"
-          role="meter"
-          aria-label="Minutos de balón parado frente al objetivo"
-          aria-valuemin={0}
-          aria-valuemax={objetivo.maximo}
-          aria-valuenow={minutos}
-        >
-          <div
-            className="h-full rounded-full"
-            style={{ width: `${lleno}%`, backgroundColor: "var(--rmcf-gold-ink)" }}
+        <div className="mt-2 flex min-w-0 items-center gap-3">
+          <Anillo
+            pct={objetivo.minimo > 0 ? (minutos / objetivo.minimo) * 100 : 0}
+            color={colorEstado}
+            dentro={`${objetivo.minimo > 0 ? Math.round((minutos / objetivo.minimo) * 100) : 0} %`}
+            etiqueta={`${Math.round(minutos)} de ${objetivo.minimo}-${objetivo.maximo} minutos planificados`}
+            tam={64}
           />
-
-          <span
-            aria-hidden
-            className="absolute -top-0.5 h-3 w-px bg-white/50"
-            style={{ left: `${marcaMinimo}%` }}
-          />
+          <div className="min-w-0">
+            <p className="flex flex-wrap items-baseline gap-x-1.5">
+              <span className="font-mono text-4xl font-bold leading-none tabular-nums tracking-tight text-white">{Math.round(minutos)}′</span>
+              <span className="font-mono text-sm tabular-nums text-white/55">
+                de {objetivo.minimo}-{objetivo.maximo}′{objetivo.diasEntreno ? ` · ${objetivo.diasEntreno} ${objetivo.diasEntreno === 1 ? "día" : "días"}` : ""}
+              </span>
+            </p>
+            <div className="mt-1.5 flex min-w-0 flex-wrap gap-1.5">
+              {estadoMinutos && (
+                <Pastilla color={colorEstado}>
+                  {estadoMinutos.texto === "dentro del objetivo" ? "Dentro del objetivo" : estadoMinutos.texto.replace(/^./, (l) => l.toUpperCase())}
+                </Pastilla>
+              )}
+              {sinTiempo > 0 && (
+                <Pastilla color={ESTADO.medio} titulo="Tareas puestas sin minutos: aún no suman">
+                  {sinTiempo === 1 ? "1 tarea sin minutos" : `${sinTiempo} tareas sin minutos`}
+                </Pastilla>
+              )}
+              {minutosFueraDeSesion > 0 && (
+                <Pastilla color={ESTADO.medio} titulo="Minutos en un día sin sesión: no cuentan para el objetivo">
+                  +{Math.round(minutosFueraDeSesion)}′ fuera de sesión
+                </Pastilla>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* 17/11/2026 (jueces, ronda 19): el reparto atacando/defendiendo también en barra, no sólo en texto. */}
-        {ladoTotal > 0 && (
-          <div
-            className="mt-2 flex h-2.5 w-full overflow-hidden rounded-full"
-            role="img"
-            aria-label={`Atacando ${pctOf} %, defendiendo ${100 - pctOf} %`}
-          >
-            <span style={{ width: `${pctOf}%`, background: "var(--rmcf-gold-ink)" }} />
-            <span style={{ width: `${100 - pctOf}%`, background: "#4F8FE8" }} />
-          </div>
+        {!vacia && ladoTotal > 0 && (
+          <>
+            <div
+              className="mt-3 flex h-2 w-full overflow-hidden rounded-full"
+              role="img"
+              aria-label={`Atacando ${pctOf} %, defendiendo ${100 - pctOf} %`}
+            >
+              <span style={{ width: `${pctOf}%`, background: "var(--rmcf-gold-ink)" }} />
+              <span style={{ width: `${100 - pctOf}%`, background: "#4F8FE8" }} />
+            </div>
+            <p className="mt-1.5 font-mono text-[11px] tabular-nums text-white/60">
+              <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: "var(--rmcf-gold-ink)" }} aria-hidden />
+              Atacando {Math.round(porLado.ofensivo)}′ ({pctOf} %) ·{" "}
+              <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: "#4F8FE8" }} aria-hidden />
+              defendiendo {Math.round(porLado.defensivo)}′ ({100 - pctOf} %)
+            </p>
+          </>
         )}
-        {ladoTotal > 0 && (
-          <p className="mt-2 text-[11px] tabular-nums text-white/60">
-            <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: "var(--rmcf-gold-ink)" }} aria-hidden />
-            Atacando {Math.round(porLado.ofensivo)}′ ({pctOf} %) ·{" "}
-            <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: "#4F8FE8" }} aria-hidden />
-            defendiendo{" "}
-            {Math.round(porLado.defensivo)}′ ({100 - pctOf} %)
-            {/* Cómo cuenta una tarea de los dos lados, para que el reparto cuadre con el total (30/10/2026). */}
-            <span className="block text-white/40">Las tareas que atacan y defienden a la vez cuentan mitad y mitad.</span>
-          </p>
+
+        {vacia && onProponer && (
+          <button
+            type="button"
+            onClick={onProponer}
+            className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#C8A96B] px-3.5 py-2 text-[13px] font-semibold text-black transition hover:brightness-110"
+          >
+            <Sparkles size={14} aria-hidden />
+            Proponer boceto
+          </button>
         )}
       </div>
-      )}
 
       {/* ------------------------- A UN TOQUE ------------------------- */}
 

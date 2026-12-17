@@ -31,6 +31,7 @@ import {
   Link2,
   ListVideo,
   Loader2,
+  MoreHorizontal,
   Play,
   RefreshCw,
   Search,
@@ -75,6 +76,7 @@ import { Explicativo } from "@/components/ui/textos-analisis";
 import { VideosDelRival } from "@/components/portada/VideosDelRival";
 import { ClipsHudlJugador, useCuentaHudl } from "@/components/rivals/ClipsDeHudl";
 import { MEJOR, PEOR } from "@/components/data/graficas";
+import { Desplegable, ESTADO, InfoTip, Pastilla, Segmentos } from "@/components/ui/kit";
 
 type Video = {
   id: string;
@@ -1170,27 +1172,17 @@ export function VideosDelCanal({
               : `${mostrados.length} ${mostrados.length === 1 ? "vídeo" : "vídeos"}`}
           </span>
 
-          {/* Agrupado por jugador, o todos seguidos llenando el ancho. */}
-          <div className="flex shrink-0 items-center rounded-xl border border-white/10 bg-white/[0.03] p-0.5">
-            {[
-              { valor: true, label: "Por jugador" },
-              { valor: false, label: "Todos" },
-            ].map((modo) => (
-              <button
-                key={modo.label}
-                type="button"
-                onClick={() => cambiaAgrupado(modo.valor)}
-                aria-pressed={agrupado === modo.valor}
-                className={`rounded-lg px-2.5 py-1.5 text-[11px] transition ${
-                  agrupado === modo.valor
-                    ? "bg-[#C8A96B]/15 text-[#C8A96B]"
-                    : "text-white/50 hover:text-white"
-                }`}
-              >
-                {modo.label}
-              </button>
-            ))}
-          </div>
+          {/* Agrupado por jugador, o todos seguidos llenando el ancho. Filtros con `Segmentos` del kit (17/12/2026, estilo visual común). */}
+          <Segmentos
+            etiqueta="Cómo se agrupan los vídeos"
+            pequeño
+            valor={agrupado ? "jugador" : "todos"}
+            onCambia={(v) => cambiaAgrupado(v === "jugador")}
+            opciones={[
+              { k: "jugador", t: "Por jugador" },
+              { k: "todos", t: "Todos" },
+            ]}
+          />
 
           {/*
             Cuántas fichas por fila. Antes la rejilla era fija y con las
@@ -1198,36 +1190,29 @@ export function VideosDelCanal({
             arriba y una al final, con media pantalla en blanco.
           */}
           {/* En el móvil la rejilla es de dos: el tamaño sólo sirve en pantallas anchas (10/11/2026). */}
-          <div className="hidden shrink-0 items-center rounded-xl border border-white/10 bg-white/[0.03] p-0.5 sm:flex">
-            {TAMANOS.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => eligeTamano(item.key)}
-                aria-pressed={tamano === item.key}
-                title={`Fichas de tamaño ${item.label.toLowerCase()}`}
-                aria-label={`Fichas de tamaño ${item.label.toLowerCase()}`}
-                className={`rounded-lg px-2.5 py-1.5 text-[11px] transition ${
-                  tamano === item.key
-                    ? "bg-[#C8A96B]/15 text-[#C8A96B]"
-                    : "text-white/50 hover:text-white"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+          <div className="hidden shrink-0 sm:block">
+            <Segmentos etiqueta="Tamaño de las fichas" pequeño valor={tamano} onCambia={eligeTamano} opciones={TAMANOS.map((item) => ({ k: item.key, t: item.label }))} />
           </div>
 
-          <button
-            type="button"
-            onClick={() => void copiaTodos()}
-            disabled={mostrados.length === 0}
-            title="Copiar los enlaces de lo que se está viendo"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/12 px-3 py-2 text-xs text-white/60 transition hover:border-white/25 hover:text-white disabled:opacity-40"
-          >
-            <Link2 size={13} />
-            <span>Copiar enlaces</span>
-          </button>
+          {/* Las acciones de la lista, en un «⋯» (17/12/2026): copiar los enlaces de lo que se ve. */}
+          <Desplegable boton={<MoreHorizontal size={16} aria-hidden />} etiqueta="Más acciones de la lista" ancho={240}>
+            {(cierra) => (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  cierra();
+                  void copiaTodos();
+                }}
+                disabled={mostrados.length === 0}
+                title="Copiar los enlaces de lo que se está viendo"
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-white/80 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-40"
+              >
+                <Link2 size={13} aria-hidden />
+                Copiar enlaces ({mostrados.length})
+              </button>
+            )}
+          </Desplegable>
 
           {idsDelOnce.length > 1 && !soloDe && (
             <a
@@ -1247,13 +1232,16 @@ export function VideosDelCanal({
 
       {/* ---------------------- QUIÉN TIENE VÍDEO ---------------------- */}
 
+      {/* La leyenda de las fichas, al ⓘ (17/12/2026, estilo visual común: una sola leyenda, fuera del flujo). */}
       {lista && !cargandoVideos && videos.length > 0 && (
-        <p className="mt-3 text-[12px] text-white/55">
-          En cada ficha:{" "}
-          <span className="font-semibold" style={{ color: MEJOR }}>▲ verde = lo que hace bien</span>
-          {" · "}
-          <span className="font-semibold" style={{ color: PEOR }}>▼ naranja = lo que podemos explotar</span>
-          . Es la lectura del analista; con un solo clip suyo va atenuada y dice «tendencia». Las cifras de Wyscout de los del once están en la radiografía de arriba; «Ver base» dice contra cuántos de su puesto y con cuántos minutos.
+        <p className="mt-3 flex items-center gap-1 text-[12px] text-white/55">
+          <span>
+            <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: MEJOR }} aria-hidden />lo que hace bien ·{" "}
+            <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: PEOR }} aria-hidden />lo que podemos explotar
+          </span>
+          <InfoTip etiqueta="Cómo se leen las fichas de vídeo">
+            ▲ verde = lo que hace bien · ▼ naranja = lo que podemos explotar. Es la lectura del analista; con un solo clip suyo va atenuada y dice «tendencia». Las cifras de Wyscout de los del once están en la radiografía de arriba; «Ver base» dice contra cuántos de su puesto y con cuántos minutos.
+          </InfoTip>
         </p>
       )}
 
@@ -2161,32 +2149,41 @@ export function LecturaDelJugador({
   return (
     <div className="min-w-0">
       {etiquetas.length > 0 && (
-        <p className={`mb-0.5 text-[12px] leading-snug ${tendencia ? "italic opacity-65" : ""}`} title={tendencia ? "Lectura del analista sobre un solo clip suyo: tendencia, no patrón" : "Lectura del analista (su ficha)"}>
+        /* 17/12/2026 (estilo visual común): el texto en tinta y el color sólo en el punto (en modo día el verde y el naranja sobre blanco no se leían); «tendencia» como pastilla gris. */
+        <p className={`mb-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] leading-snug text-white/80 ${tendencia ? "italic" : ""}`} title={tendencia ? "Lectura del analista sobre un solo clip suyo: tendencia, no patrón" : "Lectura del analista (su ficha)"}>
           {etiquetas.map((e, i) => (
-            <span key={`${e.texto}-${i}`} style={{ color: e.debil ? PEOR : MEJOR }}>
-              {i > 0 ? <span className="text-white/35"> · </span> : null}
-              <span className={tendencia ? "" : "font-semibold"}>{e.debil ? "▼" : "▲"}</span> {e.texto}
+            <span key={`${e.texto}-${i}`} className="min-w-0">
+              <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: e.debil ? PEOR : MEJOR }} aria-hidden />
+              <span className="sr-only">{e.debil ? "Explotable: " : "Hace bien: "}</span>
+              {e.texto}
             </span>
           ))}
-          {apoyo && <span className="not-italic text-white/50"> · {apoyo}</span>}
+          {tendencia ? <Pastilla color={ESTADO.neutro}>tendencia</Pastilla> : apoyo ? <span className="not-italic text-white/50">· {apoyo}</span> : null}
         </p>
       )}
-      {avisos.map((a) => (
-        <p key={a} className="mb-0.5 text-[12px] leading-snug" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>
-          {a}.
-        </p>
-      ))}
 
       {/* Su ▲/▼ en una línea de 12 px (18/11/2026, ronda 23): ninguna tarjeta sin conclusión. */}
       {conCifras && rasgos.length > 0 && (
-        <p className="mb-0.5 text-[12px] leading-snug tabular-nums">
-          {rasgos.map((r, i) => (
-            <span key={r.signo} style={{ color: r.signo === "▲" ? MEJOR : PEOR }}>
-              {i > 0 ? <span className="text-white/35"> · </span> : null}
-              {r.signo} {r.corta} <b>{r.marca}</b>
+        <p className="mb-0.5 flex min-w-0 flex-wrap gap-x-2 text-[12px] leading-snug text-white/80">
+          {rasgos.map((r) => (
+            <span key={r.signo} className="min-w-0">
+              <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: r.signo === "▲" ? MEJOR : PEOR }} aria-hidden />
+              {r.corta} <span className="font-mono tabular-nums text-white/55">{r.marca}</span>
             </span>
           ))}
         </p>
+      )}
+
+      {/* El contraste vídeo ↔ Wyscout, dentro de «Ver base» (17/12/2026: los párrafos de color salían del flujo de la ficha). */}
+      {rasgos.length === 0 && avisos.length > 0 && (
+        <details className="mt-0.5 min-w-0">
+          <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1 text-[12px] text-white/55 transition hover:text-white sm:min-h-0">Ver base ▾</summary>
+          {avisos.map((a) => (
+            <p key={a} className="mt-1 text-[12px] leading-snug text-white/65">
+              {a}.
+            </p>
+          ))}
+        </details>
       )}
 
       {rasgos.length > 0 && (
@@ -2194,12 +2191,18 @@ export function LecturaDelJugador({
           <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1 text-[12px] text-white/55 transition hover:text-white sm:min-h-0">
             Ver base ▾
           </summary>
+          {avisos.map((a) => (
+            <p key={a} className="mt-1 text-[12px] leading-snug text-white/65">
+              {a}.
+            </p>
+          ))}
           {/* Con quién se le compara y con cuántos minutos (Wyscout, esta temporada). */}
           {poblacion && <p className="mt-1 text-[12px] leading-snug text-white/60">{poblacion.charAt(0).toUpperCase() + poblacion.slice(1)}.</p>}
           <ul className="mt-1 space-y-1.5 text-[12px] leading-snug text-white/65">
             {rasgos.map((r) => (
               <li key={r.signo} className="min-w-0">
-                <span style={{ color: r.signo === "▲" ? MEJOR : PEOR }}>{r.signo}</span> {r.corta} · {r.base}
+                <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: r.signo === "▲" ? MEJOR : PEOR }} aria-hidden />
+                {r.corta} · <span className="font-mono tabular-nums">{r.base}</span>
                 <span className="relative mt-1 block h-1.5 w-full max-w-[14rem] rounded-full bg-white/10" aria-hidden>
                   <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.max(3, Math.min(100, r.percentil))}%`, background: r.signo === "▼" ? PEOR : MEJOR }} />
                   <span className="absolute -top-0.5 bottom-[-2px] left-1/2 w-px bg-white/55" />
@@ -2247,10 +2250,14 @@ export function BotonesDelJugador({
   const marcas = useContext(MarcasDelDuelo);
   const quien = portero ? undefined : marcas.find((m) => mismoNombreRival(m.suyo, nombre));
   const boton =
-    "inline-flex min-h-[44px] items-center rounded-full border border-[#C8A96B]/40 px-2.5 font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/10 sm:min-h-0 sm:py-0.5";
+    "inline-flex min-h-[44px] items-center rounded-full border border-white/15 px-2.5 font-semibold text-white/80 transition hover:border-[#C8A96B]/60 hover:text-white sm:min-h-0 sm:py-0.5";
+  /* 17/12/2026 (estilo visual común, jueces): dos botones a la vista (Su ficha, Su duelo); «Le marca …» y «Su balón parado», en el «⋯». */
+  const marcan = quien?.nuestros.slice(0, 2) ?? [];
+  const conAbp = etiquetas.some((e) => ES_ABP.test(e));
+  const item = "flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs text-white/80 transition hover:bg-white/[0.06] hover:text-white";
 
   return (
-    <p className={`flex flex-wrap gap-1.5 text-[12px] ${className}`}>
+    <div className={`flex flex-wrap items-center gap-1.5 text-[12px] ${className}`}>
       <Link href={`/rivals?equipo=${encodeURIComponent(equipo)}${clave ? `&jugador=${encodeURIComponent(clave)}` : ""}`} className={boton}>
         Su ficha →
       </Link>
@@ -2260,17 +2267,25 @@ export function BotonesDelJugador({
         </Link>
       )}
       {/* «Quién le marca», con la ficha de nuestro jugador (20/11/2026, jueces de fútbol). «Plan de partido» sale ya en la tira de arriba (marketing). */}
-      {quien?.nuestros.slice(0, 2).map((n) => (
-        <Link key={n} href={`/individual?nombre=${encodeURIComponent(n)}`} className={boton} title={`Le marca ${n}: su ficha en Individual`}>
-          Le marca {n} →
-        </Link>
-      ))}
-      {etiquetas.some((e) => ES_ABP.test(e)) && (
-        <Link href={`/scout-rival-abp?equipo=${encodeURIComponent(equipo)}`} className={boton}>
-          Su balón parado →
-        </Link>
+      {(marcan.length > 0 || conAbp) && (
+        <Desplegable boton={<MoreHorizontal size={14} aria-hidden />} etiqueta={`Más de ${nombre}`} ancho={220} className="min-h-[32px] min-w-[32px]">
+          {(cierra) => (
+            <>
+              {marcan.map((n) => (
+                <Link key={n} href={`/individual?nombre=${encodeURIComponent(n)}`} role="menuitem" onClick={cierra} className={item} title={`Le marca ${n}: su ficha en Individual`}>
+                  Le marca {n} →
+                </Link>
+              ))}
+              {conAbp && (
+                <Link href={`/scout-rival-abp?equipo=${encodeURIComponent(equipo)}`} role="menuitem" onClick={cierra} className={item}>
+                  Su balón parado →
+                </Link>
+              )}
+            </>
+          )}
+        </Desplegable>
       )}
-    </p>
+    </div>
   );
 }
 

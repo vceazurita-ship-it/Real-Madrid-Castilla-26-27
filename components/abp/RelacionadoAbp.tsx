@@ -24,7 +24,9 @@ import { useEsJugador } from "@/hooks/useRolPlataforma";
 import { pantallaDeJugador } from "@/lib/acceso/rutas";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, ChevronRight, Film, ShieldHalf, Target } from "lucide-react";
+import { CalendarClock, ChevronDown, ChevronRight, Film, ShieldHalf, Target } from "lucide-react";
+
+import { Desplegable } from "@/components/ui/kit";
 
 import { useCalendario } from "@/hooks/useCalendario";
 import { alrededorDe } from "@/lib/castilla/calendario";
@@ -71,12 +73,18 @@ function Atajos({ atajos: todos, color, aLaVista = 3 }: { atajos: Atajo[]; color
   | sabía cuál pulsar).
   */
   /* 14/12/2026 (jueces, segunda vuelta): en la tarjeta del próximo rival, cuatro (el plan de partido, a la vista). */
-  const A_LA_VISTA_ATAJOS = aLaVista;
+  /*
+  | 17/12/2026 (estilo visual común, jueces): dos a la vista (el vídeo y el
+  | primer enlace) y el resto en un Desplegable «Ir a ▾» del kit. Los de goles
+  | en vídeo nunca van dentro del menú: abren un pop-up que se cerraría con él.
+  */
+  const A_LA_VISTA_ATAJOS = Math.min(2, aLaVista);
   const corte = Math.min(A_LA_VISTA_ATAJOS, atajos.length);
-  const plegados = atajos.slice(corte);
+  const visibles = [...atajos.slice(0, corte), ...atajos.slice(corte).filter((a) => a.goles)];
+  const plegados = atajos.slice(corte).filter((a) => !a.goles);
   return (
     <ul className="mt-2 flex min-w-0 flex-wrap gap-1.5">
-      {atajos.slice(0, corte).map((a) => (
+      {visibles.map((a) => (
         <li key={a.href + a.texto} className="min-w-0">
           {a.goles ? (
             <BotonGolesEnVideo {...a.goles} title={a.title} className={CLASE_ATAJO}>
@@ -101,29 +109,36 @@ function Atajos({ atajos: todos, color, aLaVista = 3 }: { atajos: Atajo[]; color
       ))}
       {plegados.length ? (
         <li className="min-w-0">
-          <details className="group relative">
-            <summary className={`${CLASE_ATAJO} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
-              <ChevronRight size={13} aria-hidden style={{ color }} className="transition group-open:rotate-90" />
-              Más ({plegados.length})
-            </summary>
-            <ul className="mt-1.5 flex min-w-0 flex-wrap gap-1.5">
-              {plegados.map((a) => (
-                <li key={a.href + a.texto} className="min-w-0">
-                  {a.goles ? (
-                    <BotonGolesEnVideo {...a.goles} title={a.title} className={CLASE_ATAJO}>
-                      <Film size={13} aria-hidden style={{ color }} />
-                      <span className="truncate">{a.texto}</span>
-                    </BotonGolesEnVideo>
-                  ) : (
-                    <Link href={a.href} title={a.title} className={CLASE_ATAJO}>
+          <Desplegable
+            etiqueta={`Ir a (${plegados.length} más)`}
+            lado="izquierda"
+            className="!min-h-9 !rounded-full !px-3"
+            boton={
+              <>
+                Ir a
+                <ChevronDown size={13} aria-hidden />
+              </>
+            }
+          >
+            {(cierra) => (
+              <ul className="min-w-0">
+                {plegados.map((a) => (
+                  <li key={a.href + a.texto} className="min-w-0">
+                    <Link
+                      href={a.href}
+                      title={a.title}
+                      onClick={cierra}
+                      role="menuitem"
+                      className="flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2.5 text-[13px] text-white/80 transition hover:bg-white/[0.06] hover:text-white"
+                    >
                       <ChevronRight size={13} aria-hidden style={{ color }} />
                       <span className="truncate">{a.texto}</span>
                     </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </details>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Desplegable>
         </li>
       ) : null}
     </ul>
@@ -287,7 +302,7 @@ export function RelacionadoAbp({
       <div className={`grid min-w-0 gap-2 ${proximo && !proximoEsElMismo && rival ? "lg:grid-cols-2" : ""}`}>
         {rival ? (
           <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3" style={{ borderLeft: "3px solid #C8A96B" }}>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">
               {proximoEsElMismo ? "Rival de la semana · el partido que se mira" : `${marcado ? "El último partido, marcado en oro" : "El partido que se mira"}${etiqueta ? ` · ${etiqueta}` : ""}`}
             </p>
             <p className="mt-0.5 truncate text-base font-bold uppercase tracking-[0.03em] text-white/90">{nombreCorto(rival)}</p>
@@ -297,7 +312,7 @@ export function RelacionadoAbp({
 
         {proximo && !proximoEsElMismo ? (
           <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3" style={{ borderLeft: `3px solid ${AZUL}` }}>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">
               Próximo rival · J{proximo.jornada}
               {fechaCorta(proximo.cuando) ? ` · ${fechaCorta(proximo.cuando)}` : ""}
               {proximo.lado === "casa" ? " · en casa" : " · fuera"}

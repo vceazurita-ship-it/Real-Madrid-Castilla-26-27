@@ -46,9 +46,9 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { Copy, Monitor, Plus, Trash2 } from "lucide-react";
+import { Check, Copy, Monitor, Plus, Trash2 } from "lucide-react";
 
-import { chipInk } from "@/lib/theme";
+import { ESTADO, Pastilla } from "@/components/ui/kit";
 import { useTextosExplicativos } from "@/components/ui/textos-analisis";
 import { porqueDe } from "@/lib/abp/semana-revision";
 import { criterioDe } from "@/lib/abp/criterios";
@@ -202,43 +202,27 @@ function TrabajoCuerpo({
       <div className="mt-1.5 flex flex-wrap items-center gap-1">
         {/* La chapa «Sin tiempo» se quitó el 21/10/2026: el hueco ya lo
             avisa la revisión de la semana, y decirlo tres veces era ruido. */}
+        {/* 17/12/2026 (estilo visual común): las etiquetas, en Pastilla (punto de color y texto en tinta), no texto de color sobre fondo claro. */}
         {lados.map((lado) => (
-          <span
-            key={lado}
-            className="rounded px-1.5 py-0.5 text-[11px] font-semibold tracking-wide"
-            style={{
-              backgroundColor: `${LADO_COLOR[lado]}22`,
-              color: chipInk(LADO_COLOR[lado]),
-            }}
-            title={LADO_LABEL[lado]}
-          >
-            {/* La misma grafía en la ficha completa y en la compacta (07/11/2026):
-                el sábado salía «OF / DEF» y el resto de días «OFENSIVO». */}
-            {LADO_LABEL[lado].toUpperCase()}
-          </span>
+          <Pastilla key={lado} color={LADO_COLOR[lado]} titulo={LADO_LABEL[lado]}>
+            {LADO_LABEL[lado]}
+          </Pastilla>
         ))}
 
         {/* 20/11/2026 (jueces, ronda 4): PRE / INTRA / POST dicen cuándo va el
             vídeo; en una tarea de campo («OFENSIVO POST CAMPO» en unos
             penaltis) confundían. Sólo con vídeo. */}
         {trabajo.medio === "video" && (
-          <span className="rounded bg-white/[0.07] px-1.5 py-0.5 text-[11px] font-semibold text-white/55">
-            {MOMENTO_SHORT[trabajo.momento]}
-          </span>
+          <Pastilla color={ESTADO.neutro}>{MOMENTO_SHORT[trabajo.momento]}</Pastilla>
         )}
 
         {trabajo.medio === "video" ? (
-          <span
-            className="inline-flex items-center gap-0.5 rounded bg-sky-400/15 px-1.5 py-0.5 text-[11px] font-semibold text-sky-300"
-            title="Trabajo en vídeo"
-          >
-            <Monitor size={9} />
-            VÍDEO
-          </span>
+          <Pastilla color={ESTADO.bajo} titulo="Trabajo en vídeo">
+            <Monitor size={9} className="mr-0.5 inline" aria-hidden />
+            Vídeo
+          </Pastilla>
         ) : (
-          <span className="rounded bg-white/[0.07] px-1.5 py-0.5 text-[11px] font-semibold text-white/40">
-            CAMPO
-          </span>
+          <Pastilla color={ESTADO.neutro} titulo="En el campo">Campo</Pastilla>
         )}
 
         {/* Sin chapas FIJ / REM / SAC en la compacta (07/11/2026): eran otra
@@ -246,12 +230,7 @@ function TrabajoCuerpo({
             fijadores…» va en la ficha completa. */}
 
         {trabajo.origen === "registro" && (
-          <span
-            className="rounded bg-emerald-400/12 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-300/80"
-            title="Importado de la hoja de registro de tareas"
-          >
-            HOJA
-          </span>
+          <Pastilla color={ESTADO.bien} titulo="Importado de la hoja de registro de tareas">Hoja</Pastilla>
         )}
       </div>
 
@@ -285,7 +264,7 @@ function TrabajoCuerpo({
 
       {detalle && trabajo.objetivo?.trim() && (
         <p className="mt-1 text-[11px] leading-snug text-white/60">
-          <span className="font-semibold text-emerald-300">Éxito · </span>
+          <span className="font-semibold text-white/80">Éxito · </span>
           {/* Sin siglas en la ficha (30/10/2026): «MdJ» → «modelo de juego». */}
           {textoDeFicha(trabajo.objetivo.trim())}
         </p>
@@ -438,26 +417,28 @@ function TrabajoCard({
             type="button"
             onPointerDown={(event) => event.stopPropagation()}
             onClick={onClick}
-            className="mt-1 inline-flex min-h-7 items-center gap-1 rounded-md border border-amber-400/40 bg-amber-400/10 px-1.5 py-0.5 text-[11px] font-semibold text-amber-300 transition hover:bg-amber-400/20 max-sm:min-h-9"
+            className="mt-1 inline-flex min-h-7 items-center gap-1 rounded-md border border-amber-400/40 bg-amber-400/10 px-1.5 py-0.5 text-[11px] font-semibold text-white/85 transition hover:bg-amber-400/20 max-sm:min-h-9"
           >
             <Plus size={11} aria-hidden />
             Falta {faltanResto.length > 1 ? "intensidad y criterio" : faltanResto[0] === "intensidad" ? "intensidad" : "criterio"}
           </button>
               )}
               {sugerido && onAceptaCriterio ? (
-                <div className="mt-1 min-w-0">
-                  <p className="text-[11px] leading-snug text-white/65 [overflow-wrap:anywhere]">
-                    <span className="font-semibold text-white/80">Criterio propuesto:</span> {sugerido}
-                  </p>
+                /* 17/12/2026 (estilo visual común, jueces): el criterio propuesto en dos renglones (entero en el title) y «Aceptar» como ✓ secundario: el único botón oro de la pantalla es «Proponer boceto». */
+                <div className="mt-1 flex min-w-0 items-start gap-1">
                   <button
                     type="button"
                     onPointerDown={(event) => event.stopPropagation()}
                     onClick={() => onAceptaCriterio(sugerido)}
-                    title={`Criterio de éxito propuesto: «${sugerido}»`}
-                    className="mt-1 inline-flex min-h-7 items-center gap-1 rounded-md border border-emerald-400/40 bg-emerald-400/10 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-400/20 max-sm:min-h-9"
+                    title={`Aceptar criterio propuesto: «${sugerido}»`}
+                    aria-label="Aceptar criterio propuesto"
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/15 bg-white/[0.04] text-white/70 transition hover:bg-white/10 hover:text-white max-sm:h-9 max-sm:w-9"
                   >
-                    Aceptar criterio propuesto
+                    <Check size={13} aria-hidden />
                   </button>
+                  <p className="line-clamp-2 min-w-0 text-[11px] leading-snug text-white/65 [overflow-wrap:anywhere]" title={sugerido}>
+                    <span className="font-semibold text-white/80">Criterio propuesto:</span> {sugerido}
+                  </p>
                 </div>
               ) : null}
             </>
@@ -638,7 +619,7 @@ function DiaColumna({
             plan.tipo === "entreno"
               ? "border-white/10 bg-white/[0.05] text-white/80"
               : plan.tipo === "partido"
-                ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
+                ? "border-emerald-400/30 bg-emerald-400/10 text-white"
                 : "border-white/10 bg-white/[0.02] text-white/45"
           }`}
         >
@@ -726,7 +707,8 @@ function DiaColumna({
         <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 border-t border-white/10 px-2.5 py-1.5 text-[11px] tabular-nums">
           <span className="font-semibold text-white/60">0′</span>
           {plan.trabajos.length > 0 ? (
-            <span className="min-w-0 text-amber-300">
+            <span className="min-w-0 text-white/70">
+              <span aria-hidden className="mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle" style={{ background: ESTADO.medio }} />
               {plan.trabajos.length === 1 ? "1 tarea sin minutos" : `${plan.trabajos.length} tareas sin minutos`}
             </span>
           ) : null}
@@ -911,7 +893,7 @@ export function SemanaGrid({
         </a>
       )}
       {/* 14/12/2026 (jueces, tercera vuelta): en la tableta la semana no cabe; se dice que se desliza. */}
-      <p className="mb-1 hidden text-[11px] text-white/50 md:block 2xl:hidden" aria-hidden>
+      <p className="mb-1 hidden text-[11px] text-white/50 md:block xl:hidden" aria-hidden>
         Desliza de lado para ver los {columnas.length} días →
       </p>
       <div className="pb-1 md:overflow-x-auto">
@@ -924,7 +906,7 @@ export function SemanaGrid({
               /* Todas iguales: se probó a estrechar los días libres y de partido
                  y su selector «Sesión · Libre · Partido» ya no cabía. */
               "--columnas": `repeat(${columnas.length}, minmax(0, 1fr))`,
-              "--ancho": `${columnas.length * (detalle !== false ? 170 : 140)}px`,
+              "--ancho": `${columnas.length * (detalle !== false ? 150 : 130)}px`,
             } as CSSProperties
           }
         >

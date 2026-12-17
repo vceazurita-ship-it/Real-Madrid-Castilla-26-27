@@ -49,6 +49,7 @@ import { cifrasOptaDe, hastaOpta } from "@/lib/portada/cifras-opta"
 import { SelloFuente } from "@/components/ui/SelloFuente"
 import { chipInk } from "@/lib/theme"
 import { CUENTAS_JUGADORES, normaliza } from "@/lib/acceso/jugadores"
+import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit"
 
 /*
 | EL NOMBRE ENTERO EN LA PORTADA (11/12/2026, análisis: «Cestero sale sin nombre
@@ -213,7 +214,20 @@ function FichaRival({
           {/* 20/11/2026 (ronda 7, análisis y marketing): a 14 px, que en proyector no se leía. */}
           <p className="text-[14px] font-medium leading-snug" style={{ color: "rgba(255,255,255,.94)" }}>
             {/* 14/12/2026 (análisis y marketing): leyenda corta; C/F y «toca uno», al pasar el ratón. */}
-            <span title={`C en casa, F fuera${partidos.some(Boolean) ? " · toca uno para su análisis" : ""}`}>Sus últimos {ficha.ultimos.length} · ← antiguo · reciente →</span>
+            {/* 17/12/2026 (estilo visual común): rótulo corto; la leyenda y las siglas (JUV, IBI…), al ⓘ. */}
+            <span className="inline-flex items-center gap-1">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: "rgba(255,255,255,.75)" }}>Sus últimos {ficha.ultimos.length}</span>
+              <span className="pointer-events-auto inline-flex">
+                <InfoTip etiqueta="Cómo se lee su racha">
+                  Del más antiguo (izquierda) al más reciente (derecha). C en casa, F fuera{partidos.some(Boolean) ? "; toca uno para su análisis" : ""}.{" "}
+                  {ficha.ultimos
+                    .filter((p) => p.rival)
+                    .map((p) => `${siglaEquipo(p.rival)} ${p.rival}`)
+                    .filter((t, i, todos) => todos.indexOf(t) === i)
+                    .join(" · ")}
+                </InfoTip>
+              </span>
+            </span>
           </p>
           {/* En una fila también en móvil (expertos: se partían 4 + 1). */}
           <ol className="mt-1.5 flex flex-nowrap gap-1">
@@ -265,14 +279,7 @@ function FichaRival({
               )
             })}
           </ol>
-          {/* 20/11/2026 (ronda 7, fútbol): las siglas, con su nombre entero (ZAR, JUV… no se explicaban). */}
-          <p className="mt-1.5 text-[12.5px] leading-snug" style={{ color: "rgba(255,255,255,.85)" }}>
-            {ficha.ultimos
-              .filter((p) => p.rival)
-              .map((p) => `${siglaEquipo(p.rival)} ${p.rival}`)
-              .filter((t, i, todos) => todos.indexOf(t) === i)
-              .join(" · ")}
-          </p>
+          {/* 20/11/2026 (ronda 7, fútbol): las siglas, con su nombre entero. 17/12/2026: van en el ⓘ de «Sus últimos». */}
           <ResumenUltimos ultimos={ficha.ultimos} juegaFuera={ficha.juegaFuera} />
         </div>
       )}
@@ -1053,8 +1060,13 @@ export default function Home() {
         return (
           <div className="min-w-0">
             <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <span className="min-w-0 text-[12px] font-semibold uppercase tracking-[0.18em] text-white/60">
-                Castilla · goles frente a lo esperado
+              {/* 17/12/2026 (estilo visual común): rótulo del kit; qué es el xG, la leyenda y la base, al ⓘ. */}
+              <span className="flex min-w-0 items-center gap-1">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/55">Castilla · goles frente a lo esperado</span>
+                <InfoTip etiqueta="Cómo se lee: goles frente a lo esperado">
+                  {nuestroXg.fuente === "opta" ? "Opta" : "Wyscout"}. xG = goles esperados por la calidad de cada ocasión. La cifra: goles marcados menos esperados, por partido; más es mejor. Las barras, un partido cada una: verde, marca más de lo esperado; naranja, menos.
+                  {nuestroXg.partidos < 20 ? " Con tan pocos partidos, léase como tendencia." : ""}
+                </InfoTip>
               </span>
               <Link
                 href={`/data-analisis?area=equipo&equipo=${encodeURIComponent("Real Madrid Castilla")}`}
@@ -1071,14 +1083,11 @@ export default function Home() {
             </p>
 
             <p className="mt-2 flex flex-wrap items-baseline gap-x-2 leading-none">
-              <span className="fuente-club text-[44px] font-bold leading-[0.9] tabular-nums" style={{ color: chipInk(color) }}>
+              <span className="font-mono text-4xl font-bold leading-none tabular-nums tracking-tight sm:text-[44px]" style={{ color: chipInk(color) }}>
                 {`${arriba ? "+" : "−"}${coma(Math.abs(nuestroXg.diferencia), Math.abs(nuestroXg.diferencia) < 0.05 ? 2 : 1)}`}
               </span>
               <span className="text-[14px] font-semibold text-white/85">goles por partido</span>
-              {/* 14/12/2026 (análisis): la fuente y qué es el xG, junto a la cifra grande. */}
-              <span className="text-[12.5px] text-white/65">
-                · {nuestroXg.fuente === "opta" ? "Opta" : "Wyscout"} · xG = goles esperados por la calidad de cada ocasión
-              </span>
+              {/* 14/12/2026 (análisis): la fuente y qué es el xG, junto a la cifra grande. 17/12/2026: al ⓘ del rótulo. */}
             </p>
 
             <p className="mt-2 text-[13px] leading-snug tabular-nums text-white/75">
@@ -1087,24 +1096,18 @@ export default function Home() {
                 {`${total >= 0 ? "+" : "−"}${coma(Math.abs(total), 1)}`}
               </span>{" "}
               en {nuestroXg.partidos} partidos
-              {nuestroXg.partidos < 20 ? " · con tan pocos partidos, léase como tendencia" : ""}
+              {nuestroXg.partidos < 20 ? (
+                <span className="ml-2 inline-flex align-middle">
+                  <Pastilla color={ESTADO.neutro} titulo="Con tan pocos partidos, léase como tendencia">tendencia</Pastilla>
+                </span>
+              ) : null}
             </p>
 
             {nuestroXg.fuente === "opta" ? (
               <BarrasDiferencia partidos={difPorPartido} verde={VERDE_CLARO} naranja={NARANJA_CLARO} />
             ) : null}
 
-            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/70">
-              <span className={`inline-flex items-center gap-1.5 ${arriba ? "font-semibold text-white/90" : ""}`}>
-                <span className="h-2 w-2 rounded-full" style={{ background: VERDE_CLARO }} aria-hidden />
-                marca más de lo esperado
-              </span>
-              <span className={`inline-flex items-center gap-1.5 ${!arriba ? "font-semibold text-white/90" : ""}`}>
-                <span className="h-2 w-2 rounded-full" style={{ background: NARANJA_CLARO }} aria-hidden />
-                marca menos
-              </span>
-              <span>· más es mejor</span>
-            </p>
+            {/* 17/12/2026 (estilo visual común): la leyenda verde/naranja, al ⓘ del rótulo. */}
 
             <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
               {/* `envuelve`: en el móvil la píldora salía cortada («hasta el 15 n…»). */}
@@ -1433,18 +1436,19 @@ export default function Home() {
               */}
               {!errorSeguimiento && menosSeguidos.length > 1 && (
                 <div className="portada-celda mt-4 p-3.5 sm:p-4">
-                  <p className="text-[13px] leading-snug text-white/70">
-                    {/* 18/11/2026: la mediana va ya en la casilla de arriba; aquí no se repite. */}
-                    <span className="font-semibold text-white/90">Los {menosSeguidos.length} que menos seguimientos llevan</span>
-                    {totalJugadores ? ` · de ${totalJugadores} jugadores de campo, sin porteros` : ""}
-                    {/* 20/11/2026 (ronda 7, análisis): el criterio de orden y la base, a la vista. */}
-                    {" · ordenados de menos a más"}
-                    {bajoMediana != null && medianaSeguimientos != null && totalJugadores
-                      ? ` · ${bajoMediana} de ${totalJugadores} por debajo de la mediana (${coma(medianaSeguimientos, Number.isInteger(medianaSeguimientos) ? 0 : 1)})`
-                      : ""}
-                    {restoBajoMediana && menosSeguidos.length === 3
-                      ? ` · el 4.º ya lleva ${restoBajoMediana.siguiente} ${restoBajoMediana.siguiente === 1 ? "seguimiento" : "seguimientos"}`
-                      : ""}
+                  {/* 17/12/2026 (estilo visual común, fútbol: «las tres líneas de base, al ⓘ»): titular corto con su cifra; el criterio, la mediana y el 4.º, al ⓘ. */}
+                  <p className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-snug text-white/70">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/55">Los {menosSeguidos.length} que menos llevan</span>
+                    <InfoTip etiqueta="Cómo se elige a los que menos seguimientos llevan">
+                      {totalJugadores ? `De ${totalJugadores} jugadores de campo, sin porteros, ` : ""}ordenados de menos a más.
+                      {bajoMediana != null && medianaSeguimientos != null && totalJugadores
+                        ? ` ${bajoMediana} de ${totalJugadores} están por debajo de la mediana (${coma(medianaSeguimientos, Number.isInteger(medianaSeguimientos) ? 0 : 1)}).`
+                        : ""}
+                      {restoBajoMediana && menosSeguidos.length === 3
+                        ? ` El 4.º ya lleva ${restoBajoMediana.siguiente} ${restoBajoMediana.siguiente === 1 ? "seguimiento" : "seguimientos"}.`
+                        : ""}
+                      {" "}Toca un nombre para su ficha; el + programa su siguiente seguimiento.
+                    </InfoTip>
                   </p>
                   <ul className="mt-2.5 grid gap-1.5 sm:grid-cols-3">
                     {menosSeguidos.map((j, i) => (
@@ -1460,20 +1464,20 @@ export default function Home() {
                             {j.entero}
                           </span>
                           {/* 20/11/2026 (ronda 4, fútbol): la cifra con su palabra, en plural cuando toca. */}
-                          <span className="shrink-0 tabular-nums text-[12.5px] font-medium text-white/65">
-                            {j.veces} {j.veces === 1 ? "seguimiento" : "seguimientos"}
+                          <span className="shrink-0 font-mono tabular-nums text-[12.5px] font-semibold text-white/75" title={`${j.veces} ${j.veces === 1 ? "seguimiento" : "seguimientos"}`}>
+                            {j.veces}
                           </span>
                         </Link>
                         {/* 20/11/2026 (ronda 4, análisis): la acción —programar su seguimiento—, con él ya elegido. */}
                         <Link
                           href={`/individual?player=${encodeURIComponent(j.id)}&nombre=${encodeURIComponent(j.nombre)}&nuevo=seguimiento`}
                           onClick={() => trackModuleVisit("/individual")}
-                          className="portada-viva inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl border border-white/10 px-2.5 text-[12.5px] font-semibold"
-                          style={{ color: "var(--rmcf-gold-ink)" }}
+                          /* 17/12/2026 (estilo visual común): la acción repetida, como icono con su nombre al pasar. */
+                          className="portada-viva inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 text-white/80"
                           title={`Programar un seguimiento a ${j.nombre}`}
+                          aria-label={`Programar un seguimiento a ${j.nombre}`}
                         >
-                          <Plus className="h-3.5 w-3.5" aria-hidden />
-                          Programar
+                          <Plus className="h-4 w-4" aria-hidden />
                         </Link>
                       </li>
                     ))}

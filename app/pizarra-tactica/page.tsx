@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { confirmar } from "@/lib/avisos";
+import { Desplegable, ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 
 import Link from "next/link";
 import { Sidebar } from "@/components/ui/sidebar";
@@ -560,7 +561,8 @@ export default function PizarraTacticaPage() {
                     onClick={() => createBoard("blanco")}
                     disabled={!listaCargada}
                     title={listaCargada ? "Una pizarra nueva, con el campo vacío" : "Esperando a que cargue la lista…"}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/20 px-2 py-2.5 text-xs font-semibold text-white/60 transition hover:border-[#C8A96B]/50 hover:text-[#C8A96B] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-white/20 disabled:hover:text-white/60"
+                    /* 17/12/2026 (estilo visual común, análisis): «Nueva», la acción principal del panel; las otras dos, discontinuas. */
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/[0.07] px-2 py-2.5 text-xs font-semibold text-white transition hover:border-[#C8A96B]/50 hover:text-[#C8A96B] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-white/20 disabled:hover:text-white/60"
                   >
                     <Plus size={14} />
                     <span>Nueva<span className="hidden sm:inline"> en blanco</span></span>
@@ -590,15 +592,16 @@ export default function PizarraTacticaPage() {
                 </div>
 
                 {/* Bajo los tres botones quedaba un hueco de toda la altura (16/11/2026, fútbol): ahí, los atajos de la presentación. */}
-                <div className="mt-4 hidden border-t border-white/[0.06] pt-3 text-[12px] leading-snug text-white/60 xl:block [@media(pointer:coarse)]:!hidden">
-                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">Atajos</p>
-                  <ul className="space-y-1">
-                    <li><b className="text-white/80">→ / AvPág</b> siguiente escena</li>
-                    <li><b className="text-white/80">← / RePág</b> escena anterior</li>
-                    <li><b className="text-white/80">Espacio</b> reproducir</li>
-                    <li><b className="text-white/80">Ctrl+Z</b> deshacer</li>
-                    <li><b className="text-white/80">?</b> todos los atajos</li>
-                  </ul>
+                {/* 17/12/2026 (estilo visual común, análisis): la lista de atajos, al ⓘ. */}
+                <div className="mt-4 hidden items-center gap-1 border-t border-white/[0.06] pt-3 xl:flex [@media(pointer:coarse)]:!hidden">
+                  <p className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-white/50">Atajos</p>
+                  <InfoTip etiqueta="Atajos de la presentación">
+                    <span className="block"><b className="font-mono">→ / AvPág</b> siguiente escena</span>
+                    <span className="block"><b className="font-mono">← / RePág</b> escena anterior</span>
+                    <span className="block"><b className="font-mono">Espacio</b> reproducir</span>
+                    <span className="block"><b className="font-mono">Ctrl+Z</b> deshacer</span>
+                    <span className="block"><b className="font-mono">?</b> todos los atajos</span>
+                  </InfoTip>
                 </div>
               </aside>
               )}
@@ -1181,26 +1184,57 @@ function BoardEditor({
           )}
         </h2>
 
+        {/*
+          17/12/2026 (estilo visual común, jueces): un botón oro (Pantalla completa),
+          el Plan al lado y el resto de enlaces del rival en «Ir a ▾»; el aviso de
+          «su once no es el de Plantillas», pastilla ámbar con «Actualizar» aquí.
+        */}
         <div className="flex flex-wrap items-center gap-2">
-        {/* Los duelos de estos dos onces, a un toque y con el rival puesto (17/11/2026, ronda 20). */}
-        {rivalDelTablero && !enPantallaCompleta && (
-          <Link
-            href={`/duelos?equipo=${encodeURIComponent(rivalDelTablero)}`}
-            title={`Nuestro once contra el de ${rivalDelTablero}, duelo a duelo`}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 text-[12px] font-semibold text-white/80 transition hover:border-[#C8A96B] hover:text-white"
-          >
-            Ver duelos de este once
-          </Link>
+        {deLaSemana && suOnceDistinto && suOnceDistinto === doc.semanaOnces && !rellenando && (
+          <span className="inline-flex items-center gap-1">
+            <Pastilla color={ESTADO.medio} titulo="Su once del tablero no es el de Plantillas y Duelos">Su once no es el de Plantillas</Pastilla>
+            <InfoTip etiqueta="Por qué sale este aviso">Su once del tablero no es el de Plantillas y Duelos (el once probable guardado del rival). Actualízalo para que la charla enseñe el mismo.</InfoTip>
+            <button
+              type="button"
+              onClick={() => {
+                setSuOnceDistinto(null);
+                void rellenaSemana(true);
+              }}
+              className="inline-flex min-h-[30px] items-center gap-1 rounded-full border border-white/15 px-2.5 text-[12px] font-semibold text-white/85 transition hover:bg-white/[0.07] hover:text-white"
+            >
+              <Wand2 size={12} />
+              Actualizar
+            </button>
+          </span>
         )}
         {/* El plan del mismo partido, al lado (05/12/2026, marketing): las notas de las escenas salen de su «Cómo le ganamos». */}
         {rivalDelTablero && !enPantallaCompleta && (
           <Link
             href={hrefPlan}
             title={`El Plan de partido contra ${rivalDelTablero}`}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#C8A96B]/50 px-3 py-1 text-[12px] font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/10"
+            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-white/15 px-3 text-[12px] font-semibold text-white/85 transition hover:bg-white/[0.07] hover:text-white"
           >
             Plan de partido
           </Link>
+        )}
+        {/* Los duelos de estos dos onces (17/11/2026, ronda 20) y la tira de accesos del rival (20/11/2026), en un solo menú. */}
+        {rivalDelTablero && !enPantallaCompleta && (
+          <Desplegable boton={<>Ir a <ChevronDown size={13} aria-hidden /></>} etiqueta={`Ir a otra pantalla de ${rivalDelTablero}`} ancho={340}>
+            {(cierra) => (
+              <div className="space-y-2 p-1">
+                <Link
+                  href={`/duelos?equipo=${encodeURIComponent(rivalDelTablero)}`}
+                  onClick={cierra}
+                  role="menuitem"
+                  title={`Nuestro once contra el de ${rivalDelTablero}, duelo a duelo`}
+                  className="block rounded-lg px-2.5 py-2 text-white/85 hover:bg-white/[0.06] hover:text-white"
+                >
+                  Ver duelos de este once
+                </Link>
+                <AccesosDelRival equipo={rivalDelTablero} aqui="/pizarra-tactica" />
+              </div>
+            )}
+          </Desplegable>
         )}
         {disponible && (
           <button
@@ -1211,7 +1245,7 @@ function BoardEditor({
                 ? "Volver al tamaño normal (o pulsa Escape)"
                 : "Ver la pizarra a pantalla completa"
             }
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3 py-1 text-[11px] font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/20"
+            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-[#C8A96B] px-3 text-[12px] font-semibold text-[#0B0F14] transition hover:bg-[#d6ba80]"
           >
             {enPantallaCompleta ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
             {enPantallaCompleta ? "Salir" : "Pantalla completa"}
@@ -1234,7 +1268,7 @@ function BoardEditor({
         pantallas del rival (20/11/2026, jueces de análisis y marketing): Sus
         goles en vídeo, Cómo le marcan, Plan, Plantilla, ABP… con el rival puesto.
       */}
-      {rivalDelTablero && !enPantallaCompleta && <AccesosDelRival equipo={rivalDelTablero} aqui="/pizarra-tactica" />}
+      {/* 17/12/2026: la tira va ahora dentro de «Ir a ▾», en la cabecera. */}
 
       {!deLaSemana && (
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/60" aria-label="Leyenda de colores">
@@ -1505,7 +1539,12 @@ function BoardEditor({
         if (!nuestro.length && !suyo.length) return null;
 
         return (
-          <div className="space-y-1 px-1 text-[12px] leading-snug text-white/70 sm:hidden" aria-label="Dorsal y nombre de cada ficha">
+          /* 17/12/2026 (estilo visual común, fútbol): plegado en el móvil; abierto, lo de antes. */
+          <details className="px-1 text-[12px] leading-snug text-white/70 sm:hidden" aria-label="Dorsal y nombre de cada ficha">
+            <summary className="cursor-pointer select-none font-semibold text-white/80">
+              Dorsales y nombres <span className="font-mono tabular-nums text-white/50">{nuestro.length + suyo.length}</span>
+            </summary>
+            <div className="mt-1 space-y-1">
             {nuestro.length > 0 && <p><b className="font-semibold text-white/85">Castilla:</b> {nuestro.map((t) => `${t.label} ${sinMayusculas(t.nombre ?? "")}`).join(" · ")}</p>}
             {suyo.length > 0 && (
               <p>
@@ -1528,7 +1567,8 @@ function BoardEditor({
                 ))}
               </p>
             )}
-          </div>
+            </div>
+          </details>
         );
       })()}
 
@@ -1566,31 +1606,16 @@ function BoardEditor({
         Los avisos del once rival, como pie del tablero y no encima (08/11/2026,
         jueces): arriba empujaban el campo hacia abajo.
       */}
-      {deLaSemana && ((suOnceDistinto && suOnceDistinto === doc.semanaOnces && !rellenando) || bajasEnTablero.length > 0) && (
+      {deLaSemana && bajasEnTablero.length > 0 && (
         <div className="flex flex-col gap-1.5 px-1 text-[12px] text-white/70">
           {bajasEnTablero.length > 0 && (
             <p className="min-w-0">
-              <b className="font-semibold text-[#F87171]">De baja y en el tablero:</b>{" "}
+              {/* 17/12/2026 (estilo visual común): el estado en pastilla, el texto en tinta. */}
+              <Pastilla color={ESTADO.mal}>De baja y en el tablero</Pastilla>{" "}
               {bajasEnTablero.map((b) => `${b.nombre} (${b.baja})`).join(", ")}. Toca dos veces su ficha para cambiarlo.
             </p>
           )}
-        {suOnceDistinto && suOnceDistinto === doc.semanaOnces && !rellenando && (
-          <span className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/[0.08] px-2.5 py-1.5 text-[12px] text-white/80">
-            <b className="font-semibold text-amber-300">Su once del tablero no es el de Plantillas y Duelos</b>
-            (el once probable guardado del rival). Actualízalo para que la charla enseñe el mismo.
-            <button
-              type="button"
-              onClick={() => {
-                setSuOnceDistinto(null);
-                void rellenaSemana(true);
-              }}
-              className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 px-2.5 py-0.5 font-semibold text-amber-300 transition hover:bg-amber-400/15"
-            >
-              <Wand2 size={12} />
-              Actualizar
-            </button>
-          </span>
-        )}
+        {/* El aviso de «su once no es el de Plantillas» sube a la cabecera, en pastilla (17/12/2026). */}
         </div>
       )}
 

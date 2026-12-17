@@ -828,8 +828,19 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "ABP a favor",
     resumen: "Córners y faltas a favor, acción por acción: qué se lanza, dónde cae, quién remata y cuánto peligro deja.",
     origen: "Nuestra hoja de ABP ofensivo, una fila por acción, registrada a mano. El corte de cada acción, de Hudl (doc «abp:cortes»); la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + opta:remates + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, tipo, dónde cae (primer palo, penalti, segundo palo, 6 m, fuera), remate, rematador, xG y desenlace (gol, ocasión, ABP, transición); no salen altura del envío, calidad, defensa, rutina ni segundo balón. «▶ Vídeo»: el corte de Opta (opta:acciones-video) o, si aún no está bajado, «Vídeo en Opta» abre ProVision en ese segundo; las acciones de la hoja sin corte propio lo ganan si casan por minuto (±1) con un saque de Opta del mismo partido, parte y tipo.",
-    revisada: "2026-12-14",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Tarjetas de cifras", es: "Con la forma de «Heroe» del kit: etiqueta en versalitas, la cifra grande en Geist Mono, la base en mono y «tendencia» en una pastilla gris. La explicación y la referencia (temporada u Opta), en su ⓘ" },
+          { que: "Conclusión", es: "Cabecera del kit; la base del titular y las definiciones, en el ⓘ; la muestra corta, en pastilla gris" },
+          { que: "Gol u ocasión, partido a partido", es: "La explicación de «a sobre b» y de la raya, en el ⓘ; la media en mono" },
+          { que: "¿Es lo de siempre?", es: "Cifras en tinta y mono; «mejor/peor/igual» en pastilla; el titular empieza por la cifra y «tendencia» va en pastilla al lado; la regla del círculo hueco, en el ⓘ" },
+          { que: "Último partido / Próximo rival", es: "Dos atajos a la vista y el resto en «Ir a ▾»" },
+          { que: "Acción a acción", es: "El desenlace en pastilla (punto de color, texto en tinta); «En la pizarra», un icono; el glosario, en el ⓘ" },
+        ],
+      },
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
@@ -1192,8 +1203,18 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "ABP en contra",
     resumen: "Córners y faltas en contra, acción por acción: dónde nos atacan, quién nos hace daño y cuánto conceden.",
     origen: "Nuestra hoja de ABP defensivo, una fila por acción del rival. El corte de cada acción, de Hudl (doc «abp:cortes»); la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + opta:remates + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, tipo, dónde cae (primer palo, penalti, segundo palo, 6 m, fuera), remate, rematador, xG y desenlace (gol, ocasión, ABP, transición); no salen altura del envío, calidad, defensa, rutina ni segundo balón. «▶ Vídeo»: el corte de Opta (opta:acciones-video) o, si aún no está bajado, «Vídeo en Opta» abre ProVision en ese segundo; las acciones de la hoja sin corte propio lo ganan si casan por minuto (±1) con un saque de Opta del mismo partido, parte y tipo.",
-    revisada: "2026-12-14",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Tarjetas de cifras", es: "Con la forma de «Heroe» del kit: cifra grande en mono, base en mono, «tendencia» y «▼ menos es mejor» en pastillas grises; la explicación y la referencia, en el ⓘ" },
+          { que: "¿Dónde nos cae?", es: "Titular de una línea («Primer palo: 40 de 101 envíos con 1,3 de los nuestros → un hombre más»); la frase entera y la base, en «Base y detalle ⓘ»" },
+          { que: "Gol en contra en la lista", es: "Borde rojo a la izquierda y pastilla «gol en contra» en tinta, sin fondo rosa" },
+          { que: "Conclusión, partido a partido y ¿Es lo de siempre?", es: "Los mismos cambios que en ABP ofensivo" },
+          { que: "Último partido / Próximo rival", es: "Dos atajos a la vista y el resto en «Ir a ▾»" },
+        ],
+      },
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
@@ -1375,8 +1396,18 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Banda a favor",
     resumen: "Cada saque de banda a favor: dónde se saca, adónde va y en qué acaba.",
     origen: "Nuestra hoja de saque de banda ofensivo, una fila por saque. El corte y el segundo de Hudl, del doc «banda:cortes»; la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, banda, zona de saque (tercio del sacador), envío (corto < 15 m, largo), dónde cae (progresión o retroceso, carril exterior o interior, área) y el resultado de los 15 s siguientes (remate, balón parado ganado, conquista del último tercio o posesional, con «Rival» si el balón acaba suyo). «▶ Vídeo»: el corte de Opta (opta:acciones-video) o «Vídeo en Opta» (ProVision en ese segundo); los saques de la hoja sin corte propio lo ganan si casan por minuto (±1).",
-    revisada: "2026-12-14",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Mapa de saques", es: "Un solo titular con la cifra («Nuestro tercio: conservamos 22 de 63 (35 %), frente al X % general»); la leyenda, en el ⓘ; el rótulo de oro del campo dice sólo el lugar (ya no pisa el disco de al lado)" },
+          { que: "Conclusión", es: "Las definiciones (conservamos / llegan a último tercio), en el ⓘ; «Temporada / Último partido» con el selector segmentado del kit" },
+          { que: "¿Es lo de siempre?", es: "Cifras en tinta y mono; «mejor/peor/igual» en pastilla; «tendencia» una vez, en pastilla junto al titular" },
+          { que: "Lista por zona (móvil)", es: "Las marcas en pastilla y las cifras en mono" },
+          { que: "Último partido / Próximo rival", es: "Dos atajos a la vista y el resto en «Ir a ▾»" },
+        ],
+      },
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
@@ -1530,8 +1561,17 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Banda en contra",
     resumen: "Cada saque de banda del rival: dónde saca, adónde va y en qué acaba.",
     origen: "Nuestra hoja de saque de banda defensivo, una fila por saque del rival. El corte y el segundo de Hudl, del doc «banda:cortes»; la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, banda, zona de saque (tercio del sacador), envío (corto < 15 m, largo), dónde cae (progresión o retroceso, carril exterior o interior, área) y el resultado de los 15 s siguientes (remate, balón parado ganado, conquista del último tercio o posesional, con «Rival» si el balón acaba suyo). «▶ Vídeo»: el corte de Opta (opta:acciones-video) o «Vídeo en Opta» (ProVision en ese segundo); los saques de la hoja sin corte propio lo ganan si casan por minuto (±1).",
-    revisada: "2026-12-14",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Mapa de saques defensivos", es: "Un solo titular con la cifra («Nuestro tercio: recuperamos 12 de 60 (20 %), frente al X % general»); la leyenda, en el ⓘ; el rótulo de oro, sólo el lugar" },
+          { que: "Conclusión", es: "Las definiciones (recuperamos / le llega a último tercio), en el ⓘ; «Temporada / Último partido» con el selector segmentado" },
+          { que: "¿Es lo de siempre?", es: "El titular empieza por la cifra; «tendencia» en una pastilla gris al lado, no en cada fila" },
+          { que: "Último partido / Próximo rival", es: "Dos atajos a la vista y el resto en «Ir a ▾»" },
+        ],
+      },
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
@@ -1674,8 +1714,20 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "Qué se trabaja de balón parado cada día de la semana, con cuánto desgaste, y si se nota en el partido.",
     origen:
       "El plan se guarda en la app (doc «abp-microciclo», Supabase). La lista de micros y las cargas medidas, de la hoja de registro de tareas; lo que pasa en los partidos, de las cuatro hojas de ABP y banda; el partido, de nuestro calendario de BeSoccer.",
-    revisada: "2026-12-14",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Minutos de la semana", es: "Cifra grande con un anillo frente al mínimo del objetivo; el estado (faltan / dentro / de más) y las tareas sin minutos, en pastillas; la base del objetivo, la media y la regla de mitad y mitad, en el ⓘ" },
+          { que: "Microciclo", es: "Un desplegable del kit en lugar del selector del sistema: mismas semanas, «jugado» y «nuevo» en pastilla, y «Ver todos»" },
+          { que: "Más", es: "Exportar planificación, importar del registro, copiar de otro micro, nuevo microciclo y escribir el rival a mano, en un menú «⋯ Más»" },
+          { que: "La semana", es: "Titular con los minutos y las tareas; «Según el día / Completa / Compacta» con el selector segmentado; las siglas, la carga y cómo se usa, en el ⓘ" },
+          { que: "Fichas", es: "Ofensivo, Defensivo, Campo, Vídeo y Hoja en pastillas (punto de color, texto en tinta); el criterio propuesto en dos renglones (entero al pasar el ratón) y «Aceptar» con un ✓; la semana entera cabe desde 1280 px" },
+          { que: "Revisión de la semana", es: "Cada aviso con su pastilla de gravedad (corregir / mirar / bien); la explicación, en el ⓘ; enlaces en tinta" },
+          { que: "Lo que dejó el partido", es: "El veredicto de cada aspecto en pastilla; «tendencia» en gris con pocos casos" },
+        ],
+      },
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
@@ -1805,8 +1857,16 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "Las láminas de ABP del partido: quién va en cada puesto, sus carreras por fases y lo que se exporta a la sala y a cada jugador.",
     origen:
       "El documento «abp-pizarra» de la app (Supabase), el calendario (partidos jugados + hoja RIVALES) y el once de la pizarra táctica. Las fotos, de la plantilla.",
-    revisada: "2026-12-14",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Cabecera", es: "Rival y número de diapositivas en una línea; la explicación, en el ⓘ" },
+          { que: "Enlaces del rival", es: "Chips en tinta y borde suave, sin el azul propio" },
+          { que: "Pizarra sin empezar", es: "El estado, en una pastilla ámbar" },
+        ],
+      },
       {
         titulo: "Lo nuevo (12/12/2026)",
         filas: [
@@ -2837,8 +2897,18 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Duelos",
     resumen: "Nuestro once contra el once probable del rival, duelo a duelo y en los dos sentidos: dónde les podemos hacer daño con nuestro balón y dónde nos lo pueden hacer con el suyo.",
     origen: "Nuestro once: el de la pizarra táctica (tablero «Once 4-2-3-1», si es de este rival y tiene siete casados); si no, nuestro último once de Valoraciones; si no, el propuesto con los minutos de Wyscout. Su once: el marcado en Plantillas rivales; si no, su último once (BeSoccer; desde la J15, de Opta); si no, los de más minutos, siempre sin sus bajas. Métricas: descarga de jugadores de Wyscout de toda la categoría. Posesión de cada equipo: media de sus partidos de liga de esta temporada en Wyscout. Zona de robo: «opta:jugadores» (Opta). Carril de su extremo: evento a evento de Opta de sus últimos partidos («opta:directo:<partido>»). Nombres: los nuestros con el nombre corto de la plantilla (el mismo de la pizarra); los suyos, con nombre y apellido si dos comparten apellido. Lo cambiado a mano se guarda por rival (documento «duelos:<rival>»). Segunda jugada: evento a evento de Opta de los últimos partidos del rival y del Castilla («opta:directo:<partido>»). Con su trío y sin él: evento a evento, alineaciones y cambios de Opta de los últimos 8 partidos del rival («opta:directo:<partido>»). A qué central atacar: descarga de jugadores de Wyscout (duelos defensivos y aéreos de los centrales). ¿Su 9 baja a recibir?: evento a evento de Opta de los últimos 8 partidos del rival («opta:directo:<partido>»).",
-    revisada: "2026-12-14",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Cabecera", es: "El titular «Contra Huesca: 7 duelos» con una pastilla por grupo (buscar, doble cara, vigilar, parejos, tendencia); el método y la clave del percentil, en un solo ⓘ (antes, dos «Cómo se cuenta»)." },
+          { que: "Balón: Castilla / rival / Los dos", es: "Selector segmentado del kit." },
+          { que: "Qué hacemos", es: "Tres fichas: pastilla (el que decide, buscamos, vigilamos), la diferencia en grande y «Al vestuario» en una línea; minutaje, puesto y «Qué entrenamos», al ⓘ de cada ficha; su ficha y vídeo, en el «⋯»." },
+          { que: "Dónde les podemos / nos pueden hacer daño", es: "Una sola leyenda por caja (● nuestro, ● suyo, P0–100) en lugar de la cabecera de tabla en cada fila; los percentiles en mono; las fichas de cada duelo, en un «⋯ Fichas»." },
+          { que: "Quién nos roba el balón", es: "Titular de una cifra («Gómez, el que más nos roba: P94 de su puesto»); el ajuste a la posesión y la cifra en bruto, al ⓘ." },
+        ],
+      },
       {
         titulo: "Lo nuevo (12/12/2026): ¿su 9 baja a recibir?",
         filas: [
@@ -4391,8 +4461,19 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Plan de partido",
     resumen: "La preparación de cada jornada: contexto, proyección del juego, plan con y sin balón, duelos, análisis del rival y recursos de vídeo.",
     origen: "El plan lo escribe el cuerpo técnico en la hoja RIVALES (un partido por fila) y se guarda solo. Fecha y hora del partido: calendario de BeSoccer. Duelos: Wyscout de toda la categoría, con nuestro once de la pizarra táctica (o el último de Valoraciones) y el suyo de Duelos o Plantillas. Proyección: Opta y Wyscout del grupo. Dibujo de referencia: alineaciones de BeSoccer. Vídeos y documentos: Supabase. Partido modelo (robo alto): evento a evento de Opta de todos los partidos del rival (opta:directo:<partido>) y opta:partidos.",
-    revisada: "2026-12-14",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Cabecera", es: "Una línea de qué es y «Ir a ▾» con los accesos del rival (sus goles, cómo le marcan, clips, ABP…)." },
+          { que: "Cómo le ganamos", es: "Cada idea con su cifra en grande y la orden de titular; el «Dato» y la fuente, al ⓘ de la tarjeta; los enlaces, en el «⋯»; las siglas (PPDA, xG, CP, CR, PTO), al ⓘ de la cabecera." },
+          { que: "Proyección · Por qué", es: "La tabla de 5 × 5 pasa a una barra por cifra: nosotros (oro), el rival (punto blanco), la media (raya) y lo esperado (◆), con las cifras debajo en mono; nota, porqué y cálculo, al ⓘ." },
+          { que: "Tipo de partido, ventaja, riesgo y fases", es: "El PPDA en grande con su puesto (qué es y la lectura de Wyscout, al ⓘ); ventajas, riesgos y fases con la orden a la vista y el dato al ⓘ." },
+          { que: "Duelos", es: "El recuento en pastillas que llevan a su grupo; cada tarjeta con pastilla (buscar, doble cara, vigilar, el que decide), la cifra en grande, los nombres a su ficha y «Qué le decimos»; la base y «Qué entrenamos», al ⓘ." },
+          { que: "Balón parado", es: "La cifra de su córner en contra en la cabecera plegada." },
+        ],
+      },
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
@@ -4576,8 +4657,18 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Pizarra táctica",
     resumen: "Dibujar una idea con fichas, flechas y escenas, presentarla moviéndose y montar el once de la semana, que usa toda la app.",
     origen: "Las fichas propias salen de la plantilla (con su nombre corto, el mismo de Duelos y del Plan) y las rivales de Plantillas rivales, con sus tildes. El tablero «Once 4-2-3-1» se rellena solo cada semana con nuestro último once (Valoraciones) y el teórico del rival (Duelos → Plantillas → BeSoccer). Pizarras, bajas y once se guardan en Supabase.",
-    revisada: "2026-12-14",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Cabecera del tablero", es: "Un botón oro (Pantalla completa), el Plan de partido al lado y «Ir a ▾» con Ver duelos y la tira de accesos del rival (antes, una fila de chips debajo)." },
+          { que: "Su once no es el de Plantillas", es: "Pastilla ámbar en la cabecera con su ⓘ y el botón Actualizar (antes, franja amarilla bajo el campo)." },
+          { que: "De baja y en el tablero", es: "Pastilla roja con el texto en tinta." },
+          { que: "Panel de pizarras", es: "«Nueva» como botón principal; los atajos, al ⓘ de «Atajos»." },
+          { que: "Móvil", es: "Los dorsales y nombres bajo el campo, plegados en «Dorsales y nombres»." },
+        ],
+      },
       {
         titulo: "Revisión de los expertos (05/12/2026)",
         filas: [
@@ -4843,8 +4934,18 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Ficha del rival",
     resumen: "El rival en una frase, su once probable en el campo (con el sistema que más usa según Wyscout), la plantilla por puesto y la ficha de cada jugador.",
     origen: "Hoja RIVALES (plantillas, fichas y análisis); BeSoccer (tabla, resultados, alineaciones, minutos y tarjetas, en Supabase; desde la J15, que BeSoccer no deja leer, resultados, goles, alineaciones y tabla de Opta); Wyscout de toda la categoría; Opta (quién crea la amenaza, contra nosotros, revulsivos y goles en vídeo, con los cortes de opta:goles-video); resúmenes del canal de la RFEF. El once probable y los recursos, en Supabase.",
-    revisada: "2026-12-16",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "El rival en una línea", es: "Tres tarjetas en vez del párrafo: «Cómo llega» con el puesto en grande, los puntos y el micrográfico de sus últimos resultados; «Su arma» con su cifra y el cambio frente a la mediana del grupo; «Dónde hacerle daño» en dos líneas. La frase entera y la fuente, al ⓘ de cada tarjeta." },
+          { que: "El once de un vistazo", es: "Titular con la cifra («3 peligros y 1 punto débil en su once»); peligro, explotable y «a vigilar» como pastillas (el color en el punto); la leyenda y la muestra corta, al ⓘ." },
+          { que: "Aviso del once a mano", es: "Una pastilla ámbar corta («3-4-3 marcado · el habitual 4-2-3-1 (7 de 15)») con la frase entera al ⓘ; «su sistema más usado» ya no sale dos veces." },
+          { que: "Lo que le hace distinto", es: "«Fuerte en / Flojo en» como pastillas; tarjetas en tinta con el color en el borde; a la vista, cifra, mediana y puesto en mono; la base y el proveedor, al pasar el ratón; la leyenda del puesto y la base, al ⓘ del título." },
+          { que: "Dónde nos hacen daño / hacerles daño", es: "Títulos en tinta con un punto de color; las barras de centros con la banda de la mediana del kit; por qué no coinciden las bases, al ⓘ." },
+        ],
+      },
       {
         titulo: "Lo nuevo (16/12/2026, los jueces)",
         filas: [
@@ -5291,8 +5392,18 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Cómo juega",
     resumen: "Cómo juega el rival como equipo, según el analista y los datos de la categoría.",
     origen: "El informe lo escribe el analista en la hoja RIVALES (la transición ofensiva, en Supabase «scout-rival-colectivo-extra»). Fecha, jornadas y dibujo, de BeSoccer; «Datos del rival» y «Por dónde ataca», de Wyscout y Opta; «Evolución comparada», «¿Ha cambiado su modelo?», «¿Se le rompe la salida si le presionamos?» y «Embudo del ataque», de Opta (opta:partidos); «Reparto del xG», de Opta (opta:jugadores-partidos); «Según el marcador», de Opta (opta:remates, opta:momento y opta:partidos); «Amplitud por banda», del evento a evento de Opta (opta:directo:<partido>). «Cómo progresa»: evento a evento de Opta (opta:directo:<partido>) de los últimos 8 partidos de cada equipo de su liga. «Balón a la espalda»: el mismo evento a evento de Opta (opta:directo:<partido>), los pases que le hacen al rival y a cada equipo de su liga. «Línea de 5 o línea de 4»: Wyscout (/api/data-analisis), sus partidos de liga de esta temporada con el sistema de cada uno. «¿Cambia su sistema según el rival?»: Wyscout (/api/data-analisis), sus partidos de liga de esta temporada con su sistema y el del adversario, y el tablero «Once 4-2-3-1» de la pizarra táctica (sólo lectura) para nuestro dibujo. «Primera parte contra segunda parte»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Sus sociedades»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival. «El rival por tercios»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Salida de balón»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival. «¿Le va mejor cuando juega directo?»: Opta (opta:partidos), todos sus partidos y los de los equipos de su grupo. «Velocidad de progresión»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Pases en profundidad y duelo aéreo» (dentro de «Datos del rival»): Wyscout, informes de equipo, igual que en Análisis de datos. «Por arriba»: Opta, los remates de toda la temporada (opta:remates) para las cifras, y el evento a evento (opta:directo:<partido>) de sus últimos 8 partidos para el mapa. «Su portero con el balón»: evento a evento de Opta (opta:directo:<partido>, eventos y jugadores), los últimos 8 partidos del rival, de cada equipo de su liga y del Castilla. «Correcciones en juego»: Wyscout (/api/data-analisis, el esquema de cada partido con su % de tiempo) para qué dibujos usó, y el evento a evento de Opta (opta:directo:<partido>, eventos, jugadores y cambios) de sus últimos 8 partidos para cuándo y en qué orden.",
-    revisada: "2026-12-14",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Sus resultados", es: "Bloque con el titular en una línea y «Qué hacemos» debajo; puntos, goles a favor y en contra por partido en tarjetas grandes con el micrográfico de sus partidos (raya: la mediana de la liga) y el cambio frente a ella. Las notas de fuente, al ⓘ; la leyenda de «Partido a partido», también." },
+          { que: "El rival por tercios", es: "Titular con el rango de percentiles; las tres zonas en verde (por encima de la mediana) o rojo (por debajo) en vez del marrón; la lectura y «Cómo se lee», al ⓘ." },
+          { que: "Lo esencial, Dónde hacerles daño, Cómo nos hacen daño", es: "Bloques en tinta (antes, títulos en verde y rojo sobre fondo pintado); la fuente de cada punto en una pastilla y su base al ⓘ; las barras frente a la mediana con la del kit." },
+          { que: "Por dónde ataca", es: "Bloque con titular y la tira izquierda · centro · derecha en oro con las cifras en mono; el reparto escrito y la base, al ⓘ." },
+          { que: "Evolución comparada y ¿Ha cambiado su modelo?", es: "Titular en una línea con la cifra; la definición y la fuente, al ⓘ; el cambio «antes → ahora» con su variación en neutro y la etiqueta (más reactivo / protagonista) en una pastilla." },
+        ],
+      },
       {
         titulo: "Lo nuevo (13/12/2026): correcciones en juego",
         filas: [
@@ -5664,8 +5775,18 @@ export const AYUDAS: AyudaDePagina[] = [
       "Su balón parado: cuánto peligro tiene, quién lo lanza y lo remata, qué repite, la proyección del próximo partido y el material de la jornada (clips, apuntes y láminas).",
     origen:
       "Scouting propio registrado aquí (documento «abp-rival-scout» de Supabase) o, si no lo hay, lo deducido de nuestras cuatro hojas de ABP. Sin acciones registradas, Wyscout y las etiquetas de Plantillas rivales. La proyección y el plano «Volumen o acierto en el córner», de Opta. Las estaturas, de BeSoccer por encima de la hoja.",
-    revisada: "2026-12-15",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Filtros", es: "Liga/Pretemporada y Su ataque/Su defensa en una fila de segmentos; lo que cuenta cada uno, al ⓘ; el número de acciones, en el botón. «Recoger carpeta», botón discreto (sólo admin)." },
+          { que: "Volumen o acierto en el córner", es: "Pastilla con el perfil y titular con las dos cifras y su puesto; el plan sin balón en una línea; el gráfico a todo el ancho; frase, bases y «puede no coincidir», al ⓘ; nombres y escudos, en el menú de ajustes." },
+          { que: "Cómo marca de córner", es: "Titular en tinta con la pastilla «su arma»; las tres formas, en anillo (parte de sus remates) con la de la liga y el xG; la conversión en grande con «tendencia» si hay menos de 15 córners; quién remata el rechace, en barras." },
+          { que: "Cuánto balón parado hay", es: "La tabla lleva una barra por celda frente a su mediana (raya) y la lectura con un punto de color y el texto en tinta; la leyenda ▲/▼, al ⓘ." },
+          { que: "Proyección de la jornada", es: "«tendencia» en pastilla gris; ventajas y riesgos con la orden a la vista y el dato al ⓘ." },
+        ],
+      },
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
@@ -5847,8 +5968,17 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sus centros laterales: cuánto centran y con qué acierto, cuántos reciben, qué hacemos en cada caso y las láminas de la jornada.",
     origen:
       "Wyscout (sus centros frente a los equipos de la liga y los delanteros de la categoría), Opta (los remates de su 9 y los balones que recibe en el área), el texto del Scout Colectivo para contrastar y la carpeta de centros de cada jornada, con las láminas que se dibujan aquí (Supabase).",
-    revisada: "2026-12-15",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Cuánto centra y con qué acierto", es: "Titular en una línea con los dos puestos («Huesca: 6.º de 20 en volumen, 14.º en acierto»); el adjetivo, la base («75 precisos de 241») y la leyenda de los ejes, al ⓘ." },
+          { que: "Su ataque / Nuestro ataque", es: "Tarjetas en tinta; en «Su ataque», el porqué en una pastilla («El centro es una de sus vías») y la orden debajo (antes, «el rival el centro es…»); la nota de la fuente, al ⓘ." },
+          { que: "Por dónde ataca", es: "Bloque con titular; el campo y las barras de cada carril en oro (antes, azul claro fuera de la paleta) con cifras en mono; botones de vídeo en tinta; el reparto escrito y la base, al ⓘ." },
+          { que: "Su 9", es: "Bloque con el titular en una línea; duelos aéreos, xG y goles sin penaltis por 90 en tres cifras grandes con su puesto y la mediana (sin dato de duelos aéreos, «—» y no «0,00»); su delantero y el eje con el selector segmentado; las definiciones, al ⓘ." },
+        ],
+      },
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
@@ -6282,8 +6412,21 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Modelo de juego",
     resumen: "Los principios ofensivos y defensivos del modelo, por fase, bloque y apartado, y cómo se cumplen en el último partido los que se pueden medir.",
     origen: "Los principios: la hoja del modelo de juego del cuerpo técnico (se edita aquí y se escribe en la hoja). Las cifras de cada principio: Wyscout de nuestros partidos y de la categoría, el mismo cálculo que /identidad-campo; la jornada, del calendario de BeSoccer.",
-    revisada: "2026-12-14",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Bloques en el móvil", es: "Una fila que se desliza con fundido, una pastilla por bloque con «se sostienen/con cifra ✓» en mono (antes el nombre salía letra a letra)" },
+          { que: "Ataque / Defensa", es: "Selector segmentado del kit" },
+          { que: "Cabecera", es: "Un anillo con los que se sostienen sobre los que tienen cifra y la frase «2 medidos, ninguno se sostiene»; la regla, en el ⓘ" },
+          { que: "Cada cifra", es: "Título en versalitas + ⓘ (más es mejor, raya, media, leyenda oro/ámbar, «toca una barra») + pastilla de estado (se sostiene / a vigilar / toca entrenarlo) + una frase «N de M partidos del lado bueno · K de 3 últimos»" },
+          { que: "Partido elegido", es: "Tarjeta grande con la cifra, el cambio frente a la mediana (▲/▼) y su base, al lado del gráfico de barras, que se sigue tocando" },
+          { que: "Ir a ▾", es: "Análisis del partido, ficha del rival, partido a partido, quién lo ejecuta mejor y el seguimiento de los tres de «Quién más pesa», en un menú (antes siete enlaces de texto)" },
+          { que: "Quién más pesa", es: "Tres fichas: nombre a su ficha, cifra a un decimal y su base («≈ N en M′»); fuente y umbral, en el ⓘ" },
+          { que: "Innegociable y sin cifra", es: "Pastilla oro «innegociable» sin tarjeta dentro de tarjeta; los principios sin cifra llevan una pastilla gris «en el campo →» y el porqué en el ⓘ" },
+        ],
+      },
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [
@@ -7108,8 +7251,23 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "El próximo partido, lo que toca hoy, el rival y el equipo en cifras de un vistazo, y la puerta a todas las áreas.",
     origen:
       "El calendario de BeSoccer y la clasificación (BeSoccer; desde la J15, recalculada con los resultados de Opta al acabar cada partido), la hoja RIVALES (para abrir cada pantalla con el rival puesto), la hoja de registro del microciclo, Opta (xG, PPDA, balón parado y momentum), los informes de Wyscout (Data Análisis) y la hoja de seguimiento. Ninguna cifra se escribe aquí.",
-    revisada: "2026-12-16",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Semana y microciclo", es: "La leyenda «MD = día de partido…», las sesiones que quedan y los libres pasan al ⓘ de «Microciclo · día N de M»" },
+          { que: "Preparar el partido", es: "«Ficha del rival» es el único botón en oro (a su ancho); de los accesos, dos a la vista (lo de hoy, primero) y el resto en «Más ▾», sin quitar ninguno" },
+          { que: "Castilla · últimos 5", es: "Cifra grande: puntos de los posibles; micrográfico con la diferencia de goles de cada partido (verde ganó, naranja perdió); cada resultado en una pastilla que abre su análisis; leyenda al ⓘ" },
+          { que: "Liga", es: "Puesto y puntos en cifra del kit; ganados, empatados y perdidos en pastillas; la fuente al pasar el ratón" },
+          { que: "Goles frente a lo esperado", es: "Qué es el xG, la leyenda verde/naranja y la nota de muestra pasan al ⓘ; con menos de 20 partidos, pastilla gris «tendencia»" },
+          { que: "Ficha oscura del rival", es: "Las siglas de sus rivales (JUV, IBI…) y la leyenda C/F, al ⓘ de «Sus últimos 5»; su último partido en vídeo dice el resultado desde el rival y con verbo («perdió 0-2 en …»)" },
+          { que: "El rival frente a nosotros", es: "El titular con su cifra y la base al ⓘ; la explicación de cada métrica, su sentido y la base de la tendencia, en el ⓘ de la leyenda; «tendencia» en pastilla gris; cifras en Geist Mono" },
+          { que: "Tu día", es: "Un titular «N de M hechas · X atrasadas»; anillo del kit con la cifra dentro; «Modo foco» deja el oro; «alta» en pastilla; las atrasadas por día, en un micrográfico (el detalle, al pasar)" },
+          { que: "El último partido", es: "Cifras en Geist Mono; las tres claves con su titular y su base al pasar el ratón" },
+          { que: "Seguimiento de la plantilla", es: "«Los 3 que menos llevan» con su criterio, la mediana y el 4.º al ⓘ; la cifra en mono y «Programar» como icono +" },
+        ],
+      },
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
@@ -7689,6 +7847,16 @@ export const AYUDAS: AyudaDePagina[] = [
       "La pestaña ALERTAS de la hoja de cálculo es el único origen: la lee y la envía el Apps Script con su disparador horario. Los adjuntos se suben a Supabase y al correo va el enlace. Las que van atadas al partido usan el calendario del Castilla.",
     bloques: [
       {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Cabecera", es: "La explicación («recordatorios que salen solos por correo…») pasa al ⓘ junto al título" },
+          { que: "Estado de los correos", es: "Anillo con los correos con fecha que salen, titular de una línea («3 correos de la J17 silenciados · hoy no sale ninguno»), pastillas sale/silenciada/caducada y un solo botón en oro «Revisar y reactivar»; cuándo saldría la primera y a cuántas personas, al ⓘ" },
+          { que: "La semana", es: "Los días con la misma regla que la portada (MD+1 y MD+2 tras un partido; luego MD-n); hoy, dicho en su casilla; la leyenda sale/silenciada, al ⓘ; los cuatro enlaces del partido, en «Ir a ▾»" },
+          { que: "Reactivar", es: "En la línea de la semana, icono de campana con su nombre al pasar; en la tarjeta, botón neutro (el oro sólo arriba)" },
+          { que: "Silenciadas y archivo", es: "Título con su cifra; la caducada en pastilla y su frase larga al ⓘ" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
           { que: "La semana de un vistazo", es: "Siete casillas de MD-6 a MD con un punto por correo (relleno = sale; hueco = silenciado); al tocar un día se va a su tarjeta" },
@@ -7796,7 +7964,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "«Nadie está repasando el calendario»: «Enviar ahora» funciona, pero las programadas no suenan hasta poner el disparador horario.",
       "Es la misma herramienta que el botón flotante; esta pantalla sirve para repasarlo todo de una vez.",
     ],
-    revisada: "2026-12-14",
+    revisada: "2026-12-17",
   },
 
   /* ==================== CENTRO DE DATOS (12/11/2026) ==================== */
@@ -7838,6 +8006,17 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "El material semanal del cuerpo técnico (planificaciones, imágenes y PDF), semana a semana de la temporada.",
     origen: "Lo que sube el cuerpo técnico. La lista de semanas se guarda en Supabase (temporada 2026-2027) y los archivos en su almacén de ficheros.",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Cabecera", es: "La descripción y los formatos admitidos pasan al ⓘ del título" },
+          { que: "Cifras de la temporada", es: "Tres cifras protagonistas: archivos (imágenes y PDF abren todo lo de la temporada), semanas con material con una barra por semana, y un anillo con lo subido esta semana" },
+          { que: "Material de los partidos jugados", es: "Titular con su cifra y un anillo por documento (convocatoria, horario, plan), que abre la semana del último que lo tiene; la cuadrícula partido × documento y lo que falta, en el plegable «Partido a partido»; la regla del nombre, al ⓘ" },
+          { que: "Esta semana", es: "Titular «J17 … · N de 3 subidos»; cada documento con su pastilla (falta / subido / en la plataforma); un solo botón en oro con el tipo elegido en segmentos (de entrada, el primero que falta); «Preparar el partido ▾» con los accesos" },
+          { que: "Semanas 1 a 25", es: "La leyenda de los cinco estados y «toca una para abrirla», al ⓘ; números en Geist Mono" },
+          { que: "Archivo", es: "Rótulo del kit; «+N más» en un chip" },
+        ],
+      },
       {
         titulo: "Lo nuevo (11/12/2026, repaso de los jueces)",
         filas: [
@@ -7941,7 +8120,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Dos personas subiendo a la vez no se pisan: viaja sólo el cambio, no la temporada entera.",
       "La lectura se renueva sola: ya no hay botón «Actualizar». En el buscador (Ctrl+K) sale con «repositorio» o «general».",
     ],
-    revisada: "2026-12-14",
+    revisada: "2026-12-17",
   },
 
   /* ==================== IDENTIDAD EN EL CAMPO (12/11/2026) ==================== */
@@ -8007,8 +8186,18 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "Los valores votados por la plantilla y la estantería de documentos de cultura, listos para proyectar o imprimir.",
     origen:
       "Los documentos publicados con la web y los que sube el administrador, guardados en Supabase. Es el mismo repositorio que se abre desde Dinámicas y Valores.",
-    revisada: "2026-12-14",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Titular", es: "Una línea con las dos cifras («Humildad, 9 de 32 · Egoísmo, el más rechazado: 22 de 55»); la entradilla, en el ⓘ" },
+          { que: "Hoja de ruta y seguimiento", es: "A un toque bajo el titular (antes, dentro del menú «Exportar»)" },
+          { que: "Cada valor, frente a lo que lo destruye", es: "Bloque del kit: la base de los votos, «pulsa un valor» y la nota del ◇ y del *, en el ⓘ; en el gráfico quedan las marcas con su title" },
+          { que: "Números y cifras", es: "Los 01–05 en tinta mono (antes en rojo); los votos en mono; el rojo, sólo en las barras de lo que lo destruye" },
+          { que: "Ver el documento", es: "Una línea con las diapositivas; en el móvil, icono en vez de miniatura. Proyectar sigue siendo el único botón en oro" },
+        ],
+      },
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [
@@ -8489,8 +8678,19 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Valores del vestuario",
     resumen: "La hoja de ruta de la cultura del vestuario, etapa a etapa, y el resultado de la votación de valores.",
     origen: "Hoja de contenidos culturales publicada (una fila por contenido con etapa, tipo, título y texto). Los votos, del documento de Identidad y Cultura.",
-    revisada: "2026-12-14",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Cabecera", es: "Un anillo con la etapa (5/6), el titular en una línea y «Hoy: <primer contenido> · 1 de N»; la descripción y «qué hacer hoy / ya hecho», en el ⓘ; con quién («Con el vestuario»), en pastilla" },
+          { que: "La votación de los valores", es: "Bloque del kit con el titular una vez y la base en el ⓘ; las barras, plegadas (el gráfico entero está en Cultura)" },
+          { que: "Botones", es: "Uno en oro, «Seguimiento →»; conductas de cada valor, documento para la charla y abrir el documento, en «⋯»" },
+          { que: "Hoja de ruta", es: "En el móvil, una sola fila que se desliza con la etapa elegida centrada; el estado de cada etapa en pastilla (hecha, toca ahora, por hacer)" },
+          { que: "Filtro por tipo", es: "Selector segmentado del kit; el color, en el punto" },
+          { que: "Tarjetas de contenido", es: "Compactas: número en mono, tipo en pastilla y seguimiento y conductas como iconos en la esquina" },
+        ],
+      },
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [
@@ -9835,8 +10035,16 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Sus jugadores en vídeo",
     resumen: "Los cortes de cada rival que montamos en el coding, repartidos por jugador, y cuántas veces se ven.",
     origen: "El canal de YouTube del club, con una lista por rival, y los clips de Hudl de cada jugador (hudl:clips-rival). La plantilla, el puesto y las etiquetas (campo IMPACTO) salen de la hoja de plantillas rivales; partidos y minutos, de BeSoccer; las cifras contra su puesto, de Wyscout; el once probable, de Plantillas rivales (Supabase) o, sin marcar, su último once de BeSoccer.",
-    revisada: "2026-12-15",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Pestañas", es: "Clips, Lista del canal y Visionados con el selector segmentado del kit; «Próximo» en una pastilla." },
+          { que: "Su once probable, uno a uno", es: "Titular en una línea; peligros y explotables como pastillas con nombre y cifra en mono (llevan a su tarjeta); la fuente, la leyenda y las frases enteras, al ⓘ. Cada fila: dorsal, nombre, puesto, pastilla y la pista de percentil, con lo mejor y lo peor en tinta (el color en el punto); contra quién se le compara, al pasar el ratón." },
+          { que: "Vídeos", es: "«Por jugador / Todos» y el tamaño con el selector segmentado; «Copiar enlaces» en el «⋯»; la leyenda de las fichas, al ⓘ. En cada ficha, la lectura en tinta con el punto de color, «tendencia» en pastilla gris, el contraste vídeo-Wyscout dentro de «Ver base», y «Su ficha» y «Su duelo» a la vista con «Le marca…» y «Su balón parado» en el «⋯»." },
+        ],
+      },
       {
         titulo: "Revisión de los expertos (05/12/2026)",
         filas: [
@@ -9982,8 +10190,19 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Perfil por puesto",
     resumen: "Los contenidos individuales de cada puesto, con balón y sin balón, cómo están nuestros jugadores en lo que se mide y quién de toda la plantilla lo ejecuta mejor.",
     origen: "La hoja de identidad posicional (una fila por contenido); la escribe el cuerpo técnico, aquí o en la hoja. Los jugadores del puesto, de la plantilla; las cifras, de Wyscout (liga).",
-    revisada: "2026-12-14",
+    revisada: "2026-12-17",
     bloques: [
+      {
+        titulo: "Estilo visual común (17/12/2026)",
+        filas: [
+          { que: "Sus jugadores", es: "Una pieza por jugador (nombre a su área de mejora, icono a su seguimiento) en una fila que se desliza" },
+          { que: "Por dónde empezar a entrenar", es: "Bloque del kit: titular de una línea con la cifra, tarjeta grande con el objetivo (la mediana) y una barra por jugador frente a la raya; el porqué, en el ⓘ (antes, texto naranja sobre crema)" },
+          { que: "Radiografía del puesto", es: "Mapa de calor con la cifra de cada jugador en mono (verde por encima, naranja por debajo); la base, la leyenda y lo que queda fuera por poca muestra, en el ⓘ" },
+          { que: "Cómo se leen las cifras", es: "La leyenda, en el ⓘ; a la vista, el enlace al puesto en Identidad en el Campo" },
+          { que: "Vista y «los que fallan»", es: "Selectores segmentados del kit; la frase, en el ⓘ" },
+          { que: "Cada contenido", es: "«Se mide en el partido» y la base de la mediana, en el ⓘ del titular; la mediana, rótulo corto de la raya; las cifras en tinta mono con la flecha de color; «sólo tendencia» con los mismos puntos huecos y una pastilla gris" },
+        ],
+      },
       {
         titulo: "Lo nuevo (10/12/2026): repaso de los jueces",
         filas: [

@@ -549,8 +549,10 @@ export function RepositorioCultura({
                 className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left text-sm font-semibold text-white/85 transition hover:border-[#C8A96B]/50 hover:text-white sm:px-4"
               >
                 <span className="flex min-w-0 items-center gap-3">
+                  {/* 17/12/2026 (estilo visual común; marketing): en el móvil, un icono en vez de la miniatura (gana altura). */}
+                  {aLaVista.diapositivas[0] && <Layers size={16} aria-hidden className="shrink-0 sm:hidden" />}
                   {aLaVista.diapositivas[0] ? (
-                    <span aria-hidden className="pointer-events-none block w-24 shrink-0 overflow-hidden rounded-md border border-white/10 sm:w-32">
+                    <span aria-hidden className="pointer-events-none hidden w-32 shrink-0 overflow-hidden rounded-md border border-white/10 sm:block">
                       <Escalado ancho={SLIDE_W} alto={SLIDE_H}>
                         <HojaCultura documento={aLaVista} hoja={aLaVista.diapositivas[0]} />
                       </Escalado>
@@ -559,9 +561,8 @@ export function RepositorioCultura({
                     <Layers size={16} aria-hidden />
                   )}
                   <span className="min-w-0">
-                    <span className="block">Ver el documento</span>
-                    <span className="block text-[13px] font-normal text-white/60">
-                      {totalHojas} diapositivas · cada una se abre a pantalla completa
+                    <span className="block">
+                      Ver el documento <span className="font-mono text-[13px] font-normal tabular-nums text-white/55">· {totalHojas} diapositivas</span>
                     </span>
                   </span>
                 </span>

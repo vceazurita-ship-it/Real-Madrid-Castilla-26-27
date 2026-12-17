@@ -19,8 +19,9 @@ import { terminado } from "@/lib/opta-archivo";
 import { useMemo } from "react";
 import Link from "next/link";
 
-import { ORO, tinta } from "@/components/data/graficas";
+import { tinta } from "@/components/data/graficas";
 import { useAsoma } from "@/hooks/useAsoma";
+import { Bloque as BloqueKit, ESTADO } from "@/components/ui/kit";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
 import { casaEquipo } from "@/lib/opta-eventos";
@@ -35,7 +36,16 @@ const dec = (v: number, n = 1) => v.toFixed(n).replace(".", ",");
 const conSigno = (v: number) => `${v > 0.05 ? "+" : v < -0.05 ? "−" : "±"}${dec(Math.abs(v))}`;
 
 /** Un solo tono (el oro de la casa) que se oscurece de 0 a 100. */
-const fondo = (p: number) => `color-mix(in srgb, ${ORO} ${Math.round(6 + (Math.max(0, Math.min(100, p)) / 100) * 54)}%, transparent)`;
+/*
+| 17/12/2026 (estilo visual común, jueces de análisis): el marrón uniforme no
+| decía nada. Escala que diverge en la mediana (50): por encima, verde (mejor
+| que su liga); por debajo, rojo. El texto, siempre en tinta.
+*/
+const fondo = (p: number) => {
+  const v = Math.max(0, Math.min(100, p));
+  const k = Math.abs(v - 50) / 50;
+  return `color-mix(in srgb, ${v >= 50 ? ESTADO.bien : ESTADO.mal} ${Math.round(8 + k * 42)}%, transparent)`;
+};
 
 /** Dónde se abre el recuadro, para que no se salga por los lados en el móvil. */
 const ANCLA: Record<NotaZona["zona"], string> = { baja: "left-0", media: "left-1/2 -translate-x-1/2", alta: "right-0" };
@@ -136,24 +146,12 @@ function Bloque({
     return rival ? tercios(rival, otros) : null;
   }, [docs, ids, miembros, suyos, rivalId]);
 
-  const cabecera = (
-    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">
-      El rival por tercios · protección, control y amenaza
-      {datos && (
-        <span className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-white/60">
-          dato · Opta, sus últimos {datos.partidos} partidos con evento a evento y {datos.equipos} equipos de su liga
-        </span>
-      )}
-    </p>
-  );
-
   if (!datos) {
     if (!cargando) return null;
     return (
-      <section aria-label="El rival por tercios" className="portada-tarjeta mb-6 min-w-0 px-4 py-4 sm:px-5">
-        {cabecera}
-        <p className="mt-1 text-sm text-white/60">Leyendo el evento a evento de {ids.length} partidos de la liga…</p>
-      </section>
+      <BloqueKit className="mb-6" titulo="El rival por tercios · protección, control y amenaza">
+        <p className="text-sm text-white/60">Leyendo el evento a evento de {ids.length} partidos de la liga…</p>
+      </BloqueKit>
     );
   }
 
@@ -177,32 +175,41 @@ function Bloque({
         : `Fuerte en la ${ROTULO[fuerte.zona].titulo.toLowerCase()}; ningún tercio por debajo de la mediana`;
 
   return (
-    <section aria-label="El rival por tercios" className="portada-tarjeta portada-entra mb-6 min-w-0 px-4 py-4 sm:px-5">
-      {cabecera}
-      <h3 className="fuente-club mt-1.5 text-[22px] font-bold uppercase leading-[1.05] text-white sm:text-[28px]">{titular}</h3>
-      <p className="mt-1 text-sm leading-6 text-white/70">
-        {sinDebil ? (
-          <>
-            {nombreRival || "El rival"} no tiene un tercio débil: es fuerte en los tres (percentil {Math.round(debil.nota)}-{Math.round(fuerte.nota)}). El daño hay que buscarlo en duelos concretos →{" "}
-            <Link href={`/duelos?equipo=${encodeURIComponent(nombreRival)}`} className="font-semibold underline-offset-2 hover:underline" style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>
-              ver Duelos
-            </Link>
-            .
-          </>
-        ) : debilDeVerdad ? (
-          <>
-            {nombreRival || "El rival"}: donde más le cuesta es la {ROTULO[debil.zona].titulo.toLowerCase()} ({ROTULO[debil.zona].que}, percentil {Math.round(debil.nota)}); ahí merece la pena morderle.
-            Donde mejor está, la {ROTULO[fuerte.zona].titulo.toLowerCase()} (percentil {Math.round(fuerte.nota)}).
-          </>
-        ) : (
-          <>
-            {nombreRival || "El rival"}: donde menos destaca es la {ROTULO[debil.zona].titulo.toLowerCase()} ({ROTULO[debil.zona].que}, percentil {Math.round(debil.nota)}), aun así por encima de la mediana.
-            Donde mejor está, la {ROTULO[fuerte.zona].titulo.toLowerCase()} (percentil {Math.round(fuerte.nota)}).
-          </>
-        )}
-      </p>
-
-      <div className="mt-3 flex min-w-0 items-stretch gap-2 sm:gap-3">
+    /* ESTILO VISUAL COMÚN (17/12/2026): `Bloque` con el titular y el rango de percentiles en una línea; la lectura entera y «Cómo se lee», al ⓘ. */
+    <BloqueKit
+      className="mb-6"
+      titulo="El rival por tercios · protección, control y amenaza"
+      frase={`${titular}: P${Math.round(debil.nota)}–P${Math.round(fuerte.nota)}`}
+      accion={
+        sinDebil ? (
+          <Link href={`/duelos?equipo=${encodeURIComponent(nombreRival)}`} className="text-[12px] font-semibold text-white/70 hover:text-[#C8A96B] hover:underline">
+            Buscarlo en Duelos →
+          </Link>
+        ) : undefined
+      }
+      info={
+        <>
+          <span className="block">
+            Opta, sus últimos {datos.partidos} partidos con evento a evento y {datos.equipos} equipos de su liga.{" "}
+            {sinDebil ? (
+              <>{nombreRival || "El rival"} no tiene un tercio débil: es fuerte en los tres (percentil {Math.round(debil.nota)}-{Math.round(fuerte.nota)}). El daño hay que buscarlo en duelos concretos.</>
+            ) : debilDeVerdad ? (
+              <>
+                {nombreRival || "El rival"}: donde más le cuesta es la {ROTULO[debil.zona].titulo.toLowerCase()} ({ROTULO[debil.zona].que}, percentil {Math.round(debil.nota)}); ahí merece la pena morderle. Donde mejor está, la {ROTULO[fuerte.zona].titulo.toLowerCase()} (percentil {Math.round(fuerte.nota)}).
+              </>
+            ) : (
+              <>
+                {nombreRival || "El rival"}: donde menos destaca es la {ROTULO[debil.zona].titulo.toLowerCase()} ({ROTULO[debil.zona].que}, percentil {Math.round(debil.nota)}), aun así por encima de la mediana. Donde mejor está, la {ROTULO[fuerte.zona].titulo.toLowerCase()} (percentil {Math.round(fuerte.nota)}).
+              </>
+            )}
+          </span>
+          <span className="mt-1 block">
+            De su portería a la nuestra: su tercio, el medio y el nuestro. Cada bloque es la media de los percentiles de sus tres métricas (pasa el ratón o toca para verlas) contra los demás equipos de su liga, sin él; debajo, cuánto se separa de la mediana de la liga en esa nota. Verde, por encima de la mediana; rojo, por debajo. En «toques del contrario» y «remates que concede», cuanto menos, más alto el percentil. Altura defensiva: la x media de sus entradas, intercepciones y recuperaciones (Opta, campo de 105 m), en percentil; la raya es la mediana de la liga. Cuenta sólo sus últimos partidos con evento a evento de Opta; por eso son menos que los del resto de la página.
+          </span>
+        </>
+      }
+    >
+      <div className="flex min-w-0 items-stretch gap-2 sm:gap-3">
         {/* 01/12/2026 (S23): en el móvil los termómetros salen en su propia fila, debajo; a los lados dejaban columnas de 40 px. */}
         <span className="hidden sm:contents">
           <Termometro rotulo="Altura defensiva" valor={datos.altura.pct} mediana={50} pie={`${dec(datos.altura.metros)} m · liga ${dec(datos.altura.medianaMetros)} m`} />
@@ -237,17 +244,7 @@ function Bloque({
         <Termometro horizontal rotulo="Media de las tres" valor={datos.media.nota} mediana={datos.media.mediana} pie={`liga ${Math.round(datos.media.mediana)}`} />
       </div>
 
-      {/* 10/12/2026 (marketing): las cuatro líneas de explicación, en un «Cómo se lee» plegable. */}
-      <details className="group mt-2">
-        <summary className="cursor-pointer list-none text-[12px] font-semibold text-white/60 hover:text-white/85 [&::-webkit-details-marker]:hidden">Cómo se lee ›</summary>
-      <p className="mt-1 text-[12px] leading-5 text-white/60">
-        De su portería a la nuestra: su tercio, el medio y el nuestro. Cada bloque es la media de los percentiles de sus tres métricas (pasa el ratón o toca para verlas) contra los
-        demás equipos de su liga, sin él; debajo, cuánto se separa de la mediana de la liga en esa nota. En «toques del contrario» y «remates que concede», cuanto menos, más alto el
-        percentil. Altura defensiva: la x media de sus entradas, intercepciones y recuperaciones (Opta, campo de 105 m), en percentil; la raya es la mediana de la liga.
-        Cuenta sólo sus últimos partidos con evento a evento de Opta; por eso son menos que los del resto de la página.
-      </p>
-      </details>
-    </section>
+    </BloqueKit>
   );
 }
 
@@ -264,8 +261,8 @@ function BloqueZona({ z }: { z: NotaZona }) {
     >
       <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-white/80 sm:text-[11px]">{r.titulo}</p>
       <p className="text-[10px] text-white/65 sm:text-[11px]">({r.que})</p>
-      <p className="fuente-club mt-1 text-[32px] font-bold leading-none tabular-nums text-white sm:text-[44px]">{Math.round(z.nota)}</p>
-      <p className="mt-1 text-[12px] font-semibold tabular-nums text-white/85">{conSigno(z.difMediana)}</p>
+      <p className="mt-1 font-mono text-[30px] font-bold leading-none tabular-nums text-white sm:text-[40px]">{Math.round(z.nota)}</p>
+      <p className="mt-1 font-mono text-[12px] font-semibold tabular-nums text-white/85">{conSigno(z.difMediana)}</p>
       <p className="text-[10px] text-white/55">sobre la mediana</p>
       <div
         role="tooltip"
@@ -298,20 +295,20 @@ function Termometro({ rotulo, valor, mediana, pie, horizontal = false }: { rotul
           <span className="block text-[11px] font-normal normal-case tracking-normal text-white/55">{pie}</span>
         </figcaption>
         <span className="relative block h-3 min-w-0 rounded-full" style={{ background: tinta(0.1) }} aria-hidden>
-          <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${v}%`, background: ORO }} />
+          <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${v}%`, background: tinta(0.55) }} />
           <span className="absolute -bottom-1 -top-1 w-0.5" style={{ left: `${m}%`, background: tinta(0.8) }} title="mediana de la liga" />
         </span>
-        <span className="fuente-club text-[22px] font-bold leading-none tabular-nums text-white">{Math.round(v)}</span>
+        <span className="font-mono text-[22px] font-bold leading-none tabular-nums text-white">{Math.round(v)}</span>
       </figure>
     );
   return (
     <figure className="m-0 flex w-14 shrink-0 flex-col items-center sm:w-20" aria-label={`${rotulo}: percentil ${Math.round(v)} (mediana de la liga ${Math.round(m)})`}>
       <figcaption className="text-center text-[10px] font-semibold uppercase leading-3 tracking-[0.08em] text-white/60">{rotulo}</figcaption>
       <span className="relative mt-1 block w-4 flex-1 rounded-full" style={{ minHeight: 96, background: tinta(0.1) }} aria-hidden>
-        <span className="absolute inset-x-0 bottom-0 rounded-full" style={{ height: `${v}%`, background: ORO }} />
+        <span className="absolute inset-x-0 bottom-0 rounded-full" style={{ height: `${v}%`, background: tinta(0.55) }} />
         <span className="absolute -left-1.5 -right-1.5 h-0.5" style={{ bottom: `${m}%`, background: tinta(0.8) }} title="mediana de la liga" />
       </span>
-      <span className="fuente-club mt-1 text-[20px] font-bold leading-none tabular-nums text-white">{Math.round(v)}</span>
+      <span className="mt-1 font-mono text-[20px] font-bold leading-none tabular-nums text-white">{Math.round(v)}</span>
       <span className="mt-0.5 text-center text-[10px] leading-3 text-white/55">{pie}</span>
     </figure>
   );

@@ -14,6 +14,7 @@
 import { useMemo } from "react";
 
 import BoardViewport from "@/components/board/BoardViewport";
+import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 import {
   type Banda,
   BANDA_LABEL,
@@ -239,26 +240,50 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
   const nodosConclusion = nodes.filter(enConclusion);
   const favConclusion = nodosConclusion.reduce((t, n) => t + n.favorables, 0);
   const nConclusion = nodosConclusion.reduce((t, n) => t + n.count, 0);
-  const rotuloConclusion =
+  /*
+  | 17/12/2026 (estilo visual común, jueces): el rótulo sobre el campo, sólo el
+  | lugar («nuestro tercio ›»): con la cifra pisaba el disco de al lado. La
+  | cifra (12 de 60 · 20 %) sube al titular del mapa.
+  */
+  const lugarConclusion = nodosConclusion.length ? (zonaLabel(nodosConclusion[0].zona, mode).split(" · ")[1] ?? "la conclusión") : "la conclusión";
+  const rotuloConclusion = lugarConclusion;
+  const totalNodos = nodes.reduce((t, n) => t + n.count, 0);
+  const favNodos = nodes.reduce((t, n) => t + n.favorables, 0);
+  const verbo = isOffensive ? "conservamos" : "recuperamos";
+  const titularMapa =
     nodosConclusion.length && nConclusion
-      ? `${zonaLabel(nodosConclusion[0].zona, mode).split(" · ")[1] ?? "la conclusión"} · ${favConclusion}/${nConclusion} · ${Math.round((favConclusion / nConclusion) * 100)} %`
-      : "la conclusión";
+      ? `${lugarConclusion.charAt(0).toUpperCase()}${lugarConclusion.slice(1)}: ${verbo} ${favConclusion} de ${nConclusion} (${Math.round((favConclusion / nConclusion) * 100)} %), frente al ${totalNodos ? Math.round((favNodos / totalNodos) * 100) : 0} % general`
+      : totalNodos
+        ? `${verbo.charAt(0).toUpperCase()}${verbo.slice(1)} ${favNodos} de ${totalNodos} saques (${Math.round((favNodos / totalNodos) * 100)} %) en ${nodes.length} zonas`
+        : "";
   const nodoRotuloConclusion = nodosConclusion.find((n) => !(peor && peor.key === n.key)) ?? nodosConclusion[0] ?? null;
 
   return (
     /* 01/12/2026 (S23): en el móvil, sin el marco intermedio (era tarjeta dentro de tarjeta y el rótulo se salía). */
     /* 14/12/2026 (jueces, segunda vuelta, marketing): dentro de la lámina de «Visual» es lo último: sin margen ni sombra debajo (dejaba un hueco en blanco). */
     <section className={plano ? "min-w-0" : "mb-7 last:mb-0 sm:rounded-3xl sm:border sm:border-white/10 sm:bg-white/[0.03] sm:p-4 md:p-7"}>
-      <div className={`${plano ? "mb-3" : "mb-5"} flex flex-wrap items-end justify-between gap-3`}>
-        <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-[#C8A96B]">Situación global</p>
-          <h2 className="mt-1 text-xl font-semibold md:text-2xl">
-            Mapa de saques de banda {isOffensive ? "ofensivos" : "defensivos"}
-          </h2>
-        </div>
-        <p className="text-sm text-slate-400">
-          {plano ? "Pulsa una zona: debajo salen sus saques, cada uno con su vídeo; otra vez para quitarla." : "Pulsa una zona o una flecha para filtrar la página; otra vez para quitarlo."}
-        </p>
+      {/*
+      | 17/12/2026 (estilo visual común, jueces): un solo titular de una línea con
+      | la cifra (antes «Situación global» + «Mapa de saques…» bajo la pregunta);
+      | cómo se usa y cómo se lee el mapa, al ⓘ.
+      */}
+      <div className={`${plano ? "mb-3" : "mb-5"} flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1`}>
+        <h2 className="min-w-0 text-base font-semibold leading-snug text-white sm:text-lg">
+          {titularMapa || `Mapa de saques de banda ${isOffensive ? "ofensivos" : "defensivos"}`}
+        </h2>
+        <InfoTip etiqueta="Cómo se lee el mapa de saques">
+          <span className="block">
+            {plano ? "Pulsa una zona: debajo salen sus saques, cada uno con su vídeo; otra vez para quitarla." : "Pulsa una zona o una flecha para filtrar la página; otra vez para quitarlo."}
+          </span>
+          <span className="mt-1.5 block">
+            {isOffensive ? "Atacamos hacia la derecha: nuestra portería, a la izquierda." : "El rival ataca hacia la izquierda, hacia nuestra portería."}
+            {nodes.length
+              ? ` Dentro del disco, los saques de la zona; junto a él, ${isOffensive ? "los que conservamos" : "los que recuperamos"} de esos saques y su %${
+                  ejemplo ? ` (p. ej. «${ejemplo.favorables}/${ejemplo.count} · ${Math.round((ejemplo.favorables / ejemplo.count) * 100)} %», ${zonaLabel(ejemplo.zona, mode).replace(/^Zona \d · /, "")}, ${BANDA_LABEL[ejemplo.banda].toLowerCase()})` : ""
+                }.${zonaConclusion != null || peor ? ` Con contorno de oro, ${[zonaConclusion != null ? "la zona que cita la conclusión" : "", peor ? `el disco que menos ${isOffensive ? "conserva" : "recupera"} (con ${MUESTRA_PEOR} saques o más)` : ""].filter(Boolean).join(" y ")}.` : ""} El color del disco es otra medida: el % que ${isOffensive ? "llega" : "le llega"} a último tercio o más. Tamaño del disco = saques; grosor de la flecha = cuántos van en esa dirección.`
+              : ""}
+          </span>
+        </InfoTip>
       </div>
 
       {/* 17/11/2026 (jueces, ronda 20): la dirección del ataque, en grande y encima del campo. */}
@@ -591,17 +616,17 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
                     <span className="min-w-0 flex-1 text-white/85">
                       {BANDA_LABEL[node.banda]} · {zonaLabel(node.zona, mode)}
                       {peor && peor.key === node.key ? (
-                        <span className="ml-1.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold" style={{ color: "var(--rmcf-gold-ink)", background: "rgb(var(--rmcf-ink-rgb) / .06)" }}>
-                          {isOffensive ? "menos conservamos" : "menos recuperamos"}
+                        <span className="ml-1.5">
+                          <Pastilla color={ESTADO.medio}>{isOffensive ? "menos conservamos" : "menos recuperamos"}</Pastilla>
                         </span>
                       ) : enConclusion(node) ? (
-                        <span className="ml-1.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold" style={{ color: "var(--rmcf-gold-ink)", background: "rgb(var(--rmcf-ink-rgb) / .06)" }}>
-                          la conclusión
+                        <span className="ml-1.5">
+                          <Pastilla color="#C8A96B">la conclusión</Pastilla>
                         </span>
                       ) : null}
                     </span>
-                    <span className="shrink-0 tabular-nums text-white/90">
-                      {node.favorables} de {node.count} · <b>{Math.round((node.favorables / node.count) * 100)} %</b>
+                    <span className="shrink-0 font-mono tabular-nums text-white/90">
+                      {node.favorables}/{node.count} · <b>{Math.round((node.favorables / node.count) * 100)} %</b>
                     </span>
                   </button>
                 </li>
@@ -617,26 +642,22 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
       | de la banda de abajo). Ahora van debajo, con la escala de color.
       */}
       <div className="mt-3 flex min-w-0 flex-col gap-2 text-[12px] text-white/70 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <p className="min-w-0">
-          {isOffensive ? "Atacamos hacia la derecha: nuestra portería, a la izquierda." : "El rival ataca hacia la izquierda, hacia nuestra portería."}
-          {nodes.length
-            ? ` Dentro del disco, los saques de la zona; junto a él, ${isOffensive ? "los que conservamos" : "los que recuperamos"} de esos saques y su %${
-                ejemplo ? ` (p. ej. «${ejemplo.favorables}/${ejemplo.count} · ${Math.round((ejemplo.favorables / ejemplo.count) * 100)} %», ${zonaLabel(ejemplo.zona, mode).replace(/^Zona \d · /, "")}, ${BANDA_LABEL[ejemplo.banda].toLowerCase()})` : ""
-              }.${zonaConclusion != null || peor ? ` Con contorno de oro, ${[zonaConclusion != null ? "la zona que cita la conclusión" : "", peor ? `el disco que menos ${isOffensive ? "conserva" : "recupera"} (con ${MUESTRA_PEOR} saques o más)` : ""].filter(Boolean).join(" y ")}.` : ""} El color del disco es otra medida: el % que ${isOffensive ? "llega" : "le llega"} a último tercio o más. Tamaño del disco = saques; grosor de la flecha = cuántos van en esa dirección.`
-            : ""}
-          {sinUbicar ? ` ${sinUbicar} ${sinUbicar === 1 ? "saque" : "saques"} sin banda o zona apuntada, fuera del campo.` : ""}
+        {/* 17/12/2026 (estilo visual común): la leyenda larga, al ⓘ del titular; aquí sólo lo que no se ve en el campo. */}
+        <p className="min-w-0 text-white/60">
+          {nodes.length ? `Disco = saques · junto a él, ${verbo}/saques y %` : ""}
+          {sinUbicar ? `${nodes.length ? " · " : ""}${sinUbicar} ${sinUbicar === 1 ? "saque" : "saques"} sin banda o zona apuntada, fuera del campo` : ""}
         </p>
         {nodes.length ? (
           <div className="flex shrink-0 items-center gap-2">
             {/* 20/11/2026 (jueces, ronda 4): la escala con sus valores, no «poco» y «mucho». */}
-            <span>{isOffensive ? "Color: % que llega a último tercio o más" : "Color: % que le llega a último tercio o más"}</span>
-            <span className="tabular-nums text-white/60">0 %</span>
+            <span>{isOffensive ? "Color: % que llega a último tercio" : "Color: % que le llega a último tercio"}</span>
+            <span className="font-mono tabular-nums text-white/60">0 %</span>
             <span
               className="h-2 w-24 rounded-full"
               style={{ background: `linear-gradient(90deg, ${heatColor(0, tono)}, ${heatColor(0.5, tono)}, ${heatColor(1, tono)})` }}
               aria-hidden
             />
-            <span className="tabular-nums text-white/60">100 %</span>
+            <span className="font-mono tabular-nums text-white/60">100 %</span>
           </div>
         ) : null}
       </div>

@@ -19,6 +19,7 @@ import { Flag } from "lucide-react";
 
 import { CampoOpta, SOBRE_CESPED } from "@/components/campo/CampoOpta";
 import { Panel } from "@/components/abp/ui";
+import { Anillo, ESTADO, InfoTip, ORO_CP, Pastilla } from "@/components/ui/kit";
 import { useAsoma } from "@/hooks/useAsoma";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { useEnlaceClipOpta } from "@/hooks/useCortesOpta";
@@ -142,68 +143,86 @@ function Cuerpo({ equipo, nombres }: { equipo: string; nombres: string[] }) {
         ? `Su arma es ${NOMBRE[arma.grupo]}: ${pct(arma.parte)} de sus remates (liga ${pct(arma.ligaParte)})${conGoles(arma.grupo)} → ${ORDEN[arma.grupo]}.`
         : "Remata como la media de la liga en los tres tipos de saque: defenderlo bien es suficiente.";
 
-  const colorGrupo = (g: GrupoCorner) => (g === "segunda" && pesa ? "var(--rmcf-rate-mid)" : "rgb(var(--rmcf-ink-rgb) / 0.55)");
   const colorPunto = (g: GrupoCorner) => (g === "segunda" ? (pesa ? AMBAR_CESPED : "rgba(255,255,255,0.85)") : g === "primer" ? SOBRE_CESPED.puerta : SOBRE_CESPED.tenue);
 
+  /* Para las barras de «quién remata el rechace». */
+  const maxRem = Math.max(1, ...quienes.map((q) => q.remates));
+
+  /*
+  | 17/12/2026 (estilo visual común, los tres jueces): el titular en tinta y
+  | una línea; las cuatro tarjetas pasan a anillo (parte de sus remates) con
+  | la de la liga al lado y «tendencia» si hay pocos; el rechace, en barras;
+  | lo que explica, al ⓘ.
+  */
   return (
     <div className="min-w-0 space-y-4">
-      <p className={`text-[13px] font-semibold ${arma ? "text-amber-300" : "text-white/85"}`}>{consigna}</p>
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold leading-snug text-white sm:text-lg">
+        {arma && <Pastilla color={ESTADO.medio} fuerte>su arma</Pastilla>}
+        <span className="min-w-0">{consigna}</span>
+      </p>
 
-      <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {GRUPOS_CORNER.map(({ clave, rotulo, detalle }) => {
           const g = eq.grupos[clave];
           const parte = rEq[clave];
           const destaca = clave === "segunda" && pesa;
+          const deLiga = rLiga[clave];
           return (
             <div
               key={clave}
-              className={`min-w-0 rounded-xl border p-3 ${destaca ? "border-amber-400/50 bg-amber-400/[0.06]" : "border-white/10 bg-white/[0.02]"}`}
+              className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3"
+              style={destaca ? { borderColor: `${ESTADO.medio}88` } : undefined}
             >
-              <p className={`text-[12px] font-semibold ${destaca ? "text-amber-300" : "text-white/80"}`}>{rotulo}</p>
-              <p className="text-[11px] text-white/45">{detalle}</p>
-              <p className="mt-2 text-2xl font-semibold tabular-nums text-white">
-                {g.remates}
-                <span className="ml-1 text-[12px] font-normal text-white/55">{g.remates === 1 ? "remate" : "remates"}</span>
-              </p>
-              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden>
-                <div className="h-full rounded-full" style={{ width: `${(parte ?? 0) * 100}%`, background: colorGrupo(clave) }} />
+              <Anillo
+                pct={(parte ?? 0) * 100}
+                color={destaca || arma?.grupo === clave ? ESTADO.medio : ORO_CP}
+                dentro={parte != null ? `${Math.round(parte * 100)}%` : "—"}
+                tam={64}
+                etiqueta={`${rotulo}: ${parte != null ? `${pct(parte)} de sus remates` : "sin remates"}${deLiga != null ? `; liga ${pct(deLiga)}` : ""}`}
+              />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1">
+                  <p className="truncate font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-white/60">{rotulo}</p>
+                  <InfoTip etiqueta={`Qué es: ${rotulo}`}>{detalle}. La cifra del anillo es la parte de sus remates de córner; la de la liga, la de todos los equipos de {nombreLiga}.</InfoTip>
+                </div>
+                <p className="font-mono text-2xl font-bold leading-tight tabular-nums text-white">
+                  {g.remates}
+                  <span className="ml-1 font-sans text-[12px] font-normal text-white/55">{g.remates === 1 ? "remate" : "remates"}</span>
+                </p>
+                <p className="font-mono text-[11px] tabular-nums text-white/60">
+                  {deLiga != null ? `liga ${pct(deLiga)} · ` : ""}
+                  {g.goles} {g.goles === 1 ? "gol" : "goles"} · xG {coma(g.xG, 2)}
+                </p>
               </div>
-              <p className="mt-1.5 text-[11px] tabular-nums text-white/60">
-                {parte != null ? `${pct(parte)} de sus remates` : "sin remates"}
-                {rLiga[clave] != null ? ` · liga ${pct(rLiga[clave])}` : ""}
-              </p>
-              <p className="text-[11px] tabular-nums text-white/60">
-                {g.goles} {g.goles === 1 ? "gol" : "goles"} · xG {coma(g.xG, 2)}
-              </p>
             </div>
           );
         })}
 
-        <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02] p-3">
-          <p className="text-[12px] font-semibold text-white/80">Conversión</p>
-          {/* 11/12/2026 (jueces): la misma unidad que el plano de volumen y acierto (por cada 100 córners), con un decimal. */}
-          <p className="text-[11px] text-white/55">goles por cada 100 córners</p>
-          <p className="mt-2 text-2xl font-semibold tabular-nums text-white">{eq.conversion != null ? coma(eq.conversion * 10, 1) : ""}</p>
-          <p className="mt-1.5 text-[11px] tabular-nums text-white/60">
+        <div className="flex min-w-0 flex-col gap-1 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+          <div className="flex items-center gap-1">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-white/60">Conversión</p>
+            {/*
+              14/12/2026 (jueces de fútbol): dos medias de conversión en la misma página
+              (3,4 en el plano y 2,7 aquí). Al cuerpo técnico le llega una, la del plano
+              «volumen o acierto»; ésta, con su porqué, va al ⓘ.
+            */}
+            <InfoTip etiqueta="Cómo se cuenta la conversión">
+              {/* 11/12/2026 (jueces): la misma unidad que el plano de volumen y acierto (por cada 100 córners), con un decimal. */}
+              <span className="block">Goles por cada 100 córners.</span>
+              {mediaLiga != null && <span className="mt-1 block">Contando remate a remate, la media de {nombreLiga} sale {coma(mediaLiga * 10, 1)}.</span>}
+              <span className="mt-1 block">
+                Aquí se cuentan sus remates de córner uno a uno, con los partidos ya cargados evento a evento; el plano «volumen o acierto» usa el total de Opta por equipo. Por eso las dos cifras pueden no coincidir.
+              </span>
+            </InfoTip>
+            {pocos && <span className="ml-auto"><Pastilla color={ESTADO.neutro} titulo={`Menos de ${POCOS_CORNERS} córners`}>tendencia</Pastilla></span>}
+          </div>
+          <p className="font-mono text-4xl font-bold leading-none tabular-nums text-white">
+            {eq.conversion != null ? coma(eq.conversion * 10, 1) : ""}
+            <span className="ml-1 font-sans text-[12px] font-normal text-white/55">por 100</span>
+          </p>
+          <p className="font-mono text-[11px] tabular-nums text-white/60">
             {eq.goles} {eq.goles === 1 ? "gol" : "goles"} en {eq.corners} córners · {eq.partidos} {eq.partidos === 1 ? "partido" : "partidos"}
           </p>
-          {pocos && <p className="text-[11px] text-white/60">Pocos córners: tendencia.</p>}
-          {/*
-            14/12/2026 (jueces de fútbol): dos medias de conversión en la misma página
-            (3,4 en el plano y 2,7 aquí). Al cuerpo técnico le llega una, la del plano
-            «volumen o acierto»; ésta, con su porqué, va en «Cómo se cuenta».
-          */}
-          <details className="mt-1 text-[11px] leading-snug text-white/55">
-            <summary className="cursor-pointer select-none font-semibold text-white/65">Cómo se cuenta</summary>
-            {mediaLiga != null && (
-              <p className="mt-1 tabular-nums">
-                Contando remate a remate, la media de {nombreLiga} sale {coma(mediaLiga * 10, 1)}.
-              </p>
-            )}
-            <p className="mt-1">
-              Aquí se cuentan sus remates de córner uno a uno, con los partidos ya cargados evento a evento; el plano «volumen o acierto» usa el total de Opta por equipo. Por eso las dos cifras pueden no coincidir.
-            </p>
-          </details>
         </div>
       </div>
 
@@ -230,30 +249,41 @@ function Cuerpo({ equipo, nombres }: { equipo: string; nombres: string[] }) {
                 })
               }
             </CampoOpta>
-            <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/55">
+            <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/60">
               <Punto color={SOBRE_CESPED.puerta}>Primer contacto</Punto>
               <Punto color={pesa ? AMBAR_CESPED : "rgba(255,255,255,0.85)"}>Segunda jugada</Punto>
               <Punto color={SOBRE_CESPED.tenue}>En corto</Punto>
-              <span>Aro dorado: gol · tamaño: xG</span>
+              <InfoTip etiqueta="Cómo se lee el campo" lado="arriba">
+                Aro dorado: gol; tamaño: xG. Visto desde quien saca: ataca hacia arriba. Frontal = a más de 12 m de la línea de fondo; segundo palo = más allá del poste lejano al saque.
+                {eq.tardios ? ` ${eq.tardios} ${eq.tardios === 1 ? "remate llega" : "remates llegan"} pasados 10 s y no entran.` : ""} Pincha un punto para ver el vídeo.
+              </InfoTip>
             </p>
           </div>
 
           <div className="min-w-0 space-y-3">
             {rechaces.length > 0 && (
-              <div className={`rounded-xl border p-3 ${pesa ? "border-amber-400/50 bg-amber-400/[0.06]" : "border-white/10"}`}>
-                <p className={`text-[12px] font-semibold ${pesa ? "text-amber-300" : "text-white/80"}`}>Quién remata el rechace</p>
-                <p className="mb-2 text-[11px] tabular-nums text-white/55">
-                  Desde la frontal {zonas.frontal} · segundo palo {zonas["segundo palo"]} · dentro del área {zonas["dentro del área"]}
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3" style={pesa ? { borderColor: `${ESTADO.medio}88` } : undefined}>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#C8A96B]">Quién remata el rechace</p>
+                  {pesa && <Pastilla color={ESTADO.medio}>pesa la segunda jugada</Pastilla>}
+                </div>
+                <p className="mb-2 mt-1 font-mono text-[11px] tabular-nums text-white/60">
+                  Frontal {zonas.frontal} · segundo palo {zonas["segundo palo"]} · dentro del área {zonas["dentro del área"]}
                 </p>
-                <ul className="space-y-1 text-[12px] tabular-nums">
+                {/* 17/12/2026: en barras (antes, texto alineado a la derecha). */}
+                <ul className="space-y-1.5 text-[12px]">
                   {quienes.map((q) => {
                     const zona = (Object.entries(q.zonas) as [string, number][]).sort((a, b) => b[1] - a[1])[0];
                     return (
-                      <li key={q.tirador} className="flex min-w-0 items-baseline justify-between gap-2">
-                        <span className={`truncate ${pesa ? "text-amber-300" : "text-white/85"}`}>{nombreDeRival(q.tirador, nombres)}</span>
-                        <span className="shrink-0 text-white/60">
-                          {q.remates} {q.remates === 1 ? "remate" : "remates"}
-                          {q.goles ? ` · ${q.goles} ${q.goles === 1 ? "gol" : "goles"}` : ""} · sobre todo {zona[0]}
+                      <li key={q.tirador} className="grid min-w-0 grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto] items-center gap-2">
+                        <span className="truncate text-white/85" title={`${nombreDeRival(q.tirador, nombres)} · sobre todo ${zona[0]}`}>{nombreDeRival(q.tirador, nombres)}</span>
+                        <span className="h-2 rounded-full bg-white/[0.06]" title={`Sobre todo ${zona[0]}`}>
+                          <span className="block h-full rounded-full" style={{ width: `${(q.remates / maxRem) * 100}%`, background: pesa ? ESTADO.medio : ORO_CP }} />
+                        </span>
+                        <span className="shrink-0 font-mono tabular-nums text-white/70">
+                          {q.remates}
+                          {q.goles ? ` · ${q.goles} ${q.goles === 1 ? "gol" : "goles"}` : ""}
+                          <span className="hidden font-sans text-white/50 sm:inline"> · {zona[0]}</span>
                         </span>
                       </li>
                     );
@@ -261,15 +291,11 @@ function Cuerpo({ equipo, nombres }: { equipo: string; nombres: string[] }) {
                 </ul>
               </div>
             )}
-            <p className="text-[11px] text-white/45">
-              Visto desde quien saca: ataca hacia arriba. Frontal = a más de 12 m de la línea de fondo; segundo palo = más allá del poste lejano al saque.
-              {eq.tardios ? ` ${eq.tardios} ${eq.tardios === 1 ? "remate llega" : "remates llegan"} pasados 10 s y no entran.` : ""} Pincha un punto para ver el vídeo.
-            </p>
           </div>
         </div>
       )}
 
-      <p className="text-[11px] text-white/45">
+      <p className="text-[11px] text-white/55">
         Fuente: Opta, liga{hasta ? ` hasta el ${fechaCorta(hasta)}` : ""}. Remates del mismo equipo atados a su córner (misma jugada o rechace).
       </p>
     </div>

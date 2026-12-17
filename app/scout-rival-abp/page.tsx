@@ -45,7 +45,6 @@ import {
   Meter,
   Notice,
   Panel,
-  Segmented,
   Select,
   SourceBadge,
   StatCard,
@@ -61,6 +60,7 @@ import { Pestanas, usePestanaUrl } from "@/components/analisis/Pestanas";
 import { ConmutadorVista, useVistaAnalisis } from "@/components/ui/VistaVisual";
 import { COLOR_DESENLACE, VisualAbp } from "@/components/abp/VisualAbp";
 import { Explicativo } from "@/components/ui/textos-analisis";
+import { InfoTip, Segmentos } from "@/components/ui/kit";
 import type { PatternCatalog } from "@/components/abp/PatternCombo";
 import { AbpWyscoutRival } from "@/components/abp/AbpWyscoutRival";
 import { ComoMarcaCorner } from "@/components/abp/ComoMarcaCorner";
@@ -869,21 +869,50 @@ export default function ScoutRivalAbpPage() {
             <div className="mt-6 space-y-5">
               {/* ---------------- selección de rival ---------------- */}
 
+              {/*
+              | 17/12/2026 (estilo visual común, jueces): Liga/Pretemporada y Su
+              | ataque/Su defensa en una sola fila de Segmentos; lo que dice cada uno,
+              | al ⓘ. Debajo, el equipo.
+              */}
               <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <Segmented
-                    options={GRUPOS}
-                    value={grupo}
-                    onChange={setGrupo}
-                    ariaLabel="Competición"
+                <div className="flex flex-wrap items-center gap-2">
+                  <Segmentos
+                    etiqueta="Competición"
+                    valor={grupo}
+                    onCambia={setGrupo}
+                    opciones={GRUPOS.map((o) => ({ k: o.key, t: o.label }))}
                   />
-
-                  <span className="text-[11px] text-white/35">
-                    {/* Dicho en una línea (07/11/2026): «Rivales de Primera RFEF» no decía qué se cuenta. */}
-                    {/* 16/11/2026 (marketing): dos poblaciones distintas, cada una en su lado y sin mezclarse. */}
+                  <InfoTip etiqueta="Qué cuenta Liga y Pretemporada">
+                    {/* Dicho en una línea (07/11/2026); 16/11/2026 (marketing): dos poblaciones distintas, cada una en su lado. */}
                     {grupo === "liga"
-                      ? "Sus partidos de liga en Primera Federación (Wyscout, frente a los 20 equipos del grupo); los amistosos van aparte, en Pretemporada"
-                      : "Amistosos de pretemporada contra el Castilla, de nuestras hojas: no se suman a las cifras de liga"}
+                      ? "Sus partidos de liga en Primera Federación (Wyscout, frente a los 20 equipos del grupo); los amistosos van aparte, en Pretemporada."
+                      : "Amistosos de pretemporada contra el Castilla, de nuestras hojas: no se suman a las cifras de liga."}
+                  </InfoTip>
+
+                  {/* En el coding no pinta nada: allí manda la carpeta (29/10/2026). */}
+                  <span className={`flex flex-wrap items-center gap-2 ${vista === "coding" ? "hidden" : ""}`}>
+                    <Segmentos
+                      etiqueta="Lado del balón parado"
+                      valor={side}
+                      onCambia={setSide}
+                      opciones={SIDES.map((o) => ({ k: o.key, t: o.label, n: delEquipo.length > 0 && o.key === side ? filtered.length : undefined }))}
+                    />
+                    {dobleOrigen && (
+                      <Segmentos
+                        etiqueta="Origen del dato"
+                        valor={origenActivo}
+                        onCambia={setOrigen}
+                        pequeño
+                        opciones={ORIGENES.map((o) => ({ k: o.key, t: o.label }))}
+                      />
+                    )}
+                    {/* Qué cambia al tocarlo (27/11/2026, ronda 9). */}
+                    <InfoTip etiqueta="Qué cambia Su ataque y Su defensa">
+                      {side === "ofensivo"
+                        ? "Su ataque: su balón parado a favor, cuánto genera, quién lo lanza y quién remata."
+                        : "Su defensa: lo que concede a balón parado y qué hacemos con nuestro córner."}
+                      {delEquipo.length > 0 && ` El número del botón: ${filtered.length} acciones registradas, ${side === "ofensivo" ? "lo que genera el rival" : "lo que le generan al rival"}.`}
+                    </InfoTip>
                   </span>
                 </div>
 
@@ -895,10 +924,10 @@ export default function ScoutRivalAbpPage() {
                       <button
                         type="button"
                         onClick={() => setCambiandoEquipo(true)}
-                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3.5 py-2.5 text-left sm:max-w-md"
+                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-left sm:max-w-md"
                       >
                         <span className="min-w-0 truncate text-sm font-semibold text-white">{equipo}</span>
-                        <span className="flex shrink-0 items-center gap-1 text-[12px] text-[#C8A96B]">
+                        <span className="flex shrink-0 items-center gap-1 text-[12px] text-white/60">
                           Cambiar equipo <ChevronDown size={14} />
                         </span>
                       </button>
@@ -919,43 +948,6 @@ export default function ScoutRivalAbpPage() {
                     </div>
                   </>
                 )}
-
-                {/* En el coding no pinta nada: allí manda la carpeta (29/10/2026). */}
-                <div className={`flex flex-wrap items-center gap-3 ${vista === "coding" ? "hidden" : ""}`}>
-                  <Segmented
-                    options={SIDES}
-                    value={side}
-                    onChange={setSide}
-                    ariaLabel="Lado del balón parado"
-                  />
-
-                  {dobleOrigen && (
-                    <Segmented
-                      options={ORIGENES}
-                      value={origenActivo}
-                      onChange={setOrigen}
-                      ariaLabel="Origen del dato"
-                    />
-                  )}
-
-                  {/* Qué cambia al tocarlo (27/11/2026, ronda 9). */}
-                  {delEquipo.length === 0 && (
-                    <span className="text-[12px] text-white/55">
-                      {side === "ofensivo"
-                        ? "Su balón parado a favor: cuánto genera, quién lo lanza y quién remata"
-                        : "Lo que concede a balón parado y qué hacemos con nuestro córner"}
-                    </span>
-                  )}
-
-                  {delEquipo.length > 0 && (
-                    <span className="text-[11px] text-white/35">
-                      {filtered.length} acciones ·{" "}
-                      {side === "ofensivo"
-                        ? "lo que genera el rival"
-                        : "lo que le generan al rival"}
-                    </span>
-                  )}
-                </div>
               </div>
 
               <Pestanas<Vista>
@@ -1001,12 +993,14 @@ export default function ScoutRivalAbpPage() {
               | 07/11/2026: sólo para el administrador; es tarea del analista.
               */}
               {admin && equipo && grupo === "liga" && vista !== "laminas" && vista !== "coding" && (
+                /* 17/12/2026 (estilo visual común, marketing): de botón oro con frase a botón discreto; la frase, en su título. */
                 <button
                   type="button"
                   onClick={() => setVista("laminas")}
-                  className="flex items-center gap-1.5 self-start rounded-lg border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3 py-1.5 text-sm text-[#C8A96B] hover:bg-[#C8A96B]/20"
+                  title="Recoger la carpeta de la jornada (PDF de ABP y de centros, vídeos)"
+                  className="flex min-h-[32px] items-center gap-1.5 self-start rounded-lg border border-white/10 bg-white/[0.03] px-2.5 text-xs font-semibold text-white/70 hover:bg-white/[0.07] hover:text-white"
                 >
-                  <FolderInput size={14} /> Recoger la carpeta de la jornada (PDF de ABP y de centros, vídeos)
+                  <FolderInput size={14} /> Recoger carpeta
                 </button>
               )}
 

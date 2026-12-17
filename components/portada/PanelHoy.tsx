@@ -46,7 +46,7 @@ import { alrededorDe, soloDia } from "@/lib/castilla/calendario";
 import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso";
 
 import { CabeceraBloque } from "@/components/portada/CabeceraBloque";
-import { AnilloVivo } from "@/components/ui/GraficosVivos";
+import { Anillo, ESTADO, Micro, ORO_CP, Pastilla } from "@/components/ui/kit";
 import { ModoFoco, colaDelFoco, useAccionesFoco } from "@/components/portada/ModoFoco";
 import { EVENTO_VER_ATRASADAS } from "@/components/portada/AvisoTareasPendientes";
 import ModulesExplorer from "@/components/ui/ModulesExplorer";
@@ -312,12 +312,12 @@ function TuDia() {
 
       <div className="relative flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="portada-rotulo">Tu día</p>
+          {/* 17/12/2026 (estilo visual común): un titular de una línea con la cifra («0 de 3 hechas · 20 atrasadas»); el saludo, junto al rótulo. */}
+          <p className="portada-rotulo">Tu día{saludo ? <span className="font-medium normal-case tracking-normal"> · {saludo}</span> : null}</p>
           <h2 className="fuente-club mt-1 text-[28px] font-bold uppercase leading-none text-white">{rotulo}</h2>
-          {saludo && (
-            <p className="mt-1.5 text-[13px] text-white/65">
-              {saludo}
-              {resumen.length ? ` · ${resumen.join(" · ")}` : ""}
+          {saludo && (tareasHoy.length > 0 || resumen.length > 0) && (
+            <p className="mt-1.5 text-base font-semibold leading-snug text-white">
+              {[tareasHoy.length ? `${hechasHoy} de ${tareasHoy.length} hechas` : "", ...resumen.slice(tareasHoy.length ? 1 : 0)].filter(Boolean).join(" · ")}
             </p>
           )}
         </div>
@@ -328,21 +328,17 @@ function TuDia() {
             <button
               type="button"
               onClick={() => setFoco(true)}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#D8B45A] px-4 text-sm font-semibold text-[#0B0F14] shadow-sm transition-transform hover:-translate-y-px"
+              /* 17/12/2026 (estilo visual común): neutro; el oro de la portada es «Ficha del rival». */
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.03] px-4 text-sm font-semibold text-white/85 transition hover:-translate-y-px hover:bg-white/[0.07]"
               title="Las pendientes, una a una: H hecha · S saltar · P mañana"
             >
-              <Target className="h-4 w-4" aria-hidden /> Modo foco · {colaFoco.length}
+              <Target className="h-4 w-4 text-[#C8A96B]" aria-hidden /> Modo foco · <span className="font-mono tabular-nums">{colaFoco.length}</span>
             </button>
           )}
           {tareasHoy.length > 0 && (
-            <div className="flex items-center gap-2.5" title={`${hechasHoy} de ${tareasHoy.length} hechas hoy`}>
-              <AnilloVivo pct={pct} />
-              <span className="text-[12px] leading-tight text-white/65">
-                <span className="fuente-club block text-[20px] font-bold leading-none text-white">
-                  {hechasHoy}/{tareasHoy.length}
-                </span>
-                hechas
-              </span>
+            /* 17/12/2026 (estilo visual común): el Anillo del kit, con la cifra dentro (sin repetirla al lado). */
+            <div title={`${hechasHoy} de ${tareasHoy.length} hechas hoy`}>
+              <Anillo pct={pct} color={pct === 100 ? ESTADO.bien : ORO_CP} dentro={`${hechasHoy}/${tareasHoy.length}`} etiqueta={`${hechasHoy} de ${tareasHoy.length} hechas hoy`} tam={60} grosor={6} />
             </div>
           )}
         </div>
@@ -375,7 +371,7 @@ function TuDia() {
               </div>
 
               {t.prioridad === "alta" && !t.hecha && (
-                <span className="shrink-0 rounded-full bg-red-500/15 px-1.5 py-px text-[11px] font-semibold uppercase tracking-wide text-red-300">Alta</span>
+                <span className="shrink-0"><Pastilla color={ESTADO.mal}>alta</Pastilla></span>
               )}
             </li>
           ))}
@@ -431,11 +427,20 @@ function TuDia() {
               className="flex min-h-11 w-full min-w-0 items-center gap-2 px-3 py-2 text-left"
             >
               <ShieldAlert className="h-4 w-4 shrink-0" style={{ color: "var(--rmcf-dif-peor, #D95F02)" }} aria-hidden />
-              <span className="min-w-0 flex-1 text-white/85">
+              <span className="flex min-w-0 flex-1 items-center gap-3 text-white/85">
                 <b className="font-bold text-white">
                   {atrasadas.length === 1 ? "1 atrasada" : `${atrasadas.length} atrasadas`}
                 </b>
-                <span className="hidden sm:inline"> · {cuenta}</span>
+                {/* 17/12/2026 (estilo visual común): la cuenta por día, dibujada (una barra por día; el detalle, al pasar). */}
+                <span className="hidden sm:inline-flex" title={cuenta}>
+                  <Micro
+                    ancho={Math.min(140, dias.length * 18)}
+                    alto={22}
+                    etiqueta={`Atrasadas por día: ${cuenta}`}
+                    serie={dias.map(([f, l]) => ({ v: l.length, color: ESTADO.alto, titulo: `${dia(f)} · ${l.length}` }))}
+                  />
+                </span>
+                <span className="sr-only">{cuenta}</span>
               </span>
               <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold" style={{ color: "var(--rmcf-gold-ink)" }}>
                 {verAtrasadas ? "Plegar" : "Verlas"}
