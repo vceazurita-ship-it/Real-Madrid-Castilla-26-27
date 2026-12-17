@@ -41,7 +41,7 @@ import { VistaComparar } from "@/components/condicional/Comparar";
 import { VistaPartidos } from "@/components/condicional/CompararPartidos";
 import { SusAcciones, VistaAcciones } from "@/components/condicional/Acciones";
 import { MEJOR, ORO, PEOR, tinta } from "@/components/data/graficas";
-import { Anillo, BarraBanda, Bloque, Delta, Desplegable, ESTADO, Heroe, InfoTip, Micro, ORO_CP, Pastilla, type PuntoMini } from "@/components/condicional/kit";
+import { Anillo, BarraBanda, Bloque, CalorSuave, Delta, Desplegable, ESTADO, Heroe, InfoTip, Micro, ORO_CP, Pastilla, type PuntoMini } from "@/components/condicional/kit";
 import { EnlaceVista, IndiceFijo, PistaMas, Plegable, basePerdidas, useEstrecho } from "@/components/condicional/utiles";
 import { enlaceConPartido } from "@/lib/post-partido";
 import {
@@ -1004,34 +1004,43 @@ function Evolucion({ p, todos }: { p: PartidoCondicional; todos: FilaIndice[] })
         </>
       }
     >
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      {/* 17/12/2026 (el analista: «el diseño se ve mal, se sale»): 15 barras con ancho mínimo no cabían en cinco columnas. Sin mínimo, tres columnas hasta pantallas muy anchas, y sólo la primera, la abierta y la última jornada rotuladas (todas, al pasar el ratón). */}
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         {EVO.map((m) => {
           const vals = filas.map((f) => f.v[m.k]).filter((x): x is number => x != null);
           const max = Math.max(1e-9, ...vals);
           const ref = refEquipo(todos, p.partido, EVO_VAL[m.k]);
           const d = difPct(actual.v[m.k], ref);
           return (
-            <div key={m.k} className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
+            <div key={m.k} className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.02] p-3">
               <p className="truncate font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50" title={m.t}>{m.t}</p>
-              <div className="relative mt-2 flex h-20 items-end gap-1">
+              <div className="relative mt-2 flex h-20 items-end gap-[3px]">
                 {ref ? <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-white/40" style={{ bottom: `${(ref.media / max) * 100}%` }} /> : null}
                 {filas.map((f) => {
                   const v = f.v[m.k];
                   const esta = f.partido === p.partido;
                   return (
-                    <span key={f.partido} className="relative flex h-full min-w-[14px] flex-1 items-end" title={`${f.jornada ? `J${f.jornada} · ` : ""}${f.rival}: ${fmt(v, m.d)}`}>
+                    <span key={f.partido} className="relative flex h-full min-w-0 flex-1 items-end" title={`${f.jornada ? `J${f.jornada} · ` : ""}${f.rival}: ${fmt(v, m.d)}`}>
                       <span className="w-full rounded-t-md" style={{ height: `${v == null ? 0 : (v / max) * 100}%`, background: esta ? ORO : "rgb(var(--rmcf-ink-rgb) / 0.25)" }} />
                     </span>
                   );
                 })}
               </div>
               {/* 14/12/2026 (marketing y análisis): la jornada bajo cada barra, sin pasar el ratón. */}
-              <div className="mt-0.5 flex gap-1" aria-hidden>
-                {filas.map((f) => (
-                  <span key={f.partido} className={`min-w-[14px] flex-1 truncate text-center text-[11px] tabular-nums ${f.partido === p.partido ? "font-semibold text-[#C8A96B]" : "text-white/50"}`}>
-                    {f.jornada ? `J${f.jornada}` : "·"}
-                  </span>
-                ))}
+              <div className="relative mt-1 h-4 font-mono text-[10px] tabular-nums" aria-hidden>
+                {filas.map((f, i) => {
+                  const esta = f.partido === p.partido;
+                  if (!(esta || i === 0 || i === filas.length - 1)) return null;
+                  /* La abierta, si cae junto a un extremo, se rotula sola (no se pisan). */
+                  const iAbierta = filas.findIndex((x) => x.partido === p.partido);
+                  if (!esta && Math.abs(i - iAbierta) < 3) return null;
+                  const pos = ((i + 0.5) / filas.length) * 100;
+                  return (
+                    <span key={f.partido} className={`absolute top-0 whitespace-nowrap ${esta ? "font-bold text-[#C8A96B]" : "text-white/45"}`} style={i === 0 ? { left: 0 } : i === filas.length - 1 ? { right: 0 } : { left: `${pos}%`, transform: "translateX(-50%)" }}>
+                      {f.jornada ? `J${f.jornada}` : "·"}
+                    </span>
+                  );
+                })}
               </div>
               <p className="mt-1.5 flex flex-wrap items-center justify-between gap-2" title={ref ? `raya: media ${fmt(ref.media, m.d)}` : undefined}>
                 <span className="font-mono text-2xl font-bold tabular-nums text-white">{fmt(actual.v[m.k], m.d)}</span>
@@ -1721,11 +1730,14 @@ function Huella({ titulo, color, celdas, pequena = false }: { titulo: string; co
       <figcaption className="text-xs uppercase tracking-[0.18em]" style={{ color }}>{titulo}</figcaption>
       <svg viewBox={`-4 -4 ${W + 8} ${H + 8}`} className={pequena ? "w-full max-w-[360px] xl:max-w-[300px]" : "w-full"} role="img" aria-label={`Huella ${titulo}`}>
         <rect x={0} y={0} width={W} height={H} rx={4} fill="rgb(var(--rmcf-ink-rgb) / .03)" stroke={tinta(0.3)} />
-        {celdas.map((v, i) => {
-          const cx = i % HX;
-          const cy = Math.floor(i / HX);
-          return v > 0 ? <rect key={i} x={cx * cw} y={H - (cy + 1) * ch} width={cw} height={ch} fill={color} opacity={Math.pow(v / max, 0.7) * 0.85} /> : null;
-        })}
+        {/* 17/12/2026 (el analista: «mejor tipo mapa de calor y no pixelado»): las celdas, difuminadas dentro del campo. */}
+        <CalorSuave ancho={W} alto={H} celda={Math.min(cw, ch)}>
+          {celdas.map((v, i) => {
+            const cx = i % HX;
+            const cy = Math.floor(i / HX);
+            return v > 0 ? <rect key={i} x={cx * cw} y={H - (cy + 1) * ch} width={cw} height={ch} fill={color} opacity={Math.min(1, Math.pow(v / max, 0.7) * 1.05)} /> : null;
+          })}
+        </CalorSuave>
         <line x1={W / 2} x2={W / 2} y1={0} y2={H} stroke={tinta(0.35)} />
         <circle cx={W / 2} cy={H / 2} r={H * 0.13} fill="none" stroke={tinta(0.35)} />
         <rect x={0} y={H * 0.2} width={W * 0.16} height={H * 0.6} fill="none" stroke={tinta(0.35)} />

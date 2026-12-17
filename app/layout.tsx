@@ -128,6 +128,8 @@ export default function RootLayout({
         <ThemeProvider>
           <DataProvider>
             {children}
+            {/* 17/12/2026: en el móvil, un hueco al final para que lo último de cada pantalla suba por encima de la píldora de avisos y del menú ⋮. */}
+            <div aria-hidden data-export-hide className="h-16 shrink-0 sm:hidden print:hidden" />
 
             {/*
             | Las cuatro herramientas, detrás de un solo botón.

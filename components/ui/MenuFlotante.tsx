@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { EllipsisVertical, X } from "lucide-react";
+import { useOcultaAlBajar } from "@/components/ui/useOcultaAlBajar";
 
 /**
  * Para que una fila pueda cerrar el menú al elegirla.
@@ -48,6 +49,7 @@ const CierraMenu = createContext<() => void>(() => {});
 
 export function MenuFlotante({ children }: { children: ReactNode }) {
   const [abierto, setAbierto] = useState(false);
+  const oculto = useOcultaAlBajar();
 
   const caja = useRef<HTMLDivElement | null>(null);
 
@@ -90,7 +92,8 @@ export function MenuFlotante({ children }: { children: ReactNode }) {
       | el móvil. Uno solo no tapa nada, y esconderlo dejaría sin exportar
       | justo el pop-up que se quería exportar.
       */
-      className="fixed bottom-3 right-2 z-[60] sm:bottom-20 sm:right-5 flex flex-col items-end gap-2 print:hidden"
+      /* 17/12/2026 (el analista: «tapa contenido en el móvil»): se aparta mientras se baja por la página; abierto, se queda. */
+      className={`fixed bottom-3 right-2 z-[60] sm:bottom-20 sm:right-5 flex flex-col items-end gap-2 print:hidden transition-[transform,opacity] duration-200 ${oculto && !abierto ? "pointer-events-none translate-y-20 opacity-0" : ""}`}
     >
       {abierto && (
         <div className="menu-muelle w-[268px] overflow-hidden rounded-2xl border border-white/10 bg-[#121820]/95 shadow-2xl backdrop-blur">

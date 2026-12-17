@@ -3001,6 +3001,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Estilo visual común (17/12/2026)",
         filas: [
+          { que: "Mapas de calor suaves (17/12)", es: "El mapa del primer toque tras el balón largo (segunda jugada) ya no se ve en casillas: las mismas casillas, difuminadas dentro del campo y con las líneas encima. Mismos datos y misma escala", cuenta: "CalorSuave (components/ui/kit.tsx) en components/duelos/segunda-jugada.tsx; el campo lo pinta bajo las líneas (CampoOpta, «debajo»)" },
           { que: "Cabecera", es: "El titular «Contra Huesca: 7 duelos» con una pastilla por grupo (buscar, doble cara, vigilar, parejos, tendencia); el método y la clave del percentil, en un solo ⓘ (antes, dos «Cómo se cuenta»)." },
           { que: "Balón: Castilla / rival / Los dos", es: "Selector segmentado del kit." },
           { que: "Qué hacemos", es: "Tres fichas: pastilla (el que decide, buscamos, vigilamos), la diferencia en grande y «Al vestuario» en una línea; minutaje, puesto y «Qué entrenamos», al ⓘ de cada ficha; su ficha y vídeo, en el «⋯»." },
@@ -3725,11 +3726,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Condicional",
     resumen: "El GPS de cada jugador en el partido, décima a décima, repartido por lo que pasaba en el juego: con balón y sin balón del equipo, transiciones tras robar y tras perder, ataque y defensa organizados, balón parado y él en la jugada. Vistas de equipo, de jugador, «Acciones» (rupturas, desmarques, presión tras pérdida, repliegues, conducciones y llegadas al área, cada una con su vídeo), «Jugadas» (cada secuencia en el campo con su vídeo de Opta) y «Cómo se calcula».",
     origen: "GPS: desde el 16/12/2026, el 10 Hz que mandan los preparadores físicos (un zip por partido con todo el equipo y campo/banquillo en cada muestra) y su Excel por partes con las cifras oficiales de Catapult, en la carpeta CONDICIONAL; antes, la exportación en bruto de Catapult OpenField (un CSV por jugador, carpeta «J NN - …»). Momentos del juego: el timeline de Hudl (balón en juego, posesiones, balón parado); mientras Hudl no tiene el partido, el evento a evento de Opta (se rehace solo con Hudl cuando llega). Acciones y cambios: Opta. Lo calcula scripts/condicional/gps-partido.mjs en el ordenador del club (documentos condicional:indice y condicional:partido:<partido>). Sólo staff.",
-    revisada: "2026-12-16",
+    revisada: "2026-12-17",
     bloques: [
       {
         titulo: "Rediseño visual: cabecera, Equipo, Jugador y Método (16/12/2026)",
         filas: [
+          { que: "Mapas de calor suaves (17/12)", es: "«Dónde está el equipo» y «Dónde estuvo» (con balón y sin balón) ya no se ven en casillas: las mismas casillas, difuminadas dentro del campo y con las líneas encima. Mismos datos y misma escala", cuenta: "CalorSuave (components/ui/kit.tsx) en Huella de components/condicional/PantallaCondicional.tsx" },
+          { que: "La temporada, jornada a jornada (17/12)", es: "Ya no se sale de su caja: tres minigráficos por fila (cinco sólo en pantallas muy anchas), barras sin ancho mínimo y, debajo, sólo la primera jornada, la abierta (en oro) y la última; todas, al pasar el ratón", cuenta: "" },
+          { que: "Índice de secciones (17/12)", es: "«Plantilla del lunes · ¿Quién se cae? · …» es ahora una cápsula como los selectores (la sección en pantalla en oro), fija al bajar y deslizable en el móvil, en vez de una franja oscura de lado a lado", cuenta: "" },
           { que: "↻ con aviso (17/12)", es: "El botón ↻ de la barra lleva un punto: rojo si el último «Procesar ahora» no salió, verde si salió (recarga para verlo). El texto del estado, al pasar el ratón, sin abrir el menú", cuenta: "" },
           { que: "Barra fija del área", es: "Una franja de 56 px que se queda arriba al bajar: «Condicional» con su ⓘ (qué es el área, relojes, fuera de las cuentas), la jornada, el marcador en grande, los metros por minuto con su cambio, ↻ (Procesar ahora / Rehacer todo, éste con confirmación; el estado, dentro) y «Ir a ▾» (los enlaces de este partido). Pastilla «N fuera de las cuentas» con el motivo al pasar. Las pestañas, justo debajo y fijas", cuenta: "m/min: media del equipo; cambio frente a refEquipo (sin el abierto)" },
           { que: "Equipo: cuatro cifras", es: "Ritmo, HSR, sin balón frente a con balón y balón en juego: cifra grande, cambio en gris y la temporada en barras (este partido en oro, raya en la media de los otros); las frases, al ⓘ", cuenta: "Índice (comparativa) de cada partido; la brecha, en puntos" },
@@ -5108,6 +5112,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Estilo visual común (17/12/2026)",
         filas: [
+          { que: "Mapas de calor suaves (17/12)", es: "Los dos mapas de remates de «Cambio de papel» (últimos partidos y resto de la temporada) ya no se ven en casillas: las mismas casillas, difuminadas dentro de la media cancha y con las áreas encima; los puntos de cada remate, igual. Mismos datos y misma escala", cuenta: "CalorSuave (components/ui/kit.tsx) en components/rivals/CambioDePapel.tsx" },
           { que: "El rival en una línea", es: "Tres tarjetas en vez del párrafo: «Cómo llega» con el puesto en grande, los puntos y el micrográfico de sus últimos resultados; «Su arma» con su cifra y el cambio frente a la mediana del grupo; «Dónde hacerle daño» en dos líneas. La frase entera y la fuente, al ⓘ de cada tarjeta." },
           { que: "El once de un vistazo", es: "Titular con la cifra («3 peligros y 1 punto débil en su once»); peligro, explotable y «a vigilar» como pastillas (el color en el punto); la leyenda y la muestra corta, al ⓘ." },
           { que: "Aviso del once a mano", es: "Una pastilla ámbar corta («3-4-3 marcado · el habitual 4-2-3-1 (7 de 15)») con la frase entera al ⓘ; «su sistema más usado» ya no sale dos veces." },

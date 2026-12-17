@@ -410,3 +410,33 @@ export function FilaConFundido({ children, etiqueta, className = "" }: { childre
     </div>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/*  Mapa de calor suave (17/12/2026, el analista: «quedan mejor tipo   */
+/*  mapa de calor y no como pixelado»)                                 */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Envuelve, dentro de un <svg>, las celdas de un mapa de calor por rejilla (rects con
+ * su opacidad o color) y las difumina con un filtro gaussiano recortado al rectángulo
+ * del campo: misma información, sin cuadros. `celda` = lado de la celda en unidades del
+ * viewBox (el desenfoque es ~0,7 celdas). Las líneas del campo van FUERA, encima.
+ */
+export function CalorSuave({ x = 0, y = 0, ancho, alto, celda, children, fuerza = 0.7 }: { x?: number; y?: number; ancho: number; alto: number; celda: number; children: ReactNode; fuerza?: number }) {
+  const id = useId().replace(/:/g, "");
+  return (
+    <>
+      <defs>
+        <clipPath id={`cs-c-${id}`}>
+          <rect x={x} y={y} width={ancho} height={alto} rx={4} />
+        </clipPath>
+        <filter id={`cs-f-${id}`} x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
+          <feGaussianBlur stdDeviation={Math.max(1, celda * fuerza)} />
+        </filter>
+      </defs>
+      <g clipPath={`url(#cs-c-${id})`}>
+        <g filter={`url(#cs-f-${id})`}>{children}</g>
+      </g>
+    </>
+  );
+}

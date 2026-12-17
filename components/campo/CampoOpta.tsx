@@ -51,6 +51,7 @@ export function CampoOpta({
   mitad = false,
   ariaLabel,
   children,
+  debajo,
   className = "",
   maxAlto,
 }: {
@@ -59,6 +60,8 @@ export function CampoOpta({
   mitad?: boolean;
   ariaLabel: string;
   children: (proyecta: Proyecta) => ReactNode;
+  /** 17/12/2026: lo que va DEBAJO de las líneas (un mapa de calor con `CalorSuave`), en las mismas coordenadas que `children`. */
+  debajo?: (proyecta: Proyecta) => ReactNode;
   className?: string;
   /** Alto máximo en píxeles del dibujo (el ancho sale de la proporción). */
   maxAlto?: number;
@@ -98,6 +101,9 @@ export function CampoOpta({
           {Array.from({ length: 6 }).map((_, i) => (
             <rect key={i} x={(ANCHO / 6) * i} y={0} width={ANCHO / 6} height={ALTO} style={{ fill: i % 2 === 0 ? "rgba(255,255,255,0.022)" : "transparent" }} />
           ))}
+        </g>
+        {debajo?.(proyecta)}
+        <g transform={giro}>
           <g style={{ fill: "none", stroke: LINEA, strokeWidth: 3, pointerEvents: "none" }}>
             <rect x={0} y={0} width={ANCHO} height={ALTO} />
             <line x1={ANCHO / 2} y1={0} x2={ANCHO / 2} y2={ALTO} />

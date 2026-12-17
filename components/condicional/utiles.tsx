@@ -17,6 +17,7 @@
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { FilaIndice, PartidoCondicional } from "@/lib/condicional";
+import { FilaConFundido } from "@/components/ui/kit";
 
 /* El mismo aviso que escucha `usePestanaUrl` (components/analisis/Pestanas.tsx). */
 const EVENTO_PESTANA = "rmcf-pestana-url";
@@ -115,25 +116,31 @@ export function IndiceFijo({ secciones }: { secciones: [string, string][] }) {
     window.addEventListener("scroll", mira, { passive: true });
     return () => window.removeEventListener("scroll", mira);
   }, [ids]);
-  /* 05/12/2026 (expertos): en el móvil, un degradado a la derecha avisa de que hay más chips. */
+  /*
+  | 17/12/2026 (el analista: «este menú se ve mal, no está bien integrado»): ya no es una
+  | franja oscura de lado a lado con chips sueltos, sino la misma cápsula que los selectores
+  | del kit (`Segmentos`): compacta, con borde, la sección en pantalla en oro y fija al bajar.
+  | En el móvil se desliza con fundido en el borde (FilaConFundido).
+  */
   return (
-    <div style={{ top: "calc(var(--alto-cabecera, 0px) + 3.1rem)" }} className="sticky z-10 -mx-4 sm:-mx-6 lg:-mx-10">
-    <PistaMas />
-    <nav
-      aria-label="En esta vista"
-      className="flex snap-x snap-mandatory scroll-px-4 gap-1.5 overflow-x-auto bg-[#0B0F14]/95 px-4 py-1.5 pr-10 text-xs backdrop-blur scrollbar-none sm:snap-none sm:px-6 lg:px-10"
-    >
-      {secciones.map(([id, t]) => (
-        <a
-          key={id}
-          href={`#${id}`}
-          aria-current={activa === id ? "location" : undefined}
-          className={`inline-flex min-h-[32px] shrink-0 snap-start items-center rounded-full border px-2.5 transition ${activa === id ? "border-[#C8A96B] bg-[#C8A96B]/15 font-semibold text-white" : "border-white/10 text-white/65 hover:border-white/25 hover:text-white"}`}
-        >
-          {t}
-        </a>
-      ))}
-    </nav>
+    <div style={{ top: "calc(var(--alto-cabecera, 0px) + 3.1rem)" }} className="pointer-events-none sticky z-10 flex py-1">
+      <nav aria-label="En esta vista" className="pointer-events-auto max-w-full rounded-xl border border-white/10 bg-[#121820] p-0.5 shadow-[0_6px_18px_-8px_rgba(0,0,0,0.35)]">
+        <FilaConFundido etiqueta="Secciones de esta vista" className="gap-0.5">
+          {secciones.map(([id, t]) => {
+            const on = activa === id;
+            return (
+              <a
+                key={id}
+                href={`#${id}`}
+                aria-current={on ? "location" : undefined}
+                className={`inline-flex min-h-[32px] shrink-0 items-center whitespace-nowrap rounded-[10px] px-3 text-xs font-medium transition-colors ${on ? "bg-[#C8A96B]/20 text-white shadow-[inset_0_0_0_1px_rgba(200,169,107,0.55)]" : "text-white/60 hover:text-white"}`}
+              >
+                {t}
+              </a>
+            );
+          })}
+        </FilaConFundido>
+      </nav>
     </div>
   );
 }

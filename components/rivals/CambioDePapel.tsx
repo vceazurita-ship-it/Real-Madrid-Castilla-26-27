@@ -15,6 +15,7 @@ import { useMemo } from "react";
 import { Footprints } from "lucide-react";
 
 import { tinta } from "@/components/data/graficas";
+import { CalorSuave } from "@/components/ui/kit";
 import { useAsoma } from "@/hooks/useAsoma";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aObjetos, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
@@ -231,24 +232,27 @@ function Mapa({ titulo, t, celdas, tope }: { titulo: string; t: TramoPapel; celd
       <figcaption className="mb-1 text-[11px] uppercase tracking-[0.14em] text-white/45">{titulo}</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Mapa de remates · ${titulo}`}>
         <rect x={0} y={0} width={W} height={H} fill={tinta(0.03)} stroke={tinta(0.25)} />
-        {celdas.map((v, i) => {
-          if (v <= 0) return null;
-          const f = Math.floor(i / COLS);
-          const c = i % COLS;
-          return (
-            <rect
-              key={i}
-              x={W - ((c + 1) / COLS) * W}
-              y={(f / FILAS) * H}
-              width={W / COLS}
-              height={H / FILAS}
-              fill="#F87171"
-              fillOpacity={0.12 + 0.68 * (v / tope)}
-            >
-              <title>{`${coma(v)} remates/90 en esta zona`}</title>
-            </rect>
-          );
-        })}
+        {/* 17/12/2026 (el analista: «mejor tipo mapa de calor y no pixelado»): las casillas, difuminadas dentro del campo; las líneas, encima. */}
+        <CalorSuave ancho={W} alto={H} celda={Math.min(W / COLS, H / FILAS)} fuerza={0.5}>
+          {celdas.map((v, i) => {
+            if (v <= 0) return null;
+            const f = Math.floor(i / COLS);
+            const c = i % COLS;
+            return (
+              <rect
+                key={i}
+                x={W - ((c + 1) / COLS) * W}
+                y={(f / FILAS) * H}
+                width={W / COLS}
+                height={H / FILAS}
+                fill="#F87171"
+                fillOpacity={Math.min(1, (0.12 + 0.68 * (v / tope)) * 1.05)}
+              >
+                <title>{`${coma(v)} remates/90 en esta zona`}</title>
+              </rect>
+            );
+          })}
+        </CalorSuave>
         {/* Área grande (x 83-100, y 21,1-78,9), área pequeña y punto de penalti. */}
         <rect x={cx(78.9)} y={0} width={cx(21.1) - cx(78.9)} height={cy(83)} fill="none" stroke={tinta(0.35)} />
         <rect x={cx(63.2)} y={0} width={cx(36.8) - cx(63.2)} height={cy(94.2)} fill="none" stroke={tinta(0.3)} />

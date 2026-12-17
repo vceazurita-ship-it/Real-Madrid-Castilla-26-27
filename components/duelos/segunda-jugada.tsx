@@ -16,6 +16,7 @@
 import { useMemo } from "react";
 
 import { CampoOpta } from "@/components/campo/CampoOpta";
+import { CalorSuave } from "@/components/ui/kit";
 import { useAsoma } from "@/hooks/useAsoma";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
@@ -238,9 +239,13 @@ function Tarjeta({
         <span className="absolute -bottom-0.5 -top-0.5 left-1/2 w-0.5 bg-white/60" aria-hidden />
       </div>
 
-      <CampoOpta ariaLabel={`Mapa de calor del primer toque tras el balón largo. ${ejes}`} className="mt-3 w-full" maxAlto={220}>
-        {() => (
-          <g>
+      <CampoOpta
+        ariaLabel={`Mapa de calor del primer toque tras el balón largo. ${ejes}`}
+        className="mt-3 w-full"
+        maxAlto={220}
+        /* 17/12/2026 (el analista: «mejor tipo mapa de calor y no pixelado»): las casillas, difuminadas dentro del campo y bajo las líneas. */
+        debajo={() => (
+          <CalorSuave ancho={1050} alto={680} celda={Math.min(w, h)}>
             {datos.malla.map((n, k) =>
               n > 0 ? (
                 <rect
@@ -250,12 +255,17 @@ function Tarjeta({
                   width={w}
                   height={h}
                   fill={color}
-                  fillOpacity={0.12 + 0.73 * (n / (datos.max || 1))}
+                  fillOpacity={Math.min(1, (0.12 + 0.73 * (n / (datos.max || 1))) * 1.05)}
                 >
                   <title>{`${n} primeros toques`}</title>
                 </rect>
               ) : null,
             )}
+          </CalorSuave>
+        )}
+      >
+        {() => (
+          <g>
             {/* La zona del mediocentro de quien defiende. */}
             <rect
               x={(ZONA_MC.x0 / 100) * 1050}

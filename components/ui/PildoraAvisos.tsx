@@ -15,6 +15,7 @@ import { useState } from "react";
 import { Bell, ChevronDown, X } from "lucide-react";
 
 import { quitaDePildora, useAvisosPildora } from "@/lib/avisos-pildora";
+import { useOcultaAlBajar } from "@/components/ui/useOcultaAlBajar";
 
 const COLOR = { ok: "var(--av-exito)", aviso: "var(--av-aviso)", error: "var(--av-error)" } as const;
 
@@ -22,6 +23,8 @@ export function PildoraAvisos() {
   const avisos = useAvisosPildora();
   const ruta = usePathname();
   const [abierta, setAbierta] = useState(false);
+  /* 17/12/2026: en el móvil se aparta al bajar (tapaba contenido); abierta, se queda. */
+  const oculta = useOcultaAlBajar() && !abierta;
 
   if (!avisos.length) return null;
   /* Proyector y pantalla de entrar: nada flotando. */
@@ -32,7 +35,7 @@ export function PildoraAvisos() {
   return (
     <div
       data-export-hide
-      className="pildora-avisos fixed bottom-[4.25rem] left-4 z-[65] flex max-w-[min(calc(100vw-2rem),360px)] flex-col items-start gap-2 md:bottom-[4.5rem] md:left-[92px]"
+      className={`pildora-avisos fixed bottom-[4.25rem] left-4 z-[65] flex max-w-[min(calc(100vw-2rem),360px)] flex-col items-start gap-2 transition-[transform,opacity] duration-200 md:bottom-[4.5rem] md:left-[92px] ${oculta ? "pointer-events-none translate-y-24 opacity-0" : ""}`}
       style={{ color: "var(--av-tinta)" }}
     >
       {abierta && (
@@ -98,13 +101,16 @@ export function PildoraAvisos() {
         type="button"
         onClick={() => setAbierta((v) => !v)}
         aria-expanded={abierta}
-        className="flex h-9 items-center gap-2 rounded-full border px-3 text-xs font-semibold"
+        aria-label={avisos.length === 1 ? `Aviso: ${avisos[0].titulo}` : `${avisos.length} avisos`}
+        /* 17/12/2026: en el móvil, plegada, sólo la campana con el número (la frase tapaba el contenido); desde sm, como antes. */
+        className="flex h-9 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold sm:gap-2 sm:px-3"
         style={{ background: "var(--av-fondo)", borderColor: "var(--av-canto)", boxShadow: "var(--av-sombra)" }}
       >
         <span className="h-2 w-2 rounded-full" style={{ background: COLOR[peor] }} aria-hidden />
         <Bell size={14} aria-hidden />
-        <span className="max-w-[220px] truncate">{avisos.length === 1 ? avisos[0].titulo : `${avisos.length} avisos`}</span>
-        <ChevronDown size={14} aria-hidden className={abierta ? "" : "rotate-180"} />
+        <span className="font-mono tabular-nums sm:hidden">{avisos.length}</span>
+        <span className="hidden max-w-[220px] truncate sm:inline">{avisos.length === 1 ? avisos[0].titulo : `${avisos.length} avisos`}</span>
+        <ChevronDown size={14} aria-hidden className={`hidden sm:block ${abierta ? "" : "rotate-180"}`} />
       </button>
     </div>
   );
