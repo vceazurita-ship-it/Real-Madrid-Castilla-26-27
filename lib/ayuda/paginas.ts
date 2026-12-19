@@ -7808,6 +7808,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Menús «⋯» (19/12/2026)",
         filas: [
+          { que: "El equipo titular, siempre amarillo", es: "Al repartir con «Titulares vs suplentes» (o la mezcla parcial), el equipo donde va el once de la pizarra lleva el peto amarillo: si era de otro color, lo cambia con el que lo tenía (y el nombre, si era el del color). En una tarea nueva, el equipo 1 ya sale amarillo y el 2 naranja", cuenta: "Petos por defecto, en orden: amarillo, naranja, verde, azul, rojo… El color se puede seguir cambiando a mano" },
           { que: "Menús «⋯ Tarea» y «⋯ Sesión»", es: "Con el menú lateral fijado, en el portátil el desplegable quedaba debajo del menú; ahora se coloca siempre a su derecha (lib/ui/ajusta-menu.ts mide el menú lateral)" },
         ],
       },
