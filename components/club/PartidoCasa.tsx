@@ -22,13 +22,20 @@ export const CLASE_CASA: Record<EquipoCasa, string> = {
   juvenil: "bg-[#e76624]",
 };
 
+/** El marcador con el nuestro primero («4-0» ganado fuera), como el del Castilla en el calendario. */
+export function marcadorNuestro(p: PartidoCasa) {
+  const m = /^(\d+)-(\d+)(.*)$/.exec(p.marcador);
+  if (!m) return p.marcador;
+  return p.enCasa ? p.marcador : `${m[2]}-${m[1]}${m[3].replace(/\((\d+)-(\d+) pen\.\)/, "($2-$1 pen.)")}`;
+}
+
 export const cortoCasa = (k: EquipoCasa) => EQUIPOS_CASA.find((e) => e.k === k)?.corto ?? k;
 
 const titulo = (p: PartidoCasa) =>
   [
     `${EQUIPOS_CASA.find((e) => e.k === p.equipo)?.nombre}: ${p.local} - ${p.visitante}`,
     [p.competicion, p.ronda].filter(Boolean).join(" · "),
-    p.jugado ? `resultado ${p.marcador}` : p.hora ? `${p.hora} (hora oficial)` : "hora por confirmar",
+    p.jugado ? `resultado ${p.marcador} (local primero)` : p.hora ? `${p.hora} (hora oficial)` : "hora por confirmar",
     p.campo,
   ]
     .filter(Boolean)
@@ -41,7 +48,7 @@ export function PartidoCasaChip({ p }: { p: PartidoCasa }) {
       <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: COLOR_CASA[p.equipo] }} />
       <span className="shrink-0 font-semibold">{cortoCasa(p.equipo)}</span>
       <span className="min-w-0 truncate">
-        {p.jugado ? <span className="font-mono tabular-nums">{p.marcador.split(" ")[0]}</span> : p.hora ? <span className="font-mono tabular-nums">{p.hora}</span> : <span className="text-white/50">¿hora?</span>} {p.enCasa ? "vs" : "en"} {rivalDe(p)}
+        {p.jugado ? <span className="font-mono tabular-nums">{marcadorNuestro(p).split(" ")[0]}</span> : p.hora ? <span className="font-mono tabular-nums">{p.hora}</span> : <span className="text-white/50">¿hora?</span>} {p.enCasa ? "vs" : "en"} {rivalDe(p)}
       </span>
     </p>
   );
@@ -65,7 +72,7 @@ export function PartidoCasaFila({ p, conFecha = false }: { p: PartidoCasa; conFe
       </span>
       <span className="text-right font-mono text-xs tabular-nums text-white/85">
         {dia && <span className="mr-1.5 font-sans text-white/55">{dia}</span>}
-        {p.jugado ? p.marcador : p.hora || <span className="font-sans text-white/50">hora por confirmar</span>}
+        {p.jugado ? marcadorNuestro(p) : p.hora || <span className="font-sans text-white/50">hora por confirmar</span>}
       </span>
     </li>
   );

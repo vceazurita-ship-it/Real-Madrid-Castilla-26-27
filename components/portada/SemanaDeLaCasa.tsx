@@ -99,7 +99,7 @@ export function SemanaDeLaCasa() {
                         <span className="block truncate text-[11px] text-white/55">Primera Federación · J{p.jornada}</span>
                       </span>
                       <span className="text-right font-mono text-xs tabular-nums text-white/85">
-                        {jugado ? `${p.golesLocal}-${p.golesVisitante}` : f.hora && f.hora !== "00:00" ? f.hora : <span className="font-sans text-white/50">hora por confirmar</span>}
+                        {jugado ? (enCasa ? `${p.golesLocal}-${p.golesVisitante}` : `${p.golesVisitante}-${p.golesLocal}`) : f.hora && f.hora !== "00:00" ? f.hora : <span className="font-sans text-white/50">hora por confirmar</span>}
                       </span>
                     </li>
                   );

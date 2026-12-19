@@ -7549,7 +7549,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "La semana de la casa (19/12/2026)",
         filas: [
-          { que: "La semana de la casa", es: "De lunes a domingo, por día y hora: el partido del Castilla (punto oro) y los del primer equipo, el Real Madrid C y el Juvenil A, con su competición y ronda; jugado, el marcador (local primero). Enlace al calendario del club", cuenta: "Castilla: castilla:calendario. Los demás: calendario oficial de realmadrid.com; la hora sólo si el club la ha fijado, si no «hora por confirmar»" },
+          { que: "La semana de la casa", es: "De lunes a domingo, por día y hora: el partido del Castilla (punto oro) y los del primer equipo, el Real Madrid C y el Juvenil A, con su competición y ronda; jugado, el marcador con el nuestro primero. Enlace al calendario del club", cuenta: "Castilla: castilla:calendario. Los demás: calendario oficial de realmadrid.com; la hora sólo si el club la ha fijado, si no «hora por confirmar»" },
         ],
       },
       {
@@ -8725,7 +8725,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Los partidos de la casa (19/12/2026)",
         filas: [
-          { que: "Primer equipo, RM C y Juvenil A en las casillas", es: "Un renglón por partido con el punto de su equipo (azul primer equipo, verde Real Madrid C, naranja Juvenil A), la hora y el rival; jugado, el marcador (local primero). Al pasar, competición, ronda y campo", cuenta: "Primer equipo: LaLiga, Champions, Copa del Rey y Supercopa. RM C: Segunda Federación. Juvenil A: División de Honor, Youth League, Copa del Rey Juvenil (cuando el club la publique) e Intercontinental. Sin amistosos. La hora sólo si el club la ha fijado (isScheduled); si no, «¿hora?»" },
+          { que: "Primer equipo, RM C y Juvenil A en las casillas", es: "Un renglón por partido con el punto de su equipo (azul primer equipo, verde Real Madrid C, naranja Juvenil A), la hora y el rival; jugado, el marcador con el nuestro primero. Al pasar, competición, ronda y campo", cuenta: "Primer equipo: LaLiga, Champions, Copa del Rey y Supercopa. RM C: Segunda Federación. Juvenil A: División de Honor, Youth League, Copa del Rey Juvenil (cuando el club la publique) e Intercontinental. Sin amistosos. La hora sólo si el club la ha fijado (isScheduled); si no, «¿hora?»" },
           { que: "La casa (filtro)", es: "En «Qué se ve», deja sólo los partidos de los tres equipos de la casa del mes" },
           { que: "Pop-up del día", es: "«La casa · web oficial del club» con cada partido del día en una fila" },
         ],
