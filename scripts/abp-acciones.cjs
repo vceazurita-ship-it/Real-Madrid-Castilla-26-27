@@ -44,6 +44,14 @@ const SALIDA = path.join(RAIZ, "public", "data", "abp-acciones.json");
 /** TODAS las acciones (para «Patrones que más rinden»), en un JSON aparte que sólo se pide al abrir esa vista. */
 const SALIDA_TODAS = path.join(RAIZ, "public", "data", "abp-acciones-todas.json");
 
+/*
+| GOLES A BALÓN PARADO (19/12/2026) — /abp-goles. Cada gol a balón parado de
+| cada competición (minuto, goleador, lanzador, tipo, partido y su resumen) y,
+| por equipo, lo que hace y encaja a balón parado. Pequeño (sólo goles), para
+| no tener que bajar las 2 MB de todas las acciones.
+*/
+const SALIDA_GOLES = path.join(RAIZ, "public", "data", "abp-goles.json");
+
 /** Cuántas por jornada. */
 const TOP = 5;
 
@@ -55,6 +63,9 @@ const COMPETICIONES = [
   { slug: "segunda", nombre: "Segunda División", corto: "LaLiga Hypermotion", fuente: "segunda" },
   { slug: "premier-league", nombre: "Premier League", corto: "Premier", fuente: "premier-league" },
   { slug: "champions", nombre: "UEFA Champions League", corto: "Champions", fuente: "champions" },
+  { slug: "serie-a", nombre: "Serie A", corto: "Serie A", fuente: "serie-a" },
+  { slug: "bundesliga", nombre: "Bundesliga", corto: "Bundesliga", fuente: "bundesliga" },
+  { slug: "ligue-1", nombre: "Ligue 1", corto: "Ligue 1", fuente: "ligue-1" },
 ];
 
 /* --------------------------- UNA ACCIÓN --------------------------- */
@@ -482,6 +493,17 @@ function competicion(def) {
 
   let partidos = 0;
 
+  /** Por equipo: partidos y, a favor y en contra, remates, xG y goles a balón parado por tipo. */
+  const equipos = {};
+
+  const eqDe = (n) => (equipos[n] ??= { pj: 0, gt: 0, gct: 0, r: 0, xg: 0, g: {}, rc: 0, xgc: 0, gc: {} });
+
+  /** Todos los goles del marcador (para el «de cada 100 goles»). */
+  let golesTotales = 0;
+
+  /** Los goles, con su partido. */
+  const goles = [];
+
   for (const f of fs.readdirSync(dir)) {
     if (!/^\d+\.json$/.test(f)) continue;
 
@@ -516,6 +538,49 @@ function competicion(def) {
     const titulo = String(p.partido.name || p.titulo || "").replace(/(\d+):(\d+)\s*$/, "$1-$2");
 
     const acciones = accionesDe(p);
+
+    for (const e of [p.partido.teamA, p.partido.teamB]) if (e && e.name) eqDe(e.name).pj++;
+
+    /* El marcador «5:0» es local:visitante (teamA:teamB). */
+    const marcador = /^(\d+)\s*[:-]\s*(\d+)$/.exec(String(p.partido.score || "").trim());
+
+    if (marcador && p.partido.teamA && p.partido.teamB) {
+      const [ga, gb] = [Number(marcador[1]), Number(marcador[2])];
+      golesTotales += ga + gb;
+      const a = eqDe(p.partido.teamA.name);
+      const b = eqDe(p.partido.teamB.name);
+      a.gt += ga;
+      a.gct += gb;
+      b.gt += gb;
+      b.gct += ga;
+    }
+
+    for (const a of acciones) {
+      if (a.eq) {
+        const e = eqDe(a.eq);
+        e.r++;
+        e.xg += a.xg || 0;
+        if (a.r === "gol") e.g[a.t] = (e.g[a.t] || 0) + 1;
+      }
+
+      if (a.rival) {
+        const e = eqDe(a.rival);
+        e.rc++;
+        e.xgc += a.xg || 0;
+        if (a.r === "gol") e.gc[a.t] = (e.gc[a.t] || 0) + 1;
+      }
+
+      if (a.r === "gol") {
+        const g = { id: String(p.id), j: p.jornada || null, f: fecha, min: a.min, parte: a.parte, t: a.t, eq: a.eq || "", rival: a.rival || "" };
+        if (a.rm) g.rm = a.rm;
+        if (a.lz) g.lz = a.lz;
+        if (a.xg) g.xg = a.xg;
+        if (a.cabeza) g.cabeza = true;
+        if (a.saque) g.saque = a.saque;
+        if (a.remate) g.remate = a.remate;
+        goles.push(g);
+      }
+    }
 
     const resumen = (leeJson(path.join(dirVideos, `${p.id}.json`)) || {}).video;
 
@@ -576,6 +641,19 @@ function competicion(def) {
     jornadas: lista,
     videos: suyos,
     todas: { slug: def.slug, corto: def.corto, nombre: def.nombre, partidos: tabla, videos, acciones: todas },
+    goles: {
+      slug: def.slug,
+      corto: def.corto,
+      nombre: def.nombre,
+      partidos,
+      golesTotales,
+      /* Sólo los partidos con gol a balón parado: título y resumen. */
+      tabla: Object.fromEntries(
+        [...new Set(goles.map((g) => g.id))].map((id) => [id, { p: (tabla[id] || {}).p || "", ...(videos[id] ? { v: videos[id].v, c: videos[id].c } : {}) }]),
+      ),
+      equipos: Object.fromEntries(Object.entries(equipos).map(([n, e]) => [n, { ...e, xg: r3(e.xg), xgc: r3(e.xgc) }])),
+      goles: goles.sort((a, b) => b.f.localeCompare(a.f) || b.min - a.min),
+    },
   };
 }
 
@@ -612,6 +690,23 @@ function principal() {
 
   const todasComp = competiciones.map((c) => c.todas).filter(Boolean);
 
+  const golesComp = competiciones.map((c) => c.goles).filter(Boolean);
+
+  for (const c of competiciones) delete c.goles;
+
+  /* Una competición sin carpeta conserva sus goles de antes. */
+  const anteriorGoles = leeJson(SALIDA_GOLES);
+
+  for (const def of COMPETICIONES) {
+    if (golesComp.some((g) => g.slug === def.slug)) continue;
+
+    const vieja = anteriorGoles && Array.isArray(anteriorGoles.competiciones) ? anteriorGoles.competiciones.find((g) => g.slug === def.slug) : null;
+
+    if (vieja) golesComp.push(vieja);
+  }
+
+  golesComp.sort((a, b) => COMPETICIONES.findIndex((d) => d.slug === a.slug) - COMPETICIONES.findIndex((d) => d.slug === b.slug));
+
   const anteriorTodas = leeJson(SALIDA_TODAS);
 
   for (const c of competiciones) delete c.todas;
@@ -634,6 +729,8 @@ function principal() {
   fs.writeFileSync(SALIDA, JSON.stringify(salida), "utf8");
 
   fs.writeFileSync(SALIDA_TODAS, JSON.stringify({ generado: salida.generado, temporada: salida.temporada, competiciones: todasComp }), "utf8");
+
+  fs.writeFileSync(SALIDA_GOLES, JSON.stringify({ generado: salida.generado, temporada: salida.temporada, competiciones: golesComp }), "utf8");
 
   const kb = Math.round(fs.statSync(SALIDA).size / 1024);
 

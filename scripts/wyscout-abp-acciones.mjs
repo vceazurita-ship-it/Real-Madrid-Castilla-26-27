@@ -86,6 +86,10 @@ const FUENTES = [
   { slug: "segunda", nombre: "Segunda División", competicion: "12" },
   { slug: "premier-league", nombre: "Premier League", competicion: "8" },
   { slug: "champions", nombre: "UEFA Champions League", competicion: "10" },
+  /* 19/12/2026: las otras tres grandes, para «Goles a balón parado» (/abp-goles). */
+  { slug: "serie-a", nombre: "Serie A", competicion: "13" },
+  { slug: "bundesliga", nombre: "Bundesliga", competicion: "9" },
+  { slug: "ligue-1", nombre: "Ligue 1", competicion: "16" },
 ];
 
 const SOLO = argumento("solo");

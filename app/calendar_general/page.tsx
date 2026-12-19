@@ -59,6 +59,9 @@ import { useModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { Desplegable, ESTADO, Pastilla, Segmentos } from "@/components/ui/kit";
 import { CLASE_ICONO_CASILLA, FilaIconosCasilla, IconoCasilla } from "@/components/calendario/IconosCasilla";
 import { viajeVacio, type ViajeStore } from "@/lib/viaje/modelo";
+import { usePartidosCasa } from "@/hooks/usePartidosCasa";
+import { CLASE_CASA, PartidoCasaChip, PartidoCasaFila } from "@/components/club/PartidoCasa";
+import { EQUIPOS_CASA, type PartidoCasa } from "@/lib/club/partidos-casa";
 
 type EventType =
   | "REUNION"
@@ -558,7 +561,23 @@ export default function CalendarGeneralPage() {
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   /* 16/11/2026: el resumen del mes se pulsa y deja sólo partidos, viajes o entrenos. */
-  const [filtro, setFiltro] = useState<null | "partidos" | "viajes" | "entrenos">(null);
+  const [filtro, setFiltro] = useState<null | "partidos" | "viajes" | "entrenos" | "casa">(null);
+
+  /*
+  | 19/12/2026 (el analista): los partidos del primer equipo, el Real Madrid C
+  | y el Juvenil A, de la web oficial del club (lib/club/partidos-casa.ts). Se
+  | leen, no se editan; la hora sólo cuando es oficial.
+  */
+  const { partidos: partidosCasa } = usePartidosCasa();
+  const casaByDay = useMemo(() => {
+    const map = new Map<string, PartidoCasa[]>();
+    for (const p of partidosCasa ?? []) {
+      const l = map.get(p.fecha);
+      if (l) l.push(p);
+      else map.set(p.fecha, [p]);
+    }
+    return map;
+  }, [partidosCasa]);
   const [editingEvent, setEditingEvent] = useState<GeneralEvent | null>(null);
   const [isCreating, setIsCreating] = useState(false);
 
@@ -1054,6 +1073,11 @@ export default function CalendarGeneralPage() {
     | fase y la tarea están en /micro_calendar), así que la leyenda ya no
     | habla de fases; y explica las insignias de documentos del día.
     */
+    /* 19/12/2026: los equipos de la casa con partido este mes. */
+    const casaMes = new Set([...casaByDay.entries()].filter(([k]) => enMes(k)).flatMap(([, l]) => l.map((p) => p.equipo)));
+    for (const e of EQUIPOS_CASA) if (casaMes.has(e.k)) items.push({ label: e.nombre, color: CLASE_CASA[e.k] });
+    if (casaMes.size) items.push({ label: "Primer equipo, RM C y Juvenil A: web oficial del club; «¿hora?» = aún sin hora oficial", color: "hidden" });
+
     if ([...sesionesDia.keys()].some(enMes)) {
       items.push({ label: "Sesión · minutos: el contenido y la fase, en el calendario de contenidos", color: "hidden" });
       items.push({ label: "MD-n = días hasta el partido · discontinuo = aún sin sesión", color: "hidden" });
@@ -1070,7 +1094,7 @@ export default function CalendarGeneralPage() {
     }
 
     return items;
-  }, [eventsByDay, autoByDay, sesionesDia, filesByDay, active]);
+  }, [eventsByDay, autoByDay, sesionesDia, filesByDay, active, casaByDay]);
 
   const selectedDate = selectedKey ? parseDateKey(selectedKey) : null;
   const selectedEvents = selectedKey ? eventsByDay.get(selectedKey) ?? [] : [];
@@ -1079,6 +1103,13 @@ export default function CalendarGeneralPage() {
     : EMPTY_FILES;
 
   const selectedAuto = selectedKey ? autoByDay.get(selectedKey) ?? [] : [];
+  const selectedCasa = selectedKey ? casaByDay.get(selectedKey) ?? [] : [];
+  const casaDelMes = [...casaByDay.entries()]
+    .filter(([key]) => {
+      const d = parseDateKey(key);
+      return d.getMonth() === active.month && d.getFullYear() === active.year;
+    })
+    .reduce((n, [, l]) => n + l.length, 0);
 
   const selectedFilesCount =
     selectedFiles.images.length + selectedFiles.pdfs.length;
@@ -1296,13 +1327,14 @@ export default function CalendarGeneralPage() {
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Segmentos
               etiqueta={`Qué se ve en ${MONTHS[active.month].toLowerCase()}`}
-              valor={(filtro ?? "todo") as "todo" | "partidos" | "viajes" | "entrenos"}
+              valor={(filtro ?? "todo") as "todo" | "partidos" | "viajes" | "entrenos" | "casa"}
               onCambia={(v) => setFiltro(v === "todo" ? null : v)}
               opciones={[
                 { k: "todo" as const, t: "Todo" },
                 ...resumenPiezas
                   .filter((x): x is typeof x & { clave: "partidos" | "viajes" | "entrenos" } => Boolean(x.clave))
                   .map((x) => ({ k: x.clave, t: <span title={x.texto}>{x.clave.charAt(0).toUpperCase() + x.clave.slice(1)}</span>, n: Number(x.texto.split(" ")[0]) })),
+                ...(casaDelMes ? [{ k: "casa" as const, t: <span title="Primer equipo, Real Madrid C y Juvenil A (web oficial del club)">La casa</span>, n: casaDelMes }] : []),
               ]}
             />
             {basePartidos ? <Pastilla color={ESTADO.neutro} titulo="Partidos del mes ya jugados">{basePartidos.trim().replace(/[()]/g, "")}</Pastilla> : null}
@@ -1434,6 +1466,7 @@ export default function CalendarGeneralPage() {
           (a) => !filtro || (filtro === "partidos" && a.clase === "PARTIDO") || (filtro === "viajes" && a.clase === "VIAJE"),
         );
         const eventosVisibles = dayEvents.filter((e) => !filtro || (filtro === "viajes" && e.tipo === "VIAJE"));
+        const casaVisible = !filtro || filtro === "casa" ? casaByDay.get(key) ?? [] : [];
         const visible = eventosVisibles.slice(0, MAX_VISIBLE_PER_DAY);
         const hidden = eventosVisibles.length - visible.length;
 
@@ -1455,7 +1488,7 @@ export default function CalendarGeneralPage() {
 
         return {
           hasContent:
-            eventosVisibles.length > 0 || autoVisible.length > 0 || (!filtro && (imageCount > 0 || pdfCount > 0)) || (verSesiones && Boolean(sesionDia)),
+            eventosVisibles.length > 0 || autoVisible.length > 0 || casaVisible.length > 0 || (!filtro && (imageCount > 0 || pdfCount > 0)) || (verSesiones && Boolean(sesionDia)),
           onClick: () => openDay(key),
           badges: (
             /* 17/12/2026 (jueces): min-w-0 para que «Convocatoria · Huesca» y «Hoja de firmas» se queden dentro de la casilla (con elipsis y su nombre al pasar). */
@@ -1746,6 +1779,10 @@ export default function CalendarGeneralPage() {
                   )
                 )}
 
+                {casaVisible.map((p) => (
+                  <PartidoCasaChip key={p.id} p={p} />
+                ))}
+
                 {visible.map((event) => (
                   <div
                     key={event.id}
@@ -1869,6 +1906,7 @@ export default function CalendarGeneralPage() {
           <div className="space-y-3">
             {selectedEvents.length === 0 &&
               selectedAuto.length === 0 &&
+              selectedCasa.length === 0 &&
               !isCreating &&
               !editingEvent &&
               selectedFiles.images.length === 0 &&
@@ -1915,6 +1953,17 @@ export default function CalendarGeneralPage() {
                 </div>
               );
             })()}
+
+            {selectedCasa.length > 0 && (
+              <div className="rounded-xl border border-white/10 bg-[#10151C] px-4 py-2">
+                <p className="pt-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">La casa · web oficial del club</p>
+                <ul className="divide-y divide-white/[0.06]">
+                  {selectedCasa.map((p) => (
+                    <PartidoCasaFila key={p.id} p={p} />
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {selectedAuto.map((auto) => (
               <div

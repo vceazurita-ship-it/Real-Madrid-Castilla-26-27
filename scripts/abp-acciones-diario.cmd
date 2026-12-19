@@ -9,7 +9,8 @@ rem  Lo lanza cada dia la tarea "RMCF Castilla - ABP de cada jornada"
 rem  (scripts\instalar-tarea-abp-acciones.ps1). A mano, doble clic.
 rem
 rem    1. Baja de Wyscout los partidos nuevos de Primera RFEF (los dos
-rem       grupos), LaLiga, Segunda, Premier y Champions:
+rem       grupos), LaLiga, Segunda, Premier, Champions, Serie A,
+rem       Bundesliga y Ligue 1:
 rem       scripts\wyscout-abp-acciones.mjs (mismo Chrome, perfil y cuenta que
 rem       la descarga de los martes).
 rem    1b. Busca el resumen oficial en YouTube de los partidos nuevos:
@@ -40,6 +41,8 @@ set "LOG=%REGISTRO%\%SELLO%.log"
 set "HECHO=%REGISTRO%\hecho-%HOY%.txt"
 set "FICHERO=public/data/abp-acciones.json"
 set "TODAS=public/data/abp-acciones-todas.json"
+rem  19/12/2026: los goles a balon parado de /abp-goles (categoria, Segunda, cinco grandes y Champions).
+set "GOLES=public/data/abp-goles.json"
 set "ENLACES=lib/video-partido/enlaces.json"
 set "CODIGO=1"
 set "INCOMPLETO=0"
@@ -135,13 +138,13 @@ if not "%AJENOS%"=="0" (
   goto :limpieza
 )
 
-git add "%FICHERO%" "%TODAS%" "%ENLACES%" >> "%LOG%" 2>&1
+git add "%FICHERO%" "%TODAS%" "%GOLES%" "%ENLACES%" >> "%LOG%" 2>&1
 
 set "HAYCAMBIOS=0"
-git diff --cached --quiet -- "%FICHERO%" "%TODAS%" "%ENLACES%" || set "HAYCAMBIOS=1"
+git diff --cached --quiet -- "%FICHERO%" "%TODAS%" "%GOLES%" "%ENLACES%" || set "HAYCAMBIOS=1"
 
 if "%HAYCAMBIOS%"=="1" (
-  git commit -m "ABP de cada jornada: lo mejor a balon parado (Wyscout, %HOY%) [skip render]" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- "%FICHERO%" "%TODAS%" "%ENLACES%" >> "%LOG%" 2>&1
+  git commit -m "ABP de cada jornada: lo mejor a balon parado (Wyscout, %HOY%) [skip render]" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- "%FICHERO%" "%TODAS%" "%GOLES%" "%ENLACES%" >> "%LOG%" 2>&1
   if errorlevel 1 (
     echo EL COMMIT HA FALLADO: no se publica. >> "%LOG%"
     set "CODIGO=4"

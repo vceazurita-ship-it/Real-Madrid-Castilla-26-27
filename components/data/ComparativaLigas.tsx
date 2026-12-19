@@ -487,7 +487,7 @@ function VistaCastilla({
         <Lamina>
           <TituloConclusion
             pregunta="¿Con qué liga encaja su forma de jugar?"
-            fuente="Parecido del estilo del Castilla (18 métricas de estilo, sin goles ni resultados) con el equipo medio de cada liga. A la derecha, el equipo de esa liga que más se le parece."
+            fuente="Parecido del estilo del Castilla (18 métricas de estilo, sin goles ni resultados) con el equipo medio de cada liga; sólo cuentan los equipos con al menos el 60 % de los partidos del que más tiene (sin informe propio, algunos se rehacen con 4-5). Debajo, las dos métricas que lo explican y el equipo de esa liga que más se le parece."
           >
             {mejorEncaje
               ? esNuestra(mejorEncaje.liga)
@@ -508,6 +508,20 @@ function VistaCastilla({
                   </span>
                   {/* 14/12/2026 (jueces, visual): el gemelo de Primera RFEF, a su ficha de la liga; si es de nuestro grupo, también a sus goles. */}
                   {/* 14/12/2026 (segunda vuelta): cada gemelo abre su comparación con el Castilla aquí mismo y, si es de Primera RFEF, su ficha de la liga; si es de nuestro grupo, también su plantilla y sus goles. */}
+                  {/* 19/12/2026 (el analista: «indicar muy minimalistamente por qué, por qué fase o comportamiento»). */}
+                  {e.porque.length > 0 && (
+                    <span
+                      className="mt-0.5 block truncate text-[11px] text-white/55"
+                      title={
+                        esNuestra(e.liga)
+                          ? "Las dos métricas de estilo en las que más se aparta de la media de su grupo"
+                          : "Las dos métricas de estilo en las que se parece más a esta liga que a su grupo (más o menos que su grupo)"
+                      }
+                    >
+                      {esNuestra(e.liga) ? "Se aparta en: " : "Por: "}
+                      {e.porque.map((r) => `${r.mas ? "más" : "menos"} ${r.nombre.toLowerCase().replace(/^% de /, "").replace(/\s*\(.*\)$/, "")} (${CORTO_GRUPO[r.grupo].toLowerCase()})`).join(" · ")}
+                    </span>
+                  )}
                   {e.gemelo && (
                     <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[11px] text-white/50">
                       <span>Su gemelo allí:</span>

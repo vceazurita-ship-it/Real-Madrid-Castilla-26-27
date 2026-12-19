@@ -282,6 +282,15 @@ export const MODULES: AppModule[] = [
     alias: ["balon parado", "abp", "microciclo de abp"],
   },
   {
+    href: "/abp-goles",
+    area: "METODOLOGÍA",
+    title: "Goles a balón parado",
+    desc: "Cada gol a balón parado de la categoría y de la élite, con su vídeo",
+    icon: Crosshair,
+    rank: 92,
+    alias: ["balon parado", "abp", "goles a balon parado", "setpiecegoals", "goles de corner", "goles de falta"],
+  },
+  {
     href: "/abp-pizarra",
     area: "METODOLOGÍA",
     title: "Pizarra ABP",

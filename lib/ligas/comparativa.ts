@@ -360,26 +360,67 @@ export function parecidoZ(a: (number | null)[], b: (number | null)[]) {
 export const equipoMedio = (liga: Liga, excluir?: string): (number | null)[] =>
   METRICAS.map((_, i) => media(liga.equipos.filter((e) => e.nombre !== excluir).map((e) => e.v[i])));
 
+/*
+| 19/12/2026 (revisión de «¿Con qué liga encaja?»): un equipo sin informe
+| propio se rehace con los partidos de sus rivales y puede quedarse en 4-5
+| (LaLiga: 11 de 20 el 17/12). Para el encaje sólo cuentan los que tienen al
+| menos el 60 % de los partidos del que más tiene en su liga.
+*/
+export const conMuestra = (l: Liga): Liga => {
+  const max = Math.max(0, ...l.equipos.map((e) => e.pj ?? 0));
+  return { ...l, equipos: l.equipos.filter((e) => (e.pj ?? 0) >= Math.ceil(max * 0.6)) };
+};
+
+/** Una métrica de estilo que explica el encaje («ritmo de pase», con su fase). */
+export type RazonEncaje = { id: string; nombre: string; grupo: GrupoMetrica; /** El equipo tiene más (true) o menos que su grupo (en la suya: que la media de su grupo). */ mas: boolean };
+
 /**
  * Cuánto se parece el estilo de un equipo al del equipo medio de cada liga, de
  * más a menos, con el equipo de esa liga que más se le parece.
+ *
+ * `porque` (19/12/2026, el analista: «indicar muy minimalistamente por qué, por
+ * qué fase o comportamiento»): en cada liga que no es la suya, las dos
+ * métricas de estilo en las que el equipo queda más cerca de esa liga que de
+ * la suya; en la suya, las dos en las que más se aparta de ella.
  */
 export function encajeEnLigas(ligas: Liga[], liga: string, nombre: string) {
   const yo = buscaEquipo(ligas, liga, nombre);
   if (!yo) return [];
   const escala = escalaEstilo(ligas);
   const mio = vectorZ(yo.equipo.v, escala);
+  const propia = ligas.find((l) => l.slug === liga);
+  const zPropia = propia ? vectorZ(equipoMedio(conMuestra(propia), nombre), escala) : null;
+  const razon = (k: number, mas: boolean): RazonEncaje | null => {
+    const met = METRICAS[escala.idx[k]];
+    return met ? { id: met.id, nombre: met.nombre, grupo: met.grupo, mas } : null;
+  };
   return ligas
-    .map((l) => {
+    .map((l0) => {
+      const l = conMuestra(l0);
       const excluir = l.slug === liga ? nombre : undefined;
-      const parecido = parecidoZ(mio, vectorZ(equipoMedio(l, excluir), escala));
+      const zLiga = vectorZ(equipoMedio(l, excluir), escala);
+      const parecido = parecidoZ(mio, zLiga);
+      const porque = mio
+        .map((x, k) => {
+          const a = zLiga[k];
+          const g = zPropia?.[k];
+          if (x === null || a === null || g === null || g === undefined) return null;
+          /* La suya: cuánto se aparta. Otra: cuánto más cerca está de ésta que de la suya. */
+          const peso = excluir ? Math.abs(x - a) : Math.abs(x - g) - Math.abs(x - a);
+          return { k, peso, mas: excluir ? x > a : x > g };
+        })
+        .filter((x): x is { k: number; peso: number; mas: boolean } => x !== null && x.peso > 0.25)
+        .sort((a, b) => b.peso - a.peso)
+        .slice(0, 2)
+        .map((x) => razon(x.k, x.mas))
+        .filter((x): x is RazonEncaje => x !== null);
       let gemelo: { nombre: string; parecido: number } | null = null;
       for (const e of l.equipos) {
         if (e.nombre === excluir) continue;
         const p = parecidoZ(mio, vectorZ(e.v, escala));
         if (p !== null && (!gemelo || p > gemelo.parecido)) gemelo = { nombre: e.nombre, parecido: p };
       }
-      return { liga: l, parecido, gemelo };
+      return { liga: l0, parecido, gemelo, porque, muestra: l.equipos.length };
     })
     .filter((x): x is typeof x & { parecido: number } => x.parecido !== null)
     .sort((a, b) => b.parecido - a.parecido);

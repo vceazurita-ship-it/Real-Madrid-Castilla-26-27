@@ -1,0 +1,72 @@
+"use client";
+
+/**
+ * Un partido de la casa (primer equipo, Real Madrid C, Juvenil A) en una
+ * línea: el punto del equipo, la hora (o «hora por confirmar»), el rival y la
+ * competición. El color va sólo en el punto; el texto, en tinta (modo día).
+ */
+
+import { EQUIPOS_CASA, rivalDe, type EquipoCasa, type PartidoCasa } from "@/lib/club/partidos-casa";
+
+/** Un color por equipo (sólo el punto). */
+export const COLOR_CASA: Record<EquipoCasa, string> = {
+  primer: "#338ced",
+  rmc: "#00a888",
+  juvenil: "#e76624",
+};
+
+/** Lo mismo como clase (leyendas que piden clase): escrito entero para que Tailwind lo encuentre. */
+export const CLASE_CASA: Record<EquipoCasa, string> = {
+  primer: "bg-[#338ced]",
+  rmc: "bg-[#00a888]",
+  juvenil: "bg-[#e76624]",
+};
+
+export const cortoCasa = (k: EquipoCasa) => EQUIPOS_CASA.find((e) => e.k === k)?.corto ?? k;
+
+const titulo = (p: PartidoCasa) =>
+  [
+    `${EQUIPOS_CASA.find((e) => e.k === p.equipo)?.nombre}: ${p.local} - ${p.visitante}`,
+    [p.competicion, p.ronda].filter(Boolean).join(" · "),
+    p.jugado ? `resultado ${p.marcador}` : p.hora ? `${p.hora} (hora oficial)` : "hora por confirmar",
+    p.campo,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+/** En la casilla del calendario: compacto. */
+export function PartidoCasaChip({ p }: { p: PartidoCasa }) {
+  return (
+    <p title={titulo(p)} className="flex min-w-0 items-center gap-1 rounded-md border border-white/10 bg-white/[0.03] px-1 py-0.5 text-[11px] leading-tight text-white/80">
+      <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: COLOR_CASA[p.equipo] }} />
+      <span className="shrink-0 font-semibold">{cortoCasa(p.equipo)}</span>
+      <span className="min-w-0 truncate">
+        {p.jugado ? <span className="font-mono tabular-nums">{p.marcador.split(" ")[0]}</span> : p.hora ? <span className="font-mono tabular-nums">{p.hora}</span> : <span className="text-white/50">¿hora?</span>} {p.enCasa ? "vs" : "en"} {rivalDe(p)}
+      </span>
+    </p>
+  );
+}
+
+/** En una lista (portada, pop-up del día): una fila con todo. */
+export function PartidoCasaFila({ p, conFecha = false }: { p: PartidoCasa; conFecha?: boolean }) {
+  const dia = conFecha ? new Date(`${p.fecha}T12:00:00`).toLocaleDateString("es-ES", { weekday: "short", day: "numeric" }) : "";
+  return (
+    <li className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 py-1.5" title={titulo(p)}>
+      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white/80">
+        <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: COLOR_CASA[p.equipo] }} />
+        <span className="w-[4.6rem] truncate">{cortoCasa(p.equipo)}</span>
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-sm text-white">
+          {p.enCasa ? "vs " : "en "}
+          {rivalDe(p)}
+        </span>
+        <span className="block truncate text-[11px] text-white/55">{[p.competicion, p.ronda].filter(Boolean).join(" · ")}</span>
+      </span>
+      <span className="text-right font-mono text-xs tabular-nums text-white/85">
+        {dia && <span className="mr-1.5 font-sans text-white/55">{dia}</span>}
+        {p.jugado ? p.marcador : p.hora || <span className="font-sans text-white/50">hora por confirmar</span>}
+      </span>
+    </li>
+  );
+}

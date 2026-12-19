@@ -19,6 +19,7 @@ import { Cifras } from "@/components/portada/Cifras"
 import { ProximoPartido, portadaAlDia } from "@/components/portada/ProximoPartido"
 import { MisTareas } from "@/components/portada/MisTareas"
 import { PanelHoy } from "@/components/portada/PanelHoy"
+import { SemanaDeLaCasa } from "@/components/portada/SemanaDeLaCasa"
 import { DirectoPortada } from "@/components/portada/DirectoPortada"
 import { OptaPortada } from "@/components/portada/OptaPortada"
 import { UltimoPartido3D } from "@/components/portada/UltimoPartido3D"
@@ -1311,6 +1312,9 @@ export default function Home() {
             {/* 19/11/2026 (fútbol): de MD-4 a MD-1, «el rival frente a nosotros» va
                 justo detrás del próximo partido, antes de «Tu día» y los atajos. */}
             {rivalSemana ? <OptaPortada /> : null}
+
+            {/* 19/12/2026 (el analista): los partidos de la semana del Castilla, el primer equipo, el RM C y el Juvenil A. */}
+            <SemanaDeLaCasa />
 
             {/* ======================= TU DÍA Y MESA DE TRABAJO ================= */}
 

@@ -108,6 +108,9 @@ const FUENTES = [
   { slug: "segunda", palabra: "resumen", lengua: "es" },
   { slug: "premier-league", palabra: "highlights", lengua: "en" },
   { slug: "champions", palabra: "highlights", lengua: "en" },
+  { slug: "serie-a", palabra: "highlights", lengua: "it" },
+  { slug: "bundesliga", palabra: "highlights", lengua: "de" },
+  { slug: "ligue-1", palabra: "highlights", lengua: "fr" },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -374,6 +377,9 @@ async function ficha(id) {
 const OFICIALES = [
   /^ laliga( ea sports| hypermotion)? $/,
   /^ premier league $/,
+  /^ serie a $/,
+  /^ bundesliga $/,
+  /^ ligue 1( mcdonald s)? $/,
   /^ uefa( champions league)? $/,
   /^ champions league $/,
   /^ real federacion espanola (de )?futbol $/,
@@ -383,7 +389,7 @@ const OFICIALES = [
 
 const DERECHOS = [/^ dazn( futbol| es)? $/, /movistar/, /^ tnt sports( uk)? $/, /^ cbs sports golazo $/, /^ sky sports( football| premier league)? $/];
 
-const ES_RESUMEN = /\b(resumen|highlights?|goles|goals|gols|extended)\b/;
+const ES_RESUMEN = /\b(resumen|highlights?|goles|goals|gols|extended|sintesi|tore|resume)\b/;
 
 const NO_ES = /\b(rueda de prensa|press conference|previa|preview|entrevista|interview|reaccion|reaction|declaraciones|classic|clasico historico|full match|partido completo|en directo|live|watchalong|podcast|tactical|analisis|analysis|every goal|todos los goles de la temporada|training|entrenamiento|behind the scenes|fans|aficion|matchday vlog)\b/;
 

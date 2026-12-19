@@ -31,6 +31,16 @@ const temporadaDe = (fecha) => {
   return fecha.slice(5, 10) >= "07-01" ? `${año}/${String(año + 1).slice(2)}` : `${año - 1}/${String(año).slice(2)}`;
 };
 
+/*
+| 19/12/2026 (revisión de «¿Con qué liga encaja?»): Wyscout cambió el nombre
+| del filial del Athletic («Athletic Bilbao» → «Bilbao Athletic») y en la
+| carpeta del Grupo 1 había una descarga con cada nombre: el mismo equipo
+| contaba dos veces (21 equipos). Se lleva al nombre de ahora; una fila de un
+| equipo contra sí mismo (lo deja el cambio de nombre) no cuenta.
+*/
+const ALIAS_EQUIPO = { "Athletic Bilbao": "Bilbao Athletic" };
+const alias = (n) => ALIAS_EQUIPO[n] ?? n;
+
 const esAmistoso = (competicion) => /friendl|amistos/i.test(competicion);
 const num = (x) => (typeof x === "number" && Number.isFinite(x) ? x : null);
 const redondea = (x) => (x === null ? null : Math.round(x * 1000) / 1000);
@@ -64,8 +74,9 @@ function ligaDe({ slug, nombre, corto, nivel, pais, carpeta, filtro }) {
       continue;
     }
 
-    for (const fila of filas) {
-      if (esAmistoso(fila.competicion) || !vale(fila.competicion)) continue;
+    for (const crudo of filas) {
+      const fila = { ...crudo, equipo: alias(crudo.equipo), rival: alias(crudo.rival) };
+      if (esAmistoso(fila.competicion) || !vale(fila.competicion) || fila.equipo === fila.rival) continue;
       const llave = `${fila.fecha}|${fila.equipo}|${fila.rival}`;
       const previa = porLlave.get(llave);
       if (!previa || Object.keys(fila.datos).length > Object.keys(previa.datos).length) porLlave.set(llave, fila);
@@ -87,7 +98,7 @@ function ligaDe({ slug, nombre, corto, nivel, pais, carpeta, filtro }) {
     fs
       .readdirSync(dir)
       .filter((f) => /^Team Stats .+\.xlsx$/i.test(f))
-      .map((f) => f.replace(/^Team Stats /i, "").replace(/\.xlsx$/i, "")),
+      .map((f) => alias(f.replace(/^Team Stats /i, "").replace(/\.xlsx$/i, ""))),
   );
   const nombres = [...new Set(deLaLiga.map((f) => f.equipo))].filter((e) => conFichero.has(e) || deLaLiga.filter((f) => f.equipo === e).length >= 3);
 

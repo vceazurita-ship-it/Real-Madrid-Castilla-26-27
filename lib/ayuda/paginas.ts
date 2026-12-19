@@ -1900,13 +1900,45 @@ export const AYUDAS: AyudaDePagina[] = [
     ],
   },
   {
+    ruta: "/abp-goles",
+    titulo: "Goles a balón parado",
+    resumen: "Cada gol a balón parado de la temporada —nuestra categoría, Segunda, las cinco grandes ligas y la Champions— con minuto, goleador, lanzador, tipo de saque y el resumen en vídeo; liga a liga y equipo a equipo.",
+    origen:
+      "Eventos de Wyscout que baja cada día la tarea «RMCF Castilla - ABP de cada jornada» (scripts/wyscout-abp-acciones.mjs); scripts/abp-acciones.cjs los deja en public/data/abp-goles.json. El vídeo es el resumen oficial del partido en YouTube (scripts/abp-videos-youtube.mjs). Lo que ofrecía setpiecegoals.com, con nuestras fuentes.",
+    revisada: "2026-12-19",
+    bloques: [
+      {
+        titulo: "Lo que hay",
+        filas: [
+          { que: "Filtros", es: "Competición, tipo de saque, con o sin penaltis, jornada y equipo. La dirección guarda ?liga=, ?equipo= y ?jornada=" },
+          { que: "Goles ABP", es: "Goles a balón parado de la competición o del equipo elegido, con la serie jornada a jornada", cuenta: "Remates a gol cuyo origen es córner, falta lateral, falta directa, saque de banda largo o penalti (la regla de todo el ABP de la app: tipoDe en scripts/abp-acciones.cjs). Sin goles en propia puerta" },
+          { que: "De cada 100 goles", es: "Qué parte de los goles del marcador nace de un balón parado", cuenta: "Goles ABP ÷ goles del marcador de todos los partidos con eventos; «Sin penaltis» quita los penaltis de arriba y de abajo" },
+          { que: "El saque que más marca · De cabeza", es: "El tipo de saque con más goles y el porcentaje rematado de cabeza" },
+          { que: "Liga a liga", es: "Una barra por competición con el % de sus goles que es ABP, partida por tipo; a la derecha, goles ABP por partido. «5G» = una de las cinco grandes. Pinchar elige la competición" },
+          { que: "Equipo a equipo", es: "Goles ABP a favor o en contra de cada equipo por tipo, con el xG de todos sus remates a balón parado. Pinchar filtra la lista", cuenta: "En contra = goles a balón parado en los que el equipo es el rival del que remata" },
+          { que: "Los goles", es: "Del más reciente al más antiguo, por jornada: minuto, goleador, quién sacó (si consta), cabeza, partido con marcador, xG del remate y el vídeo. «Resumen» abre el resumen oficial del partido; «Buscar», una búsqueda del gol en YouTube cuando no lo hay" },
+        ],
+      },
+    ],
+    ojo: [
+      "El saque de banda sólo cuenta si es largo (cae en el área o pasa de 25 m), como en el resto del ABP de la app: un saque corto que acaba en gol es jugada.",
+      "Serie A, Bundesliga y Ligue 1 entran desde el 19/12/2026: hasta la primera pasada de la tarea diaria no aparecen.",
+    ],
+  },
+  {
     ruta: "/abp-pizarra",
     titulo: "Pizarra ABP",
     resumen: "Las láminas de ABP del partido: quién va en cada puesto, sus carreras por fases y lo que se exporta a la sala y a cada jugador.",
     origen:
       "El documento «abp-pizarra» de la app (Supabase), el calendario (partidos jugados + hoja RIVALES) y el once de la pizarra táctica. Las fotos, de la plantilla.",
-    revisada: "2026-12-17",
+    revisada: "2026-12-19",
     bloques: [
+      {
+        titulo: "Menús «⋯» (19/12/2026)",
+        filas: [
+          { que: "Desplegables de la pizarra", es: "Ya no pueden quedar debajo del menú lateral fijado: se colocan a su derecha (lib/ui/ajusta-menu.ts)" },
+        ],
+      },
       {
         titulo: "Estilo visual común (17/12/2026)",
         filas: [
@@ -3461,8 +3493,16 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Otras ligas",
     resumen: "Cómo se juega en las ligas descargadas (la cabecera y las pastillas de debajo dicen cuáles hay, con sus equipos y su fecha), con la misma vara, y el Castilla en oro en cada gráfico: con qué liga encaja su estilo, dónde caerían sus números en cada una, el mapa de estilos de todos los equipos, el perfil de cada liga, una métrica a fondo con el ranking de todos y los equipos que juegan más parecido.",
     origen: "Los «Team Stats» de Wyscout de cada equipo (las mismas definiciones en todas las ligas). El ordenador del club los baja (scripts/wyscout-liga.mjs --solo-equipos, a public/data/wys-ligas/<liga>; el Grupo 2 es la carpeta de DATA) y scripts/ligas-comparativa.cjs los compacta en public/data/ligas-comparativa.json: por equipo, la media por partido de la temporada en curso, sólo partidos de liga y sin amistosos (en la Champions, sólo sus partidos de Champions). «En contra» es la fila del rival en el mismo partido. Las cuentas, en lib/ligas/comparativa.ts.",
-    revisada: "2026-12-17",
+    revisada: "2026-12-19",
     bloques: [
+      {
+        titulo: "¿Con qué liga encaja? · revisado (19/12/2026)",
+        filas: [
+          { que: "Por: … / Se aparta en: …", es: "Bajo cada liga, en una línea, las dos métricas de estilo que lo explican con su fase: en otra liga, en las que el Castilla se parece más a ella que a su grupo («menos faltas (ritmo y duelos)»); en su grupo, en las que más se aparta de la media", cuenta: "Diferencia en desviaciones (z sobre todos los equipos): |Castilla − su grupo| − |Castilla − esa liga|; en su grupo, |Castilla − su grupo|. Sólo las que pasan de 0,25" },
+          { que: "Equipos que cuentan", es: "Sólo los que tienen al menos el 60 % de los partidos del que más tiene en su liga: sin informe propio, un equipo se rehace con los partidos de sus rivales y puede quedarse en 4-5 (LaLiga: cuentan 11 de 20 hasta la próxima descarga)" },
+          { que: "Grupo 1 con 21 equipos", es: "Arreglado: el filial del Athletic estaba dos veces («Athletic Bilbao» y «Bilbao Athletic», el cambio de nombre de Wyscout)" },
+        ],
+      },
       {
         titulo: "Estilo visual común (17/12/2026)",
         filas: [
@@ -7503,9 +7543,15 @@ export const AYUDAS: AyudaDePagina[] = [
     /* Sin número de áreas: era «36» y ya no lo era (19/10/2026). */
     resumen: "El próximo partido, lo que toca hoy, el rival y el equipo en cifras de un vistazo, y la puerta a todas las áreas.",
     origen:
-      "El calendario de BeSoccer y la clasificación (BeSoccer; desde la J15, recalculada con los resultados de Opta al acabar cada partido), la hoja RIVALES (para abrir cada pantalla con el rival puesto), la hoja de registro del microciclo, Opta (xG, PPDA, balón parado y momentum), los informes de Wyscout (Data Análisis) y la hoja de seguimiento. Ninguna cifra se escribe aquí.",
-    revisada: "2026-12-17",
+      "El calendario de BeSoccer y la clasificación (BeSoccer; desde la J15, recalculada con los resultados de Opta al acabar cada partido), la hoja RIVALES (para abrir cada pantalla con el rival puesto), la hoja de registro del microciclo, Opta (xG, PPDA, balón parado y momentum), los informes de Wyscout (Data Análisis), la hoja de seguimiento y el calendario oficial de realmadrid.com (primer equipo, Real Madrid C y Juvenil A). Ninguna cifra se escribe aquí.",
+    revisada: "2026-12-19",
     bloques: [
+      {
+        titulo: "La semana de la casa (19/12/2026)",
+        filas: [
+          { que: "La semana de la casa", es: "De lunes a domingo, por día y hora: el partido del Castilla (punto oro) y los del primer equipo, el Real Madrid C y el Juvenil A, con su competición y ronda; jugado, el marcador (local primero). Enlace al calendario del club", cuenta: "Castilla: castilla:calendario. Los demás: calendario oficial de realmadrid.com; la hora sólo si el club la ha fijado, si no «hora por confirmar»" },
+        ],
+      },
       {
         titulo: "Estilo visual común (17/12/2026)",
         filas: [
@@ -7757,8 +7803,14 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "Los equipos de cada tarea del día, a partir de la lista del delegado, listos para proyectar o mandar.",
     origen:
       "La lista que se pega (título, listado y apartados de bajas) y las tareas del microciclo de ese día (hoja de registro, por la fuente común de las pantallas de planificación). Los puestos salen de la plantilla y de dónde coloca el cuerpo técnico a cada uno; el once, de la pizarra táctica; sinergias y perfiles, de Wyscout. Se guarda en el documento «jugadores-sesion» de Supabase.",
-    revisada: "2026-12-17",
+    revisada: "2026-12-19",
     bloques: [
+      {
+        titulo: "Menús «⋯» (19/12/2026)",
+        filas: [
+          { que: "Menús «⋯ Tarea» y «⋯ Sesión»", es: "Con el menú lateral fijado, en el portátil el desplegable quedaba debajo del menú; ahora se coloca siempre a su derecha (lib/ui/ajusta-menu.ts mide el menú lateral)" },
+        ],
+      },
       {
         titulo: "Estilo visual común (17/12/2026)",
         filas: [
@@ -8667,9 +8719,17 @@ export const AYUDAS: AyudaDePagina[] = [
     ruta: "/calendar_general",
     titulo: "Calendario del club",
     resumen: "El mes del equipo en un sitio: partidos, viajes, sesiones, eventos del staff y documentos del Área General.",
-    origen: "Partidos: calendario de BeSoccer. Viajes: lo guardado en /desplazamiento. Sesiones: hoja de microciclos. Eventos del staff: documento propio en Supabase. Imágenes y PDF: los subidos al Área General.",
-    revisada: "2026-12-17",
+    origen: "Partidos: calendario de BeSoccer. Partidos del primer equipo, el Real Madrid C y el Juvenil A: el calendario oficial de realmadrid.com (/api/club/partidos, lib/club/partidos-casa.ts). Viajes: lo guardado en /desplazamiento. Sesiones: hoja de microciclos. Eventos del staff: documento propio en Supabase. Imágenes y PDF: los subidos al Área General.",
+    revisada: "2026-12-19",
     bloques: [
+      {
+        titulo: "Los partidos de la casa (19/12/2026)",
+        filas: [
+          { que: "Primer equipo, RM C y Juvenil A en las casillas", es: "Un renglón por partido con el punto de su equipo (azul primer equipo, verde Real Madrid C, naranja Juvenil A), la hora y el rival; jugado, el marcador (local primero). Al pasar, competición, ronda y campo", cuenta: "Primer equipo: LaLiga, Champions, Copa del Rey y Supercopa. RM C: Segunda Federación. Juvenil A: División de Honor, Youth League, Copa del Rey Juvenil (cuando el club la publique) e Intercontinental. Sin amistosos. La hora sólo si el club la ha fijado (isScheduled); si no, «¿hora?»" },
+          { que: "La casa (filtro)", es: "En «Qué se ve», deja sólo los partidos de los tres equipos de la casa del mes" },
+          { que: "Pop-up del día", es: "«La casa · web oficial del club» con cada partido del día en una fila" },
+        ],
+      },
       {
         titulo: "Estilo visual común (17/12/2026)",
         filas: [

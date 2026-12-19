@@ -78,6 +78,7 @@ import {
   TrendingUp,
   Globe,
   Compass,
+  Crosshair,
   Video,
   Upload,
   Radar,
@@ -278,6 +279,8 @@ export const SECCIONES: Seccion[] = [
       /* 07/12/2026: el informe de nuestro ABP ofensivo (Opta), frente a filiales y categoría, con PDF a elegir. */
       /* 07/12/2026: sólo el administrador («que sólo pueda verlo yo con mi usuario»); el candado está en app/abp-informe/layout.tsx. */
       { href: "/abp-informe", label: "Informe de ABP ofensivo", icon: FileChartColumn, soloAdmin: true, claves: ["informe ABP", "córner corto", "córner directo", "falta", "xG", "filiales", "transición", "PDF"] },
+      /* 19/12/2026: lo de setpiecegoals.com con nuestras fuentes (Wyscout), para la categoría y la élite. */
+      { href: "/abp-goles", label: "Goles a balón parado", icon: Crosshair, claves: ["setpiecegoals", "goles ABP", "córner", "falta", "penalti", "saque de banda", "LaLiga", "Premier", "Serie A", "Bundesliga", "Ligue 1", "élite"] },
       { href: "/abp-pizarra", label: "Pizarra ABP", icon: Projector, claves: ["pizarra", "marcas", "PDF jugadores", "córner", "falta"] },
       { href: "/abp-microciclo", label: "Microciclo ABP", icon: CalendarRange, claves: ["semana ABP", "entreno ABP", "córner", "falta"] },
       /* «Solo que lo vea yo» (20/10/2026): referentes, taller, retos y datos de ABP. */
@@ -762,6 +765,8 @@ export function Sidebar() {
         onMouseEnter={alEntrar}
         onMouseLeave={alSalir}
         aria-label="Menú de la plataforma"
+        /* 19/12/2026: lo mide lib/ui/ajusta-menu.ts para que ningún desplegable quede debajo. */
+        data-menu-lateral
         className={cn(
           "fixed inset-y-0 left-0 z-50 flex w-[min(300px,86vw)] flex-col border-r border-white/10 bg-[#111827] transition-[transform,width,box-shadow] duration-300 ease-in-out",
           open ? "translate-x-0 shadow-[24px_0_80px_rgba(0,0,0,.5)]" : "-translate-x-full",
