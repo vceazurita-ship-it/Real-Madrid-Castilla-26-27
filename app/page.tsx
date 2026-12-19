@@ -1309,12 +1309,13 @@ export default function Home() {
               </div>
             </div>
 
-            {/* 19/11/2026 (fútbol): de MD-4 a MD-1, «el rival frente a nosotros» va
-                justo detrás del próximo partido, antes de «Tu día» y los atajos. */}
-            {rivalSemana ? <OptaPortada /> : null}
-
-            {/* 19/12/2026 (el analista): los partidos de la semana del Castilla, el primer equipo, el RM C y el Juvenil A. */}
+            {/* 19/12/2026 (el analista): los partidos de la semana del Castilla, el primer equipo, el RM C y el Juvenil A.
+                Va antes de «el rival frente a nosotros» (el analista, 19/12: «debe ir como bloque antes»). */}
             <SemanaDeLaCasa />
+
+            {/* 19/11/2026 (fútbol): de MD-4 a MD-1, «el rival frente a nosotros» va
+                justo detrás del próximo partido (y de la semana de la casa), antes de «Tu día» y los atajos. */}
+            {rivalSemana ? <OptaPortada /> : null}
 
             {/* ======================= TU DÍA Y MESA DE TRABAJO ================= */}
 

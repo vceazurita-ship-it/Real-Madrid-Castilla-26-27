@@ -7549,7 +7549,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "La semana de la casa (19/12/2026)",
         filas: [
-          { que: "La semana de la casa", es: "De lunes a domingo, por día y hora: el partido del Castilla (punto oro) y los del primer equipo, el Real Madrid C y el Juvenil A, con su competición y ronda; jugado, el marcador con el nuestro primero. Enlace al calendario del club", cuenta: "Castilla: castilla:calendario. Los demás: calendario oficial de realmadrid.com; la hora sólo si el club la ha fijado, si no «hora por confirmar». RM C: día y hora del PDF de horarios de la RFEF (rfef.es), que suele salir 8-10 días antes que en la web del club" },
+          { que: "La semana de la casa", es: "Bloque justo debajo del próximo partido, antes de «el rival frente a nosotros». De lunes a domingo, por día y hora: el partido del Castilla (punto oro) y los del primer equipo, el Real Madrid C y el Juvenil A, con su competición y ronda; jugado, el marcador con el nuestro primero. Enlace al calendario del club", cuenta: "Castilla: castilla:calendario. Los demás: calendario oficial de realmadrid.com; la hora sólo si el club la ha fijado, si no «hora por confirmar». RM C: día y hora del PDF de horarios de la RFEF (rfef.es), que suele salir 8-10 días antes que en la web del club" },
         ],
       },
       {
