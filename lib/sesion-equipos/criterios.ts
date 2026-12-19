@@ -32,8 +32,10 @@
 */
 
 import {
+  AMARILLO,
   COMODIN,
   FUERA,
+  nombreDeColor,
   type EquipoTarea,
   type JugadorSesion,
   type PuestoDe,
@@ -374,6 +376,24 @@ export function proponeConCriterio(tarea: TareaEquipos, jugadores: JugadorSesion
     const cuantos = Math.min(ids.length - 1, Math.max(1, Math.round(titularesCola.length / (medidas[0] || 1))));
 
     equiposTitulares = ids.slice(0, cuantos);
+
+    /* 19/12/2026, el analista: «el equipo titular, si lo hay, siempre amarillo».
+       Si el (primer) equipo de los titulares no lo es, cambia el peto con el
+       que lo tenga; si nadie lo tiene, se lo pone. El nombre sigue al color
+       cuando era el del color («NARANJA» → «AMARILLO»). */
+    const titular = equipos.find((e) => e.id === equiposTitulares[0]);
+    if (titular && titular.color.toLowerCase() !== AMARILLO.toLowerCase()) {
+      const conNombreDeColor = (e: { nombre: string; color: string }) => e.nombre.toUpperCase() === nombreDeColor(e.color).toUpperCase();
+      const amarillo = equipos.find((e) => e.color.toLowerCase() === AMARILLO.toLowerCase());
+      const suyo = { color: titular.color, auto: conNombreDeColor(titular) };
+      if (amarillo) {
+        const autoAmarillo = conNombreDeColor(amarillo);
+        amarillo.color = suyo.color;
+        if (autoAmarillo) amarillo.nombre = nombreDeColor(suyo.color).toUpperCase();
+      }
+      titular.color = AMARILLO;
+      if (suyo.auto) titular.nombre = nombreDeColor(AMARILLO).toUpperCase();
+    }
 
     const sitioTit = equiposTitulares.reduce((s, id) => s + cupo[id], 0);
 

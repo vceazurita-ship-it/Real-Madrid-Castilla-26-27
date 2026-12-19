@@ -15,7 +15,9 @@
  * UTC del domingo de la jornada, y aquí sale «hora por confirmar».
  *
  * La Copa del Rey Juvenil sale cuando el club la publica (se juega en
- * primavera). La RFEF (marcadores.rfef.es) cierra su robots.txt a todo: no se usa.
+ * primavera). El Real Madrid C toma día y hora de la RFEF cuando el club aún no
+ * los tiene (lib/club/horarios-rfef.ts, PDF semanal de rfef.es);
+ * marcadores.rfef.es cierra su robots.txt a todo: no se usa.
  */
 
 export type EquipoCasa = "primer" | "rmc" | "juvenil";
@@ -45,7 +47,19 @@ export type PartidoCasa = {
   marcador: string;
   escudoLocal?: string;
   escudoVisitante?: string;
+  /** Día y hora tomados del PDF de horarios de la RFEF (el club aún no los tenía o no cuadraban). */
+  horaRfef?: boolean;
 };
+
+/** Pone a los partidos del RM C de Segunda Federación el día y la hora oficiales de la RFEF. */
+export function conHorariosRfef(partidos: PartidoCasa[], rfef: { jornada: number; fecha: string; hora: string }[]): PartidoCasa[] {
+  return partidos.map((p) => {
+    if (p.equipo !== "rmc" || p.jugado || p.competicion !== "Segunda Federación") return p;
+    const h = rfef.find((r) => `J${r.jornada}` === p.ronda);
+    if (!h || !h.hora || (h.fecha === p.fecha && h.hora === p.hora)) return p;
+    return { ...p, fecha: h.fecha, hora: h.hora, horaRfef: true };
+  });
+}
 
 /** Los nombres del club, en los de la app. */
 const COMPETICION: Record<string, string> = {

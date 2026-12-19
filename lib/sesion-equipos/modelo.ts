@@ -322,9 +322,10 @@ export const ALMACEN_VACIO: AlmacenEquipos = { sesiones: [] };
 
 /** Los petos del club. Los cuatro primeros son los de por defecto
     (05/11/2026: el segundo es el amarillo, no el verde). */
+/** 19/12/2026: amarillo primero, que el equipo 1 es el de los titulares («el titular, siempre amarillo»). */
 export const COLORES = [
-  { nombre: "Naranja", valor: "#F97316" },
   { nombre: "Amarillo", valor: "#FACC15" },
+  { nombre: "Naranja", valor: "#F97316" },
   { nombre: "Verde", valor: "#22C55E" },
   { nombre: "Azul", valor: "#3B82F6" },
   { nombre: "Rojo", valor: "#EF4444" },
@@ -337,6 +338,9 @@ export const COLORES = [
 ] as const;
 
 export const COLOR_COMODIN = "#F4F4F5";
+
+/** El peto del equipo titular. */
+export const AMARILLO = "#FACC15";
 
 export const nombreDeColor = (valor: string) =>
   COLORES.find((c) => c.valor.toLowerCase() === valor.toLowerCase())?.nombre ?? "Equipo";

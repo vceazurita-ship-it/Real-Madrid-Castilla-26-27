@@ -7543,13 +7543,13 @@ export const AYUDAS: AyudaDePagina[] = [
     /* Sin número de áreas: era «36» y ya no lo era (19/10/2026). */
     resumen: "El próximo partido, lo que toca hoy, el rival y el equipo en cifras de un vistazo, y la puerta a todas las áreas.",
     origen:
-      "El calendario de BeSoccer y la clasificación (BeSoccer; desde la J15, recalculada con los resultados de Opta al acabar cada partido), la hoja RIVALES (para abrir cada pantalla con el rival puesto), la hoja de registro del microciclo, Opta (xG, PPDA, balón parado y momentum), los informes de Wyscout (Data Análisis), la hoja de seguimiento y el calendario oficial de realmadrid.com (primer equipo, Real Madrid C y Juvenil A). Ninguna cifra se escribe aquí.",
+      "El calendario de BeSoccer y la clasificación (BeSoccer; desde la J15, recalculada con los resultados de Opta al acabar cada partido), la hoja RIVALES (para abrir cada pantalla con el rival puesto), la hoja de registro del microciclo, Opta (xG, PPDA, balón parado y momentum), los informes de Wyscout (Data Análisis), la hoja de seguimiento y el calendario oficial de realmadrid.com (primer equipo, Real Madrid C y Juvenil A; las horas del RM C, de los horarios de la RFEF). Ninguna cifra se escribe aquí.",
     revisada: "2026-12-19",
     bloques: [
       {
         titulo: "La semana de la casa (19/12/2026)",
         filas: [
-          { que: "La semana de la casa", es: "De lunes a domingo, por día y hora: el partido del Castilla (punto oro) y los del primer equipo, el Real Madrid C y el Juvenil A, con su competición y ronda; jugado, el marcador con el nuestro primero. Enlace al calendario del club", cuenta: "Castilla: castilla:calendario. Los demás: calendario oficial de realmadrid.com; la hora sólo si el club la ha fijado, si no «hora por confirmar»" },
+          { que: "La semana de la casa", es: "De lunes a domingo, por día y hora: el partido del Castilla (punto oro) y los del primer equipo, el Real Madrid C y el Juvenil A, con su competición y ronda; jugado, el marcador con el nuestro primero. Enlace al calendario del club", cuenta: "Castilla: castilla:calendario. Los demás: calendario oficial de realmadrid.com; la hora sólo si el club la ha fijado, si no «hora por confirmar». RM C: día y hora del PDF de horarios de la RFEF (rfef.es), que suele salir 8-10 días antes que en la web del club" },
         ],
       },
       {
@@ -8719,13 +8719,13 @@ export const AYUDAS: AyudaDePagina[] = [
     ruta: "/calendar_general",
     titulo: "Calendario del club",
     resumen: "El mes del equipo en un sitio: partidos, viajes, sesiones, eventos del staff y documentos del Área General.",
-    origen: "Partidos: calendario de BeSoccer. Partidos del primer equipo, el Real Madrid C y el Juvenil A: el calendario oficial de realmadrid.com (/api/club/partidos, lib/club/partidos-casa.ts). Viajes: lo guardado en /desplazamiento. Sesiones: hoja de microciclos. Eventos del staff: documento propio en Supabase. Imágenes y PDF: los subidos al Área General.",
+    origen: "Partidos: calendario de BeSoccer. Partidos del primer equipo, el Real Madrid C y el Juvenil A: el calendario oficial de realmadrid.com (/api/club/partidos, lib/club/partidos-casa.ts); el día y la hora del Real Madrid C, del PDF semanal de horarios de Segunda Federación de rfef.es (lib/club/horarios-rfef.ts). Viajes: lo guardado en /desplazamiento. Sesiones: hoja de microciclos. Eventos del staff: documento propio en Supabase. Imágenes y PDF: los subidos al Área General.",
     revisada: "2026-12-19",
     bloques: [
       {
         titulo: "Los partidos de la casa (19/12/2026)",
         filas: [
-          { que: "Primer equipo, RM C y Juvenil A en las casillas", es: "Un renglón por partido con el punto de su equipo (azul primer equipo, verde Real Madrid C, naranja Juvenil A), la hora y el rival; jugado, el marcador con el nuestro primero. Al pasar, competición, ronda y campo", cuenta: "Primer equipo: LaLiga, Champions, Copa del Rey y Supercopa. RM C: Segunda Federación. Juvenil A: División de Honor, Youth League, Copa del Rey Juvenil (cuando el club la publique) e Intercontinental. Sin amistosos. La hora sólo si el club la ha fijado (isScheduled); si no, «¿hora?»" },
+          { que: "Primer equipo, RM C y Juvenil A en las casillas", es: "Un renglón por partido con el punto de su equipo (azul primer equipo, verde Real Madrid C, naranja Juvenil A), la hora y el rival; jugado, el marcador con el nuestro primero. Al pasar, competición, ronda y campo", cuenta: "Primer equipo: LaLiga, Champions, Copa del Rey y Supercopa. RM C: Segunda Federación. Juvenil A: División de Honor, Youth League, Copa del Rey Juvenil (cuando el club la publique) e Intercontinental. Sin amistosos. La hora sólo si el club la ha fijado (isScheduled); si no, «¿hora?». RM C: día y hora del PDF semanal de horarios de la RFEF en rfef.es (las dos últimas jornadas publicadas), que manda sobre el club; al pasar, «hora oficial, RFEF»" },
           { que: "La casa (filtro)", es: "En «Qué se ve», deja sólo los partidos de los tres equipos de la casa del mes" },
           { que: "Pop-up del día", es: "«La casa · web oficial del club» con cada partido del día en una fila" },
         ],

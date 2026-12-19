@@ -6,10 +6,12 @@
  * guarda en memoria 3 horas (la temporada entera son 4 consultas al club de
  * unos segundos cada una); si el club no contesta, se sirve lo último que se
  * leyó. Si un tramo falla, se sirven los demás y se dice en `incompleto`.
+ * El RM C toma día y hora del PDF semanal de la RFEF (lib/club/horarios-rfef.ts).
  */
 import { NextResponse } from "next/server";
 
-import { traeTramo, tramosDeTemporada, type PartidoCasa } from "@/lib/club/partidos-casa";
+import { horariosRmcRfef } from "@/lib/club/horarios-rfef";
+import { conHorariosRfef, traeTramo, tramosDeTemporada, type PartidoCasa } from "@/lib/club/partidos-casa";
 
 const VALE_MS = 3 * 3_600_000;
 
@@ -19,8 +21,11 @@ let guardado: Leido | null = null;
 let enVuelo: Promise<Leido> | null = null;
 
 async function lee(): Promise<Leido> {
-  const tramos = await Promise.allSettled(tramosDeTemporada().map(([a, b]) => traeTramo(a, b)));
-  const partidos = tramos.flatMap((t) => (t.status === "fulfilled" ? t.value : []));
+  const [rfef, ...tramos] = await Promise.allSettled([horariosRmcRfef(), ...tramosDeTemporada().map(([a, b]) => traeTramo(a, b))]);
+  const partidos = conHorariosRfef(
+    tramos.flatMap((t) => (t.status === "fulfilled" ? (t.value as PartidoCasa[]) : [])),
+    rfef.status === "fulfilled" ? (rfef.value as Awaited<ReturnType<typeof horariosRmcRfef>>) : [],
+  );
   const incompleto = tramos.some((t) => t.status === "rejected");
   if (!partidos.length) throw new Error("el calendario del club no ha contestado");
   const unicos = [...new Map(partidos.map((p) => [p.id, p])).values()].sort((a, b) => `${a.fecha}${a.hora}`.localeCompare(`${b.fecha}${b.hora}`));

@@ -35,7 +35,7 @@ const titulo = (p: PartidoCasa) =>
   [
     `${EQUIPOS_CASA.find((e) => e.k === p.equipo)?.nombre}: ${p.local} - ${p.visitante}`,
     [p.competicion, p.ronda].filter(Boolean).join(" · "),
-    p.jugado ? `resultado ${p.marcador} (local primero)` : p.hora ? `${p.hora} (hora oficial)` : "hora por confirmar",
+    p.jugado ? `resultado ${p.marcador} (local primero)` : p.hora ? `${p.hora} (hora oficial${p.horaRfef ? ", RFEF" : ""})` : "hora por confirmar",
     p.campo,
   ]
     .filter(Boolean)
