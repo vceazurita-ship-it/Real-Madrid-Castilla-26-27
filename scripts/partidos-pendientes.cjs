@@ -61,16 +61,12 @@ function guardaEstado(estado) {
 
 const claveDe = (p) => `J${p.jornada} · ${p.partido ?? p.faltan.join(", ")}`;
 
+/* 24/12/2026: por docs-base (la base de verdad: Render desde el 09/12). Leer Supabase por REST
+   fallaba con «fetch failed» desde que Supabase quedó parado. */
 async function calendario(env) {
-  const r = await fetch(`${env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/app_documents?key=eq.castilla:calendario&select=data`, {
-    headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
-  });
+  const { leeDoc } = await import(require("node:url").pathToFileURL(path.join(RAIZ, "scripts", "docs-base.mjs")).href);
 
-  if (!r.ok) throw new Error(`Supabase ${r.status} al leer el calendario`);
-
-  const filas = await r.json();
-
-  return filas[0]?.data?.partidos ?? [];
+  return (await leeDoc("castilla:calendario"))?.partidos ?? [];
 }
 
 async function manda(asunto, titulo, lineas, pie) {

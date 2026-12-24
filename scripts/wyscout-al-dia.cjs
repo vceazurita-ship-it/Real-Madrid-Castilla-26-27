@@ -106,13 +106,12 @@ async function calendario() {
 
   if (env) {
     try {
-      const r = await fetch(`${env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/app_documents?key=eq.castilla:calendario&select=data`, {
-        headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
-        signal: AbortSignal.timeout(20_000),
-      });
+      /* 24/12/2026: por docs-base (Render desde el 09/12); Supabase por REST ya no responde. */
+      const { leeDoc } = await import(require("node:url").pathToFileURL(path.join(RAIZ, "scripts", "docs-base.mjs")).href);
+      const doc = await Promise.race([leeDoc("castilla:calendario"), new Promise((_, no) => setTimeout(() => no(new Error("plazo")), 60_000))]);
 
-      if (r.ok) {
-        const partidos = (await r.json())[0]?.data?.partidos ?? [];
+      {
+        const partidos = doc?.partidos ?? [];
 
         if (partidos.length) {
           fs.mkdirSync(path.dirname(CALENDARIO_LOCAL), { recursive: true });

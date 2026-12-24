@@ -120,7 +120,47 @@ export const MIRA_PAGINA = `(() => ({
     " " + [...document.querySelectorAll("iframe")].map((f) => f.src).join(" ")
 }))()`;
 
-export const ARTICULOS = `[...document.querySelectorAll('article[data-testid="tweet"]')].map((a) => a.outerHTML)`;
+/*
+ * 24/12/2026 · DISEÑO NUEVO DE X. Desde el 08-09/12 X sirve otra web: los
+ * <article> ya no llevan data-testid="tweet" (ni ningún data-testid), no hay
+ * <time> (la fecha va en texto: «17h», «23 dic») y el texto va en un div[lang].
+ * Con el selector viejo se leían 0 publicaciones cada mañana (ideas de X,
+ * horarios de la RFEF y ABP externos parados del 08/12 al 24/12).
+ * PUBLICACIONES_X devuelve, para los dos diseños, cada publicación como
+ * { a, autor, id, fecha, html } con `html` en el formato VIEJO (enlace con
+ * <time datetime>, socialContext, tweetText, fotos), para que lib/x-ideas.ts
+ * (leeArticulo) no cambie. La fecha sale del propio id (snowflake de X: ms =
+ * (id >> 22) + 1288834974657), exacta al milisegundo.
+ */
+export const PUBLICACIONES_X = `(() => {
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const fechaDeId = (id) => { try { return new Date(Number(BigInt(id) >> 22n) + 1288834974657).toISOString(); } catch { return ""; } };
+  const suyo = (a, e) => e.closest("article") === a;
+  return [...document.querySelectorAll("article")].map((a) => {
+    if (a.getAttribute("data-testid") === "tweet") {
+      const t = a.querySelector("time");
+      const m = (t?.closest("a")?.getAttribute("href") || "").match(/^\\/([^/]+)\\/status\\/(\\d+)/);
+      return m ? { autor: m[1], id: m[2], fecha: t.getAttribute("datetime") || fechaDeId(m[2]), html: a.outerHTML } : null;
+    }
+    if (a.parentElement && a.parentElement.closest("article")) return null; /* el post citado dentro de otro */
+    const enlace = [...a.querySelectorAll("a[href]")].find((x) => suyo(a, x) && /^\\/[A-Za-z0-9_]{1,15}\\/status\\/\\d+$/.test(x.getAttribute("href")));
+    if (!enlace) return null;
+    const [, autor, , id] = enlace.getAttribute("href").split("/");
+    const fecha = fechaDeId(id);
+    const texto = [...a.querySelectorAll("div[lang]")].find((e) => suyo(a, e));
+    const cuerpo = texto ? texto.innerHTML.replace(/<script[\\s\\S]*?<\\/script>/gi, "") : "";
+    const cabeza = (a.innerText || "").slice(0, 80);
+    const contexto = /^\\s*(Fijado|Pinned)/i.test(cabeza) ? "Fijado" : /ha reposteado|reposted|ha retuiteado/i.test(cabeza) ? "ha reposteado" : "";
+    const fotos = [...a.querySelectorAll('img[src*="pbs.twimg.com/media/"]')].filter((i) => suyo(a, i)).map((i) => '<img src="' + esc(i.getAttribute("src")) + '">').join("");
+    const html = '<article data-testid="tweet">' +
+      (contexto ? '<span data-testid="socialContext">' + contexto + "</span>" : "") +
+      '<a href="/' + autor + "/status/" + id + '"><time datetime="' + fecha + '"></time></a>' +
+      (cuerpo ? '<div data-testid="tweetText">' + cuerpo + "</div>" : "") + fotos + "</article>";
+    return { autor, id, fecha, html };
+  }).filter(Boolean);
+})()`;
+
+export const ARTICULOS = `${PUBLICACIONES_X}.map((p) => p.html)`;
 
 /* ------------------------------------------------------------------ */
 /*  LEER                                                               */

@@ -57,13 +57,9 @@ const comprueba = (ok, texto) => {
     return;
   }
 
-  const leeDoc = async (key) => {
-    const r = await fetch(`${env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/app_documents?key=eq.${encodeURIComponent(key)}&select=data`, {
-      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
-    });
-    const j = await r.json();
-    return j?.[0]?.data ?? null;
-  };
+  /* 24/12/2026: por docs-base (la base de verdad: Render desde el 09/12). Leer Supabase por REST
+     fallaba con «fetch failed» desde que Supabase quedó parado. */
+  const leeDoc = async (key) => (await import(require("node:url").pathToFileURL(require("node:path").join(__dirname, "docs-base.mjs")).href)).leeDoc(key);
 
   /* `onceDeLaPizarra` pide /api/docs como en el navegador: aquí va a la API REST, sólo GET. */
   const fetchReal = global.fetch;

@@ -28,7 +28,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { RAIZ, X, claude, claro, pausa } from "./x-comun.mjs";
-import { MIRA_PAGINA, abreChrome, conecta } from "./x-lector.mjs";
+import { MIRA_PAGINA, PUBLICACIONES_X, abreChrome, conecta } from "./x-lector.mjs";
 import { guardaDoc, leeDocs } from "./docs-base.mjs";
 
 const CUENTA = "Primera_RFEF";
@@ -57,6 +57,9 @@ function fin(codigo, texto) {
 /*  1. LAS PUBLICACIONES                                               */
 /* ------------------------------------------------------------------ */
 
+/* Texto y fotos de cada publicación tal como salen en la búsqueda (sesión de X del Chrome del club). */
+const dePagina = new Map();
+
 async function idsDeHorarios() {
   if (!(await abreChrome())) fin(1, "no arranca el Chrome de X");
   const c = await conecta();
@@ -69,9 +72,19 @@ async function idsDeHorarios() {
     const ids = new Set();
     for (let vuelta = 0; vuelta < 3; vuelta++) {
       const xs = await c.evalua(
-        `[...document.querySelectorAll('article[data-testid="tweet"] time')].map((t) => t.closest('a')?.getAttribute('href') || '').filter((h) => h.toLowerCase().startsWith('/${CUENTA.toLowerCase()}/status/')).map((h) => h.split('/')[3])`,
+        /* 24/12/2026: los dos diseños de X (ver PUBLICACIONES_X en x-lector.mjs). */
+        `${PUBLICACIONES_X}.filter((p) => p.autor.toLowerCase() === ${JSON.stringify(CUENTA.toLowerCase())})`,
       );
-      for (const id of xs ?? []) ids.add(id);
+      for (const p of xs ?? []) {
+        ids.add(p.id);
+        const a = X.leeArticulo(p.html);
+        /* Lo que ya se ve en la página, por si la ficha pública no responde (ver `ficha`). */
+        if (a && !dePagina.has(p.id))
+          dePagina.set(p.id, {
+            text: a.texto,
+            mediaDetails: a.imagenes.map((u) => ({ type: "photo", media_url_https: u.replace(/\?format=(\w+).*$/, ".$1") })),
+          });
+      }
       await c.evalua("window.scrollBy(0, Math.round(window.innerHeight * 1.5))");
       await pausa(2500, 4000);
     }
@@ -82,10 +95,17 @@ async function idsDeHorarios() {
 }
 
 const token = (id) => ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, "");
+/* 24/12/2026: la ficha pública (cdn.syndication) da 403 a todo desde el cambio de
+   diseño de X; entonces vale lo leído en la propia búsqueda (dePagina). */
 async function ficha(id) {
-  const r = await fetch(`https://cdn.syndication.twimg.com/tweet-result?id=${id}&lang=es&token=${token(id)}`, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(30_000) });
-  if (!r.ok) throw new Error(`ficha ${id}: ${r.status}`);
-  return r.json();
+  try {
+    const r = await fetch(`https://cdn.syndication.twimg.com/tweet-result?id=${id}&lang=es&token=${token(id)}`, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(30_000) });
+    if (!r.ok) throw new Error(`ficha ${id}: ${r.status}`);
+    return await r.json();
+  } catch (e) {
+    if (dePagina.has(id)) return dePagina.get(id);
+    throw e;
+  }
 }
 
 /* ------------------------------------------------------------------ */

@@ -66,16 +66,12 @@ if (!env) {
   }
 }
 
+/* 24/12/2026: por docs-base (la base de verdad: Render desde el 09/12). Leer Supabase por REST
+   fallaba con «fetch failed» desde que Supabase quedó parado. */
 async function doc(clave) {
-  const r = await fetch(`${env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/app_documents?key=eq.${encodeURIComponent(clave)}&select=data`, {
-    headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
-  });
+  const { leeDoc } = await import("./docs-base.mjs");
 
-  if (!r.ok) throw new Error(`Supabase ${r.status} al leer ${clave}`);
-
-  const filas = await r.json();
-
-  return filas[0]?.data ?? null;
+  return leeDoc(clave);
 }
 
 async function principal() {

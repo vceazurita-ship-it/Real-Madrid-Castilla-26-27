@@ -29,7 +29,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 import { RAIZ, X, cambiaDoc, claro, claude, leeDoc, paso, pausa, require, sal } from "./x-comun.mjs";
-import { abreChrome, conecta, MIRA_PAGINA } from "./x-lector.mjs";
+import { abreChrome, conecta, MIRA_PAGINA, PUBLICACIONES_X } from "./x-lector.mjs";
 
 const E = require(path.join(RAIZ, "lib/abp-lab/externos.ts"));
 
@@ -51,12 +51,13 @@ const MAX_ANALISIS = DIAS ? 40 : 8;
 /* ------------------------------------------------------------------ */
 
 /** Ids y fechas de las publicaciones del autor a la vista (no se fía del texto: eso sale de la ficha). */
-const IDS = (cuenta) => `[...document.querySelectorAll('article[data-testid="tweet"]')].map((a) => {
-  const t = a.querySelector('time');
-  const href = t?.closest('a')?.getAttribute('href') || '';
-  const m = href.match(/^\\/([^/]+)\\/status\\/(\\d+)/);
-  return m && m[1].toLowerCase() === ${JSON.stringify(cuenta.toLowerCase())} ? { id: m[2], fecha: t.getAttribute('datetime') || '' } : null;
-}).filter(Boolean)`;
+/* 24/12/2026: los dos diseños de X (ver PUBLICACIONES_X en x-lector.mjs). */
+const IDS = (cuenta) => `${PUBLICACIONES_X}.filter((p) => p.autor.toLowerCase() === ${JSON.stringify(cuenta.toLowerCase())})`;
+
+/* 24/12/2026: lo que se ve en la página de cada publicación (texto y fotos), por si la
+   ficha pública no responde (403 a todo desde el cambio de diseño de X). Sin vídeos ni
+   el hilo de arriba: eso sólo lo daba la ficha. */
+const dePagina = new Map();
 
 async function idsDeLaCuenta(cuenta, vistos, corte) {
   if (!(await abreChrome())) return { estado: "sin-chrome", detalle: "no encuentro Chrome o no arranca con el puerto de X" };
@@ -75,7 +76,18 @@ async function idsDeLaCuenta(cuenta, vistos, corte) {
     const tope = DIAS ? 80 : 4;
 
     for (let vuelta = 0; vuelta < tope; vuelta++) {
-      for (const x of (await c.evalua(IDS(cuenta))) ?? []) vistos2.set(x.id, x.fecha);
+      for (const x of (await c.evalua(IDS(cuenta))) ?? []) {
+        vistos2.set(x.id, x.fecha);
+        const a = X.leeArticulo(x.html);
+        if (a && !dePagina.has(x.id))
+          dePagina.set(x.id, {
+            id_str: x.id,
+            user: { screen_name: x.autor },
+            created_at: x.fecha,
+            text: a.texto,
+            mediaDetails: a.imagenes.map((u) => ({ type: "photo", media_url_https: u.replace(/\?format=(\w+).*$/, ".$1") })),
+          });
+      }
 
       const fechas = [...vistos2.values()].map((f) => Date.parse(f)).filter(Number.isFinite);
       const masVieja = fechas.length ? Math.min(...fechas) : Date.now();
@@ -101,9 +113,14 @@ async function idsDeLaCuenta(cuenta, vistos, corte) {
 const token = (id) => ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, "");
 
 async function ficha(id) {
-  const r = await fetch(`https://cdn.syndication.twimg.com/tweet-result?id=${id}&lang=es&token=${token(id)}`, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(30_000) });
-  if (!r.ok) throw new Error(`ficha ${id}: ${r.status}`);
-  return r.json();
+  try {
+    const r = await fetch(`https://cdn.syndication.twimg.com/tweet-result?id=${id}&lang=es&token=${token(id)}`, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(30_000) });
+    if (!r.ok) throw new Error(`ficha ${id}: ${r.status}`);
+    return await r.json();
+  } catch (e) {
+    if (dePagina.has(id)) return dePagina.get(id);
+    throw e;
+  }
 }
 
 /** Texto sin los t.co de las fotos y vídeos (los demás enlaces se dejan). */
