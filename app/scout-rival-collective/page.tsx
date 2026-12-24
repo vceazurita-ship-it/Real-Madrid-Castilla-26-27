@@ -93,6 +93,7 @@ import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso";
 import { useRivalPerfiles } from "@/hooks/useRivalPerfiles";
 import { EvolucionComparada } from "@/components/rivals/EvolucionComparada";
 import { CambioModelo } from "@/components/rivals/CambioModelo";
+import { CostePerdida } from "@/components/rivals/CostePerdida";
 import { PresionSalida } from "@/components/rivals/PresionSalida";
 import { AmplitudBanda } from "@/components/rivals/AmplitudBanda";
 import { ProgresionRival } from "@/components/rivals/ProgresionRival";
@@ -2335,6 +2336,9 @@ export default function ScoutRivalCollective() {
 
           {/* ¿Ha cambiado su modelo? (17/11/2026): PPDA y pases por partido, media móvil de 5 y últimos 5 contra el resto. */}
           {!modoEdicion && rivalActivo?.EQUIPO && <CambioModelo equipo={rivalActivo.EQUIPO} />}
+
+          {/* Qué le cuesta perderla en campo contrario (24/12/2026, idea de X): pérdidas y remates en contra en 15 s partido a partido, % de pases hacia delante, últimos 5 contra el resto y las zonas de pérdida más caras (Opta). */}
+          {!modoEdicion && rivalActivo?.EQUIPO && <CostePerdida equipo={rivalActivo.EQUIPO} />}
 
           {/* Cómo sale · ¿se le rompe la salida si le presionamos? (18/11/2026): PPDA de su oponente contra sus pérdidas en campo propio, partido a partido. */}
           {!modoEdicion && rivalActivo?.EQUIPO && <PresionSalida equipo={rivalActivo.EQUIPO} />}
