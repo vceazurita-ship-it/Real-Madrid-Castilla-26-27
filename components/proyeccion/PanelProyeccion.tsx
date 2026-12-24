@@ -30,6 +30,7 @@ import {
 import { coma, pct, rango, type Proyeccion } from "@/lib/proyeccion/base";
 import { COMO_SE_CUENTA_JUEGO, type ProyeccionJuego } from "@/lib/proyeccion/juego";
 import type { PartidoObjetivo } from "@/lib/proyeccion/montaje";
+import { FasesEnfrentadas, FasesSinDatos } from "@/components/proyeccion/FasesEnfrentadas";
 import { fuerteYFlojoDelRival } from "@/components/rivals/VistazoRival";
 import { useRivalPerfiles } from "@/hooks/useRivalPerfiles";
 import { BarraBanda, ESTADO, InfoTip, ORO_CP, Pastilla } from "@/components/ui/kit";
@@ -122,7 +123,8 @@ export function PanelProyeccion({ tipo, equipo, jornada = null }: Props) {
       />
     );
   /* Sin datos del último partido, que se pueda volver; sin datos de la próxima, el panel no sale. */
-  return anterior ? <div className="flex justify-end">{boton}</div> : null;
+  if (anterior) return <div className="flex justify-end">{boton}</div>;
+  return tipo === "juego" ? <FasesSinDatos /> : null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -668,6 +670,9 @@ export function PanelJuego({
           </ul>
         </Bloque>
       )}
+
+      {/* Nuestra fase contra la suya (24/12/2026, idea de X): ataque contra defensa, y al revés. */}
+      <FasesEnfrentadas d={d.enfrentadas} rival={partido.rival} />
 
       {d.tipoPartido.length > 0 && (
         <Bloque titulo="Tipo de partido" icono={<Swords size={13} className="text-[#C8A96B]" />}>

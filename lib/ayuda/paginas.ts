@@ -4681,8 +4681,17 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Plan de partido",
     resumen: "La preparación de cada jornada: contexto, proyección del juego, plan con y sin balón, duelos, análisis del rival y recursos de vídeo.",
     origen: "El plan lo escribe el cuerpo técnico en la hoja RIVALES (un partido por fila) y se guarda solo. Fecha y hora del partido: calendario de BeSoccer. Duelos: Wyscout de toda la categoría, con nuestro once de la pizarra táctica (o el último de Valoraciones) y el suyo de Duelos o Plantillas. Proyección: Opta y Wyscout del grupo. Dibujo de referencia: alineaciones de BeSoccer. Vídeos y documentos: Supabase. Partido modelo (robo alto): evento a evento de Opta de todos los partidos del rival (opta:directo:<partido>) y opta:partidos.",
-    revisada: "2026-12-17",
+    revisada: "2026-12-24",
     bloques: [
+      {
+        titulo: "Lo nuevo (24/12/2026): nuestra fase contra la suya",
+        filas: [
+          { que: "Dónde está", es: "En la proyección del juego, debajo de «Por qué» y encima de «Tipo de partido»." },
+          { que: "Qué se ve", es: "Barras desde un eje discontinuo en 0, en dos bloques, «Con balón» y «Sin balón», de mayor a menor ventaja. A la izquierda en oro, ventaja nuestra; a la derecha en azul, del rival; en gris, «igualado» (menos de 10 puntos). A los lados, la fase de cada uno y su percentil; al pasar el ratón, las cifras." },
+          { que: "Qué se cruza", es: "Progresión con freno al avance, presencia en el área con protección del área, remate con contención de ocasiones, seguridad con balón con presión, y córner a favor con córner en contra. En «Sin balón», las mismas al revés." },
+          { que: "Cómo se calcula", es: "Nuestro percentil en la fase menos el del rival en la opuesta, los dos entre los equipos de nuestro grupo. P100 es el mejor: donde menos es mejor, ya va invertido. Con menos de 15 partidos de alguno de los dos se marca «tendencia».", cuenta: "Opta, opta:partidos, toda la temporada (si el partido ya se jugó, sólo lo de antes). Progresión y freno: SeqEndInA3 ÷ Sequences, propias y en contra. Área: TouchOpBox. Remate: ExpG. Seguridad: PsLostD3 (pérdidas en el propio tercio). Presión: PPDA. Córner: CrnrOnTgt + CrnrOffTgt. Lo «en contra» es la fila del otro equipo en ese partido. Mínimo 3 partidos con dato por equipo y 8 equipos en el grupo. Cuentas en lib/proyeccion/fases-enfrentadas.ts" },
+        ],
+      },
       {
         titulo: "Estilo visual común (17/12/2026)",
         filas: [

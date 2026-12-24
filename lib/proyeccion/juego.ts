@@ -14,6 +14,7 @@
 
 import { extremosDe, medianaLiga, puestoEnLiga, type PuestoEnLiga } from "@/lib/rivals/puesto-liga";
 
+import { fasesEnfrentadas, type FasesEnfrentadas } from "./fases-enfrentadas";
 import type { PresionTemporada } from "./presion";
 import { antesDe, coma, frenteA, liga, pct, proyecta, type Liga, type Proyeccion, type Tabla } from "./base";
 
@@ -105,6 +106,8 @@ export type ProyeccionJuego = {
   comoSeCalcula: string;
   /** Salida y transición de los dos. */
   fases: FaseJuego[];
+  /** Nuestra fase contra la opuesta del rival, en percentiles. Falta en respuestas de antes del 24/12/2026. */
+  enfrentadas?: FasesEnfrentadas | null;
   partidos: { nos: number; riv: number };
   hasta: string;
 };
@@ -476,6 +479,7 @@ export function proyeccionJuego(e: EntradaJuego): ProyeccionJuego | null {
     porqueTabla,
     comoSeCalcula,
     fases,
+    enfrentadas: fasesEnfrentadas(t, nos, riv),
     partidos: { nos: lineas[0].favor.ataque.n, riv: lineas[0].contra.ataque.n },
     hasta: t.filas.reduce((m, f) => (f.fecha > m ? f.fecha : m), ""),
   };
