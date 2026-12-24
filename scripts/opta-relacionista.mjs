@@ -178,7 +178,7 @@ async function principal() {
     return base.leeDocs(claves);
   };
   const archivo = (await leeVarios(["opta:directo:archivo"]))["opta:directo:archivo"];
-  const lista = (archivo?.partidos ?? []).filter((p) => p?.partido && (p.equipos ?? []).length >= 2 && (p.estado == null || p.estado === "" || /played|full|final|finished/i.test(String(p.estado))));
+  const lista = (archivo?.partidos ?? []).filter((p) => p?.partido && (p.equipos ?? []).length >= 2 && /played|full|final|finished/i.test(String(p.estado ?? "")));
   if (!lista.length) throw new Error("Sin opta:directo:archivo (o sin partidos terminados).");
 
   let copia = {};
