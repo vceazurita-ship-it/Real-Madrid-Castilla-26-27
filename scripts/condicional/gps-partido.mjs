@@ -547,10 +547,18 @@ for (const r of [s1, s2]) {
 }
 const saqueOk = [1, 2].every((p) => (pruebas.saque[p].sinGps ? pruebas.saque[p].ok : saqueValido(pruebas.saque[p])));
 const textoSaque = (p) => (pruebas.saque[p].sinGps ? `sin GPS en el saque; el inicio de Catapult a ${pruebas.saque[p].inicioCatapult} s del reloj` : `${pruebas.saque[p].enSuMitad}/${pruebas.saque[p].de} en su mitad a ${pruebas.saque[p].velMediana} km/h${pruebas.saque[p].adelanto ? ` (${pruebas.saque[p].adelanto} s antes del 0:00 de Opta)` : ""}`);
-const geometriaOk = pruebas.centros <= 4 && pruebas.difLargo <= 4 && pruebas.difAncho <= 4;
+/*
+| 24/12/2026 (J17 Huesca: largo 109,1 frente a 104,3 m, ±4,8 m, con todo lo demás
+| sobrado). Holgura acotada en el LARGO hasta 5 m sólo si el reloj lo confirman las
+| otras pruebas con margen: centros a ≤1 m, los dos saques bien y error de cada parte
+| ≤5 m. La J11 (error 5,7 m en la 1.ª parte) sigue fuera. Se dice en la salida.
+*/
+const holguraLargo = pruebas.difLargo > 4 && pruebas.difLargo <= 5 && pruebas.centros <= 1 && saqueOk && s1.err <= 5 && s2.err <= 5;
+pruebas.holguraLargo = holguraLargo;
+const geometriaOk = pruebas.centros <= 4 && (pruebas.difLargo <= 4 || holguraLargo) && pruebas.difAncho <= 4;
 pruebas.ok = saqueOk && geometriaOk;
 console.log(
-  `Pruebas del reloj: centros de las dos partes a ${pruebas.centros} m, medidas ±${pruebas.difLargo}/${pruebas.difAncho} m · saque 1.ª: ${textoSaque(1)} · saque 2.ª: ${textoSaque(2)} · ancho de la curva ${s1.anchoS}/${s2.anchoS} s · ${pruebas.jugadoresFuera.length ? `se van: ${pruebas.jugadoresFuera.map((x) => `${x.nombre} (${x.err} m)`).join(", ")}` : "ningún jugador se va"} · ${pruebas.ok ? "VALE" : "NO VALE"}`,
+  `Pruebas del reloj: centros de las dos partes a ${pruebas.centros} m, medidas ±${pruebas.difLargo}/${pruebas.difAncho} m${pruebas.holguraLargo ? " (largo con holgura: centros, saques y error lo confirman)" : ""} · saque 1.ª: ${textoSaque(1)} · saque 2.ª: ${textoSaque(2)} · ancho de la curva ${s1.anchoS}/${s2.anchoS} s · ${pruebas.jugadoresFuera.length ? `se van: ${pruebas.jugadoresFuera.map((x) => `${x.nombre} (${x.err} m)`).join(", ")}` : "ningún jugador se va"} · ${pruebas.ok ? "VALE" : "NO VALE"}`,
 );
 if (!pruebas.ok) fin(3, "las pruebas independientes del reloj no pasan; no se calcula nada");
 

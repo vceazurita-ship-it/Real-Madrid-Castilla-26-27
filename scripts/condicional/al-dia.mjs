@@ -31,6 +31,7 @@
  * está a la vez en carpeta de OpenField y en zip, manda el zip. El Excel se pasa a
  * JSON (catapult-partes.py) y el motor cuadra con él distancias y minutos.
  *
+ *   --sin-hudl: no baja el timeline de Hudl ahora (momentos de Opta; se rehace luego con Hudl).
  *   --sin-correo: no manda los avisos por jornada (para una carga de muchas de golpe).
  *
  * Lo llama scripts/clips-al-dia.cmd (cada 2 h). Termina con «RESUMEN: …».
@@ -54,6 +55,9 @@ const CASTILLA = "3kibouup3gxwnnxp3vhz83af7";
 const REHACER = process.argv.includes("--rehacer");
 const VER = process.argv.includes("--ver");
 const SIN_CORREO = process.argv.includes("--sin-correo");
+/* 24/12/2026: --sin-hudl = no se espera al Chrome de Hudl (ocupado horas con Wyscout); sale con
+   momentos de Opta y las pasadas siguientes lo rehacen con Hudl en cuanto esté el timeline. */
+const SIN_HUDL = process.argv.includes("--sin-hudl");
 const SOLO = (() => {
   const i = process.argv.indexOf("--carpeta");
   return i > 0 ? process.argv[i + 1] : null;
@@ -206,7 +210,7 @@ for (const { ruta, zip } of [...carpetas].sort((a, b) => Number(b.zip) - Number(
     continue;
   }
   /* El timeline de Hudl. */
-  if (!hayTimeline()) {
+  if (!hayTimeline() && !SIN_HUDL) {
     fs.mkdirSync(hudl, { recursive: true });
     const h = spawnSync(process.execPath, ["scripts/hudl-partido.mjs", "--fecha", String(candidatos[0].fecha).slice(0, 10), "--salida", hudl], { cwd: REPO, stdio: "inherit" });
     if (h.status !== 0 || !hayTimeline()) console.log(`  ${nombre}: Hudl aún no tiene el timeline (código ${h.status}); los momentos saldrán de Opta`);
