@@ -466,6 +466,20 @@ rem  dos (sus partidos se preguntan a Opta, no esperan a la descarga del lunes).
 echo --- Clips de los nuestros y del proximo rival: registro en .cache\clips-al-dia --- >> "%LOG%"
 call scripts\clips-al-dia.cmd
 
+rem --- 13. la jugada en 3D desde el video de la tele (24/12/2026) ---
+rem
+rem  Vision por ordenador en la CPU de este PC sobre los cortes de gol que ya
+rem  estan en B2 (paso 9): jugadores, arbitro y balon a metros del campo,
+rem  comprobados con Opta y, en los del Castilla, con el GPS. Primero los del
+rem  Castilla y los de los proximos rivales; tope de 75 minutos (unos 8 min por
+rem  gol). Lo que no llega se hace la noche siguiente. Nunca cuenta como fallo.
+echo. >> "%LOG%"
+echo --- Jugada en 3D desde el video ^(vision3d^) --- >> "%LOG%"
+call node scripts\vision3d.mjs --minutos 75 >> "%LOG%" 2>&1
+if errorlevel 1 (
+  echo AVISO: vision3d ^(codigo !errorlevel!^), se reintenta la noche siguiente >> "%LOG%"
+)
+
 echo. >> "%LOG%"
 if defined HUBO_FALLO (
   echo TERMINADO CON FALLOS · %DATE% %TIME% >> "%LOG%"

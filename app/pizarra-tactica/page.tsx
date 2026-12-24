@@ -293,6 +293,49 @@ export default function PizarraTacticaPage() {
     setActiveId(board.id);
   }, [boards, conOnces, listaCargada, setIndex]);
 
+  /*
+  | Llegando del Creador de tareas (24/12/2026): «Abrir en la pizarra táctica»
+  | deja la tarea ya convertida (una escena por fase) en el sessionStorage y
+  | abre `?desdeTarea=1`. Se crea SIEMPRE un tablero nuevo —con nombre que no
+  | se repita— y la tarea entra como su semilla: nunca pisa uno que exista.
+  | Se atiende una vez y se borra lo dejado.
+  */
+  const tareaAtendida = useRef(false);
+
+  useEffect(() => {
+    if (tareaAtendida.current || !listaCargada) return;
+    if (!new URLSearchParams(window.location.search).has("desdeTarea")) return;
+
+    tareaAtendida.current = true;
+
+    let traida: { nombre?: string; doc?: TacticsDoc } | null = null;
+
+    try {
+      traida = JSON.parse(sessionStorage.getItem("rmcf-tarea-a-pizarra") ?? "null");
+      sessionStorage.removeItem("rmcf-tarea-a-pizarra");
+    } catch {
+      traida = null;
+    }
+
+    window.history.replaceState(null, "", window.location.pathname);
+
+    if (!traida?.doc) return;
+
+    const propuesto = `Tarea · ${String(traida.nombre ?? "sin nombre").slice(0, 60)}`;
+    const ocupados = new Set(boards.map((b) => b.nombre.trim().toLowerCase()));
+    let nombre = propuesto;
+
+    for (let n = 2; ocupados.has(nombre.trim().toLowerCase()); n += 1) nombre = `${propuesto} ${n}`;
+
+    const board: BoardRef = { id: tacticId("board"), nombre };
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSemillas((antes) => ({ ...antes, [board.id]: { ...normalizeDoc(traida.doc, nombre), titulo: nombre } }));
+    setIndex((actual) => ({ boards: [...(actual?.boards ?? []), board] }));
+    setActiveId(board.id);
+    toast.success(`Pizarra «${nombre}» creada con la tarea`, { description: "Una escena por fase, con sus flechas." });
+  }, [boards, listaCargada, setIndex]);
+
   const createBoard = (como: "blanco" | "onces" | "copia" = "blanco") => {
     if (!listaCargada) return;
 

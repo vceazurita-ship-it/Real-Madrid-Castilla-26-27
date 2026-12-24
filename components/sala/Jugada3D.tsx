@@ -10,10 +10,15 @@
 | perspective + matrix3d, sin motor 3D): retransmisión, portería, seguir el
 | balón y cenital, y se orbita arrastrando.
 |
+| Si la visión por ordenador del PC del club ya leyó el vídeo de ese gol
+| (scripts/vision3d.mjs, de noche: documento `vision3d:<partido>:<parte>:<s>`),
+| se ve la jugada de verdad (Jugada3DVision.tsx): los 22 que se ven en la
+| tele, con estela, velocidad, metros y el vídeo al lado. Si no, la de Opta.
+|
 | ?jugada3d=gol-N en la URL de /directo abre el gol N al cargar.
 */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Box, Pause, Play, RotateCcw, X } from "lucide-react";
 
@@ -25,6 +30,10 @@ import { planeDepth, usePitchCamera, type PitchCameraMode } from "@/hooks/usePit
 import { traeDocOpta } from "@/hooks/useDocsOpta";
 import { actorEn, balonEn, gpsDeLaJugada, gpsEn, indiceDeRemate, jugada3d, pasoEn, type DocGolesGps, type Jugada3D } from "@/lib/sala/jugada3d";
 import type { Lado, Partido } from "@/lib/sala/modelo";
+import { buscaEnIndice, preparaVision, type DocVision, type IndiceVision } from "@/lib/sala/vision3d";
+
+/* El reproductor de la visión sólo se descarga cuando hay jugada de visión. */
+const ReproductorVision = lazy(() => import("@/components/sala/Jugada3DVision"));
 
 const fmt = (v: number, d = 0) => v.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
 const reloj = (min: number) => `${Math.floor(min)}′`;
@@ -105,6 +114,29 @@ function VisorJugada3D({ p, fin, onCierra }: { p: Partido; fin: number; onCierra
   }, [quiereGps, p.id]);
   const gps = useMemo(() => (j && final ? gpsDeLaJugada(j, docGps, p.nuestro, final.reloj * 60) : null), [j, docGps, p.nuestro, final]);
 
+  /* La jugada leída del vídeo (visión por ordenador), si la hay y pasó la calidad. */
+  const [docVision, setDocVision] = useState<{ fin: number; doc: DocVision | null } | null>(null);
+  const esGol = final?.tipo === "Goal" || final?.tipo === "PenaltyGoal";
+  const parte = final?.parte;
+  const segundo = final ? final.reloj * 60 : null;
+  useEffect(() => {
+    if (!esGol || parte == null || segundo == null) return;
+    let vivo = true;
+    (async () => {
+      const indice = await traeDocOpta<IndiceVision>("vision3d:indice");
+      const clave = buscaEnIndice(indice, p.id, parte, segundo);
+      const doc = clave ? await traeDocOpta<DocVision>(clave) : null;
+      if (vivo) setDocVision({ fin, doc: doc && Array.isArray(doc.jugadores) ? doc : null });
+    })().catch(() => {
+      if (vivo) setDocVision({ fin, doc: null });
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [esGol, parte, segundo, p.id, fin]);
+  const vision = useMemo(() => (docVision?.fin === fin && docVision.doc ? preparaVision(docVision.doc) : null), [docVision, fin]);
+  const buscandoVision = esGol && docVision?.fin !== fin;
+
   /* Escape cierra; el fondo no se desplaza mientras está abierto. */
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -118,6 +150,24 @@ function VisorJugada3D({ p, fin, onCierra }: { p: Partido; fin: number; onCierra
       document.body.style.overflow = antes;
     };
   }, [onCierra]);
+
+  if (vision) {
+    return (
+      <Marco onCierra={onCierra} titulo={`${j?.titulo ?? "Gol"} · ${final ? reloj(final.reloj) : ""}`}>
+        <Suspense fallback={<p className="p-6 text-sm text-white/70">Cargando la jugada…</p>}>
+          <ReproductorVision p={p} j={j} v={vision} />
+        </Suspense>
+      </Marco>
+    );
+  }
+
+  if (buscandoVision) {
+    return (
+      <Marco onCierra={onCierra} titulo={j ? `${j.titulo} · ${reloj(final.reloj)}` : "La jugada en 3D"}>
+        <p className="p-6 text-sm text-white/70">Buscando la jugada leída del vídeo…</p>
+      </Marco>
+    );
+  }
 
   if (!j) {
     return (
@@ -142,7 +192,7 @@ function Marco({ children, titulo, onCierra }: { children: ReactNode; titulo: st
       aria-modal="true"
       aria-label={`La jugada en 3D: ${titulo}`}
       className="siempre-oscuro fixed inset-0 z-[90] overflow-y-auto"
-      style={{ background: "rgba(3,8,18,0.94)", color: "#EEF4FF" }}
+      style={{ background: "rgba(3,8,18,0.985)", color: "#EEF4FF" }}
     >
       <div className="mx-auto w-full max-w-6xl px-3 py-3 sm:px-5 sm:py-5">
         <div className="mb-3 flex min-w-0 items-start gap-3">

@@ -3264,6 +3264,16 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "De dónde sale", es: "Del evento a evento de Opta del partido. La jugada empieza donde la ficha del gol: la pérdida del rival, el robo, el saque de banda o el balón parado (como mucho 40 s antes; si no hay corte, los últimos 25 s). La concesión de córner o falta no se pinta: el saque es el pase siguiente", cuenta: "lib/sala/jugada3d.ts" },
           { que: "Metros y km/h (estimación)", es: "Un pase vuela hasta su final a unos 17 m/s y el receptor conduce hasta su siguiente acción. Los metros salen de las coordenadas (campo de 105 × 68); el ritmo de un tramo es metros ÷ segundos entre las dos acciones. Opta da el segundo entero (dos acciones del mismo segundo se separan 0,4 s), así que es una estimación y se dice en el ⓘ; con menos de 0,9 s entre acciones no se da. La altura del balón también es estimada: Opta no la da y los pases de más de 25 m se pintan por el aire" },
           { que: "GPS real de los nuestros", es: "En los goles de los partidos del Castilla con GPS procesado en el Condicional, los nuestros salen en su sitio real (cada 0,2 s, los 20 s antes del gol) con su velocidad cuando pasan de 19,8 km/h y el borde verde; la pastilla lo dice. Sin GPS, «Rehecha con Opta»: sólo los que tocan el balón, en línea recta entre sus acciones", cuenta: "condicional:goles:<partido> (scripts/condicional/gps-partido.mjs), el mismo de «Gol explicado»; gol del mismo partido, parte y segundo ±3" },
+          {
+            que: "Leída del vídeo de la tele (visión)",
+            es: "Si el ordenador del club ya ha leído el vídeo del gol, «Ver en 3D» abre la jugada de verdad: los jugadores que salen en la tele (los dos equipos, los porteros y el árbitro) con su equipación y dorsal cuando se sabe, la estela de los últimos 2,5 s, el balón y, junto a cada uno que corre a más de 19,8 km/h, su velocidad. Al tocar a un jugador, su ficha: velocidad ahora y punta, metros hasta ese instante, sprints, metros a alta intensidad, cuánto se le vio y su error frente al GPS; la cámara «Seguir» va con él. El vídeo original va sincronizado en pequeño, al lado o quitado; la barra de tiempo lleva las acciones de Opta. La pastilla dice si está «Verificada con GPS» (con su error) o «Estimada». Lo que la cámara no enseña no se inventa: el último sitio visto se apaga en 2 s; los nuestros fuera de plano salen con su GPS y la etiqueta «GPS». Sin lectura del vídeo, la jugada de Opta de siempre («Rehecha con Opta»)",
+            cuenta: "scripts/vision3d.mjs cada noche (paso 13 de jornada-nocturna) sobre los cortes de gol de B2, primero los del Castilla y de los próximos rivales, con tope de 75 min: detección de jugadores, árbitro y balón (modelo abierto football-player-detection de Roboflow/sports, YOLOv8 en ONNX en la CPU, cada 3 fotogramas) y de 32 puntos del campo (football-pitch-detection, cada 6); cada propuesta de los puntos se elige y se afina con las rayas blancas que se ven (scripts/vision3d/calibra.py) y se arrastra entre fotogramas con el flujo óptico; seguimiento en metros (húngaro en dos pasadas y cosido de trozos), equipos por el color de la camiseta; el reloj, el sentido y quién es quién, con el GPS (o con las acciones de Opta si no hay GPS). 10 datos por segundo. Velocidad, metros y sprints de los nuestros con GPS: de su GPS (la medida buena); los del rival y los no identificados, del vídeo suavizado 1 s con tope de 34 km/h (aproximados: el sitio del vídeo tiembla). Sprint > 25,2 km/h durante 1 s. Documento vision3d:<partido>:<parte>:<segundo> e índice vision3d:indice; nada nuevo en B2",
+          },
+          {
+            que: "Cuánto acierta (medido con el GPS)",
+            es: "En los goles del Castilla con GPS se compara, cada 0,2 s, dónde pone el vídeo a cada uno de los nuestros con su GPS. Huesca – Castilla (J17): error mediano de 2,2 m (p90 5,1 m) en el 0-2 de Mario Rivas, 3,4 m en el de Yáñez y 3,2 m en el de Kembo; el de Aguado no pasó (5,9 m: la jugada empieza con un plano corto de otra cámara) y no se enseña. Se publica «Verificada» con mediana ≤ 3 m, p90 ≤ 6,5 m y 4 de los nuestros o más; «Estimada» hasta 4,5 m de mediana y 9 m de p90; si no, no se enseña. Sin GPS (los goles de otros equipos) la jugada sale «Estimada» si el campo se reconoce en el 60 % de los fotogramas y las acciones de Opta caen, de media, a menos de 4,5 m de un jugador visto de su equipo",
+            cuenta: "calidad.gps del documento: mediana y p90 de la distancia vídeo–GPS por muestra; por jugador, la mediana. Lo más flojo: las tomas muy cerradas o de otra cámara (no se reconoce el campo) y los jugadores tapados en un montón (área en un córner)",
+          },
         ],
       },
       {
@@ -4894,6 +4904,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Lo nuevo (24/12/2026): «Describe el sistema»",
         filas: [
+          { que: "Desde el Creador de tareas", es: "«Abrir en la pizarra táctica» en /laboratorio/tareas-ia crea aquí una pizarra NUEVA «Tarea · título» (con número si se repite): una escena por fase con fichas, flechas, conos, porterías y zonas, y una escena final. No pisa ninguna existente" },
           { que: "Dónde está", es: "La línea «Describe el sistema» encima del campo (también en la pizarra de cada rival y en las fases del partido): se escribe el sistema con palabras y se pulsa Colocar (o Intro)." },
           { que: "Qué entiende", es: "Cualquier dibujo que sume diez (4-4-2, 4-3-3, 4-2-3-1, 3-5-2, 3-4-3, 5-3-2, 4-1-4-1, 3-2-5, 2-3-5…), «bloque alto/medio/bajo», «con balón / en ataque / en salida» y «sin balón / presión / repliegue», «el rival», y retoques por puesto: lateral alto, bajo o por dentro (falso lateral), pivote entre centrales (salida de tres: los centrales se abren y los laterales suben), extremos abiertos o por dentro, interiores o mediapunta entre líneas, falso 9 o delantero que cae, carrileros altos, centrales abiertos. Varias frases con su dibujo («3-2-5 en ataque, bloque medio 4-4-2 sin balón») son varias escenas en orden", cuenta: "Reglas propias en lib/tactics/formacionTexto.ts. Las alturas son las del menú «Dibujo»: línea defensiva a 45, 35 o 22 m de su portería (8 m más arriba con balón), bloque de 30 m sin balón y 42 con balón, estrecho sin balón y a todo el ancho con él; nadie a menos de 6 m de un compañero" },
           { que: "Quién va a cada sitio", es: "Se mueven los que ya están en el campo, con su nombre y su dorsal: a cada uno, el sitio que menos camino suma entre todos, con un recargo si no casa con su puesto (un lateral izquierdo no acaba de delantero si hay otro sitio) y el portero bajo palos. Si faltan, se añaden con el dorsal de su puesto. «El once del último partido» trae a los titulares de Valoraciones (los mismos del tablero «Once 4-2-3-1») y los coloca en el dibujo pedido", cuenta: "Reparto de coste mínimo (método húngaro, lib/tactics/hungaro.ts)" },
@@ -9214,57 +9225,75 @@ export const AYUDAS: AyudaDePagina[] = [
     ],
   },
 
-  /* ==================== CREADOR DE TAREAS CON IA (24/12/2026) ==================== */
+  /* ==================== CREADOR DE TAREAS (24/12/2026, segunda versión con Opus; sólo admin) ==================== */
   {
     ruta: "/laboratorio/tareas-ia",
-    titulo: "Creador de tareas con IA",
+    titulo: "Creador de tareas",
     resumen:
-      "Dices qué quieres trabajar, la IA propone tres tareas distintas, eliges una, la ves animada por fases en el campo y la ajustas pidiéndole cambios en palabras.",
+      "Sólo el administrador. Dices qué quieres trabajar, el día del microciclo y cuántos hay; Claude Opus diseña tres tareas con la voz de la casa, eliges una, la ves animada en el campo con la cámara de la pizarra, le pides cambios hablando y la guardas, la sacas en PDF o la abres en la pizarra táctica.",
     origen:
-      "Gemini 2.5 Flash desde el servidor (/api/laboratorio/tareas-ia, la misma clave que el dictado). Si su cuota gratis da 429 o la respuesta no vale, contesta el generador propio por reglas (lib/laboratorio/tareas-ia.ts, nueve moldes). No lee ni escribe ninguna hoja: lo guardado vive en el navegador de este aparato.",
+      "Claude Opus en el PC del club con la suscripción (0 €): la web deja un pedido (documento tareas-ia:pedido:<id> y la cola tareas-ia:cola), el vigía lo recoge en ~3 s y lanza scripts/tareas-ia-opus.mjs, que llama a Claude Code sin herramientas y comprueba el JSON. Antes, el navegador junta el contexto de la casa: tareas reales del registro (hoja de registro de tareas; hasta 18, primero las del mismo MD, las que comparten palabras con lo pedido y las mejor valoradas), la plantilla con dorsales, puestos y focos individuales (CON_BALON / SIN_BALON), los principios activos del modelo de juego (hoja del modelo) y el próximo partido (calendario). Si el PC no lo recoge en 20 s o falla, contesta Gemini 2.5 Flash; si tampoco, el generador propio. La biblioteca vive en la base (tareas-ia:biblioteca), sólo para el administrador.",
     revisada: "2026-12-24",
     bloques: [
       {
         titulo: "Qué quieres trabajar",
         filas: [
-          { que: "La frase", es: "Se lee entera: «quiero atacar un bloque bajo», «tercer hombre», «salida de balón»… y orienta qué moldes salen primero" },
-          { que: "Chips", es: "Táctico, Técnico, Condicional, Categoría, Momento, Tipo de tarea, Jugadores y Espacio; «Libre» = sin preferencia" },
-          { que: "Condicional", es: "Fija la carga: Fuerza 4×4′ (desc. 2′, intensidad 5, espacio −12 %), Resistencia 3×8′, Velocidad 6×1′30″ (espacio +20 %), Recuperación 2×6′ a intensidad 2" },
-          { que: "Jugadores y Espacio", es: "Cambian el formato conservando el espacio por jugador del molde; Reducido/Amplio lo multiplican por 0,82 / 1,2", cuenta: "Lado nuevo = lado del molde × √(jugadores nuevos / jugadores del molde)" },
-          { que: "Proponer 3 tareas / Otras tres", es: "Tres tareas distintas; «Otras tres» pide otra tanda para los mismos objetivos" },
+          { que: "La frase", es: "Se lee entera y es lo que más pesa: «quiero atacar un bloque bajo», «salida de tres ante presión 4-4-2»…; Intro lanza el pedido" },
+          { que: "Día", es: "MD+1, MD-5 a MD-1; por defecto el que toca según los días que faltan al próximo partido. Fija el perfil de carga que se le pide a Opus", cuenta: "MD-4 tensión (40-90 m²/jugador), MD-3 duración (120-250 m²/jugador, 9v9-11v11), MD-2 velocidad, MD-1 activación; además, la media real de minutos e intensidad de ese MD en el registro" },
+          { que: "De campo y Porteros", es: "Los disponibles: las tareas se diseñan para esa cifra exacta (sobrantes como comodines o rotaciones)" },
+          { que: "Contra (rival)", es: "Sale si hay próximo partido; hace que la tarea piense en ese rival" },
+          { que: "Afinar", es: "Los chips de antes (táctico, técnico, condicional…), opcionales" },
+          { que: "Contexto", es: "Cuántas tareas del registro, jugadores y principios del modelo se han leído" },
+        ],
+      },
+      {
+        titulo: "El avance",
+        filas: [
+          { que: "Pastilla", es: "Quién está trabajando: «Claude Opus 5.6 · PC del club», «Gemini 2.5 Flash · respaldo» o «Generador propio · último recurso»" },
+          { que: "Etapas y %", es: "Las del PC de verdad: recibido, contexto, Opus diseña (las tres tareas a la vez, cada una con su %), comprobación y listo. Suele tardar unos 2 minutos; al acabar avisa (también con la pestaña escondida)" },
+          { que: "Que conteste Gemini ya", es: "Corta la espera; si Opus ya había empezado, se sigue esperando a Opus" },
+        ],
+      },
+      {
+        titulo: "Tres propuestas",
+        filas: [
+          { que: "Las tres", es: "Tres caminos para lo mismo: de menor complejidad, la situación de juego y la de mayor transferencia al partido. El campo enseña la primera fase" },
         ],
       },
       {
         titulo: "La tarea",
         filas: [
-          { que: "Pastilla del motor", es: "Qué ha hecho lo que se ve: «Gemini 2.5 Flash» o «Generador propio» (reglas); si fue la reserva, el motivo sale encima de las propuestas" },
-          { que: "Jugadores", es: "Formato «7v7+3 +P»: blancos contra azules, comodines y porteros" },
-          { que: "m² / jugador", es: "Espacio que toca a cada jugador de campo", cuenta: "largo × ancho ÷ jugadores sin contar porteros" },
-          { que: "Series", es: "Series × minutos; el pie da el tiempo total", cuenta: "series × minutos + (series − 1) × descanso" },
-          { que: "Intensidad", es: "De 1 a 5, como la columna «Intensidad (1-5)» de la hoja de registro; el pie, el tipo de tarea y la fase con su vocabulario" },
-          { que: "Campo animado", es: "Cada fase mueve las fichas de su sitio al empezar a su sitio al acabar; el balón sale un poco después. Pausa, 0,5×/1×/2× y salto a cualquier fase. Blancos (los nuestros) atacan hacia la derecha; azules; comodines en amarillo; porteros en verde/rojo" },
-          { que: "Reglas, puntos clave, variantes y errores", es: "Lo que trae la tarea; si un cambio no se entiende, queda apuntado como «Ajuste pedido» en las reglas" },
+          { que: "Visor", es: "El campo de la pizarra táctica con su cámara (TV, cenital, portería, seguir balón o jugador, órbita) y las fases animadas: pases y centros con su curva, conducciones, desmarques con estela, presiones. Animación o Pizarra (la fase quieta con todas sus flechas), Figuras o Fichas, nombres, ½×/1×/2× y barra para ir a cualquier momento. El texto de la fase va debajo" },
+          { que: "Formato", es: "«10v8 +2P»: blancos contra rojos/azules, comodines en amarillo, porteros en verde y morado" },
+          { que: "Espacio y m²/jugador", es: "Largo × ancho en metros sobre 105 × 68", cuenta: "largo × ancho ÷ jugadores de campo (sin porteros)" },
+          { que: "Series y Tiempo", es: "Series × minutos, pausa activa o pasiva", cuenta: "tiempo total = series × minutos + (series − 1) × pausa" },
+          { que: "Intensidad", es: "De 1 a 10, como el registro de tareas; el pie da la carga", cuenta: "carga = minutos de trabajo × intensidad" },
+          { que: "RPE, densidad, HSR, acel./fren. y metros", es: "Estimación de Opus por formato, espacio y duración, con su nota al ⓘ. No es GPS" },
+          { que: "Objetivo, Por qué, Organización y Modelo de juego", es: "Objetivo principal y secundarios, la justificación para ese MD y los principios de la hoja del modelo que trabaja" },
+          { que: "Reglas, Puntuación, Progresión, Regresión, Claves por puesto, Errores y Material", es: "La ficha completa; las claves van por rol y con nombres de la plantilla cuando encajan" },
+          { que: "Fases", es: "Cada fase en pizarra; al tocarla, el visor salta a ella" },
+          { que: "Abrir en la pizarra táctica", es: "Crea una pizarra NUEVA («Tarea · título») con una escena por fase y una final; nunca pisa una existente" },
+          { que: "Guardar en la biblioteca", es: "En la base, hasta 150, sólo las ve el administrador" },
+          { que: "PDF", es: "Dos hojas A4 apaisadas con la paleta del club: la tarea con el campo y la ficha; las fases y la dirección (claves, progresión, errores, carga y material)" },
+          { que: "Fila del registro", es: "Copia cabecera y fila con tabuladores para pegar en la hoja de registro; no escribe nada" },
         ],
       },
       {
-        titulo: "Pide un cambio",
+        titulo: "Habla con la tarea",
         filas: [
-          { que: "Caja de texto", es: "Con Gemini, casi cualquier cambio. Con el generador propio: comodín interno/externo, «7v7», más/menos jugadores, superioridad, con/sin porteros, «40x30», más/menos espacio, toques, series, minutos, descanso, intensidad, miniporterías y carriles" },
-          { que: "Deshacer", es: "Vuelve a la versión anterior (guarda hasta 20)" },
+          { que: "Caja de texto", es: "Cualquier cambio en palabras; Opus devuelve la tarea entera cambiada (ficha, campo y fases) y una frase de qué y por qué. La pastilla del mensaje dice quién lo ha hecho" },
+          { que: "Deshacer", es: "Vuelve a la versión anterior (hasta 20)" },
         ],
       },
       {
-        titulo: "Guardar y exportar",
-        filas: [
-          { que: "Añadir a → Mis tareas guardadas", es: "La guarda en este aparato (hasta 50); se abre desde «Mis tareas guardadas»" },
-          { que: "Añadir a → Copiar como fila del registro", es: "Copia cabecera y fila con tabuladores (Tipo Tarea, Fase, Formato, Nº Jugadores, Espacio, Contenidos, Tiempo, Intensidad, Comodines, Observaciones) para pegar en la hoja; no escribe nada por sí sola" },
-          { que: "Exportar", es: "PNG HD o PDF A4 del campo con la ficha" },
-        ],
+        titulo: "Biblioteca",
+        filas: [{ que: "Lista", es: "Tareas guardadas con su MD, formato, espacio, series y fecha; se abren con un toque y se borran con la papelera (pide confirmación)" }],
       },
     ],
     ojo: [
-      "Es un borrador para el cuerpo técnico: medidas y tiempos son de partida y se ajustan al grupo del día.",
-      "La cuota gratis de Gemini se agota a ratos; entonces todo sigue funcionando con el generador propio, que es menos variado.",
+      "Es un borrador para el cuerpo técnico: medidas, tiempos y carga son de partida y se ajustan al grupo del día.",
+      "Con el PC del club apagado contesta Gemini (más flojo) y la pastilla lo dice; el generador propio sólo si tampoco hay Gemini.",
+      "Las tareas guardadas antes del 24/12/2026 en el navegador (versión anterior) no se pasan a la biblioteca.",
     ],
   },
 

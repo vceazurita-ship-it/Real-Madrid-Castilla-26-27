@@ -239,7 +239,7 @@ export const SECCIONES: Seccion[] = [
       /* Salió de obras el 19/10/2026: para el cuerpo técnico (pide entrar con su cuenta). */
       { href: "/analisis-entrenamiento", label: "Análisis del entreno", icon: ListChecks, claves: ["Análisis de entrenamiento", "objetivos", "entrenamiento"] },
       /* 24/12/2026 (idea de X, @ibonlanda): eliges qué trabajar, la IA propone tres tareas, la ves animada y la ajustas hablando. */
-      { href: "/laboratorio/tareas-ia", label: "Creador de tareas", icon: Wand2, claves: ["tareas con IA", "ejercicios", "diseñar tarea", "rondo", "juego de posición", "oleadas", "bloque bajo", "comodín"] },
+      { href: "/laboratorio/tareas-ia", label: "Creador de tareas", icon: Wand2, soloAdmin: true, claves: ["tareas con IA", "ejercicios", "diseñar tarea", "rondo", "juego de posición", "oleadas", "bloque bajo", "comodín"] },
     ],
   },
   {

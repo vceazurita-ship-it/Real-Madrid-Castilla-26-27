@@ -1875,6 +1875,28 @@ async function miraDirecto() {
   await require(MODULO_DIRECTO).miraDirectoOpta({ supabase, apunta });
 }
 
+/*
+| CREADOR DE TAREAS CON OPUS (24/12/2026). La pantalla /laboratorio/tareas-ia
+| deja pedidos en `tareas-ia:cola`; cada 3 s se mira sólo su `updated_at` y
+| se lanza scripts/tareas-ia-opus.mjs por pedido. La lógica vive en
+| scripts/tareas-ia-vigia.cjs y se vuelve a cargar si cambia el fichero: un
+| arreglo allí entra sin reiniciar el vigía.
+*/
+const MODULO_TAREAS_IA = path.join(RAIZ, "scripts", "tareas-ia-vigia.cjs");
+
+let tareasIaVersion = 0;
+
+async function miraTareasIa() {
+  const version = fs.statSync(MODULO_TAREAS_IA).mtimeMs;
+
+  if (version !== tareasIaVersion) {
+    delete require.cache[require.resolve(MODULO_TAREAS_IA)];
+    tareasIaVersion = version;
+  }
+
+  await require(MODULO_TAREAS_IA).miraTareasIa({ supabase, apunta, RAIZ });
+}
+
 /* ------------------------------------------------------------------ */
 /*  ARRANQUE                                                           */
 /* ------------------------------------------------------------------ */
@@ -1925,6 +1947,22 @@ async function principal() {
   } catch (error) {
     apunta(`Grabación táctica: no arranca (${error.message}).`);
   }
+
+  /* El creador de tareas no espera a la ronda de 10 s: lo mira cada 3 s por su cuenta. */
+  let tareasIaFallo = "";
+
+  setInterval(() => {
+    miraTareasIa()
+      .then(() => {
+        tareasIaFallo = "";
+      })
+      .catch((error) => {
+        const motivo = claro(error.message);
+
+        if (motivo !== tareasIaFallo) apunta(`Creador de tareas: ${motivo}`);
+        tareasIaFallo = motivo;
+      });
+  }, 3_000).unref();
 
   let fallosSeguidos = 0;
 
