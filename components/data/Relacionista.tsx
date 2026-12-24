@@ -234,7 +234,7 @@ function BarraUmbral({ m, lectura, castilla, foco, vara, quien }: { m: MetricaRe
         {foco?.v[m.clave] != null && <span className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2" style={{ left: pos(foco.v[m.clave]!), background: COMPARADO, borderColor: "#ffffff" }} title={`${foco.nombre} ${cifra(foco.v[m.clave], m.unidad)}`} />}
         {castilla?.v[m.clave] != null && <span className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2" style={{ left: pos(castilla.v[m.clave]!), background: ORO_CP, borderColor: "#ffffff" }} title={`${NOMBRE_CASTILLA} ${cifra(castilla.v[m.clave], m.unidad)}`} />}
       </div>
-      <p className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-0.5 font-mono text-[10.5px] tabular-nums text-white/60">
+      <p className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-0.5 font-mono text-[11px] tabular-nums text-white/60">
         {castilla && (
           <span>
             <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: ORO_CP }} aria-hidden />
@@ -291,7 +291,7 @@ function Ranking({ lectura, enFoco, onElige }: { lectura: LecturaRelacionista; e
                   ))}
                 </span>
                 <span className="w-7 shrink-0 text-right font-mono tabular-nums text-white/60">{f.indice ?? "—"}</span>
-                <span className="inline-flex w-[92px] shrink-0 justify-end">
+                <span className="inline-flex w-[106px] shrink-0 justify-end">
                   <Pastilla color={f.corta ? ESTADO.neutro : COLOR_ESTILO[f.estilo]}>{f.corta ? "tendencia" : NOMBRE_ESTILO[f.estilo]}</Pastilla>
                 </span>
               </button>

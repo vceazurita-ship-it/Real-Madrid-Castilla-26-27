@@ -82,7 +82,7 @@ export const METRICAS: MetricaRelacionista[] = [
     menos: false,
     umbral: 25,
     europa: { media: 21.8, texto: "media europea 21,8 %" },
-    define: "% de pases en jugada de menos de 15 m que da un jugador que recibió ese balón de un compañero menos de 3 s antes (Opta da el segundo entero).",
+    define: "% del total de pases en jugada que son cortos (< 15 m) y los da quien recibió ese balón de un compañero menos de 3 s antes (Opta da el segundo entero).",
   },
   {
     clave: "anchura",

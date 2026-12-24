@@ -419,6 +419,11 @@ export default function TacticsBoard({
   const [recuadro, setRecuadro] = useState<{ a: Point; b: Point; suma: boolean } | null>(null);
 
   /** El arrastre en curso: de dónde salió cada ficha y el puntero. */
+  /* El documento de ahora, para lo que vuelve de una espera (aplicaTexto). */
+  const docAhora = useRef(doc);
+  useEffect(() => {
+    docAhora.current = doc;
+  }, [doc]);
   const arrastre = useRef<{
     inicio: Point;
     agarrada: string;
@@ -1432,6 +1437,15 @@ export default function TacticsBoard({
           fuenteOnce = once.fuente;
         } else toast.message("No encuentro el último once en Valoraciones: coloco a los que ya están en el campo.");
       }
+    }
+
+    /*
+    | Revisión 24/12: entre el clic y aquí puede haber esperas (la IA, el último once) y el
+    | tablero sigue editable. Si la pizarra ha cambiado, no se pisa lo hecho: se avisa.
+    */
+    if (docAhora.current !== doc) {
+      toast.message("La pizarra ha cambiado mientras llegaba la colocación: no la piso. Vuelve a pulsar «Colocar».");
+      return;
     }
 
     const usar: PlanFormacion[] = singleScene ? planes.slice(0, 1) : planes;

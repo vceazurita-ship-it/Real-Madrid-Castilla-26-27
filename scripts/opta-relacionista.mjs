@@ -25,7 +25,7 @@
  *                    acción con balón, se para el juego o hay remate (los
  *                    duelos perdidos del rival no la cortan; como lib/sala/pases.ts).
  *   01a pase         longitud media de los pases en jugada (m).
- *   01b rapidas      % de pases en jugada de menos de 15 m que da un jugador
+ *   01b rapidas      % del TOTAL de pases en jugada que son cortos (< 15 m) y los da un jugador
  *                    que recibió ese balón (pase completado de un compañero
  *                    en la misma posesión) menos de 3 s antes. Opta da el
  *                    segundo entero: «< 3 s» es una diferencia de 0, 1 o 2.

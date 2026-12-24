@@ -167,13 +167,16 @@ export default function CreadorTareasPage() {
       const datos = (await r.json()) as { tareas?: unknown[]; motor?: Motor; aviso?: string };
       const tareas = (datos.tareas ?? []).map((t, i) => validaTarea(t, (t as { motor?: Motor })?.motor === "gemini" ? "gemini" : "reglas", `t-${siguiente}-${i}`)).filter((t): t is Tarea => t !== null);
       if (!tareas.length) throw new Error("sin tareas válidas");
-      setPropuestas(tareas);
+      /* Id propio de cada petición: el generador repite ids («reglas-rondo-0-0») entre objetivos distintos. */
+      const sello = Date.now().toString(36);
+      setPropuestas(tareas.map((t, i) => ({ ...t, id: `${sello}-${i}` })));
       setMotorPropuestas(datos.motor === "gemini" ? "gemini" : "reglas");
       setAviso(datos.aviso ?? "");
     } catch (error) {
       /* Sin servidor (o sin sesión): el mismo generador, aquí mismo. */
       console.warn("[tareas-ia] propuesta local", error);
-      setPropuestas(proponePorReglas(objetivos, siguiente));
+      const sello = Date.now().toString(36);
+      setPropuestas(proponePorReglas(objetivos, siguiente).map((t, i) => ({ ...t, id: `${sello}-${i}` })));
       setMotorPropuestas("reglas");
       setAviso("Hechas en este aparato con el generador propio: el servidor no ha contestado.");
     } finally {
@@ -183,7 +186,8 @@ export default function CreadorTareasPage() {
   };
 
   const elige = (t: Tarea) => {
-    if (t.id === tarea.id) return;
+    /* Por referencia: tras un cambio por chat la tarea conserva el id, y volver a la tarjeta debe traer la original. */
+    if (t === tarea) return;
     setTarea(t);
     setHistorial([]);
     setConversacion([]);
@@ -246,7 +250,9 @@ export default function CreadorTareasPage() {
 
   /* ---------------- Guardar y exportar ---------------- */
   const guarda = () => {
-    const lista = [{ ...tarea, guardadaEn: new Date().toISOString() }, ...guardadas.filter((g) => g.id !== tarea.id)];
+    /* Cada guardado con su id: dos tareas distintas con el mismo id no se pisan. */
+    const ahora = new Date();
+    const lista = [{ ...tarea, id: `${tarea.id}-g${ahora.getTime().toString(36)}`, guardadaEn: ahora.toISOString() }, ...guardadas];
     if (escribeGuardadas(lista)) toast.success("Tarea guardada en este aparato", { description: tarea.titulo });
     else toast.error("No se ha podido guardar: el navegador no deja escribir");
   };
