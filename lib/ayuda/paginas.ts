@@ -8211,7 +8211,8 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Los grupos", es: "Cada noche · la jornada, Cada mañana, Cada semana o cada mes, Durante el día y Cuando se pide" },
           { que: "Último dato", es: "La fecha del dato de verdad, no la de la última pasada" },
-          { que: "Al día / Atrasada / Sin dato", es: "Si va a tiempo", cuenta: "Atrasada = más del doble de lo normal (y un margen) sin ponerse al día" },
+          { que: "Al día / Atrasada / Sin dato", es: "Si va a tiempo", cuenta: "Atrasada = más del doble de lo normal (y un margen) sin ponerse al día. Lo que sólo cambia cuando hay partido (la jornada y la quiniela) se marca atrasado sólo si el Castilla jugó hace más de 36 h y el dato es de antes de ese partido (castilla:calendario): en un parón no sale atrasado" },
+          { que: "Lo que daba BeSoccer (24/12/2026)", es: "BeSoccer bloquea con antirrobots desde el 02/12. La jornada, los goles, la quiniela y el calendario salen de Opta (horarios de @Primera_RFEF); las altas y bajas de los rivales, de quien juega según Opta y no está en la hoja; nuestra plantilla en BeSoccer (enlace, foto y nombre) se queda como estaba, porque no cambia: minutos y goles salen de Opta en Valoraciones", cuenta: "La pasada de la noche pregunta si BeSoccer deja leer (scripts/besoccer-abierto.cjs) y, si no, salta sus pasos sin contarlos como fallo y usa los de Opta (scripts/rivals-cotejo-opta.mjs). Si BeSoccer vuelve, todo vuelve solo a su camino" },
           { que: "El botón de cada uno", es: "Los que se pueden pedir a mano lanzan el mismo encargo de «Poner al día»" },
           { que: "Clips de Hudl de los jugadores rivales (17/11/2026)", es: "Cada noche con la jornada y al pedirlo (aquí o con «Pedir a Hudl» en Scout individual y Plantillas rivales): baja a 720p los clips nuevos de las listas «RIVAL - JUGADOR» de Hudl para descargarlos desde la app", cuenta: "scripts/hudl-clips-rival.mjs, encargo hudl-clips, documento hudl:clips-rival; usa el Chrome del Wyscout por turnos" },
           { que: "Vídeos editados del Laboratorio (29/11/2026)", es: "Sólo cuando se pulsa «Volver a montar» en el editor de clips de Jugadores rivales en vídeo o de Clips de los nuestros: monta el vídeo con los clips, los segundos y el jugador marcado por el analista. Avisa al acabar y lleva a la sección", cuenta: "scripts/clips-montaje.mjs, encargo clips-video; documentos opta:clips-jugador-edicion y opta:clips-castilla-edicion; usa el Chrome de Opta del club sólo para los clips que hay que volver a pedir, y no a la vez que la descarga de Opta" },
@@ -8239,7 +8240,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Con el ordenador del club apagado no se pierde nada: el encargo queda apuntado y empieza al encenderlo.",
       "La lista de «Actualizaciones» sale de un catálogo: un proceso nuevo que no se añada allí no aparece.",
     ],
-    revisada: "2026-12-13",
+    revisada: "2026-12-24",
   },
 
   /* ==================== TAREAS Y ALERTAS (12/11/2026) ==================== */

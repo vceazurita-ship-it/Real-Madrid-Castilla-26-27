@@ -56,6 +56,7 @@ export function Actualizaciones({
   pide: (tarea: Tarea) => void;
 }) {
   const [fechas, setFechas] = useState<Record<string, string | null> | null>(null);
+  const [ultimoPartido, setUltimoPartido] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const [testigo, setTestigo] = useState(0);
 
@@ -64,9 +65,10 @@ export function Actualizaciones({
 
     fetch("/api/actualizaciones", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d: { fechas: FechaActualizacion[] }) => {
+      .then((d: { fechas: FechaActualizacion[]; ultimoPartido?: string | null }) => {
         if (cancelado) return;
 
+        setUltimoPartido(d.ultimoPartido ?? null);
         setFechas(Object.fromEntries(d.fechas.map((f) => [f.clave, f.fecha])));
         setError(false);
       })
@@ -86,7 +88,7 @@ export function Actualizaciones({
   const cuenta = fechas
     ? ACTUALIZACIONES.reduce(
         (c, a) => {
-          c[frescura(a, fechas[a.clave] ?? null, ahora)] += 1;
+          c[frescura(a, fechas[a.clave] ?? null, ahora, ultimoPartido)] += 1;
 
           return c;
         },
@@ -131,7 +133,7 @@ export function Actualizaciones({
       {GRUPOS.map(({ grupo, titulo, texto }) => {
         const PESO = { atrasada: 0, "sin-dato": 1, "al-dia": 2 } as const;
         const lista = ACTUALIZACIONES.filter((a) => a.grupo === grupo).sort((x, y) =>
-          fechas ? PESO[frescura(x, fechas[x.clave] ?? null, ahora)] - PESO[frescura(y, fechas[y.clave] ?? null, ahora)] : 0,
+          fechas ? PESO[frescura(x, fechas[x.clave] ?? null, ahora, ultimoPartido)] - PESO[frescura(y, fechas[y.clave] ?? null, ahora, ultimoPartido)] : 0,
         );
 
         if (!lista.length) return null;
@@ -144,11 +146,11 @@ export function Actualizaciones({
             <ul className="mt-3 grid min-w-0 items-start gap-3 lg:grid-cols-2">
               {lista.map((a) => {
                 const fecha = fechas ? (fechas[a.clave] ?? null) : undefined;
-                const marca = fecha === undefined ? null : MARCA[frescura(a, fecha, ahora)];
+                const marca = fecha === undefined ? null : MARCA[frescura(a, fecha, ahora, ultimoPartido)];
                 const encargo = a.encargo ? estadoEncargo(a.encargo, estado[a.encargo], ahora) : "libre";
                 const enMarcha = encargo === "pedido" || encargo === "en-marcha";
                 const sePide = Boolean(a.encargo && SE_PIDE_AQUI.includes(a.encargo));
-                const tono: Tono = enMarcha ? "marcha" : fecha === undefined ? "neutro" : frescura(a, fecha, ahora) === "al-dia" ? "ok" : frescura(a, fecha, ahora) === "atrasada" ? "aviso" : "neutro";
+                const tono: Tono = enMarcha ? "marcha" : fecha === undefined ? "neutro" : frescura(a, fecha, ahora, ultimoPartido) === "al-dia" ? "ok" : frescura(a, fecha, ahora, ultimoPartido) === "atrasada" ? "aviso" : "neutro";
 
                 return (
                   <Fila key={a.clave} id={`act:${a.clave}`} tono={tono} a={a} fecha={fecha} marca={marca} encargo={encargo} enMarcha={enMarcha} sePide={sePide} pide={pide} ahora={ahora} />

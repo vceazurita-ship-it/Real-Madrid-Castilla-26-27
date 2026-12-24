@@ -144,6 +144,14 @@ if errorlevel 60 (
 
 echo Red correcta: la hoja es alcanzable ^(BeSoccer: HTTP %CODIGO_BESOCCER%^). >> "%LOG%"
 
+rem  24/12/2026: BeSoccer contesta 200 con su pagina antirrobots, asi que el
+rem  codigo no dice si se puede leer. Se pregunta una vez: si esta cerrado, los
+rem  pasos que solo viven de BeSoccer se saltan (sin contar como fallo, que
+rem  hacia repetir la pasada cada dos horas) y entran sus relevos de Opta.
+set "BESOCCER_CERRADO="
+call node scripts\besoccer-abierto.cjs >> "%LOG%" 2>&1
+if errorlevel 1 set "BESOCCER_CERRADO=1"
+
 rem --- 1. resultados, goleadores y alineaciones de los rivales ---
 if defined SOLO if not defined HACER_1 (
   echo. >> "%LOG%"
@@ -152,6 +160,10 @@ if defined SOLO if not defined HACER_1 (
 )
 echo. >> "%LOG%"
 echo --- Informe de rivales --- >> "%LOG%"
+if defined BESOCCER_CERRADO (
+  echo BeSoccer cerrado: el informe lo completa Opta en el paso siguiente >> "%LOG%"
+  goto :tras_1
+)
 call node scripts\rivals-informe.mjs --refrescar >> "%LOG%" 2>&1
 if errorlevel 1 (
   echo FALLO en rivals-informe ^(codigo !errorlevel!^) >> "%LOG%"
@@ -253,10 +265,17 @@ if defined SOLO if not defined HACER_3 (
 )
 echo. >> "%LOG%"
 echo --- Nuestra plantilla --- >> "%LOG%"
-call node scripts\castilla-besoccer.mjs --refrescar >> "%LOG%" 2>&1
-if errorlevel 1 (
-  echo FALLO en castilla-besoccer ^(codigo !errorlevel!^) >> "%LOG%"
-  set "HUBO_FALLO=1"
+rem  Con BeSoccer cerrado se queda la ultima (enlace, foto y nombre completo de
+rem  cada uno, que no cambian); minutos, goles y tarjetas ya salen de Opta en
+rem  Valoraciones, justo debajo.
+if defined BESOCCER_CERRADO (
+  echo BeSoccer cerrado: nuestra plantilla se queda como estaba ^(minutos y goles, de Opta en Valoraciones^) >> "%LOG%"
+) else (
+  call node scripts\castilla-besoccer.mjs --refrescar >> "%LOG%" 2>&1
+  if errorlevel 1 (
+    echo FALLO en castilla-besoccer ^(codigo !errorlevel!^) >> "%LOG%"
+    set "HUBO_FALLO=1"
+  )
 )
 rem  Vistas de los clips en el canal de YouTube (06/11/2026): la foto del dia
 rem  la hace la propia web al pedirla; asi /visionados sabe lo que se vio tras
@@ -300,10 +319,20 @@ if defined SOLO if not defined HACER_4 (
 )
 echo. >> "%LOG%"
 echo --- Altas y bajas de las plantillas rivales --- >> "%LOG%"
-call node scripts\rivals-cotejo.mjs --refrescar >> "%LOG%" 2>&1
-if errorlevel 1 (
-  echo FALLO en rivals-cotejo ^(codigo !errorlevel!^) >> "%LOG%"
-  set "HUBO_FALLO=1"
+rem  24/12/2026: con BeSoccer cerrado, con quien ha jugado segun Opta
+rem  (rivals-cotejo-opta.mjs): altas = juega y no esta en la hoja.
+if defined BESOCCER_CERRADO (
+  call node scripts\rivals-cotejo-opta.mjs --escribir >> "%LOG%" 2>&1
+  if errorlevel 1 (
+    echo FALLO en rivals-cotejo-opta ^(codigo !errorlevel!^) >> "%LOG%"
+    set "HUBO_FALLO=1"
+  )
+) else (
+  call node scripts\rivals-cotejo.mjs --refrescar >> "%LOG%" 2>&1
+  if errorlevel 1 (
+    echo FALLO en rivals-cotejo ^(codigo !errorlevel!^) >> "%LOG%"
+    set "HUBO_FALLO=1"
+  )
 )
 :tras_4
 

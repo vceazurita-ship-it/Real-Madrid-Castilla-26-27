@@ -30,6 +30,12 @@ export type Actualizacion = {
   cuando: string;
   grupo: Grupo;
   cadaHoras?: number;
+  /**
+   * Sólo cambia cuando hay partido (24/12/2026): se marca atrasada si el
+   * Castilla ha jugado hace más de 36 h y el dato es de antes de ese partido.
+   * Sin esto, en el parón (20/12 → 02/01) salía «atrasada» lo que estaba bien.
+   */
+  porJornada?: boolean;
   docs?: string[];
   prefijos?: string[];
   ficheros?: string[];
@@ -52,10 +58,10 @@ export const ACTUALIZACIONES: Actualizacion[] = [
     clave: "jornada",
     nombre: "Datos de la jornada",
     alimenta: "Resultados, goleadores con su asistente, alineaciones, tarjetas y clasificación: plantillas rivales, informes y portada",
-    fuente: "BeSoccer",
-    cuando: "Cada noche",
+    fuente: "Opta (BeSoccer, que lo daba antes, está bloqueado desde el 02/12)",
+    cuando: "Al acabar cada partido de la liga y cada noche",
     grupo: "jornada",
-    cadaHoras: 24,
+    porJornada: true,
     docs: ["rivals:informe"],
     encargo: "rivales",
     enlace: "/rivals",
@@ -64,7 +70,7 @@ export const ACTUALIZACIONES: Actualizacion[] = [
     clave: "rivales-stats",
     nombre: "Fichas de los jugadores rivales",
     alimenta: "Minutos, goles y tarjetas de cada rival, «Cómo llega» y las fichas de /rivals",
-    fuente: "BeSoccer",
+    fuente: "La Preferente y las alineaciones de Opta",
     cuando: "Cada noche (con la jornada)",
     grupo: "jornada",
     cadaHoras: 24,
@@ -76,7 +82,7 @@ export const ACTUALIZACIONES: Actualizacion[] = [
     clave: "plantillas-rivales",
     nombre: "Altas, bajas y dorsales de los equipos rivales",
     alimenta: "El aviso de cambios en las plantillas rivales y las caras que faltaban",
-    fuente: "BeSoccer",
+    fuente: "Opta: quien juega con el rival y no está en su plantilla de la hoja (BeSoccer, bloqueado)",
     cuando: "Cada noche (con la jornada)",
     grupo: "jornada",
     cadaHoras: 24,
@@ -87,11 +93,10 @@ export const ACTUALIZACIONES: Actualizacion[] = [
   {
     clave: "castilla-besoccer",
     nombre: "Nuestra plantilla en BeSoccer",
-    alimenta: "Minutos, titularidades, goles, asistencias y tarjetas en Valoraciones y en las fichas individuales",
-    fuente: "BeSoccer",
-    cuando: "Cada noche (con la jornada)",
-    grupo: "jornada",
-    cadaHoras: 24,
+    alimenta: "El enlace a su ficha de BeSoccer, la foto y el nombre completo de cada jugador en las fichas individuales",
+    fuente: "BeSoccer (bloqueado desde el 02/12; no cambia: minutos, goles y tarjetas ya salen de Opta en Valoraciones)",
+    cuando: "Cuando llega un jugador nuevo y BeSoccer deja leer",
+    grupo: "mano",
     docs: ["castilla:besoccer"],
     encargo: "rivales",
     enlace: "/ratings",
@@ -100,7 +105,7 @@ export const ACTUALIZACIONES: Actualizacion[] = [
     clave: "goles",
     nombre: "Goles de la liga",
     alimenta: "Análisis de goles: franjas, local/visitante y tipología",
-    fuente: "BeSoccer",
+    fuente: "Opta (con el informe de la jornada) y Hudl para los nuestros",
     cuando: "Cada noche (con la jornada)",
     grupo: "jornada",
     cadaHoras: 24,
@@ -160,10 +165,10 @@ export const ACTUALIZACIONES: Actualizacion[] = [
     clave: "quiniela",
     nombre: "Resultados de la quiniela",
     alimenta: "El 1-X-2 de la jornada y el ranking de acierto",
-    fuente: "BeSoccer",
-    cuando: "Cada noche (con la jornada) y al pulsar",
+    fuente: "Opta (BeSoccer de reserva)",
+    cuando: "Al acabar los partidos, cada noche y al pulsar",
     grupo: "jornada",
-    cadaHoras: 24,
+    porJornada: true,
     docs: ["quiniela"],
     encargo: "quiniela",
     enlace: "/quiniela",
@@ -227,7 +232,7 @@ export const ACTUALIZACIONES: Actualizacion[] = [
     clave: "calendario",
     nombre: "Calendario del Castilla",
     alimenta: "La portada (próximo partido y semana), el boceto del microciclo y los desplazamientos",
-    fuente: "BeSoccer",
+    fuente: "Opta (resultados) y @Primera_RFEF (horarios)",
     cuando: "Cada seis horas",
     grupo: "continuo",
     cadaHoras: 6,
@@ -344,7 +349,7 @@ export const ACTUALIZACIONES: Actualizacion[] = [
     clave: "escudos",
     nombre: "Escudos de la categoría",
     alimenta: "Los escudos de los dos grupos de Primera RFEF en toda la app",
-    fuente: "BeSoccer",
+    fuente: "BeSoccer (guardados; sólo hace falta al cambiar un club)",
     cuando: "Desde Escudos, cuando cambia algún club",
     grupo: "mano",
     docs: ["escudos:categoria"],
@@ -355,8 +360,16 @@ export const ACTUALIZACIONES: Actualizacion[] = [
 export type EstadoFrescura = "al-dia" | "atrasada" | "sin-dato";
 
 /** Cómo va de fresco: atrasada si pasa del doble de lo esperado (más 6 h de margen). */
-export function frescura(a: Actualizacion, fecha: string | null, ahora: number): EstadoFrescura {
+export function frescura(a: Actualizacion, fecha: string | null, ahora: number, ultimoPartido?: string | null): EstadoFrescura {
   if (!fecha) return "sin-dato";
+
+  if (a.porJornada) {
+    const partido = ultimoPartido ? Date.parse(ultimoPartido) : NaN;
+
+    if (!Number.isFinite(partido)) return "al-dia";
+
+    return ahora - partido > 36 * 3_600_000 && Date.parse(fecha) < partido ? "atrasada" : "al-dia";
+  }
 
   if (!a.cadaHoras) return "al-dia";
 
@@ -367,3 +380,14 @@ export function frescura(a: Actualizacion, fecha: string | null, ahora: number):
 
 /** Lo que devuelve /api/actualizaciones. */
 export type FechaActualizacion = { clave: string; fecha: string | null };
+
+/** El último partido ya jugado del Castilla, de `castilla:calendario` (para `porJornada`). */
+export function ultimoPartidoJugado(calendario: unknown, ahora: number): string | null {
+  const partidos = (calendario as { partidos?: { cuando?: string; golesLocal?: number | null }[] } | null)?.partidos ?? [];
+  const jugados = partidos
+    .filter((p) => p.cuando && Date.parse(p.cuando) < ahora && (p.golesLocal != null || ahora - Date.parse(p.cuando) > 3 * 3_600_000))
+    .map((p) => p.cuando as string)
+    .sort((x, y) => Date.parse(y) - Date.parse(x));
+
+  return jugados[0] ?? null;
+}

@@ -10,9 +10,9 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 
-import { ACTUALIZACIONES, type FechaActualizacion } from "@/lib/actualizaciones";
+import { ACTUALIZACIONES, ultimoPartidoJugado, type FechaActualizacion } from "@/lib/actualizaciones";
 import { COOKIE_ADMIN, esAdmin } from "@/lib/admin/sesion";
-import { fechasDeDocs } from "@/lib/docStore";
+import { fechasDeDocs, readDoc } from "@/lib/docStore";
 
 export const dynamic = "force-dynamic";
 
@@ -58,9 +58,11 @@ export async function GET(request: NextRequest) {
   const prefijos = [...new Set(ACTUALIZACIONES.flatMap((a) => a.prefijos ?? []))];
   const ficheros = [...new Set(ACTUALIZACIONES.flatMap((a) => a.ficheros ?? []))];
 
-  const [docs, deFicheros] = await Promise.all([
+  const [docs, deFicheros, calendario] = await Promise.all([
     fechasDeDocs(claves, prefijos).catch(() => ({}) as Record<string, string | null>),
     Promise.all(ficheros.map(async (f) => [f, await fechaDeFichero(f)] as const)).then((pares) => Object.fromEntries(pares)),
+    /* 5 KB: para lo que sólo cambia cuando hay partido (`porJornada`). */
+    readDoc("castilla:calendario").then((r) => r.data).catch(() => null),
   ]);
 
   const fechas: FechaActualizacion[] = ACTUALIZACIONES.map((a) => ({
@@ -72,5 +74,7 @@ export async function GET(request: NextRequest) {
     ]),
   }));
 
-  return NextResponse.json({ fechas, mirado: new Date().toISOString() }, { headers: { "Cache-Control": "no-store" } });
+  const ultimoPartido = ultimoPartidoJugado(calendario, Date.now());
+
+  return NextResponse.json({ fechas, ultimoPartido, mirado: new Date().toISOString() }, { headers: { "Cache-Control": "no-store" } });
 }
