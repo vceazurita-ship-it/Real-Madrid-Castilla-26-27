@@ -74,3 +74,4 @@ public/data/wys-ligas/
 # vídeo de muestra (scripts/video-muestra.cjs)
 /video-muestra/
 __pycache__/
+__pycache__/
