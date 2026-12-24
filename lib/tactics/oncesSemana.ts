@@ -173,6 +173,21 @@ function nuestroUltimoOnce(temporada: RatingsSeason | null, plantilla: Player[],
   return { tokens, fuente: `${fuenteUltimoOnce(reparto)}${Object.keys(aMano).length ? ", con lo cambiado en Duelos" : ""}` };
 }
 
+/**
+ * Nuestro último once, suelto (24/12/2026): para «el once del Castilla del
+ * último partido en 4-2-3-1» de la caja «Describe el sistema» de la pizarra.
+ * Las fichas salen en su sitio del 4-2-3-1 y el que pide otro dibujo las
+ * recoloca después.
+ */
+export async function nuestroUltimoOnceFichas(plantilla: Player[]): Promise<{ tokens: TacticToken[]; fuente: string }> {
+  const temporada = await traeJson<{ success?: boolean; season?: RatingsSeason }>("/api/ratings/load")
+    .then((r) => (r?.success ? r.season ?? null : null))
+    .catch(() => null);
+  const nuestro = nuestroUltimoOnce(temporada, plantilla);
+
+  return { tokens: sinNumeroRepetido(nuestro.tokens), fuente: nuestro.fuente };
+}
+
 /* ------------------------------------------------------------------ */
 /*  SU ONCE TEÓRICO                                                    */
 /* ------------------------------------------------------------------ */

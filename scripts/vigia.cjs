@@ -922,6 +922,12 @@ async function haceOpta() {
     apunta("Opta: acciones por fase de la liga…");
     const fases = await ejecuta("opta", process.execPath, [path.join(RAIZ, "scripts/opta-fases-liga.mjs")], progreso);
     if (fases.codigo !== 0) apunta(`Opta: acciones por fase sin poner al día (código ${fases.codigo}).`);
+
+    /* 24/12/2026: los tres filtros del equipo relacionista (opta:relacionista), con los
+       eventos de pase de opta:directo:<partido>; sólo relee los partidos nuevos. */
+    apunta("Opta: filtros del equipo relacionista…");
+    const rel = await ejecuta("opta", process.execPath, [path.join(RAIZ, "scripts/opta-relacionista.mjs")], progreso);
+    if (rel.codigo !== 0) apunta(`Opta: filtros relacionistas sin poner al día (código ${rel.codigo}).`);
   }
 
   if (codigo === 0) {

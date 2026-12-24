@@ -31,6 +31,7 @@ import Link from "next/link";
 import { AlertTriangle, ArrowLeftRight, Flame, Zap } from "lucide-react";
 
 import { VideoOpta } from "@/components/opta/VideoOpta";
+import { BotonJugada3D } from "@/components/sala/Jugada3D";
 import { Entrenar } from "@/components/ui/textos-analisis";
 import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { useCortesOpta } from "@/hooks/useCortesOpta";
@@ -392,6 +393,8 @@ export function Marcador({
               </b>
               {g.asistente ? <span> (pase de {g.asistente})</span> : null} · {g.origen}{g.zona ? <> · {g.pases} {g.pases === 1 ? "pase" : "pases"} · {g.segundos} s · {g.zona}</> : null}
               {g.xG != null ? <span style={{ color: S.tenue }}> · xG {fmt(g.xG, 2)}</span> : null}
+              {/* 24/12/2026 (idea de X): la jugada del gol rehecha en 3D, con el GPS de los nuestros si lo hay. */}
+              {g.origen !== "en propia puerta" && <BotonJugada3D p={p} min={g.min} lado={g.lado} clave={`gol-${i + 1}`} descripcion={`Gol de ${g.goleador}, ${reloj(g.reloj, g.parte)}`} />}
               {/* 14/12/2026 (marketing): el gol a balón parado del rival lleva a su ABP, con el equipo ya elegido. */}
               {p.nuestro && g.lado !== p.nuestro && /córner|falta|saque de banda|penalti/.test(g.origen) ? (
                 <Link
@@ -1485,6 +1488,8 @@ export function Campo({ p, t, v, capa, setCapa }: { p: Partido; t: number; v: Ve
             {tiroElegido ? "Remate elegido" : "Último remate"}: <b style={{ color: colorDe(p, s.lado) }}>{p.jugadores.get(s.jugador)?.corto ?? "—"}</b> · <span className="font-mono tabular-nums">{reloj(s.reloj, s.parte)}</span> · xG {fmt(s.xG, 2)}
             {s.gol ? " · GOL" : s.bloqueado ? " · bloqueado" : s.aPuerta ? " · a puerta" : " · fuera"} · {enArea(s.x, s.y) ? "desde el área" : "desde fuera"}
             {esAbp(s.jugada) ? (s.jugada === "penalti" ? " · de penalti" : ` · tras ${s.jugada === "corner" ? "córner" : s.jugada === "falta" ? "falta" : "balón parado"}`) : ""}
+            {/* 24/12/2026 (idea de X): la jugada de ese remate, rehecha en 3D. */}
+            <BotonJugada3D p={p} min={s.min} lado={s.lado} clave={`remate-${s.parte}-${Math.round(s.reloj * 60)}`} descripcion={`Remate de ${p.jugadores.get(s.jugador)?.corto ?? "—"}, ${reloj(s.reloj, s.parte)}`} />
           </p>
         );
       })()}

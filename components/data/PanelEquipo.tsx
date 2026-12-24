@@ -46,6 +46,7 @@ import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { chipInk } from "@/lib/theme";
 import { Explicativo, useTextosEntrenar } from "@/components/ui/textos-analisis";
 import { ProfundidadAereo } from "@/components/data/ProfundidadAereo";
+import { Relacionista } from "@/components/data/Relacionista";
 
 const NOSOTROS = "Real Madrid Castilla";
 
@@ -549,6 +550,9 @@ export function PanelEquipo({
 
       {/* ---------------- la espalda o el balón aéreo (30/11/2026, idea de X) ---------------- */}
       <ProfundidadAereo id={fijo ? undefined : "x-idea-2127162374033666301-1"} liga={liga} equipo={equipo} />
+
+      {/* ---------------- ¿equipo relacionista? tres filtros de pase (24/12/2026, idea de X) ---------------- */}
+      <Relacionista foco={equipo} id={fijo ? undefined : "x-idea-relacionista"} compacto={Boolean(fijo)} />
 
       {/* ---------------- la síntesis y las fases ---------------- */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">

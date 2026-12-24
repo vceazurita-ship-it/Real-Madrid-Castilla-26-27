@@ -104,6 +104,9 @@ import {
   tramoSuave,
 } from "@/lib/tactics/helpers";
 import { ALTURA_LABEL, colocaDibujo, DIBUJOS, FASE_LABEL, type Altura, type Fase } from "@/lib/tactics/dibujos";
+import { colocaPlan, type PlanFormacion } from "@/lib/tactics/formacionTexto";
+import { nuestroUltimoOnceFichas } from "@/lib/tactics/oncesSemana";
+import FormacionTexto, { type ResultadoTexto } from "./FormacionTexto";
 import {
   cargaFuentesLamina,
   codecLamina,
@@ -458,6 +461,13 @@ export default function TacticsBoard({
   const [dibujoAltura, setDibujoAltura] = useState<Altura>("medio");
   const [dibujoFase, setDibujoFase] = useState<Fase>("sin");
   const [dibujoNueva, setDibujoNueva] = useState(false);
+  /*
+  | La llegada de las fichas al sitio que pide «Describe el sistema» (24/12/2026):
+  | de dónde sale cada una y cuánto lleva de camino (0 → 1), sin tocar el
+  | documento (que ya tiene el sitio final guardado).
+  */
+  const [llegada, setLlegada] = useState<{ sceneId: string; desde: TacticToken[] } | null>(null);
+  const [llegadaT, setLlegadaT] = useState(1);
 
   const scenes = doc.scenes;
   const safeIndex = Math.min(sceneIndex, scenes.length - 1);
@@ -637,6 +647,11 @@ export default function TacticsBoard({
   const tramo = fotograma ? fotograma.t : live ? timeline.t : 0;
 
   const visibleTokens = useMemo(() => {
+    /* Recién colocadas con «Describe el sistema»: van a su sitio moviéndose. */
+    if (llegada && llegadaT < 1 && !live && !fotograma && displayScene.id === llegada.sceneId) {
+      return interpolateTokens(llegada.desde, displayScene.tokens, tramoSuave(llegadaT));
+    }
+
     if ((!live && !fotograma) || !nextScene || tramo === 0) return displayScene.tokens;
 
     return interpolateTokens(
@@ -644,7 +659,7 @@ export default function TacticsBoard({
       nextScene.tokens,
       tramoSuave(tramo)
     );
-  }, [live, fotograma, nextScene, displayScene.tokens, tramo]);
+  }, [live, fotograma, nextScene, displayScene.tokens, displayScene.id, tramo, llegada, llegadaT]);
 
   /** De dónde salió cada ficha que se está moviendo en este tramo. */
   const estelas = useMemo(() => {
@@ -1393,6 +1408,93 @@ export default function TacticsBoard({
         : `${movidas} ${movidas === 1 ? "ficha recolocada" : "fichas recolocadas"}, cada una al puesto más cercano. Se puede deshacer.`,
     });
   };
+
+  /*
+  | «Describe el sistema» (24/12/2026): cada plan, en su escena. En un tablero
+  | de varias escenas, cada sistema va en una escena nueva detrás de ésta (así
+  | «3-2-5 en ataque, 4-4-2 sin balón» se reproduce como cambio); en uno de una
+  | sola, se recoloca ésta (y sólo el primer sistema). Las fichas llegan a su
+  | sitio moviéndose (`llegada`) y todo se deshace con un Ctrl+Z.
+  */
+  const aplicaTexto = async ({ planes, ultimoOnce, motor }: ResultadoTexto) => {
+    if (!planes.length) return;
+
+    /* «El once del último partido»: nuestros titulares, en lugar de las fichas nuestras que hubiera. */
+    let base = scene.tokens;
+    let fuenteOnce = "";
+    if (ultimoOnce && planes.some((plan) => plan.equipo === "home")) {
+      if (!roster.length) {
+        toast.message("No tengo la plantilla cargada: coloco a los que ya están en el campo.");
+      } else {
+        const once = await nuestroUltimoOnceFichas(roster).catch(() => null);
+        if (once && once.tokens.length) {
+          base = [...scene.tokens.filter((token) => token.kind !== "home"), ...once.tokens];
+          fuenteOnce = once.fuente;
+        } else toast.message("No encuentro el último once en Valoraciones: coloco a los que ya están en el campo.");
+      }
+    }
+
+    const usar: PlanFormacion[] = singleScene ? planes.slice(0, 1) : planes;
+    const nuevas: TacticScene[] = [];
+    let previas = base;
+    let movidas = 0;
+    let creadas = 0;
+
+    for (const plan of usar) {
+      const r = colocaPlan(previas, plan);
+      movidas += r.movidas;
+      creadas += r.creadas;
+      nuevas.push({ ...duplicateScene({ ...scene, tokens: previas }, plan.nombre), tokens: r.tokens, nota: plan.entendido.length ? `${plan.nombre}. ${plan.entendido.join(" · ")}` : scene.nota });
+      previas = r.tokens;
+    }
+
+    /* De dónde sale cada ficha: su sitio en la escena de antes (o donde la trae el último once). */
+    const antes = new Map(base.map((token) => [token.id, token]));
+    const primera = nuevas[0];
+
+    if (singleScene) {
+      const destino = { ...scene, tokens: primera.tokens };
+      updateScene(() => destino);
+      setLlegada({ sceneId: scene.id, desde: primera.tokens.map((token) => antes.get(token.id) ?? token) });
+    } else {
+      commit({ ...doc, scenes: [...scenes.slice(0, safeIndex + 1), ...nuevas, ...scenes.slice(safeIndex + 1)] });
+      setSceneIndex(safeIndex + 1);
+      setLlegada({ sceneId: primera.id, desde: primera.tokens.map((token) => antes.get(token.id) ?? token) });
+    }
+    setLlegadaT(0);
+
+    const ia = motor === "ia" ? " (con la IA)" : "";
+    toast.success(
+      usar.length > 1 ? `${usar.length} escenas nuevas: ${usar.map((plan) => plan.dibujo).join(" → ")}${ia}` : `${primera.nombre}${ia}`,
+      {
+        description: [
+          creadas ? `${movidas} recolocadas y ${creadas} nuevas.` : `${movidas} ${movidas === 1 ? "ficha recolocada" : "fichas recolocadas"}, cada una al sitio que casa con su puesto.`,
+          fuenteOnce,
+          usar.length > 1 ? "Dale a Reproducir para ver el paso de una a otra." : "",
+          planes.length > usar.length ? "Esta pizarra es de una sola escena: sólo el primer sistema." : "",
+          "Se puede deshacer.",
+        ]
+          .filter(Boolean)
+          .join(" "),
+      },
+    );
+  };
+
+  /* La animación de llegada: ~1,1 s con un rAF; el estado se toca dentro del rAF, nunca en el render. */
+  useEffect(() => {
+    if (!llegada) return;
+    let frame = 0;
+    let inicio = 0;
+    const paso = (ahora: number) => {
+      if (!inicio) inicio = ahora;
+      const t = Math.min(1, (ahora - inicio) / 1100);
+      setLlegadaT(t);
+      if (t < 1) frame = requestAnimationFrame(paso);
+      else setLlegada(null);
+    };
+    frame = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(frame);
+  }, [llegada]);
 
   /* ---------------------------------------------------------------
      Cambiar una ficha por otro jugador de su equipo
@@ -2678,6 +2780,10 @@ export default function TacticsBoard({
           </div>
         )}
       </div>
+
+      {/* DESCRIBE EL SISTEMA (24/12/2026, idea de X): el dibujo con palabras y las fichas a su sitio. */}
+
+      <FormacionTexto tokens={scene.tokens} deshabilitado={live || ocupado} onAplica={aplicaTexto} />
 
       {/* CAMBIO DE JUGADOR: al pinchar dos veces una ficha */}
 

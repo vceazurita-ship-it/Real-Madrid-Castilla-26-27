@@ -139,6 +139,7 @@ import { Revulsivos } from "@/components/rivals/Revulsivos";
 import { CarasNuevas, useCarasNuevas, useMinutosOpta } from "@/components/rivals/CarasNuevas";
 import { AmenazaXT } from "@/components/rivals/AmenazaXT";
 import { PlanoLaterales } from "@/components/rivals/PlanoLaterales";
+import { Relacionista } from "@/components/data/Relacionista";
 import { cuadranteDe, CUADRANTES } from "@/lib/rivals/laterales-plano";
 import { AvisoContraNosotros, FranjaContraNosotros } from "@/components/rivals/ContraNosotros";
 import { useOptaLigero } from "@/hooks/useOptaLigero";
@@ -6237,6 +6238,10 @@ export default function RivalPlayersPage() {
                   }}
                 />
               )}
+
+              {/* ¿RELACIONISTA? — tres filtros de pase con umbral frente a su liga y al Castilla (24/12/2026, idea de X). */}
+
+              {selectedTeam && !loading && <Relacionista foco={selectedTeam} compacto id="x-idea-relacionista" />}
 
               {/* RESÚMENES — el vídeo oficial de cada partido suyo (canal de la RFEF). */}
 

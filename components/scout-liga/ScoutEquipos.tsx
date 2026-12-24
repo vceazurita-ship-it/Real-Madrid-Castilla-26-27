@@ -45,6 +45,7 @@ import { InterruptorNombres, cabeCaja, useEscudosVisibles, type CajaTexto, type 
 
 import { useProximoRival } from "@/hooks/useAbpLigas";
 import { mismoEquipo } from "@/lib/data-analisis/nombres";
+import { Relacionista } from "@/components/data/Relacionista";
 
 import { BarraNota, ChipP, Escudo, Marco, MenosEsMejor, Radar, SelloFuente, fechaCorta, useAncho, useScout } from "./comun";
 
@@ -177,6 +178,9 @@ export function ScoutEquipos() {
       <Huella fichas={visibles} orden={orden} onOrden={setOrden} onAbre={setAbierto} proximo={proximo} />
 
       <MapaEstilos fichas={visibles} ejeX={ejeX} ejeY={ejeY} onX={setEjeX} onY={setEjeY} onAbre={setAbierto} dosGrupos={grupo === "ambos"} proximo={proximo} partidosCastilla={scout.partidosCastilla} />
+
+      {/* 24/12/2026 (idea de X, @AlexDeLlano): ¿equipo relacionista? Tres filtros de pase con umbral; el próximo rival enfocado. */}
+      <Relacionista foco={proximo} id="x-idea-relacionista" />
 
       {ficha && <FichaEquipoDialogo ficha={ficha} proximo={proximo} onClose={() => setAbierto(null)} />}
     </Marco>

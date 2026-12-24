@@ -55,6 +55,19 @@ export type AyudaDePagina = {
   revisada?: string;
 };
 
+/* 24/12/2026: ¿equipo relacionista? (components/data/Relacionista.tsx; idea de X, lámina de @AlexDeLlano). En Equipos de la liga, Un equipo de un vistazo, Cómo juega (Datos del rival) y la Ficha del rival. */
+const RELACIONISTA: BloqueAyuda = {
+  titulo: "¿Equipo relacionista? Tres filtros (24/12/2026, idea de X)",
+  filas: [
+    { que: "Qué es", es: "La lámina de @AlexDeLlano («Tres filtros estadísticos para cazar a un equipo relacionista», a raíz del vídeo de @migquintana) llevada a Primera RFEF: seis métricas de pase en tres filtros. 01 Asociación corta y muy rápida (descarta a los directos): pase medio en jugada y % de combinaciones cortas y rápidas. 02 Estrechez por sobrecarga de costado (descarta el posicionalismo clásico): anchura en posesiones largas y % de pases seguidos en el mismo lado. 03 Sin cambios de orientación ni balón largo: % de cambios de orientación largos y % de pases largos" },
+    { que: "El gráfico", es: "Cada métrica es una barra como la de la lámina: la zona que pasa el filtro sombreada en verde, la raya del umbral, la media de la liga (discontinua), la referencia europea de la lámina (triángulo, o la franja de los posicionalistas), los demás equipos como puntos grises, el Castilla en oro y el equipo enfocado en azul. Debajo, el ranking: los tres cuadros de cada equipo (lleno = pasa ese filtro), su índice y su estilo; tocar un equipo lo enfoca. En la ficha del rival y en Datos del rival, el ranking va plegado" },
+    { que: "Mandos", es: "Umbrales: «Nuestra liga» (por defecto) o «Lámina (5 grandes)». Partidos: temporada o los 5 últimos. Grupo (en Equipos de la liga y en DATA): el nuestro, el otro o los dos; los umbrales y la media salen de los equipos comparados" },
+    { que: "Umbrales", es: "Lámina: pase < 16 m, combinaciones rápidas > 25 %, anchura < 13 m, mismo lado > 80 %, cambios < 1 %, largos < 7,5 %. Nuestra liga: el tercio más relacionista de los comparados en cada métrica (percentil 33 en las de «menos», 67 en las de «más»), porque aquí se juega más largo que en las 5 grandes y con su vara casi nadie pasa", cuenta: "lib/relacionista.ts (lecturaRelacionista). Sólo cuentan para umbrales y medias los equipos con 3 partidos o más; los demás salen como «tendencia»" },
+    { que: "Estilo", es: "Un filtro se pasa con sus dos métricas. Relacionista: los tres. Posicional: el 01 y el 03 pero no el 02. Directo: ni el 01 ni el 03, con pase medio y % de largos en el tercio alto (con la lámina, por encima de la media europea: 17,4 m y 10,4 %). Mixto: el resto. Índice 0-100: la media de sus seis percentiles orientados a lo relacionista" },
+    { que: "De dónde sale", es: "Documento opta:relacionista, que deja scripts/opta-relacionista.mjs leyendo el evento a evento de Opta de cada partido de la categoría (opta:directo:<partido>, el del directo y la sala; no pide nada nuevo a Opta). Sin él, el bloque dice «Pendiente de datos»", cuenta: "Coordenadas de Opta (0-100) a un campo de 105 × 68. Pase en jugada: pase con punto final que no es saque de banda ni de puerta ni el primero tras córner, falta, fuera de juego o tarjeta. Posesión: acciones seguidas de un equipo hasta que el rival toca con balón, se para el juego o hay remate. Combinación rápida: pase de menos de 15 m de quien recibió ese balón de un compañero menos de 3 s antes (segundo entero de Opta). Anchura: en posesiones de 8 pases o más, desviación típica a lo ancho (m) de sus toques y destinos; media de esas posesiones (la lámina no publica su fórmula). Mismo lado: de cada dos pases en jugada seguidos de la misma posesión, los que salen de la misma mitad del campo. Cambio de orientación: más de 35 m a lo ancho, sin los que acaban en el área (centros). Largo: 32 m o más (35 yardas de Opta)" },
+  ],
+};
+
 /* 22/11/2026: la lámina «¿Y frente al rival?» del modo Visual (components/analisis/FrenteAlRival.tsx), la misma en ABP, banda, faltas, robos y pérdidas. */
 const FRENTE_AL_RIVAL: BloqueAyuda = {
   titulo: "¿Y frente al rival? (Visual)",
@@ -198,6 +211,7 @@ export const AYUDAS: AyudaDePagina[] = [
     origen:
       "public/data — wys/ son los informes de Wyscout (un .xlsx por equipo) y opta/ sus descargas («Clasificación justa» y «Nuestra salida contra la presión», de opta:partidos; el próximo rival, del calendario de BeSoccer). El balón parado sale de nuestras cuatro hojas y los entrenamientos, de la hoja de microciclos.",
     bloques: [
+      RELACIONISTA,
       {
         titulo: "Estilo visual común (17/12/2026)",
         filas: [
@@ -682,7 +696,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Si una pantalla enseña la jornada pasada, lo que falta es publicar: bajar los datos no los sube.",
       "Si los datos se quedan atrás varias semanas, mira .cache/wyscout: casi siempre es que hay que volver a entrar en Wyscout una vez.",
     ],
-    revisada: "2026-12-17",
+    revisada: "2026-12-24",
   },
 
   /* ==================== MICROCICLOS ==================== */
@@ -3240,8 +3254,18 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Sala de partido",
     resumen: "El directo de Opta como sala de control, siempre en oscuro (a propósito: es una pantalla para la TV del vestuario o del palco, también con la app en modo día) y a pantalla completa si se quiere: marcador con la probabilidad en vivo, el campo (remates, por dónde llega, mapa de calor o red de pases), los pases (mapa, matriz de quién pasa a quién, reproductor pase a pase con vídeo de Opta y secuencias que llegan al último cuarto, por tramos), y en los partidos del Castilla, todo cruzado con el plan de partido, los duelos y sus partidos previos (En una mirada, Duelos en vivo, Tendencia), lo que está pasando contra lo que suele hacer cada equipo, la probabilidad minuto a minuto, el pulso del partido con la carrera de xG, el cara a cara contra su media y quién está marcando el partido. Con repetición de cualquier partido ya jugado. Castilla y primer equipo.",
     origen: "El documento de cada partido que escribe scripts/opta-directo.mjs desde Opta ProVision: opta:directo:<partido> (el Castilla y su categoría; el directo del día y el archivo) y opta:rm:<partido> (el primer equipo, con scripts/opta-directo-rm.cmd). Todo se cuenta desde el evento a evento hasta el minuto que se ve (lib/sala/modelo.ts); la previa de cada equipo es su media por partido en la competición, sin ese partido, que el script guarda en el documento. Juvenil A y RM C no están en Opta ProVision.",
-    revisada: "2026-12-14",
+    revisada: "2026-12-24",
     bloques: [
+      {
+        titulo: "Lo nuevo (24/12/2026): la jugada en 3D",
+        filas: [
+          { que: "Dónde está", es: "«Ver en 3D» junto a cada gol del marcador (salvo los de propia puerta) y en el remate elegido del campo (capa Remates). Con ?jugada3d=gol-1 en la dirección se abre el primer gol al cargar." },
+          { que: "Qué se ve", es: "La jugada que acaba en ese remate, en el campo con perspectiva de la pizarra: el balón (con su sombra y su altura), los jugadores que lo tocan con su dorsal, cada acción numerada y la estela. Titular con los segundos, los pases y los metros de balón; a la derecha, la lista de acciones (al tocar una, salta a ella) con los metros y el ritmo de cada tramo. Cámaras TV, Portería, Seguir (va con el balón) y Cenital; arrastrando se orbita y con la rueda se acerca. Reproducir a ×0,5, ×1 o ×2" },
+          { que: "De dónde sale", es: "Del evento a evento de Opta del partido. La jugada empieza donde la ficha del gol: la pérdida del rival, el robo, el saque de banda o el balón parado (como mucho 40 s antes; si no hay corte, los últimos 25 s). La concesión de córner o falta no se pinta: el saque es el pase siguiente", cuenta: "lib/sala/jugada3d.ts" },
+          { que: "Metros y km/h (estimación)", es: "Un pase vuela hasta su final a unos 17 m/s y el receptor conduce hasta su siguiente acción. Los metros salen de las coordenadas (campo de 105 × 68); el ritmo de un tramo es metros ÷ segundos entre las dos acciones. Opta da el segundo entero (dos acciones del mismo segundo se separan 0,4 s), así que es una estimación y se dice en el ⓘ; con menos de 0,9 s entre acciones no se da. La altura del balón también es estimada: Opta no la da y los pases de más de 25 m se pintan por el aire" },
+          { que: "GPS real de los nuestros", es: "En los goles de los partidos del Castilla con GPS procesado en el Condicional, los nuestros salen en su sitio real (cada 0,2 s, los 20 s antes del gol) con su velocidad cuando pasan de 19,8 km/h y el borde verde; la pastilla lo dice. Sin GPS, «Rehecha con Opta»: sólo los que tocan el balón, en línea recta entre sus acciones", cuenta: "condicional:goles:<partido> (scripts/condicional/gps-partido.mjs), el mismo de «Gol explicado»; gol del mismo partido, parte y segundo ±3" },
+        ],
+      },
       {
         titulo: "Lo nuevo (12/12/2026): dónde roba cada uno, por tramos",
         filas: [
@@ -3674,8 +3698,9 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Equipos de la liga",
     resumen: "Los comportamientos colectivos que destacan en los dos grupos de Primera RFEF —presión, posesión, juego directo, progresión, centros, transiciones, llegada, solidez, balón parado a favor y en contra, duelos— con Wyscout y Opta, el percentil frente a su grupo, la huella de cada equipo, el mapa de estilos y la ficha con su radar. Su pareja, «Jugadores», está en /scout-liga.",
     origen: "Wyscout: los «Team Stats» de esta temporada en la competición principal (public/data/analisis.json, por /api/data-analisis?scout=1; sólo están bajados los del grupo del Castilla). Opta: opta:equipos (temporada entera de los 40) y opta:partidos (para los grupos). Sólo lectura. Cuentas en lib/scout-liga/equipos.ts.",
-    revisada: "2026-12-17",
+    revisada: "2026-12-24",
     bloques: [
+      RELACIONISTA,
       {
         titulo: "Estilo visual común (17/12/2026)",
         filas: [
@@ -4855,8 +4880,18 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Pizarra táctica",
     resumen: "Dibujar una idea con fichas, flechas y escenas, presentarla moviéndose y montar el once de la semana, que usa toda la app.",
     origen: "Las fichas propias salen de la plantilla (con su nombre corto, el mismo de Duelos y del Plan) y las rivales de Plantillas rivales, con sus tildes. El tablero «Once 4-2-3-1» se rellena solo cada semana con nuestro último once (Valoraciones) y el teórico del rival (Duelos → Plantillas → BeSoccer). Pizarras, bajas y once se guardan en Supabase.",
-    revisada: "2026-12-17",
+    revisada: "2026-12-24",
     bloques: [
+      {
+        titulo: "Lo nuevo (24/12/2026): «Describe el sistema»",
+        filas: [
+          { que: "Dónde está", es: "La línea «Describe el sistema» encima del campo (también en la pizarra de cada rival y en las fases del partido): se escribe el sistema con palabras y se pulsa Colocar (o Intro)." },
+          { que: "Qué entiende", es: "Cualquier dibujo que sume diez (4-4-2, 4-3-3, 4-2-3-1, 3-5-2, 3-4-3, 5-3-2, 4-1-4-1, 3-2-5, 2-3-5…), «bloque alto/medio/bajo», «con balón / en ataque / en salida» y «sin balón / presión / repliegue», «el rival», y retoques por puesto: lateral alto, bajo o por dentro (falso lateral), pivote entre centrales (salida de tres: los centrales se abren y los laterales suben), extremos abiertos o por dentro, interiores o mediapunta entre líneas, falso 9 o delantero que cae, carrileros altos, centrales abiertos. Varias frases con su dibujo («3-2-5 en ataque, bloque medio 4-4-2 sin balón») son varias escenas en orden", cuenta: "Reglas propias en lib/tactics/formacionTexto.ts. Las alturas son las del menú «Dibujo»: línea defensiva a 45, 35 o 22 m de su portería (8 m más arriba con balón), bloque de 30 m sin balón y 42 con balón, estrecho sin balón y a todo el ancho con él; nadie a menos de 6 m de un compañero" },
+          { que: "Quién va a cada sitio", es: "Se mueven los que ya están en el campo, con su nombre y su dorsal: a cada uno, el sitio que menos camino suma entre todos, con un recargo si no casa con su puesto (un lateral izquierdo no acaba de delantero si hay otro sitio) y el portero bajo palos. Si faltan, se añaden con el dorsal de su puesto. «El once del último partido» trae a los titulares de Valoraciones (los mismos del tablero «Once 4-2-3-1») y los coloca en el dibujo pedido", cuenta: "Reparto de coste mínimo (método húngaro, lib/tactics/hungaro.ts)" },
+          { que: "Se ve moverse", es: "Las fichas van a su sitio en algo más de un segundo. En una pizarra de varias escenas, cada sistema va a una escena nueva detrás de la actual (con su nombre y lo aplicado en la nota), así que Reproducir enseña el cambio; en una de una sola escena se recoloca ésa. Todo se deshace con Ctrl+Z." },
+          { que: "Con la IA", es: "Si las reglas no encuentran un dibujo o queda algo que no saben aplicar, se pregunta a Gemini 2.5 Flash (gratis), que devuelve los once sitios de cada escena; se comprueban (once, dentro del campo, un portero) antes de mover nada. Si la IA no contesta (cupo gratuito agotado, 429), se queda lo de las reglas y un aviso dice qué no se ha aplicado", cuenta: "/api/formacion-texto; no guarda nada" },
+        ],
+      },
       {
         titulo: "Estilo visual común (17/12/2026)",
         filas: [
@@ -5147,8 +5182,9 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Ficha del rival",
     resumen: "El rival en una frase, su once probable en el campo (con el sistema que más usa según Wyscout), la plantilla por puesto y la ficha de cada jugador.",
     origen: "Hoja RIVALES (plantillas, fichas y análisis); BeSoccer (tabla, resultados, alineaciones, minutos y tarjetas, en Supabase; desde la J15, que BeSoccer no deja leer, resultados, goles, alineaciones y tabla de Opta); Wyscout de toda la categoría; Opta (quién crea la amenaza, contra nosotros, revulsivos y goles en vídeo, con los cortes de opta:goles-video); resúmenes del canal de la RFEF. El once probable y los recursos, en Supabase.",
-    revisada: "2026-12-17",
+    revisada: "2026-12-24",
     bloques: [
+      RELACIONISTA,
       {
         titulo: "Estilo visual común (17/12/2026)",
         filas: [
@@ -5610,8 +5646,9 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Cómo juega",
     resumen: "Cómo juega el rival como equipo, según el analista y los datos de la categoría.",
     origen: "El informe lo escribe el analista en la hoja RIVALES (la transición ofensiva, en Supabase «scout-rival-colectivo-extra»). Fecha, jornadas y dibujo, de BeSoccer; «Datos del rival» y «Por dónde ataca», de Wyscout y Opta; «Evolución comparada», «¿Ha cambiado su modelo?», «¿Se le rompe la salida si le presionamos?» y «Embudo del ataque», de Opta (opta:partidos); «Reparto del xG», de Opta (opta:jugadores-partidos); «Según el marcador», de Opta (opta:remates, opta:momento y opta:partidos); «Amplitud por banda», del evento a evento de Opta (opta:directo:<partido>). «Cómo progresa»: evento a evento de Opta (opta:directo:<partido>) de los últimos 8 partidos de cada equipo de su liga. «Balón a la espalda»: el mismo evento a evento de Opta (opta:directo:<partido>), los pases que le hacen al rival y a cada equipo de su liga. «Línea de 5 o línea de 4»: Wyscout (/api/data-analisis), sus partidos de liga de esta temporada con el sistema de cada uno. «¿Cambia su sistema según el rival?»: Wyscout (/api/data-analisis), sus partidos de liga de esta temporada con su sistema y el del adversario, y el tablero «Once 4-2-3-1» de la pizarra táctica (sólo lectura) para nuestro dibujo. «Primera parte contra segunda parte»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Sus sociedades»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival. «El rival por tercios»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Salida de balón»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival. «¿Le va mejor cuando juega directo?»: Opta (opta:partidos), todos sus partidos y los de los equipos de su grupo. «Velocidad de progresión»: evento a evento de Opta (opta:directo:<partido>), los últimos 8 partidos del rival y de cada equipo de su liga. «Pases en profundidad y duelo aéreo» (dentro de «Datos del rival»): Wyscout, informes de equipo, igual que en Análisis de datos. «Por arriba»: Opta, los remates de toda la temporada (opta:remates) para las cifras, y el evento a evento (opta:directo:<partido>) de sus últimos 8 partidos para el mapa. «Su portero con el balón»: evento a evento de Opta (opta:directo:<partido>, eventos y jugadores), los últimos 8 partidos del rival, de cada equipo de su liga y del Castilla. «Correcciones en juego»: Wyscout (/api/data-analisis, el esquema de cada partido con su % de tiempo) para qué dibujos usó, y el evento a evento de Opta (opta:directo:<partido>, eventos, jugadores y cambios) de sus últimos 8 partidos para cuándo y en qué orden.",
-    revisada: "2026-12-17",
+    revisada: "2026-12-24",
     bloques: [
+      RELACIONISTA,
       {
         titulo: "Estilo visual común (17/12/2026)",
         filas: [
@@ -9122,6 +9159,60 @@ export const AYUDAS: AyudaDePagina[] = [
     ],
     ojo: [
       "La hoja publicada tarda minutos en refrescarse: lo recién escrito se enseña encima desde este aparato.",
+    ],
+  },
+
+  /* ==================== CREADOR DE TAREAS CON IA (24/12/2026) ==================== */
+  {
+    ruta: "/laboratorio/tareas-ia",
+    titulo: "Creador de tareas con IA",
+    resumen:
+      "Dices qué quieres trabajar, la IA propone tres tareas distintas, eliges una, la ves animada por fases en el campo y la ajustas pidiéndole cambios en palabras.",
+    origen:
+      "Gemini 2.5 Flash desde el servidor (/api/laboratorio/tareas-ia, la misma clave que el dictado). Si su cuota gratis da 429 o la respuesta no vale, contesta el generador propio por reglas (lib/laboratorio/tareas-ia.ts, nueve moldes). No lee ni escribe ninguna hoja: lo guardado vive en el navegador de este aparato.",
+    revisada: "2026-12-24",
+    bloques: [
+      {
+        titulo: "Qué quieres trabajar",
+        filas: [
+          { que: "La frase", es: "Se lee entera: «quiero atacar un bloque bajo», «tercer hombre», «salida de balón»… y orienta qué moldes salen primero" },
+          { que: "Chips", es: "Táctico, Técnico, Condicional, Categoría, Momento, Tipo de tarea, Jugadores y Espacio; «Libre» = sin preferencia" },
+          { que: "Condicional", es: "Fija la carga: Fuerza 4×4′ (desc. 2′, intensidad 5, espacio −12 %), Resistencia 3×8′, Velocidad 6×1′30″ (espacio +20 %), Recuperación 2×6′ a intensidad 2" },
+          { que: "Jugadores y Espacio", es: "Cambian el formato conservando el espacio por jugador del molde; Reducido/Amplio lo multiplican por 0,82 / 1,2", cuenta: "Lado nuevo = lado del molde × √(jugadores nuevos / jugadores del molde)" },
+          { que: "Proponer 3 tareas / Otras tres", es: "Tres tareas distintas; «Otras tres» pide otra tanda para los mismos objetivos" },
+        ],
+      },
+      {
+        titulo: "La tarea",
+        filas: [
+          { que: "Pastilla del motor", es: "Qué ha hecho lo que se ve: «Gemini 2.5 Flash» o «Generador propio» (reglas); si fue la reserva, el motivo sale encima de las propuestas" },
+          { que: "Jugadores", es: "Formato «7v7+3 +P»: blancos contra azules, comodines y porteros" },
+          { que: "m² / jugador", es: "Espacio que toca a cada jugador de campo", cuenta: "largo × ancho ÷ jugadores sin contar porteros" },
+          { que: "Series", es: "Series × minutos; el pie da el tiempo total", cuenta: "series × minutos + (series − 1) × descanso" },
+          { que: "Intensidad", es: "De 1 a 5, como la columna «Intensidad (1-5)» de la hoja de registro; el pie, el tipo de tarea y la fase con su vocabulario" },
+          { que: "Campo animado", es: "Cada fase mueve las fichas de su sitio al empezar a su sitio al acabar; el balón sale un poco después. Pausa, 0,5×/1×/2× y salto a cualquier fase. Blancos (los nuestros) atacan hacia la derecha; azules; comodines en amarillo; porteros en verde/rojo" },
+          { que: "Reglas, puntos clave, variantes y errores", es: "Lo que trae la tarea; si un cambio no se entiende, queda apuntado como «Ajuste pedido» en las reglas" },
+        ],
+      },
+      {
+        titulo: "Pide un cambio",
+        filas: [
+          { que: "Caja de texto", es: "Con Gemini, casi cualquier cambio. Con el generador propio: comodín interno/externo, «7v7», más/menos jugadores, superioridad, con/sin porteros, «40x30», más/menos espacio, toques, series, minutos, descanso, intensidad, miniporterías y carriles" },
+          { que: "Deshacer", es: "Vuelve a la versión anterior (guarda hasta 20)" },
+        ],
+      },
+      {
+        titulo: "Guardar y exportar",
+        filas: [
+          { que: "Añadir a → Mis tareas guardadas", es: "La guarda en este aparato (hasta 50); se abre desde «Mis tareas guardadas»" },
+          { que: "Añadir a → Copiar como fila del registro", es: "Copia cabecera y fila con tabuladores (Tipo Tarea, Fase, Formato, Nº Jugadores, Espacio, Contenidos, Tiempo, Intensidad, Comodines, Observaciones) para pegar en la hoja; no escribe nada por sí sola" },
+          { que: "Exportar", es: "PNG HD o PDF A4 del campo con la ficha" },
+        ],
+      },
+    ],
+    ojo: [
+      "Es un borrador para el cuerpo técnico: medidas y tiempos son de partida y se ajustan al grupo del día.",
+      "La cuota gratis de Gemini se agota a ratos; entonces todo sigue funcionando con el generador propio, que es menos variado.",
     ],
   },
 
