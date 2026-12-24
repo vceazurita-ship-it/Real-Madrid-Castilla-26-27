@@ -9225,14 +9225,14 @@ export const AYUDAS: AyudaDePagina[] = [
     ],
   },
 
-  /* ==================== CREADOR DE TAREAS (24/12/2026, segunda versión con Opus; sólo admin) ==================== */
+  /* ==================== CREADOR DE TAREAS (24/12/2026, segunda versión con Claude; sólo admin) ==================== */
   {
     ruta: "/laboratorio/tareas-ia",
     titulo: "Creador de tareas",
     resumen:
-      "Sólo el administrador. Dices qué quieres trabajar, el día del microciclo y cuántos hay; Claude Opus diseña tres tareas con la voz de la casa, eliges una, la ves animada en el campo con la cámara de la pizarra, le pides cambios hablando y la guardas, la sacas en PDF o la abres en la pizarra táctica.",
+      "Sólo el administrador. Dices qué quieres trabajar, el día del microciclo y cuántos hay; Claude Fable 5.2 (el modelo más capaz; Opus 5.6 si falla) diseña tres tareas con la voz de la casa, eliges una, la ves animada en el campo con la cámara de la pizarra, le pides cambios hablando y la guardas, la sacas en PDF o la abres en la pizarra táctica.",
     origen:
-      "Claude Opus en el PC del club con la suscripción (0 €): la web deja un pedido (documento tareas-ia:pedido:<id> y la cola tareas-ia:cola), el vigía lo recoge en ~3 s y lanza scripts/tareas-ia-opus.mjs, que llama a Claude Code sin herramientas y comprueba el JSON. Antes, el navegador junta el contexto de la casa: tareas reales del registro (hoja de registro de tareas; hasta 18, primero las del mismo MD, las que comparten palabras con lo pedido y las mejor valoradas), la plantilla con dorsales, puestos y focos individuales (CON_BALON / SIN_BALON), los principios activos del modelo de juego (hoja del modelo) y el próximo partido (calendario). Si el PC no lo recoge en 20 s o falla, contesta Gemini 2.5 Flash; si tampoco, el generador propio. La biblioteca vive en la base (tareas-ia:biblioteca), sólo para el administrador.",
+      "Claude Fable 5.2 en el PC del club con la suscripción (0 €), y Opus 5.6 si Fable falla: la web deja un pedido (documento tareas-ia:pedido:<id> y la cola tareas-ia:cola), el vigía lo recoge en ~3 s y lanza scripts/tareas-ia-opus.mjs, que llama a Claude Code sin herramientas y comprueba el JSON. Antes, el navegador junta el contexto de la casa: tareas reales del registro (hoja de registro de tareas; hasta 18, primero las del mismo MD, las que comparten palabras con lo pedido y las mejor valoradas), la plantilla con dorsales, puestos y focos individuales (CON_BALON / SIN_BALON), los principios activos del modelo de juego (hoja del modelo) y el próximo partido (calendario). Si el PC no lo recoge en 20 s o falla, contesta Gemini 2.5 Flash; si tampoco, el generador propio. La biblioteca vive en la base (tareas-ia:biblioteca), sólo para el administrador.",
     revisada: "2026-12-24",
     bloques: [
       {

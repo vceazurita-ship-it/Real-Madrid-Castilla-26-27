@@ -50,7 +50,8 @@ const arg = (n) => {
 const ID = arg("--id");
 const PRUEBA = arg("--prueba");
 const SALIDA = arg("--salida");
-const MODELO = process.env.TAREAS_IA_MODELO || "opus";
+/* Fable 5.2 es el modelo más capaz (24/12/2026); si no responde o da error, Opus 5.6. */
+const MODELOS = (process.env.TAREAS_IA_MODELO || "fable,opus").split(",").map((m) => m.trim()).filter(Boolean);
 const ESFUERZO = process.env.TAREAS_IA_ESFUERZO || "medium";
 const PLAZO_MS = 7 * 60_000;
 /** Lo que suele ocupar una tarea en JSON: la barra avanza con lo escrito. */
@@ -135,7 +136,17 @@ async function limpiaViejos() {
  * cuánto lleva escrito. El encargo va por la entrada estándar, nunca en la
  * línea de órdenes. Sin herramientas: sólo piensa y contesta.
  */
-function opus(encargo, { alTexto, etiqueta }) {
+async function opus(encargo, opciones) {
+  let r = null;
+  for (const m of MODELOS) {
+    r = await llamaClaude(encargo, opciones, m);
+    if (r.ok) return r;
+    console.error(`[tareas-ia] ${m} falló: ${r.error}; siguiente modelo`);
+  }
+  return r;
+}
+
+function llamaClaude(encargo, { alTexto, etiqueta }, MODELO) {
   if (!CLAUDE) return Promise.resolve({ ok: false, texto: "", error: "no está Claude Code en este ordenador (~/.local/bin/claude.exe)" });
   const esCmd = CLAUDE.endsWith(".cmd");
   const args = [
@@ -233,8 +244,8 @@ const nombreModelo = (m) =>
 /*  LOS TRABAJOS                                                       */
 /* ------------------------------------------------------------------ */
 
-const ETAPAS_PROPUESTA = ["Recibido en el PC del club", "Contexto de la casa", "Opus diseña las tres tareas", "Comprobación y animación", "Listo"];
-const ETAPAS_CAMBIO = ["Recibido en el PC del club", "Opus rehace la tarea", "Comprobación", "Listo"];
+const ETAPAS_PROPUESTA = ["Recibido en el PC del club", "Contexto de la casa", "Claude diseña las tres tareas", "Comprobación y animación", "Listo"];
+const ETAPAS_CAMBIO = ["Recibido en el PC del club", "Claude rehace la tarea", "Comprobación", "Listo"];
 
 function contextoDe(entrada) {
   const c = entrada?.contexto;

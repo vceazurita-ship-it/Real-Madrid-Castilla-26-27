@@ -124,7 +124,7 @@ async function agente({ nombre, encargo, salida, esquemaDe, entradas = [] }) {
   | `kill()` no mataba a los hijos de claude.exe, así que el plazo no servía:
   | ahora se mata el árbol entero con taskkill.
   */
-  const plazo = def.modelo === "opus" ? PLAZO_MS : 10 * 60_000;
+  const plazo = def.modelo === "opus" || def.modelo === "fable" ? PLAZO_MS : 10 * 60_000;
   const lanza = () => new Promise((resuelve) => {
     const hijo = spawn(CLAUDE, args, { cwd: RAIZ, stdio: ["ignore", "pipe", "pipe"], shell: CLAUDE.endsWith(".cmd"), windowsHide: true });
     let out = "";

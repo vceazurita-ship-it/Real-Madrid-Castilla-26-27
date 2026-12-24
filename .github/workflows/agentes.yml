@@ -78,7 +78,7 @@ jobs:
           fi
       - name: Claude Code
         if: steps.cred.outputs.hay == 'si'
-        run: npm install -g @anthropic-ai/claude-code@2.1.301
+        run: npm install -g @anthropic-ai/claude-code@2.1.358
       - name: Revisor de cambios
         if: steps.cred.outputs.hay == 'si'
         run: node scripts/agentes/red.mjs revision --desde "${{ inputs.desde }}"
