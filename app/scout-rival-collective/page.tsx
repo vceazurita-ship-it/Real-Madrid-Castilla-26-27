@@ -189,9 +189,36 @@ const NAV = [
   { id: "conclusiones", label: "Conclusiones" },
   /* 04/12/2026 (juez de fútbol): la estructura (base, entre líneas, bloques) sin bajar tres pantallas. */
   { id: "estructura-rival", label: "Estructura" },
+  /* 24/12/2026: los capítulos de los gráficos, por fases del juego. */
+  { id: "rival-dibujo", label: "1 · Dibujo" },
+  { id: "rival-salida", label: "2 · Salida" },
+  { id: "rival-progresion", label: "3 · Progresión" },
+  { id: "rival-finalizacion", label: "4 · Ataque final" },
+  { id: "rival-transiciones", label: "5 · Transiciones" },
+  { id: "rival-sin-balon", label: "6 · Sin balón" },
   /* 10/11/2026: Wyscout y Opta del rival juntos (components/rivals/DatosDelRival.tsx). */
   { id: "datos-rival", label: "Datos del rival" },
 ];
+
+/**
+ * Un capítulo de los gráficos de «Cómo juega» (24/12/2026): número, título y la
+ * pregunta que responde. Si ningún gráfico de dentro tiene datos (todos
+ * devuelven null), el cuerpo queda vacío y el capítulo entero no se pinta.
+ */
+function Capitulo({ id, numero, titulo, pregunta, children }: { id: string; numero: string; titulo: string; pregunta: string; children: React.ReactNode }) {
+  return (
+    <section id={id} className="mt-10 scroll-mt-20 has-[>.capitulo-cuerpo:empty]:hidden">
+      <header className="mb-4 flex items-start gap-3 border-b border-white/10 pb-3">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#C8A96B]/15 font-mono text-sm font-bold text-[#C8A96B]">{numero}</span>
+        <span className="min-w-0">
+          <h2 className="text-xl font-bold leading-tight tracking-tight text-white sm:text-2xl">{titulo}</h2>
+          <p className="mt-0.5 text-[13px] text-white/60">{pregunta}</p>
+        </span>
+      </header>
+      <div className="capitulo-cuerpo">{children}</div>
+    </section>
+  );
+}
 
 function formatDate(value?: string, sinAnio = false) {
   if (!value) return "";
@@ -1183,7 +1210,7 @@ export default function ScoutRivalCollective() {
   /* ¿Se pinta esta sección? En lectura, sólo si algún campo tiene texto. */
   const seccionVisible = (id: string) => {
     if (id === "datos-rival") return !!rivalActivo?.EQUIPO;
-    if (id === "estructura-rival") return !!rivalActivo?.EQUIPO && !modoEdicion;
+    if (id === "estructura-rival" || id.startsWith("rival-")) return !!rivalActivo?.EQUIPO && !modoEdicion;
 
     if (modoEdicion) return true;
 
@@ -2332,89 +2359,79 @@ export default function ScoutRivalCollective() {
           </section>
           )}
 
-          {/* Evolución comparada (13/11/2026): xG a favor y en contra, media acumulada, Castilla contra el rival. */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <EvolucionComparada equipo={rivalActivo.EQUIPO} />}
-
-          {/* ¿Ha cambiado su modelo? (17/11/2026): PPDA y pases por partido, media móvil de 5 y últimos 5 contra el resto. */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <CambioModelo equipo={rivalActivo.EQUIPO} />}
-
-          {/* Qué le cuesta perderla en campo contrario (24/12/2026, idea de X): pérdidas y remates en contra en 15 s partido a partido, % de pases hacia delante, últimos 5 contra el resto y las zonas de pérdida más caras (Opta). */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <CostePerdida equipo={rivalActivo.EQUIPO} />}
-
-          {/* Cuando roba atrás, ¿quién le saca la contra? (24/12/2026, idea de X): robos en campo propio que llegan al último tercio en 15 s, quién recibe o conduce en esas salidas, por qué carril y el campo del elegido (Opta). */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <ContraTrasRobo equipo={rivalActivo.EQUIPO} nombres={nombresRival} />}
-
-          {/* Cómo sale · ¿se le rompe la salida si le presionamos? (18/11/2026): PPDA de su oponente contra sus pérdidas en campo propio, partido a partido. */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <PresionSalida equipo={rivalActivo.EQUIPO} />}
-
-          {/* Salida de balón (25/11/2026, idea de X): ¿baja el pivote a la línea de centrales? Toques de sus mediocentros y altura de sus laterales en las posesiones que nacen del portero o de un central (Opta). */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <SalidaPivote equipo={rivalActivo.EQUIPO} nombres={nombresRival} />}
-
-          {/* ¿Le va mejor cuando juega directo? (27/11/2026, idea de X): sus partidos partidos por su mediana de % de pases largos, con puntos, xG y remates de cada mitad y la media de la liga (Opta). */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <JuegoDirecto equipo={rivalActivo.EQUIPO} />}
-
-          {/* Velocidad de progresión (27/11/2026, idea de X): metros hacia portería por segundo en sus posesiones que llegan al último tercio, por origen (robo, portero, saque), con el % que acaba en remate y la media de la liga (Opta). */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <VelocidadProgresion equipo={rivalActivo.EQUIPO} />}
-
-          {/* Amplitud por banda (18/11/2026): de sus toques por fuera en el último tercio, cuántos son del extremo y cuántos del lateral. */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <AmplitudBanda equipo={rivalActivo.EQUIPO} nombres={nombresRival} />}
-
-          {/* Cómo progresa (19/11/2026, idea de X): pases largos contra progresivos por dentro, todos los equipos de su liga (Opta). */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <ProgresionRival equipo={rivalActivo.EQUIPO} />}
-
-          {/* Balón a la espalda (21/11/2026, idea de X): pases largos y en profundidad que le hacen, a sus últimos 25 m por dentro, y en qué acaban (Opta). */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <BalonEspalda equipo={rivalActivo.EQUIPO} />}
-
-          {/* Por arriba (03/12/2026, idea de X): remates que le hacen por parte del cuerpo, lo de cabeza contra la liga, y de dónde nacen los cabezazos y quién pierde el duelo aéreo (Opta). */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <PorArriba equipo={rivalActivo.EQUIPO} nombres={nombresRival} />}
-
-          {/* Su portero con el balón (12/12/2026, idea de X): saques de puerta y envíos tras blocar, dónde acaban, % en largo, en su campo, quién gana la siguiente y salida rápida; frente al grupo y al Castilla (Opta). */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <PorteroConBalon equipo={rivalActivo.EQUIPO} />}
-
-          {/* Línea de 5 o línea de 4 (21/11/2026, idea de X): sus partidos partidos por el sistema de Wyscout, y el de sus últimos 3 por defecto. */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <LineaDefensa equipo={rivalActivo.EQUIPO} />}
-
-          {/* ¿Cambia su sistema según el rival? (30/11/2026, idea de X): su esquema de inicio frente al del adversario, partido a partido, y los partidos contra un dibujo como el nuestro (Wyscout y pizarra táctica). */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <EsquemaAdversario equipo={rivalActivo.EQUIPO} />}
-
-          {/* Correcciones en juego (13/12/2026, idea de X): sus cambios de dibujo en sus últimos partidos (Wyscout dice cuáles, Opta cuándo), con el marcador, si coincidió con un cambio y xG, campo contrario y pases por posesión 20′ antes y 20′ después. */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <CorreccionesEnJuego equipo={rivalActivo.EQUIPO} />}
-
-          {/* Primera parte contra segunda (22/11/2026, idea de X): altura del bloque, territorio y duelos por parte contra la liga (Opta). */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <RepliegueParte equipo={rivalActivo.EQUIPO} />}
-
-          {/* Sus líneas (30/11/2026, el analista: «¿tenemos las distancias de líneas?»): altura de defensa, medio y delantera y metros entre ellas, sus 5 últimos frente al Castilla y la liga (Opta, aproximado). */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <LineasRival equipo={rivalActivo.EQUIPO} />}
-
-          {/* Sus sociedades (23/11/2026, idea de X): red de pases del último tercio, el trío que más se asocia, su carril y sus remates en cadena (Opta). */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <SociedadesRival equipo={rivalActivo.EQUIPO} nombres={nombresRival} />}
-
           {/*
-            Ronda 20 (17/11/2026, análisis): la pantalla lo enseñaba todo a la vez.
-            Arriba las gráficas de xG y PPDA; el embudo y «Según el marcador»,
-            plegados tras su resumen; se abren de un toque.
+            24/12/2026 (analista: «Cómo juega debería llevar un orden, ahora son
+            bloques sin relación»): los gráficos de Opta y Wyscout iban en el orden
+            en que se hicieron. Ahora van por fases del juego, en capítulos
+            numerados con su pregunta, y cada capítulo tiene su ancla en la barra.
+            Un capítulo sin ningún gráfico con datos no se ve (:empty).
           */}
-          {!modoEdicion && rivalActivo?.EQUIPO && (
-            <details className="group mb-6 rounded-2xl border border-white/10 bg-white/[0.02]">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 [&::-webkit-details-marker]:hidden">
-                <span className="min-w-0">
-                  <span className="block text-base font-bold text-white">Embudo del ataque y según el marcador</span>
-                  <span className="block text-[13px] text-white/60">Cuánto de su ataque llega al área y al remate, y qué cambia cuando gana, empata o pierde (Opta)</span>
-                </span>
-                <ChevronDown size={16} className="shrink-0 transition group-open:rotate-180" aria-hidden />
-              </summary>
-              <div className="px-2 pb-2 sm:px-3">
-                {/* Embudo del ataque (16/11/2026): secuencias → último tercio → área → remate, el suyo y el que le hacen. */}
-                <EmbudoAtaque equipo={rivalActivo.EQUIPO} />
 
-                {/* Según el marcador (16/11/2026): ganando, empatando y perdiendo, por 90′, y la línea de cada partido. */}
-                <SegunMarcador equipo={rivalActivo.EQUIPO} />
-              </div>
-            </details>
+          {!modoEdicion && rivalActivo?.EQUIPO && (
+            <Capitulo id="rival-dibujo" numero="1" titulo="Su dibujo y su modelo" pregunta="Con qué sistema juega, si lo cambia según el rival o en el partido, y si su modelo ha cambiado">
+                <EvolucionComparada equipo={rivalActivo.EQUIPO} />
+                <CambioModelo equipo={rivalActivo.EQUIPO} />
+                <LineaDefensa equipo={rivalActivo.EQUIPO} />
+                <EsquemaAdversario equipo={rivalActivo.EQUIPO} />
+                <CorreccionesEnJuego equipo={rivalActivo.EQUIPO} />
+            </Capitulo>
           )}
 
-          {/* Reparto del xG (13/11/2026): de quién depende el gol del rival (o el nuestro). */}
-          {!modoEdicion && rivalActivo?.EQUIPO && <RepartoXg equipo={rivalActivo.EQUIPO} nombres={nombresRival} />}
+          {!modoEdicion && rivalActivo?.EQUIPO && (
+            <Capitulo id="rival-salida" numero="2" titulo="Con balón · la salida" pregunta="Cómo empieza: su portero, el pivote y qué le pasa si le presionamos">
+                <PorteroConBalon equipo={rivalActivo.EQUIPO} />
+                <SalidaPivote equipo={rivalActivo.EQUIPO} nombres={nombresRival} />
+                <PresionSalida equipo={rivalActivo.EQUIPO} />
+            </Capitulo>
+          )}
+
+          {!modoEdicion && rivalActivo?.EQUIPO && (
+            <Capitulo id="rival-progresion" numero="3" titulo="Con balón · la progresión" pregunta="Cómo llega arriba: directo o por dentro, a qué velocidad, por qué banda y con qué sociedades">
+                <ProgresionRival equipo={rivalActivo.EQUIPO} />
+                <JuegoDirecto equipo={rivalActivo.EQUIPO} />
+                <VelocidadProgresion equipo={rivalActivo.EQUIPO} />
+                <AmplitudBanda equipo={rivalActivo.EQUIPO} nombres={nombresRival} />
+                <SociedadesRival equipo={rivalActivo.EQUIPO} nombres={nombresRival} />
+            </Capitulo>
+          )}
+
+          {!modoEdicion && rivalActivo?.EQUIPO && (
+            <Capitulo id="rival-finalizacion" numero="4" titulo="Con balón · el ataque final" pregunta="Cuánto llega al área y al remate, qué cambia con el marcador y de quién depende su gol">
+                <details className="group mb-6 rounded-2xl border border-white/10 bg-white/[0.02]">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0">
+                      <span className="block text-base font-bold text-white">Embudo del ataque y según el marcador</span>
+                      <span className="block text-[13px] text-white/60">Cuánto de su ataque llega al área y al remate, y qué cambia cuando gana, empata o pierde (Opta)</span>
+                    </span>
+                    <ChevronDown size={16} className="shrink-0 transition group-open:rotate-180" aria-hidden />
+                  </summary>
+                  <div className="px-2 pb-2 sm:px-3">
+                    {/* Embudo del ataque (16/11/2026): secuencias → último tercio → área → remate, el suyo y el que le hacen. */}
+                    <EmbudoAtaque equipo={rivalActivo.EQUIPO} />
+
+                    {/* Según el marcador (16/11/2026): ganando, empatando y perdiendo, por 90′, y la línea de cada partido. */}
+                    <SegunMarcador equipo={rivalActivo.EQUIPO} />
+                  </div>
+                </details>
+                <RepartoXg equipo={rivalActivo.EQUIPO} nombres={nombresRival} />
+            </Capitulo>
+          )}
+
+          {!modoEdicion && rivalActivo?.EQUIPO && (
+            <Capitulo id="rival-transiciones" numero="5" titulo="Transiciones" pregunta="Qué le cuesta perderla y quién le saca la contra cuando roba">
+                <CostePerdida equipo={rivalActivo.EQUIPO} />
+                <ContraTrasRobo equipo={rivalActivo.EQUIPO} nombres={nombresRival} />
+            </Capitulo>
+          )}
+
+          {!modoEdicion && rivalActivo?.EQUIPO && (
+            <Capitulo id="rival-sin-balon" numero="6" titulo="Sin balón" pregunta="Su bloque y sus líneas, primera parte contra segunda, y por dónde se le hace daño: a la espalda y por arriba">
+                <LineasRival equipo={rivalActivo.EQUIPO} />
+                <RepliegueParte equipo={rivalActivo.EQUIPO} />
+                <BalonEspalda equipo={rivalActivo.EQUIPO} />
+                <PorArriba equipo={rivalActivo.EQUIPO} nombres={nombresRival} />
+            </Capitulo>
+          )}
 
           {/* Wyscout y Opta del rival, por pregunta (10/11/2026). Se carga al asomar. */}
           {rivalActivo?.EQUIPO && <DatosDelRival equipo={rivalActivo.EQUIPO} rivalId={String(rivalActivo.ID ?? "")} nombres={nombresRival} />}

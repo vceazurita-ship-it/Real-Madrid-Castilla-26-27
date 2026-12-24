@@ -474,11 +474,10 @@ rem  comprobados con Opta y, en los del Castilla, con el GPS. Primero los del
 rem  Castilla y los de los proximos rivales; tope de 75 minutos (unos 8 min por
 rem  gol). Lo que no llega se hace la noche siguiente. Nunca cuenta como fallo.
 echo. >> "%LOG%"
-echo --- Jugada en 3D desde el video ^(vision3d^) --- >> "%LOG%"
-call node scripts\vision3d.mjs --minutos 75 >> "%LOG%" 2>&1
-if errorlevel 1 (
-  echo AVISO: vision3d ^(codigo !errorlevel!^), se reintenta la noche siguiente >> "%LOG%"
-)
+rem  24/12/2026: apagado. El analista quito el "Ver en 3D" de la sala ("queda fatal"):
+rem  sin boton no se ve, y eran 75 min de CPU cada noche. Para volver, quitar los rem.
+rem echo --- Jugada en 3D desde el video ^(vision3d^) --- >> "%LOG%"
+rem call node scripts\vision3d.mjs --minutos 75 >> "%LOG%" 2>&1
 
 echo. >> "%LOG%"
 if defined HUBO_FALLO (

@@ -11,7 +11,7 @@ import { useEscudoDe } from "@/components/data/visual/EtiquetaEquipo";
 import { CuentaAtras } from "@/components/portada/CuentaAtras";
 import { DiaRapido } from "@/components/portada/DiaRapido";
 import { VideosDelRival } from "@/components/portada/VideosDelRival";
-import { Desplegable, ESTADO, InfoTip, Micro, Pastilla } from "@/components/ui/kit";
+import { Desplegable, ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 import { useCalendario } from "@/hooks/useCalendario";
 import { pantallaCompletaAlNavegar } from "@/hooks/usePantallaCompleta";
 import { aJornada, buscaJornada, type FilaRival, type JornadaRival } from "@/lib/abp/jornada";
@@ -866,7 +866,7 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
 
       {/* 16/11/2026 (rediseño): racha y tabla en dos tarjetas iguales, cada cifra grande con su base debajo. */}
       <div className="grid gap-2 sm:grid-cols-2">
-        <Racha ultimos={ultimos} cargando={cargando} ultimo={anterior} />
+        <Racha ultimos={ultimos} cargando={cargando} />
 
         <Clasificacion informe={informe} jugados={(alrededor?.todos ?? []).filter((uno) => uno.jugado).length} />
 
@@ -983,7 +983,7 @@ function Atajo({ href, texto, title, hoy = false, alPulsar }: { href: string; te
  * por la fecha). Si Opta no lo tiene, la ficha no es enlace. El histórico
  * sigue a un toque en el icono de la cabecera.
  */
-function Racha({ ultimos, cargando, ultimo }: { ultimos: PartidoNuestro[]; cargando: boolean; ultimo?: PartidoNuestro | null }) {
+function Racha({ ultimos, cargando }: { ultimos: PartidoNuestro[]; cargando: boolean }) {
   const { opta } = useOptaLigero();
 
   /* El id de Opta de cada partido nuestro, por el día. */
@@ -1014,15 +1014,31 @@ function Racha({ ultimos, cargando, ultimo }: { ultimos: PartidoNuestro[]; carga
     return s + (signo === "V" ? 3 : signo === "E" ? 1 : 0);
   }, 0);
 
+  /*
+  | 24/12/2026 (analista: «o se pinta mal o no se entiende»): la tira de
+  | letras V/E/D pegadas a C/F, sin rival y del antiguo al reciente, con un
+  | micrográfico de diferencia de goles, no se leía. Ahora es una lista como la
+  | de cualquier web de resultados: el más reciente arriba, una fila por
+  | partido con Ganó/Empató/Perdió en color, jornada, rival, casa o fuera y el
+  | marcador. Cada fila abre su análisis si Opta lo tiene.
+  */
+  const recientes = [...ultimos].reverse();
+  const cuenta = { V: 0, E: 0, D: 0 } as Record<string, number>;
+  for (const p of conMarcador) {
+    const sg = signoResultado(p.golesFavor, p.golesContra);
+    if (sg) cuenta[sg] += 1;
+  }
+  const resumen = [cuenta.V ? `${cuenta.V} ${cuenta.V === 1 ? "victoria" : "victorias"}` : "", cuenta.E ? `${cuenta.E} ${cuenta.E === 1 ? "empate" : "empates"}` : "", cuenta.D ? `${cuenta.D} ${cuenta.D === 1 ? "derrota" : "derrotas"}` : ""].filter(Boolean).join(" · ");
+
   return (
-    <div className="portada-celda flex min-w-0 flex-col gap-2 p-4">
+    <div id="castilla-ultimos" className="portada-celda flex min-w-0 flex-col gap-2 p-4">
       <span className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1">
           <span className="truncate font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/55">
-            Castilla · últimos {ultimos.length || 5}
+            Castilla · últimos {ultimos.length || 5} partidos
           </span>
-          <InfoTip etiqueta="Cómo se lee la racha">
-            Del más antiguo (izquierda) al más reciente (derecha). C en casa, F fuera. Las barras: la diferencia de goles de cada partido (arriba, ganado; abajo, perdido). Toca un resultado para abrir su análisis; el reloj, el histórico de competición.
+          <InfoTip etiqueta="Cómo se lee">
+            El más reciente arriba. Puntos sacados de los posibles (3 por victoria, 1 por empate). Toca un partido para abrir su análisis; el reloj, el histórico de competición.
           </InfoTip>
         </span>
         <Link
@@ -1039,97 +1055,63 @@ function Racha({ ultimos, cargando, ultimo }: { ultimos: PartidoNuestro[]; carga
       {cargando ? (
         <span className="h-10 w-40 animate-pulse rounded bg-white/10" />
       ) : (
-        <span className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
+        <span className="flex flex-col gap-0.5">
           <span className="flex items-baseline gap-1.5">
             <span className="font-mono text-4xl font-bold leading-none tabular-nums tracking-tight text-white">{puntos}</span>
-            <span className="font-mono text-sm text-white/55">{`pts de ${conMarcador.length * 3}`}</span>
+            <span className="text-sm text-white/60">{`de ${conMarcador.length * 3} puntos`}</span>
           </span>
-          <Micro
-            ancho={110}
-            alto={32}
-            etiqueta="Diferencia de goles de cada uno de los últimos partidos"
-            serie={ultimos.map((p) => {
-              const dif = p.golesFavor !== null && p.golesContra !== null ? p.golesFavor - p.golesContra : null;
-              const signo = signoResultado(p.golesFavor, p.golesContra);
-              return {
-                v: dif,
-                color: signo === "V" ? ESTADO.bien : signo === "D" ? ESTADO.alto : ESTADO.neutro,
-                titulo: `J${p.jornada} · ${p.rival} · ${p.golesFavor ?? "?"}-${p.golesContra ?? "?"}`,
-              };
-            })}
-          />
+          {resumen && <span className="text-[12px] text-white/60">{resumen}</span>}
         </span>
       )}
 
-      <span className="flex flex-wrap items-center gap-1">
+      <ul className="flex flex-col gap-1">
         {cargando
-          ? Array.from({ length: 5 }, (_, i) => <span key={i} className="h-7 w-16 animate-pulse rounded-full bg-white/10" />)
-          : ultimos.map((partido) => {
+          ? Array.from({ length: 5 }, (_, i) => <li key={i} className="h-9 animate-pulse rounded-lg bg-white/10" />)
+          : recientes.map((partido) => {
               const signo = signoResultado(partido.golesFavor, partido.golesContra);
-
               const color = signo === "V" ? ESTADO.bien : signo === "D" ? ESTADO.alto : ESTADO.neutro;
-
+              const palabra = signo === "V" ? "Ganó" : signo === "D" ? "Perdió" : signo === "E" ? "Empató" : "—";
               const id = idPorDia.get(partido.cuando.slice(0, 10));
+              const marcador = partido.golesFavor !== null && partido.golesContra !== null ? `${partido.golesFavor}-${partido.golesContra}` : "–";
+              const titulo = `J${partido.jornada} · ${partido.lado === "casa" ? "en casa con " : "en "}${partido.rival} · ${marcador}`;
 
-              const titulo = `J${partido.jornada} · ${partido.lado === "casa" ? "en casa con " : "en "}${partido.rival} · ${partido.golesFavor}-${partido.golesContra}`;
-
-              /* La pastilla: el punto del color del resultado, la letra y el marcador en tinta (se lee en los dos temas). */
-              const ficha = (
-                <Pastilla color={color} titulo={titulo}>
-                  <span className="font-mono tabular-nums">
-                    {signo}
-                    {partido.golesFavor !== null && partido.golesContra !== null ? ` ${partido.golesFavor}-${partido.golesContra}` : ""}
+              const fila = (
+                <>
+                  <span className="w-[54px] shrink-0 rounded-md px-1.5 py-0.5 text-center text-[11px] font-bold" style={{ color, background: `color-mix(in srgb, ${color} 16%, transparent)` }}>
+                    {palabra}
                   </span>
-                  <span className="ml-1 font-normal text-white/60">{partido.lado === "casa" ? "C" : "F"}</span>
-                  {/* 30/11/2026: contra quién, con su escudo (si la preferencia es Escudo o Ambos). */}
-                  <EscudoDeTira nombre={partido.rival} lado={14} className="ml-1" />
-                </Pastilla>
+                  <span className="w-8 shrink-0 font-mono text-[11px] text-white/50">J{partido.jornada}</span>
+                  <EscudoDeTira nombre={partido.rival} lado={16} />
+                  <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-white/90">{nombreCorto(partido.rival)}</span>
+                  <span className="shrink-0 text-[11px] text-white/50">{partido.lado === "casa" ? "casa" : "fuera"}</span>
+                  <span className="w-9 shrink-0 text-right font-mono text-[14px] font-bold tabular-nums text-white">{marcador}</span>
+                </>
               );
+              const clase = "flex min-h-9 min-w-0 items-center gap-2 rounded-lg px-1.5";
 
-              return id ? (
-                <Link
-                  key={`${partido.jornada}-${partido.cuando}`}
-                  href={`/data-analisis?area=directo&partido=${encodeURIComponent(id)}`}
-                  onClick={() => trackModuleVisit("/data-analisis")}
-                  title={`${titulo} · su análisis`}
-                  aria-label={`${titulo}: abrir su análisis`}
-                  className="inline-flex min-h-9 items-center rounded-full transition-transform hover:-translate-y-0.5"
-                >
-                  {ficha}
-                </Link>
-              ) : (
-                <span key={`${partido.jornada}-${partido.cuando}`} title={titulo} className="inline-flex min-h-9 items-center">
-                  {ficha}
-                </span>
+              return (
+                <li key={`${partido.jornada}-${partido.cuando}`}>
+                  {id ? (
+                    <Link
+                      href={`/data-analisis?area=directo&partido=${encodeURIComponent(id)}`}
+                      onClick={() => trackModuleVisit("/data-analisis")}
+                      title={`${titulo} · su análisis`}
+                      aria-label={`${titulo}: abrir su análisis`}
+                      className={`${clase} transition-colors hover:bg-white/5`}
+                    >
+                      {fila}
+                    </Link>
+                  ) : (
+                    <span title={titulo} className={clase}>
+                      {fila}
+                    </span>
+                  )}
+                </li>
               );
             })}
-      </span>
-
-      {!cargando && ultimo && ultimo.golesFavor !== null && ultimo.golesContra !== null && (
-        /* Con fecha y jornada (07/11/2026, análisis). */
-        <span className="truncate text-[12px] leading-snug text-white/60">
-          El último: <span className="font-semibold text-white/85">{ultimo.golesFavor}-{ultimo.golesContra} {ultimo.lado === "casa" ? "en casa con" : "en"} {ultimo.rival}</span>
-          {(() => {
-            const cuando = [ultimo.jornada ? `J${ultimo.jornada}` : "", diaCorto(ultimo.cuando)].filter(Boolean).join(" · ");
-
-            return cuando ? <span> · {cuando}</span> : null;
-          })()}
-        </span>
-      )}
+      </ul>
     </div>
   );
-}
-
-/** «dom 1 nov»: el día del último partido, corto. */
-function diaCorto(cuando: string) {
-  const fecha = new Date(cuando);
-
-  if (Number.isNaN(fecha.getTime())) return "";
-
-  return fecha
-    .toLocaleDateString("es-ES", { timeZone: "Europe/Madrid", weekday: "short", day: "numeric", month: "short" })
-    .replace(/\./g, "")
-    .replace(",", "");
 }
 
 /** Nuestra fila de la tabla, en su tarjeta: el puesto en grande y la base debajo. Lleva al equipo de un vistazo. */

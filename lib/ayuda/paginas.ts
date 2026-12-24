@@ -3257,24 +3257,8 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-24",
     bloques: [
       {
-        titulo: "Lo nuevo (24/12/2026): la jugada en 3D",
-        filas: [
-          { que: "Dónde está", es: "«Ver en 3D» junto a cada gol del marcador (salvo los de propia puerta) y en el remate elegido del campo (capa Remates). Con ?jugada3d=gol-1 en la dirección se abre el primer gol al cargar." },
-          { que: "Qué se ve", es: "La jugada que acaba en ese remate, en el campo con perspectiva de la pizarra: el balón (con su sombra y su altura), los jugadores que lo tocan con su dorsal, cada acción numerada y la estela. Titular con los segundos, los pases y los metros de balón; a la derecha, la lista de acciones (al tocar una, salta a ella) con los metros y el ritmo de cada tramo. Cámaras TV, Portería, Seguir (va con el balón) y Cenital; arrastrando se orbita y con la rueda se acerca. Reproducir a ×0,5, ×1 o ×2" },
-          { que: "De dónde sale", es: "Del evento a evento de Opta del partido. La jugada empieza donde la ficha del gol: la pérdida del rival, el robo, el saque de banda o el balón parado (como mucho 40 s antes; si no hay corte, los últimos 25 s). La concesión de córner o falta no se pinta: el saque es el pase siguiente", cuenta: "lib/sala/jugada3d.ts" },
-          { que: "Metros y km/h (estimación)", es: "Un pase vuela hasta su final a unos 17 m/s y el receptor conduce hasta su siguiente acción. Los metros salen de las coordenadas (campo de 105 × 68); el ritmo de un tramo es metros ÷ segundos entre las dos acciones. Opta da el segundo entero (dos acciones del mismo segundo se separan 0,4 s), así que es una estimación y se dice en el ⓘ; con menos de 0,9 s entre acciones no se da. La altura del balón también es estimada: Opta no la da y los pases de más de 25 m se pintan por el aire" },
-          { que: "GPS real de los nuestros", es: "En los goles de los partidos del Castilla con GPS procesado en el Condicional, los nuestros salen en su sitio real (cada 0,2 s, los 20 s antes del gol) con su velocidad cuando pasan de 19,8 km/h y el borde verde; la pastilla lo dice. Sin GPS, «Rehecha con Opta»: sólo los que tocan el balón, en línea recta entre sus acciones", cuenta: "condicional:goles:<partido> (scripts/condicional/gps-partido.mjs), el mismo de «Gol explicado»; gol del mismo partido, parte y segundo ±3" },
-          {
-            que: "Leída del vídeo de la tele (visión)",
-            es: "Si el ordenador del club ya ha leído el vídeo del gol, «Ver en 3D» abre la jugada de verdad: los jugadores que salen en la tele (los dos equipos, los porteros y el árbitro) con su equipación y dorsal cuando se sabe, la estela de los últimos 2,5 s, el balón y, junto a cada uno que corre a más de 19,8 km/h, su velocidad. Al tocar a un jugador, su ficha: velocidad ahora y punta, metros hasta ese instante, sprints, metros a alta intensidad, cuánto se le vio y su error frente al GPS; la cámara «Seguir» va con él. El vídeo original va sincronizado en pequeño, al lado o quitado; la barra de tiempo lleva las acciones de Opta. La pastilla dice si está «Verificada con GPS» (con su error) o «Estimada». Lo que la cámara no enseña no se inventa: el último sitio visto se apaga en 2 s; los nuestros fuera de plano salen con su GPS y la etiqueta «GPS». Sin lectura del vídeo, la jugada de Opta de siempre («Rehecha con Opta»)",
-            cuenta: "scripts/vision3d.mjs cada noche (paso 13 de jornada-nocturna) sobre los cortes de gol de B2, primero los del Castilla y de los próximos rivales, con tope de 75 min: detección de jugadores, árbitro y balón (modelo abierto football-player-detection de Roboflow/sports, YOLOv8 en ONNX en la CPU, cada 3 fotogramas) y de 32 puntos del campo (football-pitch-detection, cada 6); cada propuesta de los puntos se elige y se afina con las rayas blancas que se ven (scripts/vision3d/calibra.py) y se arrastra entre fotogramas con el flujo óptico; seguimiento en metros (húngaro en dos pasadas y cosido de trozos), equipos por el color de la camiseta; el reloj, el sentido y quién es quién, con el GPS (o con las acciones de Opta si no hay GPS). 10 datos por segundo. Velocidad, metros y sprints de los nuestros con GPS: de su GPS (la medida buena); los del rival y los no identificados, del vídeo suavizado 1 s con tope de 34 km/h (aproximados: el sitio del vídeo tiembla). Sprint > 25,2 km/h durante 1 s. Documento vision3d:<partido>:<parte>:<segundo> e índice vision3d:indice; nada nuevo en B2",
-          },
-          {
-            que: "Cuánto acierta (medido con el GPS)",
-            es: "En los goles del Castilla con GPS se compara, cada 0,2 s, dónde pone el vídeo a cada uno de los nuestros con su GPS. Huesca – Castilla (J17): error mediano de 2,2 m (p90 5,1 m) en el 0-2 de Mario Rivas, 3,4 m en el de Yáñez y 3,2 m en el de Kembo; el de Aguado no pasó (5,9 m: la jugada empieza con un plano corto de otra cámara) y no se enseña. Se publica «Verificada» con mediana ≤ 3 m, p90 ≤ 6,5 m y 4 de los nuestros o más; «Estimada» hasta 4,5 m de mediana y 9 m de p90; si no, no se enseña. Sin GPS (los goles de otros equipos) la jugada sale «Estimada» si el campo se reconoce en el 60 % de los fotogramas y las acciones de Opta caen, de media, a menos de 4,5 m de un jugador visto de su equipo",
-            cuenta: "calidad.gps del documento: mediana y p90 de la distancia vídeo–GPS por muestra; por jugador, la mediana. Lo más flojo: las tomas muy cerradas o de otra cámara (no se reconoce el campo) y los jugadores tapados en un montón (área en un córner)",
-          },
-        ],
+        titulo: "Sin la jugada en 3D (24/12/2026)",
+        filas: [{ que: "Ver en 3D", es: "Quitado de la sala a petición del analista («queda fatal»): ni junto a los goles ni en el remate elegido" }],
       },
       {
         titulo: "Lo nuevo (12/12/2026): dónde roba cada uno, por tramos",
@@ -5670,6 +5654,19 @@ export const AYUDAS: AyudaDePagina[] = [
     bloques: [
       RELACIONISTA,
       {
+        titulo: "El orden de los gráficos (24/12/2026)",
+        filas: [
+          { que: "Por qué", es: "Los gráficos de Opta y Wyscout iban en el orden en que se hicieron y parecían bloques sueltos. Ahora, tras las conclusiones del analista, van en seis capítulos por fases del juego, numerados y con la pregunta que responden; cada uno tiene su botón en la barra de arriba" },
+          { que: "1 · Su dibujo y su modelo", es: "Evolución comparada, ¿ha cambiado su modelo?, línea de 5 o de 4, ¿cambia su sistema según el rival? y correcciones en juego" },
+          { que: "2 · Con balón · la salida", es: "Su portero con el balón, ¿baja el pivote? y ¿se le rompe la salida si le presionamos?" },
+          { que: "3 · Con balón · la progresión", es: "Cómo progresa, ¿le va mejor en directo?, velocidad de progresión, amplitud por banda y sus sociedades" },
+          { que: "4 · Con balón · el ataque final", es: "Embudo del ataque y según el marcador (plegado) y el reparto del xG" },
+          { que: "5 · Transiciones", es: "Qué le cuesta perderla en campo contrario y, cuando roba atrás, quién le saca la contra" },
+          { que: "6 · Sin balón", es: "Sus líneas, primera parte contra segunda, balón a la espalda y por arriba" },
+          { que: "Capítulo sin datos", es: "Si ningún gráfico de un capítulo tiene datos de ese rival, el capítulo no sale" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (24/12/2026): percentil y distancia real",
         filas: [
           { que: "Dónde está", es: "En «Datos del rival», debajo de «Las cifras que más se preguntan» y encima de las pestañas" },
@@ -7643,7 +7640,7 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "El próximo partido, lo que toca hoy, el rival y el equipo en cifras de un vistazo, y la puerta a todas las áreas.",
     origen:
       "El calendario de BeSoccer y la clasificación (BeSoccer; desde la J15, recalculada con los resultados de Opta al acabar cada partido), la hoja RIVALES (para abrir cada pantalla con el rival puesto), la hoja de registro del microciclo, Opta (xG, PPDA, balón parado y momentum), los informes de Wyscout (Data Análisis), la hoja de seguimiento y el calendario oficial de realmadrid.com (primer equipo, Real Madrid C y Juvenil A; las horas del RM C, de los horarios de la RFEF). Ninguna cifra se escribe aquí.",
-    revisada: "2026-12-19",
+    revisada: "2026-12-24",
     bloques: [
       {
         titulo: "La semana de la casa (19/12/2026)",
@@ -7656,7 +7653,7 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Semana y microciclo", es: "La leyenda «MD = día de partido…», las sesiones que quedan y los libres pasan al ⓘ de «Microciclo · día N de M»" },
           { que: "Preparar el partido", es: "«Ficha del rival» es el único botón en oro (a su ancho); de los accesos, dos a la vista (lo de hoy, primero) y el resto en «Más ▾», sin quitar ninguno" },
-          { que: "Castilla · últimos 5", es: "Cifra grande: puntos de los posibles; micrográfico con la diferencia de goles de cada partido (verde ganó, naranja perdió); cada resultado en una pastilla que abre su análisis; leyenda al ⓘ" },
+          { que: "Castilla · últimos 5 partidos", es: "Rehecho el 24/12/2026 porque no se entendía: cifra grande con los puntos sacados de los posibles y, debajo, cuántas victorias, empates y derrotas. Luego una lista, el más reciente arriba: Ganó / Empató / Perdió en color, la jornada, el escudo y el nombre del rival, casa o fuera y el marcador. Cada fila abre el análisis de ese partido (Análisis de datos → El partido, de Opta); el reloj de la cabecera, el histórico de competición" },
           { que: "Liga", es: "Puesto y puntos en cifra del kit; ganados, empatados y perdidos en pastillas; la fuente al pasar el ratón" },
           { que: "Goles frente a lo esperado", es: "Qué es el xG, la leyenda verde/naranja y la nota de muestra pasan al ⓘ; con menos de 20 partidos, pastilla gris «tendencia»" },
           { que: "Ficha oscura del rival", es: "Las siglas de sus rivales (JUV, IBI…) y la leyenda C/F, al ⓘ de «Sus últimos 5»; su último partido en vídeo dice el resultado desde el rival y con verbo («perdió 0-2 en …»)" },
@@ -7820,7 +7817,7 @@ export const AYUDAS: AyudaDePagina[] = [
             es: "El pop-up lleva en su cabecera «Cómo son sus goles ›», la ida aparte a Análisis de goles (18/11/2026), y es el mismo que abre «Sus goles en vídeo» en toda la app. Lo primero de los accesos del rival (de MD-4 a MD-1, dentro del panel oscuro del rival, junto a sus cifras: así sale una sola vez), en tres botones dorados con el icono de reproducir, uno por fila y con lo que enseña cada uno al lado (el último partido, con su jornada y marcador); los mismos tres en el móvil y en el escritorio: mientras llega la lista de resúmenes, el sitio de «Su último partido» se guarda. Los dos primeros abren encima de la portada sus goles en vídeo: los que marca o los que encaja. Los que marca y los que encaja (= por dónde hacerle daño), de seguido («▶ Ver de seguido») o uno a uno en la lista de debajo; filtros: en jugada o a balón parado (córner, faltas, banda y penalti) y temporada, últimos 3 o últimos 5 partidos. Cada gol, con el corte de Opta del partido (10 s antes y 6 después) o, si aún no está, sobre el resumen de la RFEF. «Verlos en el campo» abre Análisis de goles con el equipo puesto. «Su último partido» abre en YouTube el resumen oficial de la RFEF de su último partido de liga. Si Opta no tiene sus goles, o no hay resumen, el botón no sale",
             cuenta: "Goles de Opta (opta:remates; los de propia puerta no son remates y no salen). Balón parado = situación del remate distinta de «juego» y «contragolpe». Vídeo: opta:goles-video y, si no, rfef:goles-resumenes",
           },
-          { que: "Castilla · últimos 5", es: "En su tarjeta: nuestros cinco últimos con el marcador debajo (el más reciente, a la derecha) y, como base, el último con jornada y fecha. Cada ficha abre el análisis de ESE partido (Análisis de datos → El partido, con el partido de Opta ya elegido por la fecha); el icono de la esquina abre el histórico", cuenta: "V ganado · E empatado · D perdido. Si Opta no tiene el partido, su ficha no es enlace" },
+          
           { que: "Liga", es: "En su tarjeta: el puesto en grande con los puntos, y debajo partidos, V-E-D y goles a favor y en contra, de BeSoccer. Abre el Castilla de un vistazo (ya elegido) en Análisis de datos", cuenta: "Tras los partidos ya jugados, sin contar el que viene; si la tabla aún no tiene la última jornada, lo dice" },
         ],
       },
