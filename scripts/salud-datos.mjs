@@ -239,7 +239,7 @@ function miraBase(bytes) {
   if (uso > 0.7) avisos.push(`La base de datos ocupa ${mb(bytes)}, el ${Math.round(uso * 100)} % de lo gratis. Hay que limpiar documentos viejos (scripts/limpia-supabase.mjs en seco primero).`);
 
   if (/render\.com/.test(url)) {
-    const caduca = process.env.DATOS_PG_CADUCA || "2026-12-14";
+    const caduca = process.env.DATOS_PG_CADUCA || "2027-01-08" /* rmcf-datos-2, creada el 09/12/2026 */;
     const dias = Math.round((new Date(`${caduca}T00:00:00Z`) - new Date(`${HOY}T00:00:00Z`)) / 86_400_000);
     estado.base.caduca = caduca;
     estado.base.dias = dias;
@@ -281,7 +281,7 @@ async function miraSupabase() {
     else if (r.ok && process.env.DATOS_PG_URL) {
       /* 25/11/2026: aviso (con correo), no nota: la vuelta tiene que hacerse antes de que caduque la reserva. */
       avisos.push(
-        `Supabase ha vuelto y la app sigue en la reserva, que caduca el ${process.env.DATOS_PG_CADUCA || "2026-12-14"}. Toca volver a Supabase: dile a Claude «volvemos a Supabase» (pasos en la nota del plan B de datos).`,
+        `Supabase ha vuelto y la app sigue en la reserva, que caduca el ${process.env.DATOS_PG_CADUCA || "2027-01-08" /* rmcf-datos-2, creada el 09/12/2026 */}. Toca volver a Supabase: dile a Claude «volvemos a Supabase» (pasos en la nota del plan B de datos).`,
       );
     } else if (r.ok) notas.push("Supabase: la app vive en él.");
     else notas.push(`Supabase responde ${r.status}.`);
