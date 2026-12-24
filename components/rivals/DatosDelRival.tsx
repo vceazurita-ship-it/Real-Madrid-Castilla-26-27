@@ -10,6 +10,8 @@
  * 2. De Opta: la radiografía, su fila de «quién aprieta y cuándo» por franjas
  *    de 15′ (`momentumLiga`), su evolución jornada a jornada en seis métricas
  *    contra sus rivales y su grupo, y sus remates a favor y en contra.
+ *    Antes de las pestañas, «Percentil y distancia real» (24/12/2026):
+ *    `components/rivals/RuedaPercentiles.tsx`.
  * 3. Enlaces a Duelos y a ABP del rival con el mismo equipo.
  *
  * EL CRUCE no se inventa: Opta por `casaEquipo` (lib/opta-eventos.ts) y
@@ -31,6 +33,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Flame, Swords } from "lucide-react";
 
 import { PanelEquipo } from "@/components/data/PanelEquipo";
+import { RuedaPercentiles, RuedaSinDatos } from "@/components/rivals/RuedaPercentiles";
 import { Hueso } from "@/components/ui/estados";
 import { Botonera, Panel } from "@/app/opta/_piezas/comun";
 import { colorCalor } from "@/app/opta/_piezas/EstilosMomentum";
@@ -226,7 +229,8 @@ function Contenido({ equipo, nombres }: { equipo: string; nombres: string[] }) {
     return { fuente: "wyscout", poblacion: `grupo (${equipos} equipos)`, partidos: suyas.length || undefined };
   }, [wys, equipoWys]);
 
-  if (!cargaWys && !cargaOpta && !equipoWys && !idOpta) return null;
+  const sinOpta = `Opta no tiene a ${equipo} en nuestro grupo: no hay con quién compararle.`;
+  if (!cargaWys && !cargaOpta && !equipoWys && !idOpta) return <RuedaSinDatos motivo={sinOpta} />;
 
   return (
     <div className="mt-4 min-w-0 space-y-4">
@@ -234,6 +238,13 @@ function Contenido({ equipo, nombres }: { equipo: string; nombres: string[] }) {
         <Cargando alto="h-24" texto="Cargando las cifras de Opta del rival…" />
       ) : (
         opta && idOpta && <CifrasClave opta={opta} teamId={idOpta} wys={wys?.liga.filter((f) => f.equipo === equipoWys) ?? []} ligaWys={wys?.liga ?? []} sello={selloOpta} />
+      )}
+
+      {/* 24/12/2026 (idea de X): el puesto y, debajo, cuánto se separa de verdad de la media. */}
+      {opta && idOpta ? (
+        <RuedaPercentiles opta={opta} teamId={idOpta} nombre={nombreDe(idOpta, equipo)} />
+      ) : (
+        <RuedaSinDatos motivo={cargaOpta ? "Leyendo las cifras de Opta de su grupo…" : sinOpta} />
       )}
 
       {pestanas.length > 1 && (

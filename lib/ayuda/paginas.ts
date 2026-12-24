@@ -5659,6 +5659,20 @@ export const AYUDAS: AyudaDePagina[] = [
     bloques: [
       RELACIONISTA,
       {
+        titulo: "Lo nuevo (24/12/2026): percentil y distancia real",
+        filas: [
+          { que: "Dónde está", es: "En «Datos del rival», debajo de «Las cifras que más se preguntan» y encima de las pestañas" },
+          { que: "La rueda", es: "12 porciones iguales: el radio es el percentil del rival entre los equipos de su grupo (el centro es P0; el borde, P100) y el círculo discontinuo, P50. Azul, balón; verde, ataque; ámbar, duelos y presión; rojo, defensa. Fuera, el nombre y el percentil" },
+          { que: "Distancia a la media del grupo", es: "Las mismas 12, en el mismo orden: la barra va a la derecha si es mejor que la media y a la izquierda si es peor, en desviaciones típicas. Al lado, su valor real y la media del grupo. La franja gris es menos de 0,5: casi la media" },
+          { que: "«Puesto alto (o bajo), diferencia pequeña»", es: "Percentil de 80 o más, o de 20 o menos, a menos de 0,5 desviaciones de la media: el puesto llama la atención, pero los equipos están muy juntos. No es una fortaleza ni una debilidad sobre la que preparar el partido. La pastilla de arriba cuenta cuántas hay; si no hay, dice «Ningún puesto engaña»" },
+          {
+            que: "Cómo se calcula",
+            es: "Opta, la temporada, por partido, sólo los equipos de su grupo. En PPDA y en lo que concede (xG, remates y toques en su área), menos es mejor y se da la vuelta: más percentil y más distancia es siempre mejor",
+            cuenta: "lib/rivals/percentil-distancia.ts sobre opta:equipos (valorEquipo y percentil, los de «Las cifras que más se preguntan»). Distancia = (valor − media del grupo) / desviación típica del grupo entero (entre n), con el signo cambiado donde menos es mejor. Columnas: Pass%, ProgPass, SeqEndInA3, TouchOpBox, ShtIncBl, ExpG, Duel%, Aerial%, PPDA, ExpGAg, ShotsAg y TouchOpBox|OPP. Hacen falta 8 equipos con dato; la cifra que falte no sale en ninguno de los dos gráficos",
+          },
+        ],
+      },
+      {
         titulo: "Lo nuevo (24/12/2026): cuando roba atrás, ¿quién le saca la contra?",
         filas: [
           { que: "Titular y aviso", es: "Debajo de «Qué le cuesta perderla en campo contrario». Qué % de sus robos en campo propio llega al último tercio en 15 s o menos, con su base. La pastilla avisa si un jugador (o más de uno) participa en más de un tercio de esas salidas; al lado, el que más, con su carril: es a quien vigilar mientras atacamos" },
