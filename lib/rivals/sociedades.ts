@@ -72,7 +72,7 @@ export type Sociedades = {
 const clave = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
 /** Quién recibe el pase `ev[i]`. */
-function receptorDe(ev: EventoDirecto[], i: number): string {
+export function receptorDe(ev: EventoDirecto[], i: number): string {
   const p = ev[i];
   for (let k = i + 1; k < ev.length; k++) {
     const o = ev[k];

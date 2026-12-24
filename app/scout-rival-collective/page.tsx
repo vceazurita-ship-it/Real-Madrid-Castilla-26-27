@@ -94,6 +94,7 @@ import { useRivalPerfiles } from "@/hooks/useRivalPerfiles";
 import { EvolucionComparada } from "@/components/rivals/EvolucionComparada";
 import { CambioModelo } from "@/components/rivals/CambioModelo";
 import { CostePerdida } from "@/components/rivals/CostePerdida";
+import { ContraTrasRobo } from "@/components/rivals/ContraTrasRobo";
 import { PresionSalida } from "@/components/rivals/PresionSalida";
 import { AmplitudBanda } from "@/components/rivals/AmplitudBanda";
 import { ProgresionRival } from "@/components/rivals/ProgresionRival";
@@ -2339,6 +2340,9 @@ export default function ScoutRivalCollective() {
 
           {/* Qué le cuesta perderla en campo contrario (24/12/2026, idea de X): pérdidas y remates en contra en 15 s partido a partido, % de pases hacia delante, últimos 5 contra el resto y las zonas de pérdida más caras (Opta). */}
           {!modoEdicion && rivalActivo?.EQUIPO && <CostePerdida equipo={rivalActivo.EQUIPO} />}
+
+          {/* Cuando roba atrás, ¿quién le saca la contra? (24/12/2026, idea de X): robos en campo propio que llegan al último tercio en 15 s, quién recibe o conduce en esas salidas, por qué carril y el campo del elegido (Opta). */}
+          {!modoEdicion && rivalActivo?.EQUIPO && <ContraTrasRobo equipo={rivalActivo.EQUIPO} nombres={nombresRival} />}
 
           {/* Cómo sale · ¿se le rompe la salida si le presionamos? (18/11/2026): PPDA de su oponente contra sus pérdidas en campo propio, partido a partido. */}
           {!modoEdicion && rivalActivo?.EQUIPO && <PresionSalida equipo={rivalActivo.EQUIPO} />}
