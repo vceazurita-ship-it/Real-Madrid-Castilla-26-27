@@ -134,6 +134,15 @@ async function principal() {
       .join("") +
     `<p><a href="${enlace}" style="display:inline-block;padding:10px 16px;background:#d4a017;color:#000;border-radius:8px;text-decoration:none;font-weight:bold">Volver a conectar Google</a></p></div>`;
 
+  /* 25/12/2026: sólo con «Conexión con Google» encendido en Ajustes → Correos automáticos; si no, queda el aviso de la portada. */
+  const { permitido, frasePara } = require("./correo-permitido.cjs");
+
+  if (!(await permitido("google"))) {
+    console.log(`  RESUMEN: Google caído (${salud.estado}); ${frasePara("google")} (queda el aviso de la portada).`);
+
+    return 3;
+  }
+
   const { envia } = require("../lib/correo/gmail.ts");
 
   try {

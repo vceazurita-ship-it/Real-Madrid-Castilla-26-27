@@ -6,20 +6,27 @@
 # registro, y si hay algo pendiente de días anteriores manda el correo desde
 # la cuenta del club.
 #
-# Cuándo: cada día a las 6:00 UTC (7:00 en Madrid en invierno, 8:00 en
-# verano) y a mano en Actions → «Tareas pendientes» → Run workflow.
+# Cuándo: cada día a las 4:17, 5:17 y 6:17 UTC (5:17/6:17/7:17 en Madrid en
+# invierno; una hora más en verano) y a mano en Actions → «Tareas pendientes»
+# → Run workflow. 25/12/2026: tres horas porque GitHub retrasa los cron (el
+# de las 6:00 salía a las 12:00-14:00) y en minuto 17, que a en punto hay
+# cola. Sólo sale UN correo al día: el sello va en la base
+# (sello:tareas-pendientes) y lo comparte con la tarea del PC si sigue puesta.
 #
 # Secretos: NEXT_PUBLIC_SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY (ya están) y
 # los del correo, copiados de Render → Environment: YOUTUBE_CLIENT_ID y
 # YOUTUBE_CLIENT_SECRET (el correo sale por la API de Gmail con la cuenta de
 # Google conectada en la app) o, si se usa SMTP, GMAIL_SMTP_USER y
 # GMAIL_APP_PASSWORD. Sin ninguno, lo dice y para sin fallar.
+# OJO (25/12/2026): hasta hoy faltaban y TODAS las pasadas se saltaban el
+# correo (paso «Correo de tareas pendientes» en gris). Hay que añadirlos en
+# Settings → Secrets and variables → Actions para que esto mande algo.
 
 name: Tareas pendientes
 
 on:
   schedule:
-    - cron: "0 6 * * *"
+    - cron: "17 4,5,6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -47,7 +54,8 @@ jobs:
         id: hay
         run: |
           if [ -z "$YOUTUBE_CLIENT_ID$GMAIL_APP_PASSWORD" ]; then
-            echo "::notice::Faltan los secretos del correo (YOUTUBE_CLIENT_ID/YOUTUBE_CLIENT_SECRET o GMAIL_SMTP_USER/GMAIL_APP_PASSWORD): no se manda nada."
+            echo "::warning::Faltan los secretos del correo (YOUTUBE_CLIENT_ID/YOUTUBE_CLIENT_SECRET o GMAIL_SMTP_USER/GMAIL_APP_PASSWORD): no se manda nada."
+            echo "Sin secretos del correo: no se ha mandado nada (añádelos en Settings → Secrets → Actions)." >> "$GITHUB_STEP_SUMMARY"
             echo "seguir=no" >> "$GITHUB_OUTPUT"
           else
             echo "seguir=si" >> "$GITHUB_OUTPUT"

@@ -86,12 +86,16 @@ async function videosEditados() {
 /** Manda el correo con aviso-correo.mjs; devuelve si salió y lo que dijo. */
 function mandaCorreo(asunto, texto) {
   return new Promise((ok) => {
-    const p = spawn(process.execPath, [path.join(AQUI, "aviso-correo.mjs"), PARA, asunto, texto], { cwd: path.join(AQUI, ".."), windowsHide: true });
+    const p = spawn(process.execPath, [path.join(AQUI, "aviso-correo.mjs"), "--tipo", "clips", PARA, asunto, texto], { cwd: path.join(AQUI, ".."), windowsHide: true });
     let salida = "";
     p.stdout.on("data", (d) => (salida += d));
     p.stderr.on("data", (d) => (salida += d));
     p.on("error", (e) => ok({ ok: false, texto: e.message }));
-    p.on("close", (codigo) => ok({ ok: codigo === 0, texto: salida.trim().split(/\r?\n/).filter(Boolean).pop() ?? `código ${codigo}` }));
+    /* 25/12/2026: con «Clips» apagado en Ajustes → Correos automáticos sale con 0 sin mandar: se apunta como no enviado. */
+    p.on("close", (codigo) => {
+      const dicho = salida.trim().split(/\r?\n/).filter(Boolean).pop() ?? `código ${codigo}`;
+      ok({ ok: codigo === 0 && !/desactivado en Ajustes/.test(dicho), texto: dicho });
+    });
   });
 }
 

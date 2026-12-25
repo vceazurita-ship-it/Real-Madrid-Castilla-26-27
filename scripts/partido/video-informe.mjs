@@ -11,6 +11,10 @@
  *
  *   node scripts/partido/video-informe.mjs --jornada 7 [--correo a@b.com]
  *        [--sin-voz] [--sin-ia] [--sin-subir] [--solo-cortes] [--cortes-de-cache]
+ *        [--manual]
+ *
+ * El correo es automático («Vídeo del partido» en Ajustes → Correos
+ * automáticos, apagado por defecto, 25/12/2026); `--manual` lo manda igual.
  *
  * Deja todo en `<carpeta del análisis>/video/`: cortes/*.mp4, guion.json,
  * <slug>.mp4. Sube los cortes y el vídeo al bucket `performance` y escribe
@@ -964,8 +968,23 @@ async function guardaDoc(supabase, key, kind, data) {
   if (error) throw new Error(error.message);
 }
 
+/*
+| 25/12/2026: es un correo automático («Vídeo del partido» en Ajustes →
+| Correos automáticos, apagado por defecto). Con --manual (lo lanza una
+| persona a mano) sale siempre. Devuelve si ha salido.
+*/
 async function mandaCorreo(env, para, partido, video, url, resumen) {
   for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
+
+  if (!bandera("--manual")) {
+    const { permitido, frasePara } = require("../correo-permitido.cjs");
+
+    if (!(await permitido("video-partido"))) {
+      console.log(`  ${frasePara("video-partido")}`);
+
+      return false;
+    }
+  }
 
   const { envia } = require("../../lib/correo/gmail.ts");
   const asunto = `Vídeo del partido · LIGA ${String(partido.jornada).padStart(2, "0")} ${partido.rival} (${partido.gf}-${partido.gc})`;
@@ -978,6 +997,8 @@ async function mandaCorreo(env, para, partido, video, url, resumen) {
     texto: `El vídeo del partido contra ${partido.rival} (jornada ${partido.jornada}, ${partido.gf}-${partido.gc}). ${resumen}\n${url}`,
     adjuntos: [{ nombre: path.basename(video), tipo: "video/mp4", base64: fs.readFileSync(video).toString("base64") }],
   });
+
+  return true;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1171,9 +1192,9 @@ async function principal() {
 
     const adjunto = fs.existsSync(ligeroDe(hecho)) ? ligeroDe(hecho) : hecho;
 
-    await mandaCorreo(env, CORREO, partido, adjunto, url, `${(fs.statSync(hecho).size / 1048576).toFixed(1)} MB en HD`);
+    const salio = await mandaCorreo(env, CORREO, partido, adjunto, url, `${(fs.statSync(hecho).size / 1048576).toFixed(1)} MB en HD`);
 
-    return fin(0, `correo con el vídeo de LIGA ${String(partido.jornada).padStart(2, "0")} ${partido.rival} a ${CORREO}`);
+    return fin(0, salio ? `correo con el vídeo de LIGA ${String(partido.jornada).padStart(2, "0")} ${partido.rival} a ${CORREO}` : `vídeo subido; el correo «Vídeo del partido» está apagado en Ajustes (--manual lo manda igual)`);
   }
 
   /* 1. Los momentos y los cortes. */
@@ -1329,13 +1350,17 @@ async function principal() {
 
   const resumen = `${segundos} s, ${escenas} escenas, ${cortes.length} cortes de Hudl${pistas ? ", con voz" : ", con música"}, ${mb} MB en HD`;
 
+  let correoApagado = false;
+
   if (CORREO) {
-    await mandaCorreo(env, CORREO, partido, ligeroDe(salida), url, resumen);
-    fs.writeFileSync(marcaEnviado, JSON.stringify({ a: CORREO, cuando: new Date().toISOString(), resumen }), "utf8");
-    console.log(`  correo mandado a ${CORREO}`);
+    const salio = await mandaCorreo(env, CORREO, partido, ligeroDe(salida), url, resumen);
+    correoApagado = !salio;
+    /* Apagado en Ajustes también se marca: la tarea de reintento no vuelve a montar el vídeo para nada. */
+    fs.writeFileSync(marcaEnviado, JSON.stringify({ a: CORREO, cuando: new Date().toISOString(), resumen, ...(salio ? {} : { desactivado: true }) }), "utf8");
+    console.log(salio ? `  correo mandado a ${CORREO}` : "  sin correo: «Vídeo del partido» está apagado en Ajustes → Correos automáticos");
   }
 
-  return fin(0, `vídeo de LIGA ${String(partido.jornada).padStart(2, "0")} ${partido.rival}: ${resumen}${url ? ` · ${url}` : ""}${CORREO ? ` · correo a ${CORREO}` : ""}`);
+  return fin(0, `vídeo de LIGA ${String(partido.jornada).padStart(2, "0")} ${partido.rival}: ${resumen}${url ? ` · ${url}` : ""}${CORREO ? (correoApagado ? " · correo apagado en Ajustes" : ` · correo a ${CORREO}`) : ""}`);
 }
 
 principal().catch((error) => {

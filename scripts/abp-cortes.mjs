@@ -263,7 +263,17 @@ async function main() {
 
     /* Una pestaña de Chrome por partido: con una sola para todos, tras el primero la pestaña dejaba de contestar (04/11/2026, «Network.getCookies» sin respuesta). */
     for (const [carpeta, lista] of porCarpeta) {
-      const nav = await abreHudl();
+      /* 25/12/2026: si Chrome no abre pestaña (recién cerrado por el partido anterior), se salta
+         ese partido y se sigue: antes la excepción se llevaba la pasada entera y abp:cortes no se escribía. */
+      let nav;
+
+      try {
+        nav = await abreHudl();
+      } catch (e) {
+        console.log(`  ${path.basename(carpeta)}: no se abre Chrome (${String(e?.message ?? e).slice(0, 120)}); sigue la noche siguiente`);
+        await new Promise((listo) => setTimeout(listo, 5000));
+        continue;
+      }
 
       try {
         let corta;

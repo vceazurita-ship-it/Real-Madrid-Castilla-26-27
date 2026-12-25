@@ -238,11 +238,58 @@ function traePagina(url) {
   });
 }
 
+/*
+| ¿DEJA LEER BESOCCER? (25/12/2026) Desde el 02/12 contesta 200 con una página
+| antirrobots, y aquí se le seguía preguntando cada hora por cinco calendarios
+| (419 líneas de «no se ha podido leer el calendario…» en el registro). Ahora
+| se pregunta como mucho una vez al día con scripts/besoccer-abierto.cjs (0
+| abierto, 3 antirrobots, 4 no contesta) y, mientras está cerrado, ni se le
+| pide nada ni se apunta nada: los calendarios salen de las webs oficiales
+| (realmadrid.com, UEFA, Premier), de la RFEF y de castilla:calendario. Sólo
+| se apunta cuando cambia (se cierra o vuelve).
+*/
+const FICHERO_BESOCCER = path.join(CARPETA, "besoccer.json");
+const BESOCCER_CADA_MS = 24 * 3_600_000;
+
+function besoccerAbierto(ahora, apunta) {
+  const sabido = leeJson(FICHERO_BESOCCER, null);
+
+  if (sabido && ahora - (sabido.miradoEn ?? 0) < BESOCCER_CADA_MS) return Promise.resolve(sabido.abierto === true);
+
+  return new Promise((resolve) => {
+    execFile(process.execPath, [path.join(RAIZ, "scripts", "besoccer-abierto.cjs")], { cwd: RAIZ, timeout: 60_000, windowsHide: true }, (fallo) => {
+      const codigo = fallo ? (typeof fallo.code === "number" ? fallo.code : -1) : 0;
+
+      /* No contesta (o no se ha podido mirar): como cerrado, y se vuelve a mirar en una hora. */
+      if (codigo !== 0 && codigo !== 3) {
+        guardaJson(FICHERO_BESOCCER, { miradoEn: ahora - BESOCCER_CADA_MS + 3_600_000, abierto: false, codigo });
+        resolve(false);
+        return;
+      }
+
+      const abierto = codigo === 0;
+
+      if (!sabido || sabido.abierto !== abierto) {
+        apunta(
+          abierto
+            ? "BeSoccer vuelve a dejar leer: los calendarios vuelven a salir también de él."
+            : "BeSoccer sigue con la página antirrobots: no se le pide nada; los calendarios salen de las webs oficiales, la RFEF y castilla:calendario (se vuelve a mirar mañana).",
+        );
+      }
+
+      guardaJson(FICHERO_BESOCCER, { miradoEn: ahora, abierto, codigo });
+      resolve(abierto);
+    });
+  });
+}
+
 /** Los otros nueve partidos de las jornadas cercanas, con su hora de BeSoccer (cacheado seis horas). */
 async function horariosDelGrupo(ahora, apunta) {
   const guardado = leeJson(FICHERO_HORARIOS, null);
 
   if (guardado && ahora - (guardado.leidoEn ?? 0) < HORARIOS_CADA_MS) return guardado.partidos ?? [];
+
+  const abierto = await besoccerAbierto(ahora, apunta);
 
   const { CALENDARIO } = require(path.join(RAIZ, "lib/quiniela/calendario.ts"));
   const { traeResultados } = require(path.join(RAIZ, "lib/quiniela/besoccer.ts"));
@@ -255,9 +302,10 @@ async function horariosDelGrupo(ahora, apunta) {
 
   const partidos = [];
 
-  let bloqueado = false;
+  /* Con BeSoccer cerrado no se le pide nada (25/12/2026). */
+  let bloqueado = !abierto;
 
-  for (const jornada of jornadas) {
+  for (const jornada of abierto ? jornadas : []) {
     try {
       const lectura = await traeResultados(jornada, traePagina);
 
@@ -286,8 +334,8 @@ async function horariosDelGrupo(ahora, apunta) {
       return Number.isFinite(t) && Math.abs(t - ahora) <= 6 * 86_400_000 && !/castilla/i.test(`${p.local} ${p.visitante}`);
     });
     for (const p of cerca) partidos.push({ cuando: p.cuando, local: p.local, visitante: p.visitante });
-    if (bloqueado || jornadas.length) apunta(`Directo de Opta: BeSoccer no deja leer la jornada; ${cerca.length ? `${cerca.length} partido(s) del grupo con la hora de la RFEF o del informe de rivales` : "sólo el Castilla (ni la RFEF ni el informe de rivales tienen horas de estos días)"}.`);
-  } else if (bloqueado) {
+    if (abierto && (bloqueado || jornadas.length)) apunta(`Directo de Opta: BeSoccer no deja leer la jornada; ${cerca.length ? `${cerca.length} partido(s) del grupo con la hora de la RFEF o del informe de rivales` : "sólo el Castilla (ni la RFEF ni el informe de rivales tienen horas de estos días)"}.`);
+  } else if (bloqueado && abierto) {
     apunta("Directo de Opta: BeSoccer no deja leer alguna jornada; sigo con las horas que sí ha dado.");
   }
 
@@ -365,7 +413,7 @@ const ligaOpta = (competicion) => (LIGA_OPTA.find(([re]) => re.test(competicion)
 | direcciones internas): esos partidos siguen saliendo de lo último leído.
 */
 const OFICIALES = {
-  rm: { uefa: /^real madrid$/i },
+  rm: { uefa: /^real madrid$/i, club: "primer" },
   psg: { uefa: /^paris/i },
   arsenal: { uefa: /^arsenal$/i, premier: "3" },
   como: {},
@@ -383,6 +431,25 @@ function londresAInstante(texto) {
 async function partidosOficiales(registro, ahora) {
   const de = OFICIALES[registro] ?? {};
   const salida = [];
+  /*
+  | 25/12/2026: el primer equipo, del calendario oficial del club
+  | (publish.realmadrid.com, lib/club/partidos-casa.ts): LaLiga, Champions y
+  | Copa con su hora oficial (sólo los que ya tienen hora). Manda sobre UEFA.
+  */
+  const delClub = [];
+  if (de.club) {
+    try {
+      const { traeTramo } = require(path.join(RAIZ, "lib/club/partidos-casa.ts"));
+      const dia = (t) => new Date(t).toISOString().slice(0, 10);
+      const COMPETICION_OPTA = { LaLiga: "Primera División", Champions: "Champions League" };
+      for (const p of await traeTramo(dia(ahora - 86_400_000), dia(ahora + 14 * 86_400_000))) {
+        if (p.equipo !== de.club || !p.hora || p.jugado) continue;
+        delClub.push({ cuando: `${p.fecha}T${p.hora}`, local: p.local, visitante: p.visitante, competicion: COMPETICION_OPTA[p.competicion] ?? p.competicion, fuente: "realmadrid.com" });
+      }
+    } catch {
+      /* sin la web del club, siguen UEFA y lo leído antes */
+    }
+  }
   const pide = async (url) => {
     const r = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 (RMCF Castilla, horarios)" }, signal: AbortSignal.timeout(20_000) });
     if (!r.ok) throw new Error(`${new URL(url).host} ${r.status}`);
@@ -409,7 +476,7 @@ async function partidosOficiales(registro, ahora) {
       salida.push({ cuando: aMadrid(t), local: m.homeTeam?.name ?? "", visitante: m.awayTeam?.name ?? "", competicion: "Premier League", fuente: "premierleague.com" });
     }
   }
-  return salida;
+  return delClub.length ? juntaPartidos(delClub, salida) : salida;
 }
 /** Junta dos listas: si es el mismo partido (mismo día y uno de los dos equipos casa por nombre), manda la primera. */
 function juntaPartidos(primero, luego) {
@@ -422,7 +489,9 @@ async function partidosDe(seguido, ahora, apunta) {
   const fichero = path.join(CARPETA, `horarios-${seguido.registro}.json`);
   const guardado = leeJson(fichero, null);
   if (guardado && ahora - (guardado.leidoEn ?? 0) < HORARIOS_CADA_MS) return guardado.partidos ?? [];
-  const { cuerpo, estado } = await traePagina(`https://es.besoccer.com/equipo/partidos/${seguido.slug}`);
+  /* Con BeSoccer cerrado (25/12/2026) ni se le pide: salen de las webs oficiales y de lo leído antes. */
+  const abierto = await besoccerAbierto(ahora, apunta);
+  const { cuerpo, estado } = abierto ? await traePagina(`https://es.besoccer.com/equipo/partidos/${seguido.slug}`) : { cuerpo: "", estado: "cerrado" };
   const deBesoccer = estado === 200 ? leeCalendarioEquipo(cuerpo) : [];
   /* Las webs oficiales (UEFA, Premier) mandan sobre BeSoccer en lo que dan; si fallan, se sigue sin ellas. */
   let oficiales = [];
@@ -441,13 +510,13 @@ async function partidosDe(seguido, ahora, apunta) {
   });
   if (!todos.length) {
     /* Revisión 29/11: sin lectura, se sigue con lo anterior y se reintenta en una hora (antes se perdía el partido de esa tarde). */
-    apunta(`Directo de Opta: no se ha podido leer el calendario del ${seguido.nombre} (BeSoccer ${estado}, sin web oficial); sigo con el anterior.`);
+    if (abierto) apunta(`Directo de Opta: no se ha podido leer el calendario del ${seguido.nombre} (BeSoccer ${estado}, sin web oficial); sigo con el anterior.`);
     const anteriores = guardado?.partidos ?? [];
-    guardaJson(fichero, { leidoEn: ahora - HORARIOS_CADA_MS + 3_600_000, partidos: anteriores });
+    guardaJson(fichero, { leidoEn: abierto ? ahora - HORARIOS_CADA_MS + 3_600_000 : ahora, partidos: anteriores });
     return anteriores;
   }
-  /* Sin BeSoccer, se reintenta en una hora (la web oficial sola no trae la liga de todos). */
-  guardaJson(fichero, { leidoEn: deBesoccer.length ? ahora : ahora - HORARIOS_CADA_MS + 3_600_000, partidos });
+  /* Sin BeSoccer, se reintenta en una hora (la web oficial sola no trae la liga de todos); si está cerrado, a las seis horas de siempre. */
+  guardaJson(fichero, { leidoEn: deBesoccer.length || !abierto ? ahora : ahora - HORARIOS_CADA_MS + 3_600_000, partidos });
   return partidos;
 }
 
@@ -536,6 +605,21 @@ async function calendarioConOpta({ supabase, apunta }) {
 */
 const INFORME = Symbol.for("rmcf.informeOpta.v1");
 
+/**
+ * Por qué ha fallado un execFile, en una línea útil (25/12/2026): el mensaje
+ * de node empieza por la orden entera y el corte a 160 letras se comía el
+ * error de verdad. Primero las últimas líneas de stderr, después las de la
+ * salida, y si se cortó por el plazo, dicho.
+ */
+function motivoDeFallo(fallo, salida, errores) {
+  const colas = (t) => String(t ?? "").trim().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const err = colas(errores).filter((l) => !/^at |^node:internal|^\s*\^/.test(l)).slice(-2);
+  const out = colas(salida).slice(-1);
+  const plazo = fallo?.killed || fallo?.signal ? "plazo agotado" : "";
+  const codigo = typeof fallo?.code === "number" ? `código ${fallo.code}` : String(fallo?.code ?? "");
+  return [plazo || codigo, ...(err.length ? err : out)].filter(Boolean).join(" · ").slice(0, 400) || String(fallo?.message ?? fallo).slice(0, 200);
+}
+
 function informeConOpta({ apunta }) {
   const yo = (globalThis[INFORME] ??= { enMarcha: false, pendiente: false, ultimo: 0, programado: null });
   if (yo.enMarcha) {
@@ -558,15 +642,15 @@ function informeConOpta({ apunta }) {
     yo.enMarcha = false;
     if (yo.pendiente) informeConOpta({ apunta });
   };
-  execFile(process.execPath, [path.join(RAIZ, "scripts", "rivals-informe-opta.cjs"), "--escribir"], { cwd: RAIZ, timeout: 5 * 60_000, windowsHide: true, maxBuffer: 16 * 1024 * 1024 }, (fallo, salida) => {
+  execFile(process.execPath, [path.join(RAIZ, "scripts", "rivals-informe-opta.cjs"), "--escribir"], { cwd: RAIZ, timeout: 5 * 60_000, windowsHide: true, maxBuffer: 16 * 1024 * 1024 }, (fallo, salida, errores) => {
     const dice = (String(salida ?? "").match(/^RESUMEN: (.*)$/m) || [])[1] || "";
-    if (fallo && !dice) apunta(`Informe de rivales con Opta: ha fallado (${String(fallo.message ?? fallo).slice(0, 160)}).`);
+    if (fallo && !dice) apunta(`Informe de rivales con Opta: ha fallado (${motivoDeFallo(fallo, salida, errores)}).`);
     else if (/ha fallado|cambiado/.test(dice)) apunta(`Informe de rivales con Opta: ${dice}.`);
     if (!/escrito/.test(dice)) return acaba();
     apunta(`Informe de rivales con Opta: ${dice}.`);
-    execFile(process.execPath, [path.join(RAIZ, "scripts", "goles-liga.mjs")], { cwd: RAIZ, timeout: 15 * 60_000, windowsHide: true, maxBuffer: 64 * 1024 * 1024 }, (fallo2, salida2) => {
+    execFile(process.execPath, [path.join(RAIZ, "scripts", "goles-liga.mjs")], { cwd: RAIZ, timeout: 15 * 60_000, windowsHide: true, maxBuffer: 64 * 1024 * 1024 }, (fallo2, salida2, errores2) => {
       const dice2 = (String(salida2 ?? "").match(/^RESUMEN: (.*)$/m) || [])[1] || "";
-      apunta(fallo2 && !dice2 ? `Goles de la liga: no se han rehecho (${String(fallo2.message ?? fallo2).slice(0, 160)}).` : `Goles de la liga: ${dice2 || "rehechos"}.`);
+      apunta(fallo2 && !dice2 ? `Goles de la liga: no se han rehecho (${motivoDeFallo(fallo2, salida2, errores2)}).` : `Goles de la liga: ${dice2 || "rehechos"}.`);
       acaba();
     });
   });
@@ -611,10 +695,12 @@ async function quinielaConOpta({ supabase, apunta, ahora }) {
   }
   yo.pendiente = false;
   yo.enMarcha = true;
-  execFile(process.execPath, [path.join(RAIZ, "scripts", "quiniela-resultados.cjs"), "--solo-opta"], { cwd: RAIZ, timeout: 5 * 60_000, windowsHide: true }, (fallo, salida) => {
+  execFile(process.execPath, [path.join(RAIZ, "scripts", "quiniela-resultados.cjs"), "--solo-opta"], { cwd: RAIZ, timeout: 5 * 60_000, windowsHide: true, maxBuffer: 16 * 1024 * 1024 }, (fallo, salida, errores) => {
     yo.enMarcha = false;
     const dice = (String(salida ?? "").match(/^RESUMEN: (.*)$/m) || [])[1] || "";
-    if (fallo && !dice) apunta(`Quiniela con Opta: ha fallado (${String(fallo.message ?? fallo).slice(0, 160)}).`);
+    /* 25/12/2026: con su stderr; antes sólo quedaba «Command failed: …» cortado. */
+    if (fallo && !dice) apunta(`Quiniela con Opta: ha fallado (${motivoDeFallo(fallo, salida, errores)}).`);
+    else if (fallo) apunta(`Quiniela con Opta: ${dice} (${motivoDeFallo(fallo, "", errores)}).`);
     else if (/nuevos/.test(dice)) apunta(`Quiniela con Opta: ${dice}.`);
   });
 }
@@ -857,7 +943,12 @@ async function miraDirectoOpta({ supabase, apunta, ahora = Date.now() }) {
   }
 }
 
-module.exports = { miraDirectoOpta, optaTrasNuestroPartido, calendarioConOpta, horariosDelGrupo, queToca, madridAInstante, claveDe, leeCalendarioEquipo, ligaOpta, SEGUIDOS };
+/** ¿Hay algo de este módulo corriendo? El vigía no lo recarga mientras tanto (25/12/2026). */
+function ocupado() {
+  return Boolean(globalThis[QUINIELA]?.enMarcha || globalThis[INFORME]?.enMarcha || globalThis[INFORME]?.programado);
+}
+
+module.exports = { ocupado, besoccerAbierto, motivoDeFallo, miraDirectoOpta, optaTrasNuestroPartido, calendarioConOpta, horariosDelGrupo, queToca, madridAInstante, claveDe, leeCalendarioEquipo, ligaOpta, SEGUIDOS };
 
 /* ------------------------------------------------------------------ */
 /*  PRUEBA EN SECO                                                     */

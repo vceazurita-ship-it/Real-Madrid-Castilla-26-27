@@ -86,9 +86,36 @@ export async function abreHudl() {
     if (!(await pestanas())) throw new Error("Chrome no ha abierto el puerto de mando.");
   }
 
-  const nueva = await fetch(`http://127.0.0.1:${PUERTO}/json/new?about:blank`, { method: "PUT", signal: AbortSignal.timeout(15_000) }).then(
-    (r) => r.json(),
-  );
+  /* 25/12/2026: justo después de cerrar Chrome (la pasada anterior lo abrió y
+     lo cerró con Browser.close) el puerto aún contesta, pero con texto y no con
+     JSON: «Could not create new page». Antes eso tumbaba abp-cortes entero sin
+     escribir nada. Se enseña lo que llega, se espera y, si Chrome se ha ido, se
+     vuelve a abrir. */
+  let nueva = null;
+
+  for (let intento = 1; intento <= 4 && !nueva; intento += 1) {
+    const texto = await fetch(`http://127.0.0.1:${PUERTO}/json/new?about:blank`, { method: "PUT", signal: AbortSignal.timeout(15_000) })
+      .then((r) => r.text())
+      .catch((e) => `(sin respuesta: ${e?.message ?? e})`);
+
+    try {
+      nueva = JSON.parse(texto);
+    } catch {
+      console.log(`  (Chrome no abre pestaña, intento ${intento}: «${String(texto).trim().slice(0, 80)}»)`);
+      await espera(3000 * intento);
+
+      if (!(await pestanas()) && CHROME) {
+        spawn(CHROME, [`--remote-debugging-port=${PUERTO}`, `--user-data-dir=${PERFIL}`, "--no-first-run", "--no-default-browser-check", "--window-size=1600,1000", "about:blank"], { stdio: "ignore", detached: true }).unref();
+        loAbrimos = true;
+        for (let i = 0; i < 60 && !(await pestanas()); i++) await espera(500);
+      }
+    }
+  }
+
+  if (!nueva?.webSocketDebuggerUrl) {
+    sueltaTurno();
+    throw new Error("Chrome no abre una pestaña nueva (puerto 9333)");
+  }
 
   const ws = new WebSocket(nueva.webSocketDebuggerUrl);
 

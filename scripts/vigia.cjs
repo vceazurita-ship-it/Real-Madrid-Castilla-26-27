@@ -26,14 +26,18 @@
  * Y cada medio minuto deja un latido (`mantenimiento:vigia`), para que la
  * pantalla sepa si hay alguien escuchando o si el ordenador está apagado.
  *
- *   node scripts/vigia.cjs          → se queda escuchando
- *   node scripts/vigia.cjs --una    → mira una vez, hace lo que haya y sale
+ *   node scripts/vigia.cjs             → se queda escuchando
+ *   node scripts/vigia.cjs --una       → mira una vez, hace lo que haya y sale
+ *   node scripts/vigia.cjs --reiniciar → pide al vigía en marcha que se
+ *                                        reinicie EN CUANTO no haya nada en
+ *                                        marcha (25/12/2026): nunca a medias
  *
  * Lo arranca `scripts/instalar-vigia.ps1` al entrar en Windows, sin ventana.
  * El registro queda en `.cache/vigia/`.
  */
 
 const { execFile, execFileSync, spawn } = require("node:child_process");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const net = require("node:net");
 const os = require("node:os");
@@ -69,6 +73,21 @@ const REGISTRO = path.join(RAIZ, ".cache", "vigia");
 fs.mkdirSync(REGISTRO, { recursive: true });
 
 const soloUna = process.argv.includes("--una");
+
+/*
+| REINICIAR SIN CORTAR NADA (25/12/2026). `--reiniciar` sólo deja el pedido
+| en .cache/vigia/reiniciar.pedido: el vigía en marcha lo ve en su ronda y, en
+| cuanto no hay ningún trabajo (ni hijo, ni Opus del creador de tareas, ni
+| subida a GitHub), sale y vuelve a lanzar su tarea programada. Así el código
+| nuevo entra sin cortar a nadie a medias.
+*/
+const FICHERO_REINICIO = path.join(REGISTRO, "reiniciar.pedido");
+
+if (process.argv.includes("--reiniciar")) {
+  fs.writeFileSync(FICHERO_REINICIO, new Date().toISOString());
+  console.log("Pedido: el vigía se reiniciará en cuanto no tenga nada en marcha (míralo en .cache/vigia/vigia.log).");
+  process.exit(0);
+}
 
 /* ------------------------------------------------------------------ */
 /*  REGISTRO                                                           */
@@ -563,6 +582,17 @@ const CALENDARIO_CADA_MS = 6 * 3_600_000;
 async function refrescaCalendario() {
   calendarioEn = Date.now();
 
+  /* 25/12/2026: sólo vive de BeSoccer. Con su página antirrobots (lo mira una vez
+     al día opta-directo-vigia.cjs con besoccer-abierto.cjs) no se le pide nada:
+     los marcadores los pone Opta (calendarioConOpta) y las horas, la RFEF. */
+  try {
+    const sabido = JSON.parse(fs.readFileSync(path.join(RAIZ, ".cache", "opta-directo-vigia", "besoccer.json"), "utf8"));
+
+    if (sabido?.abierto === false && Date.now() - (sabido.miradoEn ?? 0) < 26 * 3_600_000) return;
+  } catch {
+    /* sin saberlo, se intenta */
+  }
+
   const { codigo, texto } = await ejecuta("calendario", process.execPath, [
     path.join(RAIZ, "scripts/castilla-calendario.cjs"),
   ]);
@@ -867,6 +897,17 @@ function resumen(texto) {
   return lineas[lineas.length - 1] ?? "";
 }
 
+/** Las últimas líneas con algo (sin la pila de llamadas), en una: para decir por qué ha fallado. */
+function colaDeTexto(texto, lineas = 2) {
+  return String(texto ?? "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !/^at |^node:internal|^\^+$/.test(l))
+    .slice(-lineas)
+    .join(" · ")
+    .slice(0, 300);
+}
+
 /** Limpia los registros de pasada: se guardan los cuarenta últimos. */
 function limpiaRegistros() {
   try {
@@ -962,9 +1003,12 @@ async function haceQuiniela() {
 
     apunta(`Quiniela: ${dice || "hecho"}.`);
   } else {
-    await acaba("quiniela", false, dice || `ha fallado (código ${codigo})`);
+    /* 25/12/2026: con lo último que escribió (su stderr va en el mismo texto): antes sólo quedaba el código. */
+    const cola = colaDeTexto(texto);
 
-    apunta(`Quiniela: FALLO (código ${codigo}).`);
+    await acaba("quiniela", false, dice || (cola ? `ha fallado (código ${codigo}): ${cola}` : `ha fallado (código ${codigo})`));
+
+    apunta(`Quiniela: FALLO (código ${codigo})${cola ? `: ${cola}` : ""}.`);
   }
 }
 
@@ -1162,6 +1206,57 @@ async function haceX() {
 | quedan más («QUEDAN: n»), se vuelve a pedir al acabar. Código 2 = la idea no
 | salió (apuntado en ella, no se publicó nada).
 */
+/*
+| SU TURNO (25/12/2026): programar una idea lleva Claude Code, tsc, eslint y
+| un `next build`. No empieza con Wyscout, ABP, clips, el partido, el entreno
+| o la jornada en marcha (aquí o en cualquier proceso del ordenador, mirado
+| con Win32_Process cada dos minutos como mucho), ni con menos de 5 GB libres
+| (IDEAS_RAM_MINIMA_GB). Se dice una vez por motivo, no en cada ronda.
+*/
+const IDEAS_RAM_MINIMA = (Number(process.env.IDEAS_RAM_MINIMA_GB) || 5) * 1024 ** 3;
+const PESADOS = /wyscout|\babp-|clips-al-dia|clips-montaje|hudl-clips|hudl-partido|next[\\/]dist[\\/]bin[\\/]next"?\s+build|\bnext"?\s+build\b/i;
+let ideaTurno = { en: 0, motivo: "" };
+let ideaEsperaDicha = "";
+/** El motivo sin cifras: «2,1 GB» y «2,3 GB» son el mismo motivo y no se repite en el registro. */
+const claseDeMotivo = (m) => String(m).replace(/[\d.,]+/g, "#");
+
+/** Los trabajos pesados del ordenador (cmd y node), por su orden de arranque. Si no se puede mirar, ninguno. */
+function trabajosPesados() {
+  return new Promise((resolve) => {
+    execFile(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_Process -Filter \"Name='node.exe' OR Name='cmd.exe'\" | ForEach-Object { [string]$_.ProcessId + ' ' + $_.CommandLine }"],
+      { encoding: "utf8", windowsHide: true, timeout: 30_000, maxBuffer: 8 * 1024 * 1024 },
+      (error, salida) => {
+        if (error && !salida) return resolve([]);
+        const nombres = new Set();
+        for (const linea of String(salida).split(/\r?\n/)) {
+          const pid = Number(linea.trim().split(" ")[0]);
+          if (!pid || pid === process.pid || /x-idea-aplica|vigia\.cjs/.test(linea) || !PESADOS.test(linea)) continue;
+          nombres.add(/\bnext"?\s+build\b/i.test(linea) ? "next build" : (linea.match(/[\w-]+\.(?:cmd|mjs|cjs)/i)?.[0] ?? "otro trabajo"));
+        }
+        resolve([...nombres]);
+      },
+    );
+  });
+}
+
+/** Por qué una idea no puede empezar ahora ("" si puede). */
+async function motivoEsperaIdea() {
+  const aqui = ["wyscout", "partido", "entreno", "hudl-clips", "clips-video", "rivales"].filter((t) => enMarcha.has(t));
+  if (nocturnaCorriendo && !aqui.includes("rivales")) aqui.push("rivales");
+  if (aqui.length) return `el ordenador está con ${aqui.join(", ")}`;
+
+  const libre = os.freemem();
+  if (libre < IDEAS_RAM_MINIMA) return `sólo hay ${(libre / 1024 ** 3).toFixed(1)} GB de memoria libre (hacen falta ${Math.round(IDEAS_RAM_MINIMA / 1024 ** 3)})`;
+
+  if (Date.now() - ideaTurno.en < 2 * 60_000) return ideaTurno.motivo;
+
+  const pesados = await trabajosPesados();
+  ideaTurno = { en: Date.now(), motivo: pesados.length ? `el ordenador está con ${pesados.slice(0, 3).join(", ")}` : "" };
+  return ideaTurno.motivo;
+}
+
 /** Cuándo se miró por última vez si hay ideas en cola sin encargo. */
 let colaXMirada = 0;
 let colaXSinCola = null;
@@ -1198,6 +1293,22 @@ async function haceXIdea() {
 
   apunta("Idea de X: empieza…");
   const { codigo, texto } = await ejecuta("x-idea", process.execPath, [path.join(RAIZ, "scripts/x-idea-aplica.mjs")], sigue("x-idea"));
+
+  /* 25/12/2026: código 3 = espera su turno (otro trabajo pesado o poca memoria). No se ha tocado
+     ninguna idea: vuelve a quedar pedido y el vigía no lo intenta hasta dentro de dos minutos. */
+  if (codigo === 3 && !cortadoPorOrden.has("x-idea")) {
+    const motivo = texto.match(/^ESPERA: (.+)$/m)?.[1]?.trim() || "espera su turno";
+    ideaTurno = { en: Date.now(), motivo };
+    /* Sin barra de progreso colgada: no ha empezado nada. */
+    seguimientos.delete("x-idea");
+    olvidaEnCurso("x-idea");
+    progresoCambiado = true;
+    await marca("x-idea", { pedidoEn: new Date(Date.now() + 1000).toISOString(), pedidoPor: `el ordenador del club: la idea espera su turno (${motivo})` });
+    if (claseDeMotivo(motivo) !== ideaEsperaDicha) apunta(`Idea de X: espera su turno (${motivo}).`);
+    ideaEsperaDicha = claseDeMotivo(motivo);
+    return;
+  }
+
   const dice = resumen(texto) || (codigo === 0 ? "hecho" : `ha fallado (código ${codigo})`);
 
   /* `acaba` se come la orden: se mira antes. */
@@ -1403,28 +1514,129 @@ async function lanzaRivales(plan) {
 | LA RED DE AGENTES, SOLA (19/10/2026, lo pidió el usuario). Ver
 | agentes/README.md. Nadie la pide: el vigía la lanza con el calendario.
 |
-|   - POST: desde 12 h después de cada partido y durante 4 días, una pasada
-|     cada 3 h (cuando llegan los datos de Hudl y el martes Wyscout, el
-|     informe se rehace con ellos).
-|   - PREVIA: los 4 días y medio antes del siguiente partido, cada 6 h.
+|   - POST: desde 12 h después de cada partido y durante 4 días; se mira cada 3 h.
+|   - PREVIA: los 4 días y medio antes del siguiente partido; se mira cada 6 h.
 |   - MANTENIMIENTO: una vez cada mañana.
 |
-| Cada pasada reutiliza lo que no ha cambiado (la «huella» de red.mjs), así
-| que repetirla sin datos nuevos cuesta céntimos; y sólo avisa por correo si
-| ha salido algo NUEVO. De 8:00 a 22:00 y nunca a la vez que Wyscout, el
-| análisis del partido o el del entreno: comparten la poca memoria del
-| ordenador (dos trabajos pesados a la vez lo dejaron sin memoria el 19/10).
-| Nada de esto llega a nadie más que al analista: los informes se mandan
-| desde la plataforma, como siempre.
+| LO QUE CUESTA (25/12/2026): la «previa J17» se lanzó 11 veces (~37 $) y el
+| «post J16» 14 (~21 $) con el mismo contenido: el paquete lleva las fechas de
+| guardado de cada documento y cada pasada parecía nueva. Ahora:
+|   - Antes de lanzar post o previa se arma el paquete (scripts/agentes/
+|     paquete.mjs, sólo lee, sin modelos) y se saca su HUELLA de lo que de
+|     verdad entra —el partido, Wyscout, goles, el rival, el plan, el
+|     microciclo, las hojas de ABP—, sin frescura.json ni índice ni fechas de
+|     guardado. Si es la misma que la de la última pasada, no se lanza.
+|   - Tope de gasto diario: AGENTES_TOPE_DIA_USD (6 $ por defecto). Llegado,
+|     nada más hasta mañana (se dice una vez).
+|   - Mantenimiento: una vez al día (ahora sobrevive a reinicios) y el correo
+|     sólo si los problemas no son los mismos que los del último aviso.
+|   Todo se guarda en .cache/vigia/agentes-estado.json: un reinicio no repite.
+|
+| De 8:00 a 22:00 y nunca a la vez que Wyscout, el análisis del partido o el
+| del entreno: comparten la poca memoria del ordenador. Nada de esto llega a
+| nadie más que al analista: los informes se mandan desde la plataforma.
 */
 const AGENTES_MIRA_MS = 20 * 60_000;
 const AGENTES_CADA_MS = { post: 3 * 3_600_000, previa: 6 * 3_600_000 };
+const AGENTES_TOPE_DIA_USD = Number(process.env.AGENTES_TOPE_DIA_USD) || 6;
 const AVISO_AGENTES = process.env.AVISO_AGENTES || "v.ceazurita@gmail.com";
+const FICHERO_AGENTES = path.join(REGISTRO, "agentes-estado.json");
 let agentesMirado = 0;
-/* Última pasada por tipo y jornada. En memoria: tras reiniciar el vigía se
-   repite una vez, y sin datos nuevos eso no gasta casi nada. */
-const agentesHechos = { post: {}, previa: {} };
-let mantenimientoHechoEl = "";
+let topeAgentesDichoEl = "";
+
+function leeEstadoAgentes() {
+  let e = {};
+  try {
+    e = JSON.parse(fs.readFileSync(FICHERO_AGENTES, "utf8")) ?? {};
+  } catch {
+    /* primera vez */
+  }
+  return { post: e.post ?? {}, previa: e.previa ?? {}, gasto: e.gasto ?? { dia: "", usd: 0 }, mantenimiento: e.mantenimiento ?? { dia: "", huellaAviso: "" } };
+}
+
+function guardaEstadoAgentes(e) {
+  try {
+    fs.writeFileSync(FICHERO_AGENTES, JSON.stringify(e, null, 1));
+  } catch {
+    /* sin estado, como mucho se repite una pasada */
+  }
+}
+
+/*
+| La huella del paquete: los ficheros de datos tal cual, salvo frescura.json e
+| indice.json (fechas de guardado y tamaños) y sin las claves de «cuándo se
+| guardó» ni las marcas de tiempo con milisegundos, que cambian sin que cambie
+| el dato.
+*/
+function huellaPaquete(jornada) {
+  const carpeta = path.join(RAIZ, ".cache", "agentes", `j${String(jornada).padStart(2, "0")}`);
+  const indice = JSON.parse(fs.readFileSync(path.join(carpeta, "indice.json"), "utf8"));
+  const h = crypto.createHash("sha1").update(`${indice.tipo}|${indice.rival}`);
+
+  for (const { fichero } of [...(indice.ficheros ?? [])].sort((a, b) => a.fichero.localeCompare(b.fichero))) {
+    if (fichero === "frescura.json" || fichero === "indice.json") continue;
+    const texto = fs
+      .readFileSync(path.join(carpeta, fichero), "utf8")
+      .replace(/"(actualizado|actualizadoEn|updated_at|updatedAt|leidoEn|leido|generado|generadoEn|hechoEn|vistoEn|guardadoEn|bajadoEn)"\s*:\s*("[^"]*"|\d+|null)/gi, "")
+      .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g, "")
+      .replace(/\r\n/g, "\n");
+    h.update(`|#|${fichero}|${texto}`);
+  }
+
+  return h.digest("hex").slice(0, 16);
+}
+
+/** El gasto que dice el RESUMEN de red.mjs («… · 2.17 $»). */
+const gastoDe = (dice) => Number(String(dice).match(/·\s*([\d.]+)\s*\$\s*$/)?.[1] ?? 0) || 0;
+
+/*
+| El correo del mantenimiento, desde aquí (red.mjs va sin --avisar): sólo si
+| hay problemas y no son los mismos que los del último aviso. «Los mismos» es
+| por DÓNDE (sin cifras ni fechas, que el mantenedor reescribe cada día).
+*/
+async function avisoMantenimiento(estado) {
+  let d = null;
+  try {
+    d = JSON.parse(fs.readFileSync(path.join(RAIZ, ".cache", "agentes", "diagnostico.json"), "utf8"))?.resultado ?? null;
+  } catch {
+    return;
+  }
+
+  const problemas = Array.isArray(d?.problemas) ? d.problemas : [];
+
+  if (!d || d.estado === "ok" || !problemas.length) {
+    estado.mantenimiento.huellaAviso = "";
+    return;
+  }
+
+  const plano = (t) =>
+    String(t ?? "")
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+      .replace(/\([^)]*\)/g, " ")
+      .replace(/[\d/:.,]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  const huella = crypto.createHash("sha1").update(problemas.map((p) => plano(p.donde)).sort().join("|")).digest("hex").slice(0, 16);
+
+  if (huella === estado.mantenimiento.huellaAviso) {
+    apunta(`Agentes (mantenimiento): los mismos ${problemas.length} problemas que en el último aviso; no se repite el correo.`);
+    return;
+  }
+
+  const asunto = `El ordenador del club: ${problemas.length} ${problemas.length === 1 ? "cosa que mirar" : "cosas que mirar"}`;
+  const cuerpo = [
+    ...problemas.map((p) => `- ${p.donde}: ${p.sintoma}\n  Qué hacer: ${p.arreglo_propuesto}${p.requiere_humano ? " (te toca a ti)" : ""}`),
+    "",
+    "(La red de agentes, desde el ordenador del club. Los ficheros están en .cache/agentes/. Si mañana siguen los mismos problemas, no se repite este correo.)",
+  ].join("\n");
+
+  const { codigo, texto } = await ejecuta("agentes", process.execPath, [path.join(RAIZ, "scripts", "aviso-correo.mjs"), "--tipo", "agentes", AVISO_AGENTES, asunto, cuerpo]);
+
+  if (codigo === 0) estado.mantenimiento.huellaAviso = huella;
+  else apunta(`Agentes (mantenimiento): el correo no ha salido (${colaDeTexto(texto, 1) || `código ${codigo}`}).`);
+}
 
 async function miraAgentes(estados) {
   if (enMarcha.has("agentes") || Date.now() - agentesMirado < AGENTES_MIRA_MS) return;
@@ -1437,10 +1649,20 @@ async function miraAgentes(estados) {
   if (["wyscout", "partido", "entreno", "rivales"].some((t) => enMarcha.has(t)) || estados.partido === "pedido" || estados.wyscout === "pedido") return;
 
   const hoy = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
+  const estado = leeEstadoAgentes();
+
+  if (estado.gasto.dia !== hoy) estado.gasto = { dia: hoy, usd: 0 };
+
+  if (estado.gasto.usd >= AGENTES_TOPE_DIA_USD) {
+    if (topeAgentesDichoEl !== hoy) apunta(`Agentes: hoy ya van ${estado.gasto.usd.toFixed(2)} $ (tope ${AGENTES_TOPE_DIA_USD} $, AGENTES_TOPE_DIA_USD): nada más hasta mañana.`);
+    topeAgentesDichoEl = hoy;
+    return;
+  }
+
   let orden = null;
   let jornada = null;
 
-  if (mantenimientoHechoEl !== hoy) {
+  if (estado.mantenimiento.dia !== hoy) {
     orden = "mantenimiento";
   } else {
     const { data, error } = await supabase.from("app_documents").select("data").eq("key", "castilla:calendario").maybeSingle();
@@ -1448,7 +1670,8 @@ async function miraAgentes(estados) {
     if (error) return;
 
     const { anterior, proximo } = alrededorDe(data?.data?.partidos ?? [], Date.now());
-    const toca = (tipo, partido) => partido?.jornada && Date.now() - (agentesHechos[tipo][partido.jornada] ?? 0) > AGENTES_CADA_MS[tipo];
+    /* Cada cuánto se MIRA (armar el paquete es gratis); lanzar, sólo si la huella ha cambiado. */
+    const toca = (tipo, partido) => partido?.jornada && Date.now() - (estado[tipo][partido.jornada]?.miradoEn ?? 0) > AGENTES_CADA_MS[tipo];
 
     const desde = anterior?.cuando ? Date.now() - Date.parse(anterior.cuando) : -1;
     const faltan = proximo?.cuando ? Date.parse(proximo.cuando) - Date.now() : -1;
@@ -1464,21 +1687,61 @@ async function miraAgentes(estados) {
 
   if (!orden) return;
 
-  if (orden === "mantenimiento") mantenimientoHechoEl = hoy;
-  else agentesHechos[orden][jornada] = Date.now();
-
   enMarcha.add("agentes");
 
-  const args = [path.join(RAIZ, "scripts", "agentes", "red.mjs"), orden, ...(jornada ? ["--jornada", String(jornada)] : []), "--avisar", AVISO_AGENTES];
+  const nombre = `${orden}${jornada ? ` J${jornada}` : ""}`;
 
-  ejecuta("agentes", process.execPath, args)
-    .then(({ codigo, texto }) => {
-      const dice = resumen(texto);
+  (async () => {
+    let huella = "";
 
-      if (codigo !== 0) apunta(`Agentes (${orden}${jornada ? ` J${jornada}` : ""}): ha fallado (${dice || `código ${codigo}`}).`);
-      else if (dice && !/sin cambios/.test(dice)) apunta(`Agentes (${orden}${jornada ? ` J${jornada}` : ""}): ${dice}.`);
-    })
-    .catch(() => {})
+    if (orden === "mantenimiento") {
+      estado.mantenimiento.dia = hoy;
+    } else {
+      const previo = estado[orden][jornada] ?? {};
+      estado[orden][jornada] = { ...previo, miradoEn: Date.now() };
+      guardaEstadoAgentes(estado);
+
+      const pq = await ejecuta("agentes", process.execPath, [path.join(RAIZ, "scripts", "agentes", "paquete.mjs"), "--jornada", String(jornada)]);
+
+      if (pq.codigo !== 0) {
+        apunta(`Agentes (${nombre}): el paquete no ha salido (${resumen(pq.texto) || colaDeTexto(pq.texto, 1) || `código ${pq.codigo}`}); se vuelve a mirar más tarde.`);
+        return;
+      }
+
+      try {
+        huella = huellaPaquete(jornada);
+      } catch (error) {
+        apunta(`Agentes (${nombre}): no se ha podido sacar la huella del paquete (${claro(error.message)}).`);
+        return;
+      }
+
+      /* Lo mismo que la última vez que se escribió: no se gasta nada. */
+      if (previo.huella === huella) return;
+    }
+
+    guardaEstadoAgentes(estado);
+
+    const args = [path.join(RAIZ, "scripts", "agentes", "red.mjs"), orden, ...(jornada ? ["--jornada", String(jornada)] : []), ...(orden === "mantenimiento" ? [] : ["--avisar", AVISO_AGENTES])];
+    const { codigo, texto } = await ejecuta("agentes", process.execPath, args);
+    const dice = resumen(texto);
+
+    /* Se relee: mientras corría, nadie más lo toca, pero así no se pisa nada. */
+    const despues = leeEstadoAgentes();
+    if (despues.gasto.dia !== hoy) despues.gasto = { dia: hoy, usd: 0 };
+    despues.gasto.usd = +(despues.gasto.usd + gastoDe(dice)).toFixed(2);
+    if (orden === "mantenimiento") despues.mantenimiento.dia = hoy;
+
+    if (codigo !== 0) {
+      apunta(`Agentes (${nombre}): ha fallado (${dice || colaDeTexto(texto, 1) || `código ${codigo}`}).`);
+    } else {
+      if (dice && !/sin cambios/.test(dice)) apunta(`Agentes (${nombre}): ${dice}.`);
+      if (orden === "mantenimiento") await avisoMantenimiento(despues);
+      else despues[orden][jornada] = { ...(despues[orden][jornada] ?? {}), huella, hechoEn: new Date().toISOString(), miradoEn: Date.now() };
+    }
+
+    guardaEstadoAgentes(despues);
+  })()
+    .catch((error) => apunta(`Agentes (${nombre}): se ha roto (${claro(error.message)}).`))
     .finally(() => {
       enMarcha.delete("agentes");
       limpiaRegistros();
@@ -1538,6 +1801,44 @@ function miraVideoJugadores() {
       videoJugadoresCorriendo = false;
       limpiaRegistros();
     });
+}
+
+/*
+| LOS DATOS EN COLA PARA GITHUB (25/12/2026). scripts/git-publica.cjs no
+| empuja mientras Render compila una publicación: lo deja en
+| .cache/git-publica/cola.json. Aquí se reintenta cada dos minutos (cada diez
+| si ha fallado); git-publica mira él mismo si Render ya ha acabado. Sólo se
+| apunta cuando sube algo o cuando falla.
+*/
+const MODULO_GIT_PUBLICA = path.join(RAIZ, "scripts", "git-publica.cjs");
+const FICHERO_COLA_GIT = path.join(RAIZ, ".cache", "git-publica", "cola.json");
+let colaGitMirada = 0;
+let colaGitCorriendo = false;
+let colaGitFallos = 0;
+
+function miraColaGit() {
+  if (colaGitCorriendo || Date.now() - colaGitMirada < (colaGitFallos ? 10 : 2) * 60_000) return;
+
+  colaGitMirada = Date.now();
+
+  if (!fs.existsSync(FICHERO_COLA_GIT)) return;
+
+  colaGitCorriendo = true;
+
+  execFile(process.execPath, [MODULO_GIT_PUBLICA, "--cola"], { cwd: RAIZ, windowsHide: true, timeout: 40 * 60_000, maxBuffer: 8 * 1024 * 1024 }, (fallo, salida, errores) => {
+    colaGitCorriendo = false;
+
+    const dice = resumen(String(salida ?? ""));
+
+    if (fallo) {
+      colaGitFallos += 1;
+      if (colaGitFallos === 1 || colaGitFallos % 6 === 0) apunta(`Datos en cola para GitHub: ${dice || colaDeTexto(errores, 1) || "ha fallado"}.`);
+      return;
+    }
+
+    if (colaGitFallos || /^subido/.test(dice)) apunta(`Datos en cola para GitHub: ${dice || "hecho"}.`);
+    colaGitFallos = 0;
+  });
 }
 
 /** Arranca un trabajo sin esperarlo: la quiniela no tiene por qué esperar a Wyscout. */
@@ -1700,14 +2001,19 @@ async function ronda() {
     }
   }
 
-  /* Programar una idea lleva un `next build`. Antes esperaba a que acabase el
-     análisis del partido, y con un partido de tres horas las ideas se quedaban
-     toda la mañana en cola (18/11/2026, el analista: «no me gusta que sea así»).
-     Ahora sólo espera si, con el partido en marcha, queda poca memoria libre. */
-  const memoriaParaIdea = !enMarcha.has("partido") || os.freemem() > 2.5 * 1024 ** 3;
+  /* Programar una idea lleva un `next build` (25/12/2026): espera su turno
+     (ver motivoEsperaIdea) y, si hay varias en cola, x-idea-aplica.mjs las
+     hace en lote: un build y un push. */
+  if (estados["x-idea"] === "pedido" && !enMarcha.has("x-idea")) {
+    const espera = await motivoEsperaIdea().catch(() => "");
 
-  if (estados["x-idea"] === "pedido" && !enMarcha.has("x-idea") && memoriaParaIdea) {
-    arranca("x-idea", haceXIdea);
+    if (!espera) {
+      ideaEsperaDicha = "";
+      arranca("x-idea", haceXIdea);
+    } else if (claseDeMotivo(espera) !== ideaEsperaDicha) {
+      ideaEsperaDicha = claseDeMotivo(espera);
+      apunta(`Idea de X: espera su turno (${espera}).`);
+    }
   }
 
   if (estados.entreno === "pedido" && !enMarcha.has("entreno") && !enMarcha.has("wyscout") && !enMarcha.has("partido")) {
@@ -1813,6 +2119,8 @@ async function ronda() {
 
   miraVideoJugadores();
 
+  miraColaGit();
+
   await miraAgentes(estados).catch((error) => apunta(`Agentes: no se ha podido mirar (${claro(error.message)}).`));
 
   if (Date.now() - calendarioEn > CALENDARIO_CADA_MS && !enMarcha.has("calendario")) {
@@ -1860,36 +2168,63 @@ async function ronda() {
 | El `schedule` del workflow no se cumple (el 20/11, Castilla a las 21:15 sin
 | directo). Cada minuto se mira el calendario y, diez minutos antes de cada
 | partido del grupo, se lanza el workflow una vez: ver
-| scripts/opta-directo-vigia.cjs. Se vuelve a cargar en cada pasada para que
-| un cambio en ese fichero entre sin reiniciar el vigía.
+| scripts/opta-directo-vigia.cjs. Se vuelve a cargar cuando cambia el fichero
+| para que un arreglo entre sin reiniciar el vigía, pero NUNCA con algo suyo
+| en marcha (la quiniela o el informe con Opta): espera a que acabe (25/12/2026).
 */
 let directoMirado = 0;
+
+let directoVersion = 0;
 
 let directoMirando = false;
 
 const MODULO_DIRECTO = path.join(RAIZ, "scripts", "opta-directo-vigia.cjs");
 
+/** ¿Tiene el módulo del directo algo en marcha? (también con una versión vieja cargada, que no tiene `ocupado`) */
+function directoOcupado(cargado) {
+  if (typeof cargado?.ocupado === "function") return cargado.ocupado();
+  return Boolean(globalThis[Symbol.for("rmcf.quinielaOpta.v2")]?.enMarcha || globalThis[Symbol.for("rmcf.informeOpta.v1")]?.enMarcha);
+}
+
 async function miraDirecto() {
-  delete require.cache[require.resolve(MODULO_DIRECTO)];
+  const version = fs.statSync(MODULO_DIRECTO).mtimeMs;
+
+  if (version !== directoVersion) {
+    const resuelto = require.resolve(MODULO_DIRECTO);
+    const cargado = require.cache[resuelto]?.exports;
+
+    if (!cargado || !directoOcupado(cargado)) {
+      delete require.cache[resuelto];
+      directoVersion = version;
+    }
+  }
 
   await require(MODULO_DIRECTO).miraDirectoOpta({ supabase, apunta });
 }
 
 /*
 | CREADOR DE TAREAS CON OPUS (24/12/2026). La pantalla /laboratorio/tareas-ia
-| deja pedidos en `tareas-ia:cola`; cada 3 s se mira sólo su `updated_at` y
-| se lanza scripts/tareas-ia-opus.mjs por pedido. La lógica vive en
-| scripts/tareas-ia-vigia.cjs y se vuelve a cargar si cambia el fichero: un
-| arreglo allí entra sin reiniciar el vigía.
+| deja pedidos en `tareas-ia:cola`; se mira sólo su `updated_at` (cada 3 s
+| con la pantalla abierta o un pedido reciente, cada 30 s si no: lo decide el
+| módulo) y se lanza scripts/tareas-ia-opus.mjs por pedido. La lógica vive en
+| scripts/tareas-ia-vigia.cjs y se vuelve a cargar si cambia el fichero, pero
+| sólo sin un Opus en marcha (25/12/2026): un arreglo allí entra sin reiniciar
+| el vigía y sin cortar a nadie.
 */
 const MODULO_TAREAS_IA = path.join(RAIZ, "scripts", "tareas-ia-vigia.cjs");
 
 let tareasIaVersion = 0;
 
+/** ¿Hay un Opus del creador de tareas en marcha? (el estado vive fuera del módulo) */
+function tareasIaOcupado() {
+  const e = globalThis.__rmcfTareasIa;
+  return Boolean(e && (e.mirando || [...(e.lanzados?.values?.() ?? [])].some((l) => l?.vivo)));
+}
+
 async function miraTareasIa() {
   const version = fs.statSync(MODULO_TAREAS_IA).mtimeMs;
 
-  if (version !== tareasIaVersion) {
+  if (version !== tareasIaVersion && !tareasIaOcupado()) {
     delete require.cache[require.resolve(MODULO_TAREAS_IA)];
     tareasIaVersion = version;
   }
@@ -1900,6 +2235,51 @@ async function miraTareasIa() {
 /* ------------------------------------------------------------------ */
 /*  ARRANQUE                                                           */
 /* ------------------------------------------------------------------ */
+
+/** Lo que hay en marcha ahora mismo (vacío = se puede reiniciar sin cortar nada). */
+function enMarchaAhora() {
+  const lista = new Set([...enMarcha, ...hijos.keys()]);
+  if (nocturnaCorriendo) lista.add("rivales");
+  if (videoJugadoresCorriendo) lista.add("vídeo de ABP");
+  if (colaGitCorriendo) lista.add("subida a GitHub");
+  if (directoMirando) lista.add("directo de Opta");
+  if (tareasIaOcupado()) lista.add("creador de tareas");
+  try {
+    if (directoOcupado(require.cache[require.resolve(MODULO_DIRECTO)]?.exports)) lista.add("quiniela o informe con Opta");
+  } catch {
+    /* sin módulo cargado */
+  }
+  return [...lista];
+}
+
+let reinicioDicho = "";
+
+/** Si hay un reinicio pedido y nada en marcha: sale y vuelve a lanzar la tarea programada. */
+async function miraReinicio() {
+  if (!fs.existsSync(FICHERO_REINICIO)) return;
+
+  const ocupado = enMarchaAhora();
+
+  if (ocupado.length) {
+    const texto = ocupado.join(", ");
+    if (texto !== reinicioDicho) apunta(`Reinicio pedido: espera a que acabe ${texto}.`);
+    reinicioDicho = texto;
+    return;
+  }
+
+  apunta("Reinicio pedido: no hay nada en marcha; el vigía se reinicia ahora.");
+  fs.rmSync(FICHERO_REINICIO, { force: true });
+  await latido().catch(() => {});
+
+  /* La tarea sigue «en ejecución» hasta que este node sale (vigia.vbs espera): se relanza a los pocos segundos. */
+  spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", `Start-Sleep -Seconds 8; Start-ScheduledTask -TaskName '${"RMCF Castilla - Vigia"}'`], {
+    detached: true,
+    stdio: "ignore",
+    windowsHide: true,
+  }).unref();
+
+  setTimeout(() => process.exit(0), 500);
+}
 
 function soyElUnico() {
   return new Promise((resolve) => {
@@ -1948,7 +2328,7 @@ async function principal() {
     apunta(`Grabación táctica: no arranca (${error.message}).`);
   }
 
-  /* El creador de tareas no espera a la ronda de 10 s: lo mira cada 3 s por su cuenta. */
+  /* El creador de tareas no espera a la ronda de 10 s: se le llama cada 3 s y él decide si toca mirar (3 s o 30 s). */
   let tareasIaFallo = "";
 
   setInterval(() => {
@@ -1969,6 +2349,8 @@ async function principal() {
   for (;;) {
     try {
       await ronda();
+
+      await miraReinicio();
 
       if (fallosSeguidos > 0) apunta("Vuelve a haber conexión.");
 

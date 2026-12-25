@@ -47,6 +47,10 @@
 |
 |   0 algo nuevo bajado · 3 nada nuevo · 2 sesión caducada · 7 Chrome ocupado
 |   8 incompleto (algún partido o competición falló) · 1 roto
+|
+|   Un partido que falla por segunda vez queda «saltado» y ya no hace 8
+|   (ver `_estado.json` más abajo). El plazo para esperar el Chrome lo baja la
+|   tarea programada con RMCF_TURNO_MIN (chrome-turno.mjs).
 */
 
 import fs from "node:fs";
@@ -94,6 +98,49 @@ const FUENTES = [
 
 const SOLO = argumento("solo");
 const MAX = Number(argumento("max") ?? 0);
+
+/*
+| EL ESTADO ENTRE PASADAS (25/12/2026)
+|
+| `.cache/wyscout/abp-acciones/_estado.json` guarda dos cosas:
+|
+|   · `enCurso`: la competición que se estaba bajando cuando la pasada se
+|     cortó (el Programador la mataba a los 60 min en «ligue-1: 100/126»).
+|     La siguiente empieza por ella. Cada partido ya se guardaba suelto, así
+|     que no se repite nada: sólo se adelanta lo que quedó a medias.
+|   · `fallos`: cuántas veces ha fallado cada partido. Un 500 de Wyscout en
+|     un solo partido dejaba el día INCOMPLETO y la tarea repetía cada 2 h.
+|     Al segundo fallo el partido queda «saltado»: no cuenta como INCOMPLETO
+|     y no se vuelve a pedir hasta pasados DIAS_SALTADO días.
+*/
+const ESTADO = path.join(CARPETA, "_estado.json");
+
+const DIAS_SALTADO = 7;
+
+const leeEstado = () => {
+  try {
+    const e = JSON.parse(fs.readFileSync(ESTADO, "utf8"));
+
+    return { enCurso: e.enCurso ?? null, fallos: e.fallos ?? {} };
+  } catch {
+    return { enCurso: null, fallos: {} };
+  }
+};
+
+const guardaEstado = (estado) => {
+  try {
+    fs.writeFileSync(ESTADO, JSON.stringify(estado, null, 1), "utf8");
+  } catch {
+    /* sin estado se sigue igual: sólo se pierde el atajo */
+  }
+};
+
+/** ¿Saltado? Dos fallos o más y el último hace menos de DIAS_SALTADO días. */
+const saltado = (estado, clave) => {
+  const f = estado.fallos[clave];
+
+  return Boolean(f && f.n >= 2 && Date.now() - Date.parse(f.ultimo) < DIAS_SALTADO * 86_400_000);
+};
 
 /* ------------------------------------------------------------------ */
 /*  LO QUE SE EJECUTA DENTRO DE LA PÁGINA                              */
@@ -377,7 +424,7 @@ async function principal() {
   fs.mkdirSync(CARPETA, { recursive: true });
 
   if (!(await esperaTurno("Wyscout (acciones de ABP)"))) {
-    console.log("\n  CHROME OCUPADO: otro proceso lleva hora y media con él; se deja para luego.\n");
+    console.log("\n  CHROME OCUPADO: lo tiene otro proceso y no se ha soltado en el plazo; se deja para luego.\n");
 
     process.exitCode = 7;
 
@@ -426,10 +473,25 @@ async function principal() {
 
     await nav.js(AYUDANTES);
 
-    for (const fuente of FUENTES) {
+    const estado = leeEstado();
+
+    /* La que se quedó a medias, la primera. */
+    const orden = estado.enCurso
+      ? [...FUENTES.filter((f) => f.slug === estado.enCurso), ...FUENTES.filter((f) => f.slug !== estado.enCurso)]
+      : FUENTES;
+
+    if (estado.enCurso && orden[0]?.slug === estado.enCurso) console.log(`  (la pasada anterior se quedó en ${orden[0].nombre}: se empieza por ella)\n`);
+
+    let saltadosHoy = 0;
+
+    for (const fuente of orden) {
       if (SOLO && !fuente.slug.startsWith(SOLO) && !Object.keys(fuente.grupos ?? {}).includes(SOLO)) continue;
 
       console.log(`  ${fuente.nombre}`);
+
+      estado.enCurso = fuente.slug;
+
+      guardaEstado(estado);
 
       let partidos;
 
@@ -471,7 +533,13 @@ async function principal() {
         "utf8",
       );
 
-      const pendientes = partidos.filter((p) => p.jugado && p.eventos && !(bandera("rehacer") ? false : yaEsta(fuente, p)));
+      const porBajar = partidos.filter((p) => p.jugado && p.eventos && !(bandera("rehacer") ? false : yaEsta(fuente, p)));
+
+      const pendientes = porBajar.filter((p) => !saltado(estado, `${fuente.slug}/${p.id}`));
+
+      if (porBajar.length > pendientes.length) {
+        console.log(`    (${porBajar.length - pendientes.length} saltado(s) por fallar dos veces: se reintentan pasados ${DIAS_SALTADO} días)`);
+      }
 
       const sinEtiquetar = partidos.filter((p) => p.jugado && !p.eventos).length;
 
@@ -500,11 +568,34 @@ async function principal() {
           hechos++;
           nuevos++;
 
+          if (estado.fallos[`${fuente.slug}/${p.id}`]) {
+            delete estado.fallos[`${fuente.slug}/${p.id}`];
+
+            guardaEstado(estado);
+          }
+
           if (hechos % 20 === 0) console.log(`    … ${hechos}/${pendientes.length}`);
         } catch (error) {
-          console.log(`    ✗ ${p.titulo}: ${error.message}`);
+          const clave = `${fuente.slug}/${p.id}`;
 
-          fallos.push(`${p.titulo}`);
+          const antes = estado.fallos[clave];
+
+          /* Un saltado que vuelve a fallar al reintentarse sigue saltado. */
+          const n = (antes?.n ?? 0) + 1;
+
+          estado.fallos[clave] = { n, ultimo: new Date().toISOString(), titulo: p.titulo, error: error.message.slice(0, 160) };
+
+          guardaEstado(estado);
+
+          if (n >= 2) {
+            console.log(`    ✗ ${p.titulo}: ${error.message} · fallo ${n}: SALTADO (no cuenta como incompleto)`);
+
+            saltadosHoy++;
+          } else {
+            console.log(`    ✗ ${p.titulo}: ${error.message} · fallo 1: se reintenta en la siguiente pasada`);
+
+            fallos.push(`${p.titulo}`);
+          }
 
           /* Si se ha caído la sesión, no tiene sentido seguir pidiendo. */
           if (/login|401|403|caducado/i.test(error.message)) throw error;
@@ -515,6 +606,19 @@ async function principal() {
 
       console.log(`    ✓ ${hechos} bajados\n`);
     }
+
+    /* Vuelta entera: la siguiente empieza por el principio (con --solo o
+       --max no se ha dado la vuelta: se deja como estaba). */
+    if (!SOLO && !MAX) estado.enCurso = null;
+
+    /* Lo saltado hace más de un mes ya no sirve de nada en el fichero. */
+    for (const [clave, f] of Object.entries(estado.fallos)) {
+      if (Date.now() - Date.parse(f.ultimo) > 30 * 86_400_000) delete estado.fallos[clave];
+    }
+
+    guardaEstado(estado);
+
+    if (saltadosHoy) console.log(`  SALTADOS: ${saltadosHoy} partido(s) que han fallado dos veces (en _estado.json).`);
 
     if (fallos.length) {
       console.log(`\n  INCOMPLETO: ${fallos.slice(0, 8).join(" · ")}${fallos.length > 8 ? ` y ${fallos.length - 8} más` : ""}\n`);

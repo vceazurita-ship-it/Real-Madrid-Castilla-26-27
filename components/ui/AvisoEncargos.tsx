@@ -91,7 +91,7 @@ async function revisaClips(): Promise<number> {
         texto: `${textoAviso(nuevosPend)}. ${
           nuevosPend.some((a) => a.intentoEn)
             ? `El ordenador del club no ha podido: ${nuevosPend.find((a) => a.intentoEn)?.texto ?? "sin Opta"}. Vuelve a pulsar «Volver a montar» cuando esté.`
-            : "Los monta el ordenador del club (hace falta el Chrome de Opta abierto); te aviso aquí y por correo al acabar."
+            : "Los monta el ordenador del club (hace falta el Chrome de Opta abierto); te aviso aquí al acabar (y por correo si «Clips» está activo en Ajustes → Correos automáticos)."
         }`,
         href: pantallaDe(nuevosPend),
         tono: "aviso",

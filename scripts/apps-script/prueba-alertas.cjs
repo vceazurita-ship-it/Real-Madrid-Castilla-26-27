@@ -102,6 +102,10 @@ const enviados = [];
 
 let disparadores = [{ getHandlerFunction: () => "revisarAlertas" }];
 
+/* 25/12/2026: lo que contesta la web a «¿sale el correo de las alertas?» (Ajustes → Correos automáticos). */
+let correoEncendido = true;
+const preguntas = [];
+
 const contexto = {
   console,
   Object,
@@ -153,6 +157,15 @@ const contexto = {
       getContentType: () => tipo,
       getName: () => nombre,
     }),
+  },
+  PropertiesService: {
+    getScriptProperties: () => ({ getProperty: () => null }),
+  },
+  UrlFetchApp: {
+    fetch: (url) => {
+      preguntas.push(url);
+      return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ permitido: correoEncendido }) };
+    },
   },
   Session: {
     getScriptTimeZone: () => "Europe/Madrid",
@@ -595,6 +608,40 @@ comprueba(
 );
 
 llama("borrarAlerta", { id: alerta.id });
+
+/*
+ * CORREO AUTOMÁTICO APAGADO EN AJUSTES (25/12/2026). El repaso pregunta a la
+ * web; si dice que no, no manda nada, salta la fecha y una alerta de una sola
+ * vez se apaga (para no preguntar cada 15 minutos). Sin nada que toque, ni
+ * pregunta.
+ */
+const apagada = Object.assign({}, alerta, { id: "ALE-APAGADA", activa: true, envios: 0, ultimoEnvio: "", proximoEnvio: enUnRato(-5), repeticion: "una" });
+llama("guardarAlerta", { alerta: apagada });
+correoEncendido = false;
+enviados.length = 0;
+preguntas.length = 0;
+
+comprueba(
+  "correo apagado en Ajustes → el repaso no manda nada",
+  contexto.revisarAlertas() === 0 && enviados.length === 0 && preguntas.length === 1,
+  { enviados: enviados.length, preguntas: preguntas.length },
+);
+
+const trasApagado = (llama("listarAlertas").alertas || []).find((a) => a.id === "ALE-APAGADA") || {};
+
+comprueba(
+  "correo apagado → la alerta de una vez se apaga y no se queda preguntando",
+  trasApagado.activa === false,
+  trasApagado,
+);
+
+preguntas.length = 0;
+contexto.revisarAlertas();
+
+comprueba("sin nada que toque → no pregunta a la web", preguntas.length === 0, { preguntas: preguntas.length });
+
+correoEncendido = true;
+llama("borrarAlerta", { id: "ALE-APAGADA" });
 
 console.log(fallos === 0 ? "\nTODO BIEN" : `\n${fallos} FALLOS`);
 

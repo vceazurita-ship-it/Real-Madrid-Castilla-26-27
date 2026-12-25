@@ -17,7 +17,9 @@
 |    días que le quedan a la base gratis de Render (DATOS_PG_CADUCA,
 |    AAAA-MM-DD; 2026-12-14 si no está), lo ocupado en B2 (10 GB gratis) y si
 |    Supabase ha vuelto. Si algo pasa del 70 % o quedan 10 días o menos,
-|    manda UN correo al día al administrador con qué pasa y qué hacer.
+|    manda UN correo al día al administrador con qué pasa y qué hacer, sólo
+|    si «Límites de las plataformas» está encendido en Ajustes → Correos
+|    automáticos (25/12/2026; por defecto, apagado).
 |
 |   node scripts/salud-datos.mjs            copia + límites + correo si toca
 |   node scripts/salud-datos.mjs --en-seco  lo mismo, sin subir ni mandar
@@ -414,6 +416,14 @@ async function avisa() {
 
   if (EN_SECO) {
     console.log(`Para: ${PARA}\nAsunto: ${asunto}\n\n${texto}\n`);
+    return;
+  }
+
+  /* 25/12/2026: sólo con «Límites de las plataformas» encendido en Ajustes → Correos automáticos (por defecto, apagado). Sin sello: si se enciende hoy, sale en la siguiente pasada. */
+  const { permitido, frasePara } = require("./correo-permitido.cjs");
+  if (!(await permitido("plataformas"))) {
+    console.log(frasePara("plataformas"));
+    notas.push("El correo de aviso está apagado en Ajustes → Correos automáticos («Límites de las plataformas»).");
     return;
   }
 

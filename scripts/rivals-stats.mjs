@@ -969,7 +969,17 @@ let squads;
 
 const sinStats = (s) => Object.values(s).some((team) => !team.stats);
 
-if (!refrescar && fs.existsSync(squadsFile) && !sinStats(JSON.parse(fs.readFileSync(squadsFile, "utf8")))) {
+/* 25/12/2026: con BeSoccer cerrado (BESOCCER_CERRADO=1, lo pone la jornada
+   nocturna tras besoccer-abierto.cjs) no se piden ni las 19 plantillas ni las
+   532 fichas ni los escudos: todo sale con la página antirrobots, y con
+   --refrescar la caché de plantillas se machacaba con 19 equipos vacíos. Se
+   monta el documento con lo que ya hay (caché + Supabase + La Preferente). */
+const cerrado = process.env.BESOCCER_CERRADO === "1";
+
+if (cerrado) {
+  console.log("BeSoccer cerrado: sin plantillas, fichas ni escudos nuevos; se monta con la caché y lo de Supabase.");
+  squads = fs.existsSync(squadsFile) ? JSON.parse(fs.readFileSync(squadsFile, "utf8")) : {};
+} else if (!refrescar && fs.existsSync(squadsFile) && !sinStats(JSON.parse(fs.readFileSync(squadsFile, "utf8")))) {
   squads = JSON.parse(fs.readFileSync(squadsFile, "utf8"));
 
   /* Una caché de antes de los escudos de club: se completa sola. */
@@ -997,7 +1007,7 @@ if (sinFicha.length) {
 
 const cache = readCache();
 
-if (!soloSubir) scrape(targets, cache);
+if (!soloSubir && !cerrado) scrape(targets, cache);
 
 const previo = await leePrevio();
 const doc = buildDoc(targets, cache, squads, previo);

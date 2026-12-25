@@ -69,7 +69,15 @@ async function calendario(env) {
   return (await leeDoc("castilla:calendario"))?.partidos ?? [];
 }
 
+/* 25/12/2026: sólo con «Partidos pendientes de Wyscout» encendido en Ajustes → Correos automáticos. Devuelve si salió. */
 async function manda(asunto, titulo, lineas, pie) {
+  const { permitido, frasePara } = require(path.join(RAIZ, "scripts", "correo-permitido.cjs"));
+
+  if (!(await permitido("wyscout-pendientes"))) {
+    console.log(frasePara("wyscout-pendientes"));
+    return false;
+  }
+
   const { envia } = require(path.join(RAIZ, "lib", "correo", "gmail.ts"));
 
   const html = `<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;color:#0B0F14;font-size:14px;line-height:1.5">
@@ -80,6 +88,7 @@ async function manda(asunto, titulo, lineas, pie) {
 </body></html>`;
 
   await envia({ para: [DESTINATARIO], asunto, html, texto: [titulo, "", ...lineas.map((l) => `· ${l}`), "", pie].join("\n") });
+  return true;
 }
 
 (async () => {
@@ -111,22 +120,22 @@ async function manda(asunto, titulo, lineas, pie) {
     const pie = "Revisión diaria del ordenador del club. La regla: una jornada ya jugada está completa cuando los 20 equipos del grupo tienen su partido en Wyscout; un aplazado se coloca en su jornada en cuanto se juega y Wyscout lo carga.";
 
     if (resueltos.length) {
-      await manda(
+      const salio = await manda(
         "Datos de Wyscout: ya está actualizado lo que faltaba",
         "Ya está actualizado",
         [...resueltos.map((c) => `${c}: ya está en los datos.`), ...(claves.length ? [`Sigue pendiente: ${claves.join(" · ")}.`] : [])],
         pie,
       );
-      console.log(`correo enviado a ${DESTINATARIO}: ya está actualizado (${resueltos.join("; ")})`);
+      if (salio) console.log(`correo enviado a ${DESTINATARIO}: ya está actualizado (${resueltos.join("; ")})`);
       estado.avisadoEl = hoy;
     } else if (claves.length && estado.avisadoEl !== hoy) {
-      await manda(
+      const salio = await manda(
         `Datos de Wyscout: ${claves.length === 1 ? "sigue pendiente un partido" : `siguen pendientes ${claves.length} partidos`}`,
         claves.length === 1 ? "Sigue pendiente un partido" : `Siguen pendientes ${claves.length} partidos`,
         pendientes.map((p) => `J${p.jornada} (jornada del ${fechaCorta(p.fecha)}): ${p.partido ?? `sin partido ${p.faltan.join(", ")}`}.`),
         `${pie} Se vuelve a mirar mañana; cuando entre, llegará un correo diciendo que ya está.`,
       );
-      console.log(`correo enviado a ${DESTINATARIO}: sigue pendiente`);
+      if (salio) console.log(`correo enviado a ${DESTINATARIO}: sigue pendiente`);
       estado.avisadoEl = hoy;
     } else {
       console.log(claves.length ? "hoy ya se avisó" : "nada pendiente y nada nuevo que contar: sin correo");

@@ -25,6 +25,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { envia } from "@/lib/correo/gmail";
+import { correoPermitido } from "@/lib/correos-permitidos";
 import { readDoc, writeDoc } from "@/lib/docStore";
 import {
   CLAVE_CUENTAS,
@@ -308,6 +309,15 @@ export async function GET(request: NextRequest) {
     console.warn(
       "[quiniela] el aviso ha entrado sin CRON_SECRET, sólo por la cabecera de cron de Vercel. Dar de alta CRON_SECRET en el proyecto y volver a desplegar.",
     );
+  }
+
+  /*
+  | 25/12/2026: es un correo automático («Aviso de la quiniela» en Ajustes →
+  | Correos automáticos). Apagado (lo de por defecto) no sale nada; ?probar=1
+  | sigue enseñando qué diría.
+  */
+  if (!probar && !(await correoPermitido("quiniela"))) {
+    return NextResponse.json({ ok: true, mandado: false, motivo: "El aviso de la quiniela está apagado en Ajustes → Correos automáticos." });
   }
 
   const ahora = enMadrid(new Date());

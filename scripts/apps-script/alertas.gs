@@ -99,6 +99,60 @@ const AVISO_SIN_PERMISO_DE_CORREO =
  */
 const LIBRO_ALERTAS_ID = '1FoRyvIy6brqsPVGHh66XaHcjVaOaPKcqRuQXcIHO9B4';
 
+/*
+| CORREOS AUTOMÁTICOS (25/12/2026). El analista: «que desde Ajustes pueda
+| definir qué mails llegan automáticamente y por defecto ahora ninguno».
+|
+| El repaso de cada 15 minutos sólo manda si «Tareas con alerta» está
+| encendido en la plataforma (Ajustes → Correos automáticos). Este script
+| vive en Google y no lee la base, así que lo pregunta a la web:
+|
+|   GET <URL_APP>/api/correos/permitido?tipo=alertas-tareas → { permitido }
+|
+| Seguro por defecto: si la web no contesta, contesta otra cosa o falta el
+| permiso de UrlFetchApp, NO se manda (y se apunta en el registro). Sólo se
+| pregunta cuando hay alguna alerta a la que le toca: así no se despierta la
+| web cada 15 minutos para nada. «Enviar ahora» no pregunta: lo pulsa una
+| persona.
+|
+| Pide el permiso https://www.googleapis.com/auth/script.external_request:
+| si `appsscript.json` lleva `oauthScopes` escritos a mano, hay que añadirlo
+| ahí y aceptar el permiso nuevo (ejecutar `comprobarCorreoAutomatico` desde
+| el editor). La dirección de la web se puede cambiar con la propiedad del
+| script URL_APP.
+*/
+const URL_APP_POR_DEFECTO = 'https://rmcf-castilla.onrender.com';
+const TIPO_CORREO_ALERTAS = 'alertas-tareas';
+
+function correoAutomaticoPermitido_() {
+  try {
+    const propia = PropertiesService.getScriptProperties().getProperty('URL_APP');
+    const base = String(propia || URL_APP_POR_DEFECTO).replace(/\/+$/, '');
+
+    const respuesta = UrlFetchApp.fetch(
+      base + '/api/correos/permitido?tipo=' + encodeURIComponent(TIPO_CORREO_ALERTAS),
+      { muteHttpExceptions: true, followRedirects: false },
+    );
+
+    if (respuesta.getResponseCode() !== 200) {
+      console.error('[alertas] la web contesta ' + respuesta.getResponseCode() + ' al preguntar por el correo: no se manda');
+      return false;
+    }
+
+    return JSON.parse(respuesta.getContentText()).permitido === true;
+  } catch (error) {
+    console.error('[alertas] no se ha podido preguntar a la web por el correo (' + String((error && error.message) || error) + '): no se manda');
+    return false;
+  }
+}
+
+/** Para el editor: dice si el correo automático de las alertas está encendido (y pide el permiso de UrlFetchApp). */
+function comprobarCorreoAutomatico() {
+  const si = correoAutomaticoPermitido_();
+  Logger.log(si ? 'ENCENDIDO: las alertas salen solas.' : 'APAGADO (o la web no contesta): el repaso no manda nada. Se enciende en Ajustes → Correos automáticos.');
+  return si;
+}
+
 /* ================================================================== */
 /*  ENTRADA DESDE LA APP                                               */
 /* ================================================================== */
@@ -1129,6 +1183,23 @@ function anotaEnvio_(hoja, alerta, proximoEnvio) {
   }
 }
 
+/** Correo automático apagado: se adelanta PROXIMO_ENVIO sin mandar ni contar el envío. */
+function saltaEnvio_(hoja, alerta, toca, ahora) {
+  let proximo = siguienteEnvio_(alerta, toca);
+
+  while (proximo && proximo <= ahora) {
+    proximo = siguienteEnvio_(alerta, proximo);
+  }
+
+  if (proximo) {
+    hoja.getRange(alerta._fila, COLUMNAS_ALERTAS.indexOf('PROXIMO_ENVIO') + 1).setValue(proximo.toISOString());
+  } else {
+    hoja.getRange(alerta._fila, COLUMNAS_ALERTAS.indexOf('ACTIVA') + 1).setValue('NO');
+  }
+
+  console.log('[alertas] ' + alerta.id + ': correo automático apagado en Ajustes, no se manda');
+}
+
 /* ================================================================== */
 /*  CALENDARIO                                                         */
 /* ================================================================== */
@@ -1192,12 +1263,27 @@ function repasaAlertas_() {
 
   let enviadas = 0;
 
+  /* 25/12/2026: se pregunta una vez por repaso, y sólo si a alguna le toca. */
+  let permitido = null;
+
   alertas.forEach(function (alerta) {
     if (!alerta.activa || !alerta.proximoEnvio) return;
 
     const toca = new Date(alerta.proximoEnvio);
 
     if (isNaN(toca.getTime()) || toca > ahora) return;
+
+    if (permitido === null) permitido = correoAutomaticoPermitido_();
+
+    if (!permitido) {
+      /*
+      | Apagado en Ajustes: este envío se salta, pero el calendario sigue. Así,
+      | al encenderlo, no salen de golpe todos los avisos atrasados, y una alerta
+      | de una sola vez no se queda preguntando a la web cada 15 minutos.
+      */
+      saltaEnvio_(hoja, alerta, toca, ahora);
+      return;
+    }
 
     const resultado = enviaCorreo_(alerta);
 

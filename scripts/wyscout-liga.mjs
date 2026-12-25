@@ -142,6 +142,18 @@ const COMPETICION = argumento("competicion") ?? "Primera Division RFEF";
 const COMPETICION_BUSCADOR = argumento("competicion-buscador");
 const GRUPO = argumento("grupo") ?? (argumento("competicion") ? null : "Group 2");
 
+/* Equipos que Wyscout aún pone en la competición pero no juegan la temporada
+   2026/27 (25/12/2026). La clave es el valor de --competicion. */
+const FUERA_DE_LA_TEMPORADA = {
+  "Serie A": ["Frosinone"],
+};
+
+/* Equipos sin los que un lote de jugadores se da igual por bueno (25/12/2026):
+   `--se-acepta-sin=Athletic Club`. El Athletic de la élite de LaLiga no sale
+   en el Excel ni rescatado a solas, y por él la élite no se cerraba nunca.
+   El lote se queda «(parcial)» y el registro lo dice, pero no es INCOMPLETO. */
+const SE_ACEPTA_SIN = (argumento("se-acepta-sin") ?? "").split(",").map((e) => e.trim()).filter(Boolean);
+
 const espera = (ms) => new Promise((listo) => setTimeout(listo, ms));
 
 function argumento(nombre) {
@@ -2886,7 +2898,7 @@ async function principal() {
      seguía igual, `conecta()` cerraba las pestañas del otro y los dos
      escribían a la vez. Sale con el 7, el de Chrome ocupado o colgado. */
   if (!(await esperaTurno("Wyscout (descarga de la liga)"))) {
-    console.log("\n  CHROME OCUPADO: el análisis del partido lleva hora y media con él; se deja para luego.\n");
+    console.log("\n  CHROME OCUPADO: lo tiene otro proceso y no se ha soltado en el plazo; se deja para luego.\n");
 
     apuntaFallo("entrar", "Chrome ocupado por el análisis del partido");
 
@@ -3021,10 +3033,27 @@ async function principal() {
       /* «Teruel (1)» es una descarga repetida, no un equipo más. */
       .filter((e) => e && !/ \(\d+\)$/.test(e));
 
-    const equipos =
+    const todos =
       bandera("solo-jugadores") && deLaCarpeta.length >= 10
         ? [...new Set(deLaCarpeta)].sort()
         : await vaAlGrupo(nav);
+
+    /*
+    | Los que ya no están en la competición (25/12/2026). Wyscout sigue
+    | enseñando al Frosinone en la Serie A 2026/27 y el buscador de jugadores
+    | no lo encuentra («Ningún resultado»): el lote salía «(parcial)» y la
+    | élite del mes no se daba nunca por hecha. Se quitan de la lista los de
+    | FUERA_DE_LA_TEMPORADA y los de `--sin-equipo=A,B`.
+    */
+    const fuera = [...(FUERA_DE_LA_TEMPORADA[COMPETICION] ?? []), ...(argumento("sin-equipo") ?? "").split(",")]
+      .map((e) => normalizaEquipo(e.trim()))
+      .filter(Boolean);
+
+    const equipos = todos.filter((e) => !fuera.includes(normalizaEquipo(e)));
+
+    if (equipos.length < todos.length) {
+      console.log(`  (fuera de la lista, no juegan esta temporada: ${todos.filter((e) => !equipos.includes(e)).join(", ")})`);
+    }
 
     /*
     | `--equipo=` admite varios separados por coma, y `--desde=` retoma donde
@@ -3362,7 +3391,13 @@ async function principal() {
 
         if (lotesMal) incompleto.push(`${lotesMal} lote(s) de jugadores sin bajar`);
 
-        if (jugadores.sinBajar.length) incompleto.push(`sin jugadores de ${jugadores.sinBajar.join(", ")}`);
+        const aceptados = jugadores.sinBajar.filter((e) => SE_ACEPTA_SIN.some((a) => normalizaEquipo(a) === normalizaEquipo(e)));
+
+        const sinBajar = jugadores.sinBajar.filter((e) => !aceptados.includes(e));
+
+        if (aceptados.length) console.log(`\n  (sin jugadores de ${aceptados.join(", ")}: se acepta, el lote queda «(parcial)»)\n`);
+
+        if (sinBajar.length) incompleto.push(`sin jugadores de ${sinBajar.join(", ")}`);
 
         /* El tope de 500 filas de Wyscout: el lote baja recortado y le faltan jugadores. */
         if (jugadores.recortados?.length) incompleto.push(`lote(s) ${jugadores.recortados.join(", ")} de jugadores recortado(s) a 500 filas, el tope de Wyscout`);

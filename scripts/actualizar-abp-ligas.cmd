@@ -72,6 +72,28 @@ if /I not "%PUBLICA%"=="s" (
   exit /b 0
 )
 
+rem ==================================================================
+rem  :publicar_datos  (25/12/2026)
+rem  Con scripts\git-publica.cjs se sube solo este JSON encima de
+rem  origin/main, sin arrastrar commits locales de codigo y sin empujar
+rem  mientras Render compila (queda en cola y lo sube el vigia).
+rem  Sin el ayudante, como antes (:publicar_datos_git).
+rem ==================================================================
+:publicar_datos
+if not exist "scripts\git-publica.cjs" goto :publicar_datos_git
+call node scripts\git-publica.cjs --mensaje "El balon parado de las ligas (Wyscout)" public/data/abp-ligas.json
+if errorlevel 1 (
+  echo  EL PUBLICADOR HA FALLADO: queda en cola para el vigia.
+  pause
+  exit /b 4
+)
+echo.
+echo  Publicado ^(o en cola si Render esta compilando^).
+echo.
+pause
+exit /b 0
+
+:publicar_datos_git
 git add public/data/abp-ligas.json
 git diff --cached --quiet -- public/data/abp-ligas.json && (
   echo.

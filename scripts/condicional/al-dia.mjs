@@ -34,13 +34,23 @@
  *   --sin-hudl: no baja el timeline de Hudl ahora (momentos de Opta; se rehace luego con Hudl).
  *   --sin-correo: no manda los avisos por jornada (para una carga de muchas de golpe).
  *
- * Lo llama scripts/clips-al-dia.cmd (cada 2 h). Termina con «RESUMEN: …».
+ * Lo llama scripts/clips-al-dia.cmd (cada 6 h). Termina con «RESUMEN: …».
+ *
+ * 25/12/2026 · RESULTADO DEFINITIVO. La J11 daba «NO VALE» en cada pasada (61
+ * registros, ~6 min cada vez) y la J01/J02 preguntaban a Hudl por un timeline
+ * que no llega. En .cache/condicional-al-dia.json se guarda, por partido:
+ *   - «sin certeza» con la firma de sus ficheros (nombre, tamaño y fecha de los
+ *     CSV/zip y del Excel de Catapult): no se reintenta hasta que cambien;
+ *   - los intentos de Hudl sin timeline: uno cada 20 h como mucho y, pasados
+ *     DIAS_HUDL días intentándolo, se deja con los momentos de Opta.
+ * --rehacer o --carpeta (el botón «Procesar ahora») se saltan las dos cosas.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
+import crypto from "node:crypto";
 
 const require = createRequire(import.meta.url);
 require("../cargador-ts.cjs");
@@ -62,6 +72,31 @@ const SOLO = (() => {
   const i = process.argv.indexOf("--carpeta");
   return i > 0 ? process.argv[i + 1] : null;
 })();
+/* Lo definitivo de cada partido (25/12/2026). */
+const ESTADO = path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".."), ".cache", "condicional-al-dia.json");
+const DIAS_HUDL = 7;
+const estado = (() => {
+  try {
+    return JSON.parse(fs.readFileSync(ESTADO, "utf8"));
+  } catch {
+    return {};
+  }
+})();
+const guardaEstado = () => {
+  if (VER) return;
+  try {
+    fs.mkdirSync(path.dirname(ESTADO), { recursive: true });
+    fs.writeFileSync(ESTADO, JSON.stringify(estado, null, 1));
+  } catch {
+    /* sin estado: la próxima pasada lo vuelve a intentar */
+  }
+};
+const firmaDe = (ficheros) =>
+  crypto
+    .createHash("sha1")
+    .update(ficheros.map((x) => { const st = fs.statSync(x); return `${path.basename(x)}:${st.size}:${Math.round(st.mtimeMs)}`; }).sort().join("|"))
+    .digest("hex")
+    .slice(0, 16);
 const llano = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 function fin(texto, codigo = 0) {
@@ -196,6 +231,14 @@ for (const { ruta, zip } of [...carpetas].sort((a, b) => Number(b.zip) - Number(
   const hayTimeline = () => fs.existsSync(path.join(hudl, "timeline-hudl.json"));
   /* Hecha con los momentos de Opta (07/12/2026): sólo se rehace cuando llegue Hudl. */
   const deOpta = previo?.momentos === "opta";
+  /* ¿Ya dio «sin certeza» con estos mismos ficheros? Entonces no se repite (25/12/2026). */
+  const libre = REHACER || SOLO;
+  const firma = firmaDe(zip ? [...csvs, ...catapultJson] : csvs);
+  const est = (estado[partido] ??= {});
+  if (!libre && est.sinCerteza && est.sinCerteza.firma === firma) {
+    resumen.push(`${nombre}: SIN CERTEZA el ${String(est.sinCerteza.en).slice(0, 10)} (definitivo hasta que cambien sus ficheros o se pulse «Procesar ahora»)`);
+    continue;
+  }
   if (previo && !REHACER && Date.parse(previo.hecho) > ultimoCsv && !deOpta) {
     resumen.push(`${nombre}: ya está (vs ${rival})`);
     continue;
@@ -210,14 +253,31 @@ for (const { ruta, zip } of [...carpetas].sort((a, b) => Number(b.zip) - Number(
     continue;
   }
   /* El timeline de Hudl. */
-  if (!hayTimeline() && !SIN_HUDL) {
+  /* Hudl sin timeline: una vez cada 20 h y, tras DIAS_HUDL días de intentos, se deja (25/12/2026). */
+  const hudlH = est.hudl ?? null;
+  const hudlRendido = !libre && hudlH && Date.now() - Date.parse(hudlH.primero) > DIAS_HUDL * 864e5;
+  const hudlReciente = !libre && hudlH && Date.now() - Date.parse(hudlH.ultimo) < 20 * 3600e3;
+  if (!hayTimeline() && !SIN_HUDL && !hudlRendido && !hudlReciente) {
     fs.mkdirSync(hudl, { recursive: true });
     const h = spawnSync(process.execPath, ["scripts/hudl-partido.mjs", "--fecha", String(candidatos[0].fecha).slice(0, 10), "--salida", hudl], { cwd: REPO, stdio: "inherit" });
-    if (h.status !== 0 || !hayTimeline()) console.log(`  ${nombre}: Hudl aún no tiene el timeline (código ${h.status}); los momentos saldrán de Opta`);
+    if (h.status !== 0 || !hayTimeline()) {
+      console.log(`  ${nombre}: Hudl aún no tiene el timeline (código ${h.status}); los momentos saldrán de Opta`);
+      const ahora = new Date().toISOString();
+      est.hudl = { primero: hudlH?.primero ?? ahora, ultimo: ahora, intentos: (hudlH?.intentos ?? 0) + 1 };
+      guardaEstado();
+    }
+  }
+  if (hayTimeline() && est.hudl) {
+    delete est.hudl;
+    guardaEstado();
   }
   const conHudl = hayTimeline();
   if (soloPorHudl && !conHudl) {
-    resumen.push(`${nombre}: ya está con momentos de Opta (vs ${rival}); Hudl aún no tiene el timeline, se reintenta`);
+    resumen.push(
+      hudlRendido
+        ? `${nombre}: se queda con momentos de Opta (vs ${rival}); Hudl sin timeline desde hace más de ${DIAS_HUDL} días, ya no se pregunta («Procesar ahora» lo vuelve a intentar)`
+        : `${nombre}: ya está con momentos de Opta (vs ${rival}); Hudl aún no tiene el timeline, se reintenta${hudlReciente ? " (una vez al día)" : ""}`,
+    );
     continue;
   }
   const r = spawnSync(
@@ -227,6 +287,9 @@ for (const { ruta, zip } of [...carpetas].sort((a, b) => Number(b.zip) - Number(
   );
   process.stdout.write(r.stdout ?? "");
   const linea = (r.stdout ?? "").match(/RESUMEN: (.*)/)?.[1] ?? `terminó con código ${r.status}`;
+  if (r.status === 3) est.sinCerteza = { firma, en: new Date().toISOString(), motivo: linea.slice(0, 160) };
+  else if (r.status === 0) delete est.sinCerteza;
+  if (r.status === 0 || r.status === 3) guardaEstado();
   resumen.push(`${nombre}: ${r.status === 0 ? (conHudl ? "publicado" : "publicado con momentos de Opta (pendiente de Hudl)") : r.status === 3 ? "SIN CERTEZA, no se publica" : "falló"} · ${linea}`);
   /* Rehecha con Hudl tras salir con Opta: un aviso propio. */
   if (r.status === 0 && conHudl && deOpta && !SIN_CORREO) {
@@ -237,7 +300,7 @@ for (const { ruta, zip } of [...carpetas].sort((a, b) => Number(b.zip) - Number(
       `Cómo se calcula y sus pruebas: ${web}/condicional?partido=${partido}&vista=metodo`,
     ].join("\n");
     const para = process.env.AVISO_CONDICIONAL || "v.ceazurita@gmail.com";
-    spawnSync(process.execPath, ["scripts/aviso-correo.mjs", para, `Condicional: ${nombre} actualizado con Hudl`, texto], { cwd: REPO, stdio: "inherit" });
+    spawnSync(process.execPath, ["scripts/aviso-correo.mjs", "--tipo", "condicional", para, `Condicional: ${nombre} actualizado con Hudl`, texto], { cwd: REPO, stdio: "inherit" });
   }
   /* Cada jornada nueva, un aviso con los enlaces (03/12/2026): lo que hay que mirar sin entrar a buscarlo. */
   if (r.status === 0 && !previo && !SIN_CORREO) {
@@ -254,7 +317,7 @@ for (const { ruta, zip } of [...carpetas].sort((a, b) => Number(b.zip) - Number(
       `Cómo se calcula y sus pruebas: ${web}/condicional?partido=${partido}&vista=metodo`,
     ].filter(Boolean).join("\n");
     const para = process.env.AVISO_CONDICIONAL || "v.ceazurita@gmail.com";
-    spawnSync(process.execPath, ["scripts/aviso-correo.mjs", para, `Condicional: ${nombre} listo`, texto], { cwd: REPO, stdio: "inherit" });
+    spawnSync(process.execPath, ["scripts/aviso-correo.mjs", "--tipo", "condicional", para, `Condicional: ${nombre} listo`, texto], { cwd: REPO, stdio: "inherit" });
   }
 }
 fin(resumen.join(" | "));

@@ -5,8 +5,8 @@
 #     powershell -ExecutionPolicy Bypass -File scripts\instalar-tarea-abp-acciones.ps1
 #
 # Crea la tarea «RMCF Castilla - ABP de cada jornada», que lanza
-# `scripts\abp-acciones-diario.cmd` todos los dias a las 08:30 (y cada 2 h
-# hasta las 20:30 si esa no sale): baja de Wyscout los partidos nuevos de
+# `scripts\abp-acciones-diario.cmd` todos los dias a las 08:40 (y cada 2 h
+# hasta las 20:40 si esa no sale; el .cmd hace como mucho 3 pasadas al dia): baja de Wyscout los partidos nuevos de
 # Primera RFEF (los dos grupos), Segunda, Premier y Champions, compacta
 # `public/data/abp-acciones.json` y lo publica (solo ese fichero).
 #
@@ -43,21 +43,31 @@ $accion = New-ScheduledTaskAction -Execute "cmd.exe" `
     -Argument "/c `"$lote`"" `
     -WorkingDirectory $raiz
 
-# Todos los dias a las 08:30, y cada dos horas hasta las 20:30 si esa falla.
+# Todos los dias a las 08:40, y cada dos horas hasta las 20:40 si esa falla.
 # El .cmd se sale en seco si el dia ya esta hecho: repetir no cuesta nada.
-$disparador = New-ScheduledTaskTrigger -Daily -At "08:30"
+#
+# 25/12/2026: a las 08:40 y no a las 08:30 (ni a la hora en punto) y con
+# hasta 10 min de retraso al azar: al encender el ordenador por la manana
+# todas las tareas atrasadas arrancaban en el mismo segundo y se peleaban por
+# el Chrome del club. La de las ligas va a las 07:20 con hasta 20 min.
+$disparador = New-ScheduledTaskTrigger -Daily -At "08:40" -RandomDelay (New-TimeSpan -Minutes 10)
 
-$disparador.Repetition = (New-ScheduledTaskTrigger -Once -At "08:30" `
+$disparador.Repetition = (New-ScheduledTaskTrigger -Once -At "08:40" `
     -RepetitionInterval (New-TimeSpan -Hours 2) `
     -RepetitionDuration (New-TimeSpan -Hours 12)).Repetition
 
-# Con el ordenador apagado a las 08:30, se lanza al encenderlo. Una pasada
-# diaria son uno o dos minutos; la primera de la temporada, unos quince.
+# Con el ordenador apagado a las 08:40, se lanza al encenderlo. Una pasada
+# diaria son uno o dos minutos; la primera de una competicion nueva, mas de
+# una hora.
+#
+# 25/12/2026: tope de 3 h (antes 60 min). El Programador la mataba (0x41306)
+# a media Ligue 1; ahora el Chrome se espera como mucho 10 min
+# (RMCF_TURNO_MIN en el .cmd) y lo que quede lo sigue la pasada siguiente.
 $opciones = New-ScheduledTaskSettingsSet `
     -StartWhenAvailable `
     -DontStopIfGoingOnBatteries `
     -AllowStartIfOnBatteries `
-    -ExecutionTimeLimit (New-TimeSpan -Minutes 60) `
+    -ExecutionTimeLimit (New-TimeSpan -Hours 3) `
     -MultipleInstances IgnoreNew
 
 # Interactiva, como la de los martes: abre un Chrome de verdad (el de Wyscout)
@@ -75,7 +85,7 @@ Register-ScheduledTask `
     -Principal $quien `
     -Description "Baja de Wyscout las acciones a balon parado de cada jornada (Primera RFEF G1 y G2, Segunda, Premier, Champions), compacta public/data/abp-acciones.json y lo publica. Registro en .cache\wyscout\abp-acciones\registro." | Out-Null
 
-Write-Host "Programada: todos los dias a las 08:30, y cada 2 h hasta las 20:30 si esa falla." -ForegroundColor Green
+Write-Host "Programada: todos los dias a las 08:40 (+0-10 min al azar), y cada 2 h hasta las 20:40 si esa falla. Tope: 3 h." -ForegroundColor Green
 Write-Host ""
 Write-Host "Comprobar      : Get-ScheduledTask -TaskName '$nombre'"
 Write-Host "Lanzar ahora   : Start-ScheduledTask -TaskName '$nombre'"

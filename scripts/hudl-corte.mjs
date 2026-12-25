@@ -29,6 +29,54 @@ export const FFMPEG = path.join(REPO, "node_modules", "ffmpeg-static", "ffmpeg.e
 
 const espera = (ms) => new Promise((listo) => setTimeout(listo, ms));
 
+/**
+ * Los trozos de Hudl van en tandas de 75 (~5 min): `9366_5000_000_003_0074.m4s`
+ * y luego `9366_5000_000_004_0000.m4s`. Cada tanda (y cada parte, 9366/9367)
+ * vuelve a empezar su reloj interno (tfdt), así que pegarlas en un solo fichero
+ * pliega el tiempo: ffmpeg ve 8 s donde hay 16 y el corte que cruza una tanda
+ * salía corto o vacío, sin error («ROTO» noche tras noche en J09, J11 y J12,
+ * 25/12/2026). Si el tramo cruza tandas, cada una va en su fichero, se remonta
+ * sin recodificar con su reloj desde 0 (si no, la que empieza a mitad de tanda
+ * dice durar de más) y ffmpeg las une con su lista (concat), que suma bien.
+ */
+const tandaDe = (nombre) => String(nombre).replace(/_\d+\.m4s(\?.*)?$/i, "");
+
+export async function escribeCrudo(crudo, init, nombres, trozos) {
+  const tandas = [];
+
+  nombres.forEach((n, i) => {
+    const t = tandaDe(n);
+
+    if (!tandas.length || tandas[tandas.length - 1].t !== t) tandas.push({ t, b: [] });
+    tandas[tandas.length - 1].b.push(trozos[i]);
+  });
+
+  if (tandas.length <= 1) {
+    fs.writeFileSync(crudo, Buffer.concat([init, ...trozos]));
+
+    return { entrada: ["-i", crudo], ficheros: [crudo] };
+  }
+
+  const ficheros = [];
+  const limpios = [];
+
+  for (const [k, x] of tandas.entries()) {
+    const f = `${crudo}.${k}.mp4`;
+    const limpio = `${crudo}.${k}.0.mp4`;
+
+    fs.writeFileSync(f, Buffer.concat([init, ...x.b]));
+    ficheros.push(f, limpio);
+    await ejecuta(FFMPEG, ["-y", "-loglevel", "error", "-i", f, "-map", "0", "-c", "copy", "-avoid_negative_ts", "make_zero", limpio]);
+    limpios.push(limpio);
+  }
+
+  const lista = `${crudo}.lista.txt`;
+
+  fs.writeFileSync(lista, limpios.map((f) => `file '${path.resolve(f).replace(/\\/g, "/").replace(/'/g, "'\\''")}'`).join("\n") + "\n");
+
+  return { entrada: ["-f", "concat", "-safe", "0", "-i", lista], ficheros: [...ficheros, lista] };
+}
+
 /** ¿El corte sirve? Que tenga imagen y dure al menos la mitad de lo pedido (dos cortes de la J09 salieron rotos). */
 export async function corteValido(fichero, dura) {
   if (!fs.existsSync(fichero) || fs.statSync(fichero).size < 100_000) return false;
@@ -77,22 +125,29 @@ export async function preparaCortes(nav, carpeta, { anchoMax = 1920 } = {}) {
     fs.mkdirSync(path.dirname(fichero), { recursive: true });
 
     const crudo = `${fichero}.crudo.mp4`;
+    let usados = [crudo];
 
     for (let intento = 0; intento < 3; intento += 1) {
       const s0 = Math.max(0, acumulado.findIndex((a) => a > desde) - 1 - intento);
       const fin = acumulado.findIndex((a) => a >= desde + dura + 0.5);
       const s1 = Math.min(hls.segs.length - 1, (fin < 0 ? hls.segs.length : fin) - 1 + intento);
-      const trozos = [init];
+      const trozos = [];
+      const nombres = [];
 
       try {
-        for (let s = s0; s <= (s1 < s0 ? s0 + 2 : s1); s += 1) trozos.push(await baja(hls.segs[s]));
+        for (let s = s0; s <= (s1 < s0 ? s0 + 2 : s1); s += 1) {
+          trozos.push(await baja(hls.segs[s]));
+          nombres.push(hls.segs[s]);
+        }
 
-        fs.writeFileSync(crudo, Buffer.concat(trozos));
+        const { entrada, ficheros } = await escribeCrudo(crudo, init, nombres, trozos);
+
+        usados = [...new Set([...usados, ...ficheros])];
 
         await ejecuta(FFMPEG, [
           "-y", "-loglevel", "error",
           "-ss", String(Math.max(0, desde - acumulado[s0])),
-          "-i", crudo,
+          ...entrada,
           "-t", String(dura),
           "-vf", `scale='min(${anchoMax},iw)':-2`,
           "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-pix_fmt", "yuv420p",
@@ -110,7 +165,7 @@ export async function preparaCortes(nav, carpeta, { anchoMax = 1920 } = {}) {
       await espera(1500);
     }
 
-    fs.rmSync(crudo, { force: true });
+    for (const f of usados) fs.rmSync(f, { force: true });
 
     return fs.existsSync(fichero);
   }
@@ -172,22 +227,29 @@ export async function preparaCortesLigeros(nav, carpeta, { anchoMax = 960, crf =
     fs.mkdirSync(path.dirname(fichero), { recursive: true });
 
     const crudo = `${fichero}.crudo.mp4`;
+    let usados = [crudo];
 
     for (let intento = 0; intento < 3; intento += 1) {
       const s0 = Math.max(0, acumulado.findIndex((a) => a > desde) - 1 - intento);
       const fin = acumulado.findIndex((a) => a >= desde + dura + 0.5);
       const s1 = Math.min(hls.segs.length - 1, (fin < 0 ? hls.segs.length : fin) - 1 + intento);
-      const trozos = [init];
+      const trozos = [];
+      const nombres = [];
 
       try {
-        for (let s = s0; s <= (s1 < s0 ? s0 + 2 : s1); s += 1) trozos.push(await baja(hls.segs[s]));
+        for (let s = s0; s <= (s1 < s0 ? s0 + 2 : s1); s += 1) {
+          trozos.push(await baja(hls.segs[s]));
+          nombres.push(hls.segs[s]);
+        }
 
-        fs.writeFileSync(crudo, Buffer.concat(trozos));
+        const { entrada, ficheros } = await escribeCrudo(crudo, init, nombres, trozos);
+
+        usados = [...new Set([...usados, ...ficheros])];
 
         await ejecuta(FFMPEG, [
           "-y", "-loglevel", "error",
           "-ss", String(Math.max(0, desde - acumulado[s0])),
-          "-i", crudo,
+          ...entrada,
           "-t", String(dura),
           "-vf", `scale='min(${anchoMax},iw)':-2`,
           /* 22/11/2026: «slow» con CRF +2 = la misma imagen (SSIM medido igual o mejor en 3 cortes reales) y un 7-11 % menos que «veryfast». */
@@ -206,7 +268,7 @@ export async function preparaCortesLigeros(nav, carpeta, { anchoMax = 960, crf =
       await espera(1500);
     }
 
-    fs.rmSync(crudo, { force: true });
+    for (const f of usados) fs.rmSync(f, { force: true });
 
     return fs.existsSync(fichero);
   }

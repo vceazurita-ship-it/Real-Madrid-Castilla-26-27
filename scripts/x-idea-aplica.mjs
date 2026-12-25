@@ -30,10 +30,26 @@
  * Si choca con algo posterior, no se fuerza: se dice qué cambios dependen de
  * ella y la idea sigue añadida.
  *
- * Códigos: 0 hecho (o nada en cola) · 2 la idea no salió (apuntado) · 1 fallo.
+ * LOTES Y TURNOS (25/12/2026): cada idea costaba tsc + eslint + un `next build`
+ * entero + un push. Ahora:
+ *   - No empieza si el ordenador está con Wyscout, ABP, clips u otro
+ *     `next build`, ni con menos de 5 GB de memoria libre: sale con código 3
+ *     («ESPERA: …») sin tocar la idea y el vigía lo vuelve a pedir más tarde.
+ *   - Si hay varias ideas «añadiendo» en cola (hasta 4), se programan
+ *     una tras otra en la misma copia, cada una en su commit, y se comprueban
+ *     y publican JUNTAS: un build y un push. Si el lote no pasa, se comprueban
+ *     de una en una y sólo se publican las que pasan.
+ *   - El push espera si Render está compilando una publicación
+ *     (scripts/git-publica.cjs, `.cache/render-build.json`): un push en plena
+ *     compilación la cancela.
+ *
+ * Códigos: 0 hecho (o nada en cola) · 2 ninguna idea salió (apuntado) · 3 espera
+ * su turno (no se ha tocado nada) · 1 fallo.
  */
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
+import os from "node:os";
 import path from "node:path";
 
 import { CACHE, RAIZ, X, cambiaIdea, claro, claude, leeDoc, paso, sal } from "./x-comun.mjs";
@@ -47,6 +63,49 @@ const OBRA = path.join(path.dirname(RAIZ), "x-ideas-obra");
 const RAIZ_TURBOPACK = path.dirname(RAIZ);
 const HOY = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
 const MAX_LINEAS = 2500;
+/** Cuántas ideas van como mucho en un mismo build. */
+const MAX_LOTE = 4;
+/** Memoria libre mínima para programar y compilar (25/12/2026). */
+const RAM_MINIMA = (Number(process.env.IDEAS_RAM_MINIMA_GB) || 5) * 1024 ** 3;
+
+const { esperaRender } = createRequire(import.meta.url)("./git-publica.cjs");
+
+/*
+| ¿Está el ordenador con un trabajo pesado? (25/12/2026) Wyscout, ABP y clips
+| (cmd o node) y cualquier `next build`: con ellos, el build de la idea se
+| quedaba sin memoria o tardaba el triple. Si no se puede mirar, no se frena.
+*/
+const PESADOS = /wyscout|\babp-|clips-al-dia|clips-montaje|hudl-clips|hudl-partido|next[\\/]dist[\\/]bin[\\/]next"?\s+build|\bnext"?\s+build\b/i;
+
+function trabajosPesados() {
+  let salida = "";
+  try {
+    salida = execFileSync(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_Process -Filter \"Name='node.exe' OR Name='cmd.exe'\" | ForEach-Object { [string]$_.ProcessId + ' ' + $_.CommandLine }"],
+      { encoding: "utf8", windowsHide: true, timeout: 30_000, stdio: ["ignore", "pipe", "ignore"] },
+    );
+  } catch {
+    return [];
+  }
+  const nombres = new Set();
+  for (const linea of salida.split(/\r?\n/)) {
+    const pid = Number(linea.trim().split(" ")[0]);
+    if (!pid || pid === process.pid || pid === process.ppid) continue;
+    if (/x-idea-aplica|vigia\.cjs/.test(linea) || !PESADOS.test(linea)) continue;
+    nombres.add(/\bnext"?\s+build\b/i.test(linea) ? "next build" : (linea.match(/[\w-]+\.(?:cmd|mjs|cjs)/i)?.[0] ?? "otro trabajo"));
+  }
+  return [...nombres];
+}
+
+/** El motivo para no empezar ahora, o "" si se puede. */
+function motivoParaEsperar() {
+  const pesados = trabajosPesados();
+  if (pesados.length) return `el ordenador está con ${pesados.slice(0, 3).join(", ")}`;
+  const libre = os.freemem();
+  if (libre < RAM_MINIMA) return `sólo hay ${(libre / 1024 ** 3).toFixed(1)} GB de memoria libre (hacen falta ${Math.round(RAM_MINIMA / 1024 ** 3)})`;
+  return "";
+}
 
 const git = (args, cwd = OBRA) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 }).trim();
 
@@ -222,7 +281,8 @@ function revisaCambios() {
 }
 
 /** tsc, eslint en lo tocado, la ayuda de la pantalla y `next build`. */
-async function comprueba(tocados, pantalla) {
+async function comprueba(tocados, pantallas) {
+  const lista = [pantallas].flat().filter(Boolean);
   /* Para el build hacen falta las variables de siempre; se copian DESPUÉS de
      que Claude haya terminado y nunca se suben (.env* está en .gitignore). */
   const env = path.join(RAIZ, ".env.local");
@@ -236,14 +296,12 @@ async function comprueba(tocados, pantalla) {
     corre("tsc", [path.join(OBRA, "node_modules/typescript/bin/tsc"), "--noEmit", "-p", "."], 15 * 60_000),
     codigo.length ? corre("eslint", [path.join(OBRA, "node_modules/eslint/bin/eslint.js"), ...codigo], 15 * 60_000) : Promise.resolve(""),
     /* 15 minutos (18/11/2026): con el disco ocupado por el partido, 5 no llegaban y la idea no salía por el plazo, no por la ayuda. */
-    pantalla ? corre("ayuda", [path.join(OBRA, "scripts/ayuda-al-dia.mjs")], 15 * 60_000) : Promise.resolve(""),
+    lista.length ? corre("ayuda", [path.join(OBRA, "scripts/ayuda-al-dia.mjs")], 15 * 60_000) : Promise.resolve(""),
   ]);
 
-  if (pantalla) {
-    const atrasada = ayuda.split(/\r?\n/).some((l) => l.trim().split(/\s+/)[0] === pantalla && /revisada/.test(l));
+  const atrasadas = lista.filter((pantalla) => ayuda.split(/\r?\n/).some((l) => l.trim().split(/\s+/)[0] === pantalla && /revisada/.test(l)));
 
-    if (atrasada) throw new NoSale(`la ayuda de ${pantalla} no está al día (lib/ayuda/paginas.ts, revisada "${HOY}")`);
-  }
+  if (atrasadas.length) throw new NoSale(`la ayuda de ${[...new Set(atrasadas)].join(", ")} no está al día (lib/ayuda/paginas.ts, revisada "${HOY}")`);
 
   console.log("next build…");
   const build = [path.join(OBRA, "node_modules/next/dist/bin/next"), "build"];
@@ -263,10 +321,24 @@ async function comprueba(tocados, pantalla) {
 }
 
 /**
- * Pone el commit encima de origin/main, comprueba y publica. Si main se ha
- * movido mientras se comprobaba, se repite una vez.
+ * Pone los commits encima de origin/main, comprueba y publica. Si main se ha
+ * movido mientras se comprobaba, se repite una vez. Con `comprobadoSobre`
+ * (el origin/main sobre el que ya se comprobó), si main no se ha movido no se
+ * vuelve a compilar. Devuelve { head, commits } (los commits propios, en orden).
  */
-async function publica(tocados, pantalla) {
+/** ¿Lo que separa dos commits de main son sólo datos de public/data? */
+function soloDatosEntre(a, b) {
+  try {
+    const ficheros = git(["diff", "--name-only", a, b]).split(/\r?\n/).filter(Boolean);
+    return ficheros.every((f) => /^public\/data\//.test(f));
+  } catch {
+    return false;
+  }
+}
+
+async function publica(tocados, pantallas, { comprobadoSobre = null } = {}) {
+  let yaComprobado = comprobadoSobre;
+
   for (let vuelta = 0; vuelta < 2; vuelta++) {
     git(["fetch", "-q", "origin", "main"]);
 
@@ -282,17 +354,31 @@ async function publica(tocados, pantalla) {
       throw new NoSale(`choca con cambios publicados entretanto: ${motivoDe(e)}`);
     }
 
-    paso(3, 4, "comprobando: tsc, eslint y build");
-    await comprueba(tocados, pantalla);
+    const base = git(["rev-parse", "origin/main"]);
+
+    /* Si entre lo ya comprobado y ahora sólo han entrado datos (public/data, lo que sube
+       git-publica), no hace falta otro build. */
+    if (yaComprobado !== base && !(yaComprobado && soloDatosEntre(yaComprobado, base))) {
+      paso(3, 4, "comprobando: tsc, eslint y build");
+      await comprueba(tocados, pantallas);
+    }
+    yaComprobado = base;
+
+    const commits = git(["rev-list", "--reverse", "origin/main..HEAD"]).split(/\r?\n/).filter(Boolean);
+    const head = git(["rev-parse", "HEAD"]);
 
     paso(4, 4, EN_SECO ? "en seco: no se publica" : "publicando en main");
 
-    if (EN_SECO) return git(["rev-parse", "HEAD"]);
+    if (EN_SECO) return { head, commits };
+
+    /* 25/12/2026: un push mientras Render compila una publicación la cancela. */
+    const esperado = await esperaRender({ alEsperar: (r) => console.log(`Render está compilando ${r.etiqueta}: se espera para publicar…`) });
+    if (esperado) console.log(`Render libre tras ${esperado} min`);
 
     try {
       git(["push", "origin", "HEAD:main"]);
 
-      return git(["rev-parse", "HEAD"]);
+      return { head, commits };
     } catch (e) {
       if (vuelta === 1) throw new NoSale(`no se ha podido publicar: ${motivoDe(e)}`);
 
@@ -345,12 +431,8 @@ const ubicacionDe = (texto) => texto.split(/\r?\n/).map((l) => l.match(/UBICACI[
 
 const resumenDe = (texto) => texto.split(/\r?\n/).map((l) => l.match(/RESUMEN:\s*(.+)$/)?.[1]?.trim()).filter(Boolean).pop() ?? "";
 
-async function anadir(idea) {
-  const rama = `x-idea/${idea.id}`;
-
-  paso(1, 4, `copia aparte para «${idea.titulo}»`);
-  preparaObra(rama);
-
+/** Claude Code programa UNA idea en la copia y queda en su commit. Lanza NoSale si no vale. */
+async function programa(idea) {
   paso(2, 4, `programando «${idea.titulo}»`);
 
   const r = await claude(encargoAnadir(idea), {
@@ -383,9 +465,108 @@ async function anadir(idea) {
   const base = donde && donde.split("?")[0].startsWith(idea.pantalla.split("?")[0]) ? donde : idea.pantalla;
   const enlace = X.enlaceSeguro(`${base}${conAncla ? `#${ancla}` : ""}`) ?? idea.pantalla;
 
-  const sha = await publica(tocados, idea.pantalla);
+  return { idea, resumen, tocados, enlace, ubicacion: ubicacionDe(r.texto) || undefined };
+}
 
-  return { sha, resumen, tocados, enlace, ubicacion: ubicacionDe(r.texto) || undefined };
+/** Deja la copia como estaba antes de una idea que no ha salido (sin su commit ni sus cambios). */
+function vuelveA(sha) {
+  git(["reset", "-q", "--hard", sha]);
+  git(["clean", "-fdq"]);
+}
+
+/**
+ * AÑADIR EN LOTE (25/12/2026): las ideas se programan una tras otra en la
+ * misma copia (un commit cada una) y se comprueban y publican juntas. Si el
+ * lote no pasa y hay más de una, se comprueban de una en una, acumulando las
+ * que pasan, y sólo esas se publican (en un push).
+ * Devuelve { buenas: [{…, sha}], malas: [{ idea, motivo }] }.
+ */
+async function anadirLote(ideas, rama) {
+  paso(1, 4, ideas.length === 1 ? `copia aparte para «${ideas[0].titulo}»` : `copia aparte para ${ideas.length} ideas en lote`);
+  preparaObra(rama);
+
+  const hechas = [];
+  const malas = [];
+  const en = () => new Date().toISOString();
+
+  for (const idea of ideas) {
+    const antes = git(["rev-parse", "HEAD"]);
+    try {
+      if (idea !== ideas[0]) await cambiaIdea(idea.id, (i) => X.anota(i, "El ordenador del club empieza a programarla (en lote)", en()));
+      hechas.push(await programa(idea));
+    } catch (e) {
+      vuelveA(antes);
+      malas.push({ idea, motivo: e instanceof NoSale ? e.message : `se ha roto: ${motivoDe(e)}` });
+    }
+  }
+
+  if (!hechas.length) return { buenas: [], malas };
+
+  const todos = [...new Set(hechas.flatMap((h) => h.tocados))];
+  const pantallas = [...new Set(hechas.map((h) => h.idea.pantalla))];
+
+  try {
+    const { commits } = await publica(todos, pantallas);
+    return { buenas: hechas.map((h, i) => ({ ...h, sha: commits[i] ?? commits[commits.length - 1] })), malas };
+  } catch (e) {
+    if (!(e instanceof NoSale) || hechas.length === 1) {
+      const motivo = e instanceof NoSale ? e.message : `se ha roto: ${motivoDe(e)}`;
+      return { buenas: [], malas: [...malas, ...hechas.map((h) => ({ idea: h.idea, motivo }))] };
+    }
+    console.log(`el lote no pasa (${e.message.slice(0, 200)}): se comprueban de una en una`);
+  }
+
+  /* De una en una, encima de origin/main, acumulando las que pasan. */
+  git(["fetch", "-q", "origin", "main"]);
+  try {
+    git(["rebase", "origin/main"]);
+  } catch (e) {
+    try {
+      git(["rebase", "--abort"]);
+    } catch {
+      /* nada */
+    }
+    const motivo = `choca con cambios publicados entretanto: ${motivoDe(e)}`;
+    return { buenas: [], malas: [...malas, ...hechas.map((h) => ({ idea: h.idea, motivo }))] };
+  }
+
+  const base = git(["rev-parse", "origin/main"]);
+  const commits = git(["rev-list", "--reverse", "origin/main..HEAD"]).split(/\r?\n/).filter(Boolean);
+  vuelveA(base);
+
+  const pasan = [];
+  for (let i = 0; i < hechas.length; i++) {
+    const h = hechas[i];
+    const antes = git(["rev-parse", "HEAD"]);
+    try {
+      try {
+        git(["cherry-pick", commits[i]]);
+      } catch (e) {
+        try {
+          git(["cherry-pick", "--abort"]);
+        } catch {
+          /* nada */
+        }
+        throw new NoSale(`choca con otra idea del lote: ${motivoDe(e)}`);
+      }
+      await comprueba([...new Set([...pasan.flatMap((p) => p.tocados), ...h.tocados])], [h.idea.pantalla]);
+      pasan.push(h);
+    } catch (e) {
+      vuelveA(antes);
+      malas.push({ idea: h.idea, motivo: e instanceof NoSale ? e.message : `se ha roto: ${motivoDe(e)}` });
+    }
+  }
+
+  if (!pasan.length) return { buenas: [], malas };
+
+  /* Lo que queda ya está comprobado sobre esta base: si main no se ha movido, no se recompila. */
+  try {
+    const { commits: finales } = await publica([...new Set(pasan.flatMap((p) => p.tocados))], [...new Set(pasan.map((p) => p.idea.pantalla))], { comprobadoSobre: base });
+    return { buenas: pasan.map((h, i) => ({ ...h, sha: finales[i] ?? finales[finales.length - 1] })), malas };
+  } catch (e) {
+    const motivo = e instanceof NoSale ? e.message : `se ha roto: ${motivoDe(e)}`;
+    return { buenas: [], malas: [...malas, ...pasan.map((h) => ({ idea: h.idea, motivo }))] };
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -452,7 +633,7 @@ async function deshacer(idea) {
   git(["commit", "-q", "-m", `Deshace la idea de X: ${idea.titulo} [skip render]\n\nRevierte ${commits.join(", ")}.\n\nCo-Authored-By: Claude <noreply@anthropic.com>`]);
 
   /* La ayuda no se exige al deshacer: vuelve tal y como estaba. */
-  const sha = await publica(tocados, null);
+  const { head: sha } = await publica(tocados, null);
 
   return { sha };
 }
@@ -460,6 +641,37 @@ async function deshacer(idea) {
 /* ------------------------------------------------------------------ */
 /*  PRINCIPAL                                                          */
 /* ------------------------------------------------------------------ */
+
+/** Las ideas «añadiendo» de la cola, en orden, hasta la primera «deshaciendo» y como mucho MAX_LOTE. */
+function loteDe(doc) {
+  const cola = doc.ideas
+    .filter((i) => (i.estado === "añadiendo" || i.estado === "deshaciendo") && i.pedido)
+    .sort((a, b) => Date.parse(a.pedido.en) - Date.parse(b.pedido.en));
+  const lote = [];
+  for (const i of cola) {
+    if (i.estado !== "añadiendo" || lote.length >= MAX_LOTE) break;
+    lote.push(i);
+  }
+  return lote;
+}
+
+/** Suelta la copia de la rama y la borra; si no se deja, la copia se quita entera. */
+function recogeObra(rama) {
+  try {
+    /* La copia se QUEDA (con su .next) para que la próxima idea no empiece en frío;
+       se suelta de la rama para poder borrarla. Si no se deja, se quita entera. */
+    try {
+      git(["checkout", "-q", "-f", "--detach"]);
+      git(["clean", "-fdq"]);
+      limpiaSecretosObra();
+    } catch {
+      quitaObra();
+    }
+    git(["branch", "-D", rama], RAIZ);
+  } catch {
+    /* nada que limpiar */
+  }
+}
 
 async function principal() {
   const doc = X.normalizaIdeas(await leeDoc(X.CLAVE_X_IDEAS));
@@ -471,6 +683,15 @@ async function principal() {
     return 0;
   }
 
+  /* 25/12/2026: su turno. Sin tocar la idea: el vigía lo vuelve a pedir. */
+  const motivoEspera = process.argv.includes("--sin-turno") ? "" : motivoParaEsperar();
+  if (motivoEspera) {
+    console.log(`ESPERA: ${motivoEspera}`);
+    console.log(`RESUMEN: espera su turno: ${motivoEspera}`);
+    console.log(`QUEDAN: ${X.enCola(doc)}`);
+    return 3;
+  }
+
   const accion = idea.estado === "deshaciendo" ? "deshacer" : "añadir";
   const en = () => new Date().toISOString();
 
@@ -478,53 +699,76 @@ async function principal() {
 
   let codigo = 0;
 
-  try {
-    if (accion === "añadir") {
-      const { sha, resumen, enlace, ubicacion } = await anadir(idea);
+  if (accion === "añadir") {
+    const lote = loteDe(doc);
+    const rama = `x-idea/${idea.id}`;
 
-      await cambiaIdea(idea.id, (i) =>
-        X.anota({ ...i, estado: "añadida", pedido: undefined, commits: [sha], revert: undefined, fallo: undefined, resumen: resumen || undefined, enlace, ubicacion, anadidaEn: en() }, EN_SECO ? `Comprobada en seco (${sha.slice(0, 7)}), sin publicar` : `Añadida y publicada (${sha.slice(0, 7)})`, en()),
-      );
+    try {
+      const { buenas, malas } = await anadirLote(lote, rama);
 
-      console.log(`ENLACE: ${enlace}`);
-      console.log(`RESUMEN: «${idea.titulo}» añadida y publicada (${sha.slice(0, 7)})`);
-    } else {
+      for (const b of buenas) {
+        await cambiaIdea(b.idea.id, (i) =>
+          X.anota(
+            { ...i, estado: "añadida", pedido: undefined, commits: [b.sha], revert: undefined, fallo: undefined, resumen: b.resumen || undefined, enlace: b.enlace, ubicacion: b.ubicacion, anadidaEn: en() },
+            EN_SECO ? `Comprobada en seco (${b.sha.slice(0, 7)}), sin publicar` : `Añadida y publicada (${b.sha.slice(0, 7)})${buenas.length > 1 ? ` en un lote de ${buenas.length}` : ""}`,
+            en(),
+          ),
+        ).catch((e2) => console.log(`FALLO: no se puede apuntar en la idea (${claro(e2)})`));
+      }
+
+      for (const m of malas) {
+        await cambiaIdea(m.idea.id, (i) => X.anota({ ...i, estado: "fallida", pedido: undefined, fallo: m.motivo }, `No salió, no se publicó nada: ${m.motivo}`, en())).catch((e2) =>
+          console.log(`FALLO: no se puede apuntar en la idea (${claro(e2)})`),
+        );
+        console.log(`FALLO: «${m.idea.titulo}»: ${m.motivo}`);
+      }
+
+      if (buenas.length) {
+        console.log(`ENLACE: ${buenas[0].enlace}`);
+        console.log(
+          buenas.length === 1 && !malas.length
+            ? `RESUMEN: «${buenas[0].idea.titulo}» añadida y publicada (${buenas[0].sha.slice(0, 7)})`
+            : `RESUMEN: ${buenas.length} idea(s) añadidas y publicadas en un push${malas.length ? `; ${malas.length} no han salido` : ""}`,
+        );
+      } else {
+        console.log(lote.length === 1 ? `RESUMEN: «${idea.titulo}» no ha salido: ${malas[0]?.motivo ?? "sin motivo"}` : `RESUMEN: ninguna de las ${lote.length} ideas ha salido (${malas[0]?.motivo ?? "sin motivo"})`);
+        codigo = 2;
+      }
+    } catch (e) {
+      /* Algo se ha roto fuera de las ideas (la copia, git): ninguna del lote se publicó. */
+      const motivo = `se ha roto: ${motivoDe(e)}`;
+      for (const i of lote) {
+        await cambiaIdea(i.id, (x) => X.anota({ ...x, estado: "fallida", pedido: undefined, fallo: motivo }, `No salió, no se publicó nada: ${motivo}`, en())).catch((e2) =>
+          console.log(`FALLO: no se puede apuntar en la idea (${claro(e2)})`),
+        );
+      }
+      console.log(`FALLO: ${motivo}`);
+      console.log(`RESUMEN: el lote no ha salido: ${motivo}`);
+      codigo = 1;
+    } finally {
+      recogeObra(rama);
+    }
+  } else {
+    try {
       const { sha } = await deshacer(idea);
 
       await cambiaIdea(idea.id, (i) => X.anota({ ...i, estado: "deshecha", pedido: undefined, revert: sha, fallo: undefined }, `Deshecha y publicada (${sha.slice(0, 7)})`, en()));
 
       console.log(`RESUMEN: «${idea.titulo}» deshecha y publicada (${sha.slice(0, 7)})`);
-    }
-  } catch (e) {
-    const motivo = e instanceof NoSale ? e.message : `se ha roto: ${motivoDe(e)}`;
+    } catch (e) {
+      const motivo = e instanceof NoSale ? e.message : `se ha roto: ${motivoDe(e)}`;
 
-    /* Si no sale «Deshacer», la idea sigue en la app: sigue añadida, con el porqué. */
-    await cambiaIdea(idea.id, (i) =>
-      X.anota(
-        accion === "añadir" ? { ...i, estado: "fallida", pedido: undefined, fallo: motivo } : { ...i, estado: "añadida", pedido: undefined, fallo: motivo },
-        accion === "añadir" ? `No salió, no se publicó nada: ${motivo}` : `No se pudo deshacer, no se publicó nada: ${motivo}`,
-        en(),
-      ),
-    ).catch((e2) => console.log(`FALLO: no se puede apuntar en la idea (${claro(e2)})`));
+      /* Si no sale «Deshacer», la idea sigue en la app: sigue añadida, con el porqué. */
+      await cambiaIdea(idea.id, (i) => X.anota({ ...i, estado: "añadida", pedido: undefined, fallo: motivo }, `No se pudo deshacer, no se publicó nada: ${motivo}`, en())).catch((e2) =>
+        console.log(`FALLO: no se puede apuntar en la idea (${claro(e2)})`),
+      );
 
-    console.log(`FALLO: ${motivo}`);
-    console.log(`RESUMEN: «${idea.titulo}» no ha salido: ${motivo}`);
+      console.log(`FALLO: ${motivo}`);
+      console.log(`RESUMEN: «${idea.titulo}» no ha salido: ${motivo}`);
 
-    codigo = e instanceof NoSale ? 2 : 1;
-  } finally {
-    try {
-      /* La copia se QUEDA (con su .next) para que la próxima idea no empiece en frío;
-         se suelta de la rama para poder borrarla. Si no se deja, se quita entera. */
-      try {
-        git(["checkout", "-q", "-f", "--detach"]);
-        git(["clean", "-fdq"]);
-        limpiaSecretosObra();
-      } catch {
-        quitaObra();
-      }
-      git(["branch", "-D", `x-idea/${accion === "añadir" ? "" : "deshacer-"}${idea.id}`], RAIZ);
-    } catch {
-      /* nada que limpiar */
+      codigo = e instanceof NoSale ? 2 : 1;
+    } finally {
+      recogeObra(`x-idea/deshacer-${idea.id}`);
     }
   }
 

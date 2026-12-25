@@ -1,0 +1,24 @@
+/**
+ * ¿SALE ESTE CORREO AUTOMÁTICO? · para quien no puede leer la base (25/12/2026).
+ *
+ *   GET ?tipo=alertas-tareas  → { permitido: boolean }
+ *
+ * Lo pregunta el Apps Script de las tareas con alerta
+ * (scripts/apps-script/alertas.gs), que vive en Google y no entra en la
+ * plataforma: por eso va sin sesión (lib/acceso/rutas.ts). No cuenta nada
+ * más que ese sí o no del tipo pedido; un tipo desconocido es siempre no.
+ */
+
+import { NextRequest, NextResponse } from "next/server";
+
+import { CLAVES_CORREOS } from "@/lib/correos-automaticos";
+import { correoPermitido } from "@/lib/correos-permitidos";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: NextRequest) {
+  const tipo = String(request.nextUrl.searchParams.get("tipo") ?? "").trim();
+  const permitido = CLAVES_CORREOS.has(tipo) && (await correoPermitido(tipo));
+
+  return NextResponse.json({ permitido }, { headers: { "Cache-Control": "no-store" } });
+}

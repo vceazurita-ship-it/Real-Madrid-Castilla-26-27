@@ -170,7 +170,7 @@ export function AvisoBaseDatos() {
             </div>
           )}
 
-          <p className="text-xs text-white/50">Sólo lo ves tú (administrador), una vez al día. Si algo pasa del 70 % llega además un correo.</p>
+          <p className="text-xs text-white/50">Sólo lo ves tú (administrador), una vez al día. Si algo pasa del 70 %, llega además un correo sólo si «Límites de las plataformas» está activo en Ajustes → Correos automáticos.</p>
         </div>
 
         <button type="button" onClick={cierra} className="mt-4 min-h-[44px] w-full rounded-xl bg-amber-500 px-4 text-sm font-bold text-black hover:brightness-110">

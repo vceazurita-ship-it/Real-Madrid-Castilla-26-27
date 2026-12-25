@@ -37,6 +37,7 @@ import {
 } from "@/lib/clips-avisos";
 import { CLAVE_EDICION, normalizaDocEdicion, normalizaEdicion, type DocEdicionClips, type SeccionClips } from "@/lib/clips-edicion";
 import { envia } from "@/lib/correo/gmail";
+import { correoPermitido, frasePara } from "@/lib/correos-permitidos";
 import { pideEncargo } from "@/lib/mantenimientoServidor";
 
 export const dynamic = "force-dynamic";
@@ -58,9 +59,14 @@ async function avisaPedido(aviso: AvisoClip) {
   const correo = correoPedido(aviso, SITIO());
   let resultado: DocClipsAvisos["correo"];
   try {
-    const para = (process.env.AVISO_CLIPS_PARA || PARA_CLIPS_POR_DEFECTO).trim();
-    await envia({ para: [para], asunto: correo.asunto, texto: correo.texto, html: htmlCorreo(correo.texto) });
-    resultado = { en: new Date().toISOString(), ok: true, texto: correo.asunto };
+    /* 25/12/2026: sólo con «Clips: volver a montar» encendido en Ajustes → Correos automáticos. */
+    if (!(await correoPermitido("clips"))) {
+      resultado = { en: new Date().toISOString(), ok: false, texto: `no ha salido «${correo.asunto}»: ${frasePara("clips")}`.slice(0, 300) };
+    } else {
+      const para = (process.env.AVISO_CLIPS_PARA || PARA_CLIPS_POR_DEFECTO).trim();
+      await envia({ para: [para], asunto: correo.asunto, texto: correo.texto, html: htmlCorreo(correo.texto) });
+      resultado = { en: new Date().toISOString(), ok: true, texto: correo.asunto };
+    }
   } catch (error) {
     console.error("[opta] clips-edicion correo", error);
     resultado = { en: new Date().toISOString(), ok: false, texto: `no ha salido «${correo.asunto}»: ${error instanceof Error ? error.message : String(error)}`.slice(0, 300) };

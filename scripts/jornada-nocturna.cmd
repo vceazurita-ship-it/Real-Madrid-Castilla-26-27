@@ -24,6 +24,19 @@ rem  no sale, cada dos horas durante el dia hasta que una salga bien. Tambien
 rem  se puede ejecutar a mano con doble clic cuando se acaba de jugar.
 rem
 rem  Deja el registro en `.cache/jornada-nocturna/`, un fichero por pasada.
+rem
+rem  25/12/2026 (el analista: "que todo lo que sea autonomo sin el PC mejor"):
+rem  los pasos que solo necesitan Opta, la base o la web publica corren
+rem  tambien en GitHub (.github/workflows/jornada-nocturna.yml, ~00:35 de
+rem  Madrid) y apuntan cada uno en el documento nube:jornada-nocturna. Aqui,
+rem  antes de cada uno de esos pasos, scripts\nube-pasos.mjs pregunta si hoy
+rem  ya esta "ok": si lo esta se salta; si fallo o la nube no ha pasado (GitHub
+rem  retrasa sus cron), se hace aqui y se apunta, y la nube ya no lo repite.
+rem  Son: rivals-informe-opta, jugadores-sesion-aprendizaje, visionados,
+rem  rivals-cotejo-opta, quiniela-resultados, b2-espacio y opta-goles-video.
+rem  Lo demas necesita este PC (BeSoccer bloquea a GitHub, Chrome de Hudl,
+rem  Wyscout o YouTube, carpetas de partidos, cache local o la clave de
+rem  Gemini) y sigue solo aqui.
 rem ===================================================================
 
 rem La raiz del proyecto es la carpeta de arriba, venga de donde venga la
@@ -47,6 +60,10 @@ rem  La tarea se repite durante el dia para recuperar una noche perdida, asi
 rem  que lo primero es no repetir el trabajo. Con "--forzar" se hace igual:
 rem  es lo que se quiere despues de un partido de la tarde.
 
+rem  25/12/2026: con --forzar (o un encargo de Ajustes, mas abajo) tambien se
+rem  rehacen los pasos que la nube ya hizo esta noche (NUBE_FORZAR).
+set "NUBE_FORZAR="
+if /I "%~1"=="--forzar" set "NUBE_FORZAR=1"
 if /I "%~1"=="--forzar" goto :adelante
 
 rem ------------------------------------------------------------------
@@ -74,6 +91,7 @@ set "PEDIDO="
 call node scripts\peticion-nocturna.cjs --hay rivales >> "%LOG%" 2>&1
 if not errorlevel 1 (
   set "PEDIDO=1"
+  set "NUBE_FORZAR=1"
   echo Hay un encargo desde la app: se hace igual. >> "%LOG%"
   call node scripts\peticion-nocturna.cjs --empieza rivales >> "%LOG%" 2>&1
   goto :adelante
@@ -181,9 +199,17 @@ rem  paso 1 lo rehace con lo suyo y aqui no queda nada que anadir. El vigia lo
 rem  lanza tambien al acabar cada partido. Si falla, solo se avisa.
 echo. >> "%LOG%"
 echo --- Informe de rivales: lo que falta, de Opta --- >> "%LOG%"
-call node scripts\rivals-informe-opta.cjs --escribir >> "%LOG%" 2>&1
-if errorlevel 1 (
-  echo AVISO: rivals-informe-opta ha fallado ^(codigo !errorlevel!^); el informe se queda como estaba >> "%LOG%"
+call node scripts\nube-pasos.mjs hecho rivals-informe-opta >> "%LOG%" 2>&1
+if not errorlevel 1 (
+  echo rivals-informe-opta: ya hecho esta noche ^(nube o pasada anterior^), se salta >> "%LOG%"
+) else (
+  call node scripts\rivals-informe-opta.cjs --escribir >> "%LOG%" 2>&1
+  if errorlevel 1 (
+    echo AVISO: rivals-informe-opta ha fallado ^(codigo !errorlevel!^); el informe se queda como estaba >> "%LOG%"
+    call node scripts\nube-pasos.mjs apunta rivals-informe-opta fallo pc >> "%LOG%" 2>&1
+  ) else (
+    call node scripts\nube-pasos.mjs apunta rivals-informe-opta ok pc >> "%LOG%" 2>&1
+  )
 )
 
 rem --- 1b. los goles de la liga por minuto y la tipologia de los nuestros ---
@@ -233,9 +259,17 @@ rem  (14/10/2026) Lee las sesiones guardadas y deja el aprendizaje en
 rem  jugadores-sesion:aprendizaje. Es instantaneo; si falla, solo se avisa.
 echo. >> "%LOG%"
 echo --- Aprendizaje de Jugadores sesion --- >> "%LOG%"
-call node scripts\jugadores-sesion-aprendizaje.mjs >> "%LOG%" 2>&1
-if errorlevel 1 (
-  echo AVISO: jugadores-sesion-aprendizaje ha fallado ^(codigo !errorlevel!^) >> "%LOG%"
+call node scripts\nube-pasos.mjs hecho jugadores-sesion-aprendizaje >> "%LOG%" 2>&1
+if not errorlevel 1 (
+  echo jugadores-sesion-aprendizaje: ya hecho esta noche ^(nube o pasada anterior^), se salta >> "%LOG%"
+) else (
+  call node scripts\jugadores-sesion-aprendizaje.mjs >> "%LOG%" 2>&1
+  if errorlevel 1 (
+    echo AVISO: jugadores-sesion-aprendizaje ha fallado ^(codigo !errorlevel!^) >> "%LOG%"
+    call node scripts\nube-pasos.mjs apunta jugadores-sesion-aprendizaje fallo pc >> "%LOG%" 2>&1
+  ) else (
+    call node scripts\nube-pasos.mjs apunta jugadores-sesion-aprendizaje ok pc >> "%LOG%" 2>&1
+  )
 )
 
 rem --- 2. estadisticas de los jugadores rivales ---
@@ -282,8 +316,11 @@ rem  la hace la propia web al pedirla; asi /visionados sabe lo que se vio tras
 rem  cada partido. Si la web duerme, tarda un minuto en despertar.
 echo. >> "%LOG%"
 echo --- Vistas de los clips en YouTube --- >> "%LOG%"
-curl -s -m 180 -o NUL -w "HTTP %%{http_code}" https://rmcf-castilla.onrender.com/api/youtube/visionados >> "%LOG%" 2>&1
-echo. >> "%LOG%"
+call node scripts\nube-pasos.mjs hecho visionados >> "%LOG%" 2>&1
+if errorlevel 1 (
+  curl -s -m 180 -o NUL -w "HTTP %%{http_code}" https://rmcf-castilla.onrender.com/api/youtube/visionados >> "%LOG%" 2>&1
+  echo. >> "%LOG%"
+)
 rem  Valoraciones: minutos, titulares, goles, asistencias y tarjetas de cada
 rem  partido jugado (y el partido, si no estaba). Las notas no se tocan.
 rem  07/12/2026: de Opta (BeSoccer sirve antirrobots desde el 02/12). Si Opta
@@ -322,10 +359,18 @@ echo --- Altas y bajas de las plantillas rivales --- >> "%LOG%"
 rem  24/12/2026: con BeSoccer cerrado, con quien ha jugado segun Opta
 rem  (rivals-cotejo-opta.mjs): altas = juega y no esta en la hoja.
 if defined BESOCCER_CERRADO (
-  call node scripts\rivals-cotejo-opta.mjs --escribir >> "%LOG%" 2>&1
-  if errorlevel 1 (
-    echo FALLO en rivals-cotejo-opta ^(codigo !errorlevel!^) >> "%LOG%"
-    set "HUBO_FALLO=1"
+  call node scripts\nube-pasos.mjs hecho rivals-cotejo-opta >> "%LOG%" 2>&1
+  if not errorlevel 1 (
+    echo rivals-cotejo-opta: ya hecho esta noche ^(nube o pasada anterior^), se salta >> "%LOG%"
+  ) else (
+    call node scripts\rivals-cotejo-opta.mjs --escribir >> "%LOG%" 2>&1
+    if errorlevel 1 (
+      echo FALLO en rivals-cotejo-opta ^(codigo !errorlevel!^) >> "%LOG%"
+      set "HUBO_FALLO=1"
+      call node scripts\nube-pasos.mjs apunta rivals-cotejo-opta fallo pc >> "%LOG%" 2>&1
+    ) else (
+      call node scripts\nube-pasos.mjs apunta rivals-cotejo-opta ok pc >> "%LOG%" 2>&1
+    )
   )
 ) else (
   call node scripts\rivals-cotejo.mjs --refrescar >> "%LOG%" 2>&1
@@ -339,6 +384,12 @@ if defined BESOCCER_CERRADO (
 if defined SOLO if not defined HACER_5 (
   echo. >> "%LOG%"
   echo Dorsales de las plantillas rivales: de la pasada anterior >> "%LOG%"
+  goto :tras_5
+)
+rem  25/12/2026: solo BeSoccer; con el antirrobots se salta (no es fallo).
+if defined BESOCCER_CERRADO (
+  echo. >> "%LOG%"
+  echo Dorsales de las plantillas rivales: BeSoccer cerrado, se salta >> "%LOG%"
   goto :tras_5
 )
 echo. >> "%LOG%"
@@ -358,6 +409,12 @@ rem  y deja la portada del analisis individual con la silueta.
 if defined SOLO if not defined HACER_6 (
   echo. >> "%LOG%"
   echo Fotos que faltan: de la pasada anterior >> "%LOG%"
+  goto :tras_6
+)
+rem  25/12/2026: solo BeSoccer; con el antirrobots se salta (no es fallo).
+if defined BESOCCER_CERRADO (
+  echo. >> "%LOG%"
+  echo Fotos que faltan: BeSoccer cerrado, se salta >> "%LOG%"
   goto :tras_6
 )
 echo. >> "%LOG%"
@@ -382,10 +439,18 @@ if defined SOLO if not defined HACER_7 (
 )
 echo. >> "%LOG%"
 echo --- Resultados de la quiniela --- >> "%LOG%"
-call node scripts\quiniela-resultados.cjs >> "%LOG%" 2>&1
-if errorlevel 1 (
-  echo FALLO en quiniela-resultados ^(codigo !errorlevel!^) >> "%LOG%"
-  set "HUBO_FALLO=1"
+call node scripts\nube-pasos.mjs hecho quiniela-resultados >> "%LOG%" 2>&1
+if not errorlevel 1 (
+  echo quiniela-resultados: ya hecho esta noche ^(nube o pasada anterior^), se salta >> "%LOG%"
+) else (
+  call node scripts\quiniela-resultados.cjs >> "%LOG%" 2>&1
+  if errorlevel 1 (
+    echo FALLO en quiniela-resultados ^(codigo !errorlevel!^) >> "%LOG%"
+    set "HUBO_FALLO=1"
+    call node scripts\nube-pasos.mjs apunta quiniela-resultados fallo pc >> "%LOG%" 2>&1
+  ) else (
+    call node scripts\nube-pasos.mjs apunta quiniela-resultados ok pc >> "%LOG%" 2>&1
+  )
 )
 :tras_7
 
@@ -410,9 +475,17 @@ rem  Sin el Chrome o sin sesion (codigo 8) sigue la noche siguiente; nunca
 rem  cuenta como fallo de la jornada.
 echo. >> "%LOG%"
 echo --- Video de los goles desde Opta --- >> "%LOG%"
-call node scripts\opta-goles-video.mjs --max 150 >> "%LOG%" 2>&1
-if errorlevel 1 (
-  echo AVISO: el video de los goles de Opta no ha terminado ^(codigo !errorlevel!^); sigue la noche siguiente >> "%LOG%"
+call node scripts\nube-pasos.mjs hecho opta-goles-video >> "%LOG%" 2>&1
+if not errorlevel 1 (
+  echo opta-goles-video: ya hecho esta noche ^(nube o pasada anterior^), se salta >> "%LOG%"
+) else (
+  call node scripts\opta-goles-video.mjs --max 150 >> "%LOG%" 2>&1
+  if errorlevel 1 (
+    echo AVISO: el video de los goles de Opta no ha terminado ^(codigo !errorlevel!^); sigue la noche siguiente >> "%LOG%"
+    call node scripts\nube-pasos.mjs apunta opta-goles-video fallo pc >> "%LOG%" 2>&1
+  ) else (
+    call node scripts\nube-pasos.mjs apunta opta-goles-video ok pc >> "%LOG%" 2>&1
+  )
 )
 
 rem --- 10. el video de cada accion de nuestros partidos, de Opta (17/11/2026) ---
@@ -427,7 +500,18 @@ echo --- Espacio de Backblaze: fuera el video de acciones de partidos viejos ---
 rem  27/11/2026 (decision del analista): B2 llego al 75 %% de los 10 GB gratis.
 rem  Se quedan los cortes de los ultimos 4 partidos; los anteriores siguen con
 rem  el boton Video en Opta. Nunca cuenta como fallo de la jornada.
-call node scripts\b2-espacio.mjs --hacer >> "%LOG%" 2>&1
+call node scripts\nube-pasos.mjs hecho b2-espacio >> "%LOG%" 2>&1
+if not errorlevel 1 (
+  echo b2-espacio: ya hecho esta noche ^(nube o pasada anterior^), se salta >> "%LOG%"
+) else (
+  call node scripts\b2-espacio.mjs --hacer >> "%LOG%" 2>&1
+  if errorlevel 1 (
+    echo AVISO: b2-espacio no ha terminado ^(codigo !errorlevel!^) >> "%LOG%"
+    call node scripts\nube-pasos.mjs apunta b2-espacio fallo pc >> "%LOG%" 2>&1
+  ) else (
+    call node scripts\nube-pasos.mjs apunta b2-espacio ok pc >> "%LOG%" 2>&1
+  )
+)
 echo --- Video de las acciones desde Opta --- >> "%LOG%"
 call node scripts\opta-acciones-video.mjs --max 250 >> "%LOG%" 2>&1
 if errorlevel 1 (
@@ -463,8 +547,12 @@ rem  26/11/2026: ahora TODAS las noches (y a las 6:00, tarea aparte) con
 rem  scripts\clips-al-dia.cmd: los clips de los nuestros del ultimo partido y
 rem  el video del proximo rival, la noche tras el partido de cualquiera de los
 rem  dos (sus partidos se preguntan a Opta, no esperan a la descarga del lunes).
-echo --- Clips de los nuestros y del proximo rival: registro en .cache\clips-al-dia --- >> "%LOG%"
-call scripts\clips-al-dia.cmd
+rem  25/12/2026: ya NO se llama desde aqui. Se pisaba con la tarea propia
+rem  "RMCF Castilla - Clips 6h" (dos pasadas a la vez, minutos de diferencia)
+rem  y los clips de Opta ya los hace la nube cada 2 h (opta-clips.yml). La
+rem  tarea propia, cada 6 h y la manana tras cada partido, hace lo que
+rem  necesita este PC (cortes de Hudl "sin marcador" y el Condicional).
+echo --- Clips de los nuestros: los hace la nube y la tarea "Clips 6h" ^(registro en .cache\clips-al-dia^) --- >> "%LOG%"
 
 rem --- 13. la jugada en 3D desde el video de la tele (24/12/2026) ---
 rem

@@ -22,9 +22,13 @@
 |   --forzar   lo manda aunque hoy ya se haya mandado.
 |   --hoy      hace como si fuera ese día (para probar).
 |
-| Lo lanza cada mañana a las 7:00 la tarea «RMCF Castilla - Tareas pendientes»
-| (scripts/instalar-tarea-tareas-pendientes.cmd). Un sello por día en
-| .cache/tareas-pendientes evita que salga dos veces si la tarea se repite.
+| Lo lanza cada mañana GitHub (.github/workflows/tareas-pendientes.yml, sin el
+| ordenador del club) y, mientras siga instalada, la tarea «RMCF Castilla -
+| Tareas pendientes» de las 7:00 (scripts/instalar-tarea-tareas-pendientes.cmd).
+| 25/12/2026: el sello del día va en la base (`sello:tareas-pendientes`), no
+| sólo en .cache/tareas-pendientes: la nube no tiene esa carpeta, y con el
+| sello local el correo podía salir dos veces (una de GitHub y otra del PC).
+| Quien llega primero lo manda; el otro ve el sello y no hace nada.
 |
 | Termina con «RESUMEN: …». Código 0 enviado o nada que enviar, 1 fallo.
 */
@@ -51,6 +55,7 @@ const hoy = iHoy >= 0 && /^\d{4}-\d{2}-\d{2}$/.test(args[iHoy + 1] ?? "") ? args
 
 const SELLOS = path.join(RAIZ, ".cache", "tareas-pendientes");
 const sello = path.join(SELLOS, `enviado-${hoy}.txt`);
+const SELLO_BASE = "sello:tareas-pendientes";
 
 const env = entorno();
 
@@ -77,6 +82,16 @@ async function doc(clave) {
 async function principal() {
   if (!forzar && !seco && fs.existsSync(sello)) {
     console.log(`  RESUMEN: el correo de hoy (${hoy}) ya salió.`);
+    salir(0);
+
+    return;
+  }
+
+  /* El sello de la base: si otro (la nube o el PC) ya lo mandó hoy, nada. Si la base no contesta, se sigue. */
+  const selloBase = await doc(SELLO_BASE).catch(() => null);
+
+  if (!forzar && !seco && selloBase?.dias?.[hoy]) {
+    console.log(`  RESUMEN: el correo de hoy (${hoy}) ya salió (${selloBase.dias[hoy].donde ?? "?"}, ${String(selloBase.dias[hoy].en ?? "").slice(11, 16)} UTC).`);
     salir(0);
 
     return;
@@ -169,7 +184,7 @@ async function principal() {
     return;
   }
 
-  const envio = spawnSync(process.execPath, [path.join(RAIZ, "scripts", "aviso-correo.mjs"), PARA, asunto, texto], { cwd: RAIZ, encoding: "utf8" });
+  const envio = spawnSync(process.execPath, [path.join(RAIZ, "scripts", "aviso-correo.mjs"), "--tipo", "tareas-pendientes", PARA, asunto, texto], { cwd: RAIZ, encoding: "utf8" });
 
   process.stdout.write(envio.stdout ?? "");
   process.stderr.write(envio.stderr ?? "");
@@ -181,8 +196,26 @@ async function principal() {
     return;
   }
 
+  /* Apagado en Ajustes → «Correos automáticos»: aviso-correo sale con 0 sin mandar nada; entonces no se sella el día. */
+  if (/desactivado/i.test(envio.stdout ?? "")) {
+    console.log(`  RESUMEN: ${hoy}: ${n} pendientes; el correo «tareas-pendientes» está apagado en Ajustes → Correos automáticos.`);
+    salir(0);
+
+    return;
+  }
+
   fs.mkdirSync(SELLOS, { recursive: true });
   fs.writeFileSync(sello, `${new Date().toISOString()} · ${n} pendientes\n`, "utf8");
+
+  try {
+    const { guardaDoc } = await import("./docs-base.mjs");
+    const dias = { ...(selloBase?.dias ?? {}), [hoy]: { en: new Date().toISOString(), n, donde: process.env.GITHUB_ACTIONS === "true" ? "nube" : "pc" } };
+
+    for (const viejo of Object.keys(dias).sort().slice(0, -15)) delete dias[viejo];
+    await guardaDoc(SELLO_BASE, "mantenimiento", { dias });
+  } catch (e) {
+    console.log(`(sello en la base sin guardar: ${e instanceof Error ? e.message : e}; puede salir otra vez desde la nube o el PC)`);
+  }
 
   for (const viejo of fs.readdirSync(SELLOS).filter((f) => f.startsWith("enviado-")).sort().slice(0, -15)) fs.rmSync(path.join(SELLOS, viejo), { force: true });
 

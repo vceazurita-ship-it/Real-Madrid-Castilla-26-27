@@ -316,25 +316,12 @@ function git(...args) {
 /**
  * Sube sólo los ficheros de datos del partido; nada más del árbol.
  *
- * Si antes de empezar ya había commits locales sin subir (de alguien que está
- * trabajando en este ordenador), no se sube nada: un push los mandaría a
- * Vercel sin que nadie lo haya decidido. Y si traer lo de fuera choca, se
- * deja el repositorio como estaba en vez de a medio rebase.
+ * 25/12/2026: lo sube scripts/git-publica.cjs, encima de origin/main y sin
+ * arrastrar los commits locales de código (antes, con uno sin subir, no se
+ * publicaba nada: código 9) ni empujar mientras Render compila (entonces queda
+ * en cola y lo sube el vigía al acabar). Aquí ya no se hace commit.
  */
 function publica(mensaje, rutas) {
-  try {
-    git("fetch", "-q", "origin");
-  } catch {
-    /* sin red: el push dirá */
-  }
-
-  /* Los commits propios de una pasada anterior que no llegó a subir, sí. */
-  /* Y los de Wyscout, que también son datos (09/10/2026): si cada proceso
-     dejaba un commit sin subir, se bloqueaban el uno al otro para siempre. */
-  const ajenos = git("log", "origin/main..HEAD", "--format=%s")
-    .split(/\r?\n/)
-    .filter((linea) => linea && !/^Análisis del partido: .+ \(faltas(?:, robos)? y (?:robos|pérdidas)\)$/.test(linea) && !/^Los datos de Wyscout /.test(linea)).length;
-
   /* Los generadores reescriben siempre la línea «Generado: <fecha>»: si es lo
      único que cambia, no es un cambio y no se sube. */
   for (const r of rutas) {
@@ -347,40 +334,24 @@ function publica(mensaje, rutas) {
 
   const cambiadas = rutas.filter((r) => git("status", "--porcelain", "--", r) !== "");
 
-  if (cambiadas.length) {
-    git("add", "--", ...cambiadas);
+  if (!cambiadas.length) return "sin cambios";
 
-    git("commit", "-m", `${mensaje} [skip render]`, "--", ...cambiadas); // [skip render] (19/11/2026): los datos van en el lote de publicar-render, no compilan solos
-  }
-
-  if (git("rev-list", "--count", "origin/main..HEAD") === "0") return cambiadas.length ? "subido" : "sin cambios";
-
-  if (ajenos > 0) {
-    throw new Error(
-      `en este ordenador había ${ajenos} commit(s) sin subir que no son del análisis: se ha guardado en git pero no se ha subido (un «git push» a mano lo publica todo)`,
-    );
-  }
+  /* [skip render] (19/11/2026): los datos van en el lote de publicar, no compilan solos (lo pone git-publica). */
+  let salida = "";
+  let codigo = 0;
 
   try {
-    git("push");
-  } catch {
-    /* Otro ordenador ha subido algo: se trae y se vuelve a subir. */
-    try {
-      git("pull", "--rebase", "--autostash");
-    } catch (error) {
-      try {
-        git("rebase", "--abort");
-      } catch {
-        /* no había rebase a medias */
-      }
-
-      throw new Error(`no se ha podido traer lo de GitHub para subir (${String(error.message).split("\n")[0]})`);
-    }
-
-    git("push");
+    salida = execFileSync(process.execPath, [path.join(RAIZ, "scripts", "git-publica.cjs"), "--mensaje", mensaje, ...cambiadas], { cwd: RAIZ, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  } catch (error) {
+    salida = `${error.stdout ?? ""}${error.stderr ?? ""}`;
+    codigo = error.status ?? 4;
   }
 
-  return "subido";
+  const dice = (salida.match(/RESUMEN: .+/g) ?? []).pop()?.replace(/^RESUMEN: /, "").trim() ?? "";
+
+  if (codigo !== 0) throw new Error(dice || `git-publica ha salido con código ${codigo}`);
+
+  return /en cola/.test(dice) ? `en cola: ${dice}` : /^sin cambios/.test(dice) ? "sin cambios" : "subido";
 }
 
 /* ------------------------------------------------------------------ */

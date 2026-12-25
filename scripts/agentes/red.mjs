@@ -553,9 +553,11 @@ async function main() {
     if (asunto) {
       cuerpo.push("", `(La red de agentes, desde el ordenador del club: ${nuevos} pasos nuevos, ${registro.coste_usd} $. Los ficheros están en .cache/agentes/. Nada de esto se ha mandado a nadie más.)`);
 
-      const r = spawnSync(process.execPath, [path.join(RAIZ, "scripts", "aviso-correo.mjs"), para, asunto, cuerpo.join("\n")], { cwd: RAIZ, encoding: "utf8", windowsHide: true });
+      const r = spawnSync(process.execPath, [path.join(RAIZ, "scripts", "aviso-correo.mjs"), "--tipo", "agentes", para, asunto, cuerpo.join("\n")], { cwd: RAIZ, encoding: "utf8", windowsHide: true });
 
-      log(r.status === 0 ? `  ✉ aviso a ${para}` : `  ✉ el aviso no ha salido: ${(r.stdout + r.stderr).trim().split("\n").pop()}`);
+      /* 25/12/2026: sale sólo con «Red de agentes» encendido en Ajustes → Correos automáticos. */
+      const dicho = (r.stdout + r.stderr).trim().split("\n").pop();
+      log(r.status === 0 ? (/desactivado en Ajustes/.test(dicho ?? "") ? `  ✉ ${dicho}` : `  ✉ aviso a ${para}`) : `  ✉ el aviso no ha salido: ${dicho}`);
     }
   }
 

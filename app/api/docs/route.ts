@@ -43,6 +43,8 @@ const CLAVES_VETADAS = new Set([
   "hudl:clips-edicion",
   /* 04/12/2026: los avisos del «Volver a montar», por /api/opta/clips-edicion?avisos=1. */
   "opta:clips-avisos",
+  /* 25/12/2026: qué correos automáticos salen; sólo el administrador, por /api/correos. */
+  "ajustes:correos",
 ]);
 
 /**

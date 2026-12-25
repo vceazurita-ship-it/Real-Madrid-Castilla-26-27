@@ -54,6 +54,7 @@ import { cargaCalendario } from "@/hooks/useCalendario";
 import { comoNuestro, type PartidoNuestro } from "@/lib/castilla/calendario";
 import { PanelPlataformas } from "@/components/ui/AvisoBaseDatos";
 import { AccesoPlataforma } from "@/components/ajustes/AccesoPlataforma";
+import { CorreosAutomaticos } from "@/components/ajustes/CorreosAutomaticos";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { useAdmin } from "@/hooks/useAdmin";
@@ -1258,6 +1259,9 @@ export default function AjustesPage() {
             <InterruptorTextos />
             <InterruptorEntrenar />
 
+            {/* 25/12/2026: qué correos salen solos; por defecto, ninguno. */}
+            <CorreosAutomaticos deshabilitado={!yo} />
+
             <InterruptorOrdenadorPrincipal />
             <OcupacionAlmacen />
 
@@ -1267,7 +1271,8 @@ export default function AjustesPage() {
                 <ul className="space-y-1">
                   <li>
                     El <strong className="text-white/75">correo de la quiniela</strong>,
-                    los viernes a las 9:00, con los partidos y una frase.
+                    los viernes a las 9:00, con los partidos y una frase, si está activo
+                    en Correos automáticos.
                   </li>
                   <li>
                     La <strong className="text-white/75">jornada de BeSoccer</strong> y

@@ -74,6 +74,8 @@ export function rutaPublica(ruta: string, metodo: string, buscar: URLSearchParam
     if (ruta === "/api/docs" && buscar.get("key") === "castilla:calendario") return true;
     if (ruta === "/api/data-analisis" && buscar.get("resumen") === "1" && buscar.size === 1) return true;
     if (ruta === "/api/youtube/visionados") return true;
+    /* 25/12/2026: el Apps Script de las alertas pregunta si su correo está encendido; sólo contesta sí o no. */
+    if (ruta === "/api/correos/permitido") return true;
   }
   return false;
 }

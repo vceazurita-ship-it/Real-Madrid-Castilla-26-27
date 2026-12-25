@@ -43,6 +43,8 @@ export const maxDuration = 120;
 
 const COLA = "tareas-ia:cola";
 const LATIDO = "tareas-ia:vigia";
+/** Alguien tiene la pantalla abierta (lo mira el vigía: scripts/tareas-ia-vigia.cjs). */
+const PAGINA = "tareas-ia:pagina";
 const BIBLIOTECA = "tareas-ia:biblioteca";
 const clavePedido = (id: string) => `tareas-ia:pedido:${id}`;
 /** El PC atiende si ha latido en el último minuto y medio. */
@@ -189,6 +191,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ tareas }, { headers: { "Cache-Control": "no-store" } });
   }
 
+  /* 25/12/2026: la pantalla pregunta esto al abrir y cada minuto; de paso deja
+     la señal `tareas-ia:pagina` para que el vigía mire la cola cada 3 s sólo
+     mientras alguien la tiene abierta (si no, cada 30 s). */
+  await writeDoc(PAGINA, "tareas-ia", { vistoEn: new Date().toISOString() }).catch(() => undefined);
   return NextResponse.json(await pcVivo(), { headers: { "Cache-Control": "no-store" } });
 }
 

@@ -83,6 +83,25 @@ que peor se nota, porque sin disparador todo lo demás funciona —se guarda, se
 lista y «Enviar ahora» manda el correo— y lo único que no ocurre es que suenen
 las alarmas programadas.
 
+## 4 bis. El interruptor de Ajustes (25/12/2026)
+
+Desde el 25/12/2026 el repaso de cada 15 minutos sólo manda si **«Tareas con
+alerta»** está encendido en la plataforma (Ajustes → Correos automáticos;
+por defecto, apagado). El script lo pregunta a la web
+(`/api/correos/permitido?tipo=alertas-tareas`) sólo cuando a alguna alerta le
+toca, y si no hay respuesta clara **no manda**. Apagado, el envío se salta y
+la fecha avanza (una alerta de una sola vez se apaga). «Enviar ahora» sale
+siempre: lo pulsa una persona.
+
+Para eso hace falta el permiso de llamar a la web:
+
+1. Si `appsscript.json` lleva `oauthScopes`, añade
+   `"https://www.googleapis.com/auth/script.external_request"`.
+2. Ejecuta `comprobarCorreoAutomatico` desde el editor y acepta el permiso.
+   Dice ENCENDIDO o APAGADO.
+3. Si la web cambia de dirección, ponla en la propiedad del script `URL_APP`
+   (por defecto `https://rmcf-castilla.onrender.com`).
+
 ## 5. Volver a publicar
 
 **Implementar ▸ Gestionar implementaciones ▸ editar ▸ Nueva versión.** Si te

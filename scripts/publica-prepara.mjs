@@ -102,7 +102,21 @@ const ignorado = /^(scripts\/|\.github\/|supabase\/|\.claude\/|docs\/)|\.(md|cmd
 const cambiados = sh(`git diff --name-only ${ultima}..HEAD`).split("\n").filter((f) => f && !ignorado.test(f));
 console.log(`desde ${ultima}: ${cambiados.length} ficheros de la web`);
 const sucio = sh("git status --porcelain").split("\n").filter((l) => l && !/video-informe-reintento\.log|zz-a-supabase|zz-compara|rivals-altas-bajas/.test(l));
-const soloDatos = sucio.every((l) => /public\/data\//.test(l));
+/* 25/12/2026: lo que scripts/git-publica.cjs ya subió (p. ej. lib/faltas/datos.ts) sale
+   «modificado» aquí pero es igual que en origin/main: no cuenta como cambio sin commit. */
+const yaEnGitHub = (l) => {
+  /* `sh` recorta la salida: la primera línea pierde su espacio inicial, así que no vale slice(3). */
+  const ruta = (l.match(/^\s*\S{1,2}\s+(.+)$/)?.[1] ?? "").replace(/^"|"$/g, "").split(" -> ").pop();
+  /* Un fichero nuevo sin seguir no sale en `git diff`: nunca cuenta como subido. */
+  if (!ruta || /^\s*\?\?/.test(l)) return false;
+  try {
+    sh(`git diff --quiet origin/main -- "${ruta}"`);
+    return true;
+  } catch {
+    return false;
+  }
+};
+const soloDatos = sucio.every((l) => /public\/data\//.test(l) || yaEnGitHub(l));
 if (sucio.length && !soloDatos) fallos.push(`hay cambios sin commit: ${sucio.slice(0, 5).join(" | ")}`);
 
 if (fallos.length) {
@@ -112,12 +126,43 @@ if (fallos.length) {
 console.log("\nLISTO para publicar una vez.");
 if (!PUBLICAR) process.exit(0);
 
+/*
+| 25/12/2026: los datos ya no salen de esta carpeta sino de scripts/git-publica.cjs,
+| que los sube directamente encima de origin/main. Main de aquí puede ir por
+| detrás: se trae antes de publicar (los ficheros de datos de la carpeta ya son
+| los de GitHub, así que el rebase no choca). Si choca, no se publica nada.
+*/
+try {
+  sh("git pull -q --rebase --autostash origin main");
+} catch (e) {
+  try {
+    sh("git rebase --abort");
+  } catch {
+    /* no había rebase a medias */
+  }
+  console.log(`\nNO LISTO: no se ha podido traer lo de GitHub (${String(e.stderr || e.message).trim().split("\n").pop()})`);
+  process.exit(1);
+}
+
 const ahora = new Date();
 const marca = ahora.toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
-fs.writeFileSync("public/publicado.txt", `${ahora.toISOString().slice(0, 16)}Z\n`);
+const sello = `${ahora.toISOString().slice(0, 16)}Z`;
+fs.writeFileSync("public/publicado.txt", `${sello}\n`);
 sh("git add public/publicado.txt public/data/analisis.json public/data/abp-ligas.json public/data/abp-acciones.json public/data/abp-acciones-todas.json public/data/ligas-comparativa.json");
 sh(`git commit -m "Publicar en Render (${marca}): una sola compilación con todo lo pendiente" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"`);
 sh(`git tag render-${marca}`);
-sh("git push -q origin main");
+/* El candado de la compilación (25/12/2026): mientras Render compila esta
+   etiqueta, scripts/git-publica.cjs no empuja nada (un push en plena
+   compilación la cancela). Se suelta solo cuando la web enseña el sello, o a
+   los 25 minutos. */
+fs.mkdirSync(".cache", { recursive: true });
+fs.writeFileSync(".cache/render-build.json", JSON.stringify({ etiqueta: `render-${marca}`, sello, desde: new Date().toISOString() }, null, 1));
+try {
+  sh("git push -q origin main");
+} catch (e) {
+  /* Sin push no hay compilación: el candado sobra. */
+  fs.rmSync(".cache/render-build.json", { force: true });
+  throw e;
+}
 sh(`git push -q origin render-${marca}`);
 console.log(`publicado: render-${marca}. Comprueba en 2-10 min: <web>/publicado.txt`);

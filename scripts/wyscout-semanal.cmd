@@ -25,7 +25,8 @@ rem    1 fallo al bajar   5 fallo al releer         4 fallo al subir (push)
 rem    6 otra cuenta      7 Chrome colgado u ocupado
 rem    8 incompleto: se publica lo que bajo, pero faltan equipos o jugadores
 rem      y la semana NO queda hecha (la siguiente pasada lo vuelve a intentar)
-rem    9 hay commits locales que no son de datos: no se sube nada
+rem    9 hay commits locales que no son de datos: no se sube nada (solo si
+rem      no esta scripts\git-publica.cjs, que publica sin ese bloqueo)
 rem
 rem  LO UNICO QUE NO PUEDE HACER SOLO
 rem
@@ -229,53 +230,62 @@ echo --- Publicando --- >> "%LOG%"
 
 call node scripts\wyscout-al-dia.cjs --paso=publicar >> "%LOG%" 2>&1
 
-rem  LA ELITE, UNA VEZ AL MES (05/11/2026): los jugadores de Primera y de la
-rem  Premier para el «Area de mejora» de la ficha individual. Si falla, se
-rem  reintenta la semana siguiente; no tumba la publicacion de la semana.
-set "MES="
-for /f %%m in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM"') do set "MES=%%m"
-if defined MES if not exist ".cache\wyscout\elite-%MES%.txt" (
+rem  LA ELITE DEL MES (Primera, Premier, Serie A, Ligue 1 y Champions) ya no
+rem  va aqui (25/12/2026): la marca solo se escribia con las cinco bien, no
+rem  salian nunca y cada "Traer lo nuevo" cogia el Chrome mas de una hora.
+rem  Ahora es su propia tarea, con una marca por liga y mes:
+rem  scripts\wyscout-elite.cmd (programada con instalar-tarea-wyscout-elite.ps1).
+
+rem ==================================================================
+rem  :publicar_datos  (25/12/2026)
+rem  Los datos los sube scripts\git-publica.cjs: solo estas rutas, encima
+rem  de origin/main, sin arrastrar commits locales de codigo y sin empujar
+rem  mientras Render compila (entonces queda en cola y lo sube el vigia).
+rem  Salida 0 = subido, sin cambios o en cola; 4 = ha fallado.
+rem  Si el ayudante no estuviera, se publica como antes (:publicar_datos_git).
+rem ==================================================================
+:publicar_datos
+if not exist "scripts\git-publica.cjs" goto :publicar_datos_git
+
+set "PUB_SALIDA=%REGISTRO%\git-publica-%SELLO%.txt"
+call node scripts\git-publica.cjs --mensaje "Los datos de Wyscout de la semana %SEMANA%" "public/data/wys" "public/data/analisis.json" > "%PUB_SALIDA%" 2>&1
+set "PUB=%errorlevel%"
+type "%PUB_SALIDA%" >> "%LOG%"
+set "SINCAMBIOS=0"
+findstr /c:"RESUMEN: sin cambios" /c:"RESUMEN: ning" "%PUB_SALIDA%" >NUL 2>&1 && set "SINCAMBIOS=1"
+del "%PUB_SALIDA%" >NUL 2>&1
+
+if not "%PUB%"=="0" (
   echo. >> "%LOG%"
-  echo --- Elite del mes ^(Primera y Premier^) --- >> "%LOG%"
-  set "ELITE_OK=1"
-  call node scripts\wyscout-liga.mjs "--pais=Espa" "--competicion=La Liga" "--carpeta=public/data/wys-elite/laliga" --solo-jugadores --desatendido >> "%LOG%" 2>&1
-  if errorlevel 1 set "ELITE_OK=0"
-  call node scripts\wyscout-liga.mjs "--pais=Inglaterra" "--competicion=Premier League" "--competicion-buscador=England. Premier League" "--carpeta=public/data/wys-elite/premier" --solo-jugadores --desatendido >> "%LOG%" 2>&1
-  if errorlevel 1 set "ELITE_OK=0"
-  if "!ELITE_OK!"=="1" echo %DATE% %TIME% > ".cache\wyscout\elite-%MES%.txt"
+  echo EL PUBLICADOR HA FALLADO ^(git-publica, salida %PUB%^): los datos estan bajados y quedan en cola para el vigia. >> "%LOG%"
+  echo El publicador ha fallado: los datos quedan en cola.
+  set "CODIGO=4"
+  goto :limpieza
 )
 
-rem  29/11/2026 (el analista: "anade la Serie A y la Champions y sus equipos y
-rem  jugadores"): las dos con su PROPIA marca (elite-serie-a-champions-AAAA-MM)
-rem  para que entren ya este mes aunque Primera y Premier esten hechas.
-rem  Serie A: en el buscador hay varias (Brasil, Ecuador...), de ahi el
-rem  --competicion-buscador. Champions: cuelga de la zona Europa, no de un pais;
-rem  --pais prueba "Europa" y, si no sale, "Europe". Sin probar contra Wyscout
-rem  a 29/11: si el nombre no casa, el registro dice "No se abre ..." y basta
-rem  con corregir el argumento.
-if defined MES if not exist ".cache\wyscout\elite-serie-a-champions-%MES%.txt" (
-  echo. >> "%LOG%"
-  echo --- Elite del mes ^(Serie A y Champions^) --- >> "%LOG%"
-  set "ELITE2_OK=1"
-  call node scripts\wyscout-liga.mjs "--pais=Italia" "--competicion=Serie A" "--competicion-buscador=Italy. Serie A" "--carpeta=public/data/wys-elite/serie-a" --solo-jugadores --desatendido >> "%LOG%" 2>&1
-  if errorlevel 1 set "ELITE2_OK=0"
-  call node scripts\wyscout-liga.mjs "--pais=Europa|Europe" "--competicion=UEFA Champions League" "--competicion-buscador=Europe. UEFA Champions League" "--carpeta=public/data/wys-elite/champions" --solo-jugadores --desatendido >> "%LOG%" 2>&1
-  if errorlevel 1 set "ELITE2_OK=0"
-  rem 30/11/2026: tambien la Ligue 1 ("y la liga francesa").
-  call node scripts\wyscout-liga.mjs "--pais=Francia" "--competicion=Ligue 1" "--competicion-buscador=France. Ligue 1" "--carpeta=public/data/wys-elite/ligue-1" --solo-jugadores --desatendido >> "%LOG%" 2>&1
-  if errorlevel 1 set "ELITE2_OK=0"
-  if "!ELITE2_OK!"=="1" echo %DATE% %TIME% > ".cache\wyscout\elite-serie-a-champions-%MES%.txt"
+if "%SINCAMBIOS%"=="1" (
+  echo No habia nada nuevo que publicar. >> "%LOG%"
+  echo No habia nada nuevo que publicar.
+  if "%INCOMPLETO%"=="0" echo %DATE% %TIME% · sin cambios > "%HECHO%"
+  set "CODIGO=3"
+  if "%INCOMPLETO%"=="1" set "CODIGO=8"
+  goto :limpieza
 )
 
-git add "public/data/wys" "public/data/wys-elite" "public/data/analisis.json" >> "%LOG%" 2>&1
+goto :publicado
+
+rem  Lo de antes, por si no esta el ayudante.
+:publicar_datos_git
+
+git add "public/data/wys" "public/data/analisis.json" >> "%LOG%" 2>&1
 
 rem  Habia algo que guardar? Se mira ANTES del commit (09/10/2026): si el
 rem  commit falla por otra cosa (un index.lock, un hook), no es "no habia nada
 rem  nuevo" y la semana no puede quedar hecha con los datos sin publicar.
 set "HAYCAMBIOS=0"
-git diff --cached --quiet -- "public/data/wys" "public/data/wys-elite" "public/data/analisis.json" || set "HAYCAMBIOS=1"
+git diff --cached --quiet -- "public/data/wys" "public/data/analisis.json" || set "HAYCAMBIOS=1"
 
-git commit -m "Los datos de Wyscout de la semana %SEMANA% [skip render]" -- "public/data/wys" "public/data/wys-elite" "public/data/analisis.json" >> "%LOG%" 2>&1
+git commit -m "Los datos de Wyscout de la semana %SEMANA% [skip render]" -- "public/data/wys" "public/data/analisis.json" >> "%LOG%" 2>&1
 
 if not errorlevel 1 goto :empuja
 
@@ -301,7 +311,7 @@ for /f %%n in ('git rev-list --count "@{u}..HEAD" 2^>NUL') do set "PENDIENTES=%%
 rem  Los del analisis del partido tambien son datos: si cada proceso dejaba un
 rem  commit sin subir, se bloqueaban el uno al otro para siempre. (Sin la A
 rem  acentuada: findstr no casa la tilde de la salida de git.)
-for /f %%n in ('git log "@{u}..HEAD" "--format=%%s" 2^>NUL ^| findstr /v /b /c:"Los datos de Wyscout" ^| findstr /v /c:"lisis del partido: " ^| findstr /v /b /c:"ABP de cada jornada" ^| find /c /v ""') do set "AJENOS=%%n"
+for /f %%n in ('git log "@{u}..HEAD" "--format=%%s" 2^>NUL ^| findstr /v /b /c:"Los datos de Wyscout" ^| findstr /v /c:"lisis del partido: " ^| findstr /v /b /c:"ABP de cada jornada" ^| %SystemRoot%\System32\find.exe /c /v ""') do set "AJENOS=%%n"
 
 if "%PENDIENTES%"=="0" (
   echo No habia nada nuevo que publicar. >> "%LOG%"
@@ -341,7 +351,7 @@ if errorlevel 1 (
 rem  Y no subir trabajo ajeno: si en local hay commits que no son de datos, esta
 rem  tarea no los publica (antes solo se miraba cuando no habia nada que guardar).
 set "AJENOS=0"
-for /f %%n in ('git log "@{u}..HEAD" "--format=%%s" 2^>NUL ^| findstr /v /b /c:"Los datos de Wyscout" ^| findstr /v /c:"lisis del partido: " ^| findstr /v /b /c:"ABP de cada jornada" ^| find /c /v ""') do set "AJENOS=%%n"
+for /f %%n in ('git log "@{u}..HEAD" "--format=%%s" 2^>NUL ^| findstr /v /b /c:"Los datos de Wyscout" ^| findstr /v /c:"lisis del partido: " ^| findstr /v /b /c:"ABP de cada jornada" ^| %SystemRoot%\System32\find.exe /c /v ""') do set "AJENOS=%%n"
 if not "%AJENOS%"=="0" (
   echo. >> "%LOG%"
   echo HAY COMMITS SIN SUBIR QUE NO SON DE WYSCOUT: no se sube nada. El push ha fallado a proposito. >> "%LOG%"
@@ -367,9 +377,11 @@ if errorlevel 1 (
   goto :limpieza
 )
 
+rem  :fin_publicar_datos
+:publicado
 echo. >> "%LOG%"
-echo Publicado · %DATE% %TIME% >> "%LOG%"
-echo Publicado. Vercel tarda un par de minutos.
+echo Publicado ^(o en cola si Render compila^) · %DATE% %TIME% >> "%LOG%"
+echo Publicado.
 
 rem La semana queda marcada: las repeticiones de hoy ya no haran nada. Si
 rem falto algo, NO: la siguiente pasada lo vuelve a intentar.

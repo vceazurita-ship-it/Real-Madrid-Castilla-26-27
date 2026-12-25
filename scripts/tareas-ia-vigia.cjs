@@ -13,6 +13,19 @@
 |   lo vuelve a cargar solo (mira la fecha del fichero).
 | - Cada minuto deja un latido en `tareas-ia:vigia`: la web sabe así si hay
 |   alguien que atienda (si no, contesta Gemini al momento, sin esperar).
+|
+| CADA CUÁNTO SE MIRA (25/12/2026). Mirar la cola cada 3 s todo el día eran
+| 28.800 consultas diarias para un botón que se usa unos minutos. Ahora:
+|   - RÁPIDO (cada 3 s) mientras la pantalla está abierta —su GET de cada
+|     minuto deja `tareas-ia:pagina` con la hora, y se mira su `updated_at`
+|     en la misma consulta que la cola—, durante 15 min tras cada pedido y
+|     mientras haya un Opus en marcha o pedidos esperando hueco.
+|   - LENTO (cada 30 s) el resto del tiempo.
+|   Así el respaldo de Gemini (la web espera 20 s a que el PC lo recoja) sigue
+|   valiendo: con la pantalla abierta se mira cada 3 s. Mientras la web
+|   publicada no deje esa señal (no existe `tareas-ia:pagina`), se sigue
+|   mirando cada 3 s, como antes.
+|   El vigía llama aquí cada 3 s; el ritmo lo decide este módulo.
 */
 
 const { spawn } = require("node:child_process");
@@ -22,6 +35,14 @@ const path = require("node:path");
 
 const COLA = "tareas-ia:cola";
 const LATIDO = "tareas-ia:vigia";
+/** La pantalla abierta (la deja el GET de app/api/laboratorio/tareas-ia cada minuto). */
+const PAGINA = "tareas-ia:pagina";
+const RAPIDO_MS = 3_000;
+const LENTO_MS = 30_000;
+/** Tras un pedido, se mira rápido este rato (el «cambiar» va detrás del «proponer»). */
+const RAPIDO_TRAS_PEDIDO_MS = 15 * 60_000;
+/** La pantalla avisa cada minuto: si en dos y medio no ha dicho nada, está cerrada. */
+const PAGINA_VIVA_MS = 150_000;
 const A_LA_VEZ = 3;
 const LATIDO_MS = 60_000;
 /** Un pedido más viejo que esto ya lo ha contestado Gemini en la web. */
@@ -29,6 +50,10 @@ const CADUCA_MS = 10 * 60_000;
 
 /* El estado vive fuera del módulo: el vigía lo recarga cuando cambia el fichero. */
 const estado = (globalThis.__rmcfTareasIa ??= { sello: null, lanzados: new Map(), mirando: false, latidoEn: 0, pendientes: false });
+/* Lo nuevo del 25/12/2026, también si el estado viene de una versión anterior del módulo. */
+estado.proximaEn ??= 0;
+estado.pedidoEn ??= 0;
+estado.rapido ??= true;
 
 function lanza(id, { RAIZ, apunta }) {
   const registro = path.join(RAIZ, ".cache", "tareas-ia");
@@ -64,8 +89,29 @@ async function late(supabase) {
   await supabase.from("app_documents").upsert({ key: LATIDO, kind: "tareas-ia", data: { vistoEn: ahora, equipo: os.hostname() }, updated_at: ahora }, { onConflict: "key" });
 }
 
+/** ¿Hay un Opus en marcha? (el vigía no recarga el módulo mientras tanto) */
+const opusEnMarcha = () => [...estado.lanzados.values()].some((l) => l.vivo);
+const ocupado = () => estado.mirando || opusEnMarcha();
+
+/** Cada cuánto toca mirar ahora mismo. */
+function ritmo(paginaEn) {
+  const ahora = Date.now();
+  const rapido =
+    paginaEn === null /* la web publicada aún no deja la señal: como antes */ ||
+    ahora - paginaEn < PAGINA_VIVA_MS ||
+    ahora - estado.pedidoEn < RAPIDO_TRAS_PEDIDO_MS ||
+    estado.pendientes ||
+    opusEnMarcha();
+  return rapido ? RAPIDO_MS : LENTO_MS;
+}
+
 async function miraTareasIa({ supabase, apunta, RAIZ }) {
   if (estado.mirando) return;
+  /* El latido va aparte del ritmo: la web cuenta con él cada minuto. */
+  if (Date.now() < estado.proximaEn) {
+    if (Date.now() - estado.latidoEn >= LATIDO_MS) await late(supabase).catch(() => {});
+    return;
+  }
   estado.mirando = true;
   try {
     await late(supabase).catch(() => {});
@@ -73,8 +119,22 @@ async function miraTareasIa({ supabase, apunta, RAIZ }) {
     /* Lo lanzado hace más de una hora ya no hace falta recordarlo. */
     for (const [id, l] of estado.lanzados) if (!l.vivo && Date.now() - l.en > 3_600_000) estado.lanzados.delete(id);
 
-    const { data: sello, error } = await supabase.from("app_documents").select("updated_at").eq("key", COLA).maybeSingle();
-    if (error || !sello) return;
+    /* Una consulta para los dos sellos (unos bytes). */
+    const { data: sellos, error } = await supabase.from("app_documents").select("key, updated_at").in("key", [COLA, PAGINA]);
+    if (error) {
+      estado.proximaEn = Date.now() + RAPIDO_MS;
+      return;
+    }
+    const sello = (sellos ?? []).find((x) => x.key === COLA) ?? null;
+    const pagina = (sellos ?? []).find((x) => x.key === PAGINA);
+    const paginaEn = pagina ? Date.parse(pagina.updated_at) || 0 : null;
+
+    const antes = estado.rapido;
+    estado.proximaEn = Date.now() + ritmo(paginaEn);
+    estado.rapido = estado.proximaEn - Date.now() <= RAPIDO_MS;
+    if (antes !== estado.rapido) apunta(`Creador de tareas: ${estado.rapido ? "pantalla abierta o pedido reciente, se mira cada 3 s" : "nadie en la pantalla, se mira cada 30 s"}.`);
+
+    if (!sello) return;
     if (sello.updated_at === estado.sello && !estado.pendientes) return;
 
     const { data: fila, error: e2 } = await supabase.from("app_documents").select("data, updated_at").eq("key", COLA).maybeSingle();
@@ -95,6 +155,9 @@ async function miraTareasIa({ supabase, apunta, RAIZ }) {
         break;
       }
       hueco -= 1;
+      estado.pedidoEn = Date.now();
+      estado.proximaEn = Date.now() + RAPIDO_MS;
+      estado.rapido = true;
       apunta(`Creador de tareas: pedido ${id} (${p.accion ?? "proponer"}), se lanza Opus.`);
       lanza(id, { RAIZ, apunta });
     }
@@ -103,4 +166,4 @@ async function miraTareasIa({ supabase, apunta, RAIZ }) {
   }
 }
 
-module.exports = { miraTareasIa };
+module.exports = { miraTareasIa, ocupado };

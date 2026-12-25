@@ -14,6 +14,8 @@
 # Necesita, además de los secretos que ya usa «Opta en directo», B2_KEY_ID,
 # B2_APP_KEY y B2_BUCKET (Settings → Secrets and variables → Actions). Sin
 # ellos, avisa y se para sin fallar.
+#
+# 25/12/2026: deja el sello nube:opta-clips y el PC deja de repetir este paso.
 name: Clips de los nuestros (Opta)
 
 on:
@@ -58,6 +60,7 @@ jobs:
           npm install --no-audit --no-fund @supabase/supabase-js@2 postgres@3.4.5 typescript ffmpeg-static @napi-rs/canvas > /dev/null
           ln -s "$RUNNER_TEMP/dep/node_modules" "$GITHUB_WORKSPACE/node_modules"
       - name: Clips del último partido del Castilla
+        id: clips
         if: steps.secretos.outputs.listo == 'si'
         run: node scripts/opta-clips-castilla.mjs
         env:
@@ -69,3 +72,15 @@ jobs:
           B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
           B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
           B2_BUCKET: ${{ secrets.B2_BUCKET }}
+      # 25/12/2026: el sello del día (nube:opta-clips). Con él, el ordenador del
+      # club (clips-al-dia.cmd → nube-pasos.mjs clips-local) ya no repite los
+      # clips de Opta; sólo entra si la nube no ha pasado bien hoy o si el último
+      # partido salió «sin marcador» (sinReloj), que se corta de Hudl en el PC.
+      - name: Sello del día para el ordenador del club
+        if: always() && steps.secretos.outputs.listo == 'si'
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DATOS_PG_URL: ${{ secrets.DATOS_PG_URL }}
+          TZ: Europe/Madrid
+        run: node scripts/nube-pasos.mjs sello opta-clips ${{ steps.clips.outcome == 'success' && 'ok' || 'fallo' }} || true

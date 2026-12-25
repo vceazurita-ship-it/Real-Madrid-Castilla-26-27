@@ -62,12 +62,20 @@ export function sueltaTurno() {
   }
 }
 
+/*
+ * El plazo por defecto es hora y media. Las tareas programadas (25/12/2026)
+ * lo bajan con RMCF_TURNO_MIN=10 en el entorno: esperar 90 min dentro de una
+ * tarea de 60 la mataba el Programador (0x41306) sin dejar nada hecho; mejor
+ * salir con el 7 a los diez minutos y que lo coja la siguiente pasada.
+ */
+const PLAZO_ENTORNO = Number(process.env.RMCF_TURNO_MIN) > 0 ? Number(process.env.RMCF_TURNO_MIN) * 60_000 : null;
+
 /**
  * Espera a que el Chrome esté libre y lo coge. Devuelve false si pasado el
  * plazo sigue ocupado (quien llama decide si sigue o no).
  */
 export async function esperaTurno(quien, plazoMs = 90 * 60_000) {
-  const hasta = Date.now() + plazoMs;
+  const hasta = Date.now() + (PLAZO_ENTORNO ?? plazoMs);
 
   let avisado = false;
 

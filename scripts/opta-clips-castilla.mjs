@@ -688,6 +688,12 @@ await guarda();
 | desfase y no corta nada si no cuadra. Necesita el Chrome de Hudl del club.
 */
 if (ficha.sinReloj && !HUDL_DIR && !VER) {
+  /* 25/12/2026: en GitHub no hay Chrome de Hudl. Antes el intento fallaba y dejaba
+     hudlIntento puesto, así que el ordenador del club no lo probaba en 24 h. Ahora la
+     nube lo deja para el ordenador del club (clips-al-dia.cmd, nube-pasos.mjs clips-local). */
+  if (process.env.GITHUB_ACTIONS === "true") {
+    await fin(0, `vs ${partido.rival} (${partido.fecha}): sin marcador en Opta; los corta de Hudl el ordenador del club`);
+  }
   /* Un intento cada 24 h como mucho (revisión, 03/12/2026): si Hudl aún no tiene el partido o no cuadra, no se repite cada 2 h. */
   if (ficha.hudlIntento && Date.now() - Date.parse(ficha.hudlIntento) < 24 * 3600e3 && !REHACER) {
     await fin(0, `vs ${partido.rival} (${partido.fecha}): sin marcador en Opta; el último intento con Hudl fue a las ${ficha.hudlIntento.slice(11, 16)} UTC, se vuelve a probar a las 24 h`);

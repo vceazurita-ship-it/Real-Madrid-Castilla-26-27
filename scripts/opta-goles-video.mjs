@@ -4,6 +4,7 @@
  *   node scripts/opta-goles-video.mjs              los que faltan, por prioridad
  *   node scripts/opta-goles-video.mjs --max 40     como mucho 40 en esta pasada
  *   node scripts/opta-goles-video.mjs --otros      también el otro grupo
+ *   node scripts/opta-goles-video.mjs --reintentar vuelve a probar los «sin vídeo en Opta»
  *
  * ProVision sí tiene el vídeo de todos los partidos de Primera RFEF (probado
  * el 16/11 con un gol del Murcia en Alicante y uno nuestro al Antequera): su
@@ -18,7 +19,15 @@
  * (scripts/goles-prioridad.cjs); dentro, lo más reciente primero.
  *
  * Documento `opta:goles-video` → { clips: { "<partido>|<parte>|<segundo>":
- * { url, bytes, en } }, actualizado }.
+ * { url, bytes, en } }, intentos, sinVideo, actualizado }.
+ *
+ * 25/12/2026: los mismos 14 goles daban «vod-url 500» todas las noches. Cada
+ * gol que falla suma un intento (uno por día como mucho, en `intentos`); al
+ * tercero pasa a `sinVideo` («sin vídeo en Opta») y no se vuelve a pedir
+ * salvo con --reintentar.
+ *
+ * Desde el 25/12/2026 también sin el Chrome: con OPTA_USUARIO/OPTA_CLAVE entra
+ * con la cuenta (scripts/opta-ssql.mjs) y corre en GitHub (jornada-nocturna.yml).
  *
  * Termina con «RESUMEN: …». Códigos: 0 bien · 8 falta el Chrome de Opta o su
  * sesión (se sigue en la próxima pasada) · 1 fallo.
@@ -30,6 +39,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { baseConfigurada, guardaDoc, leeDoc, leeDocs } from "./docs-base.mjs";
+import { conectaOpta } from "./opta-ssql.mjs";
 
 const require = createRequire(import.meta.url);
 const { entorno } = require("./supabase-local.cjs");
@@ -41,7 +51,6 @@ const { prioridades } = require("./goles-prioridad.cjs");
 
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FFMPEG = path.join(RAIZ, "node_modules", "ffmpeg-static", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg");
-const PUERTO = 9335;
 const CLAVE = "opta:goles-video";
 const ANTES = 10;
 const DESPUES = 6;
@@ -53,6 +62,8 @@ const arg = (n) => {
 };
 const MAX = Number(arg("max") ?? 2000);
 const OTROS = process.argv.includes("--otros");
+const REINTENTAR = process.argv.includes("--reintentar");
+const MAX_INTENTOS = 3;
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -66,90 +77,27 @@ async function fin(codigo, texto) {
 if (!baseConfigurada()) await fin(1, "falta la base de datos (Supabase o DATOS_PG_URL)");
 if (!b2.configurado()) await fin(1, "falta la llave de B2");
 
-/* ---------- la pestaña de Opta ---------- */
+/* ---------- Opta: el Chrome del club o, sin él, usuario y contraseña ---------- */
 
-const pestanas = await fetch(`http://127.0.0.1:${PUERTO}/json/list`)
-  .then((r) => r.json())
-  .catch(() => null);
-const pestana = pestanas?.find((t) => t.type === "page" && /trumediasports\.com/.test(t.url));
+/* 25/12/2026: por scripts/opta-ssql.mjs (conectaOpta), como los clips de los
+   nuestros. Con el Chrome de Opta del club abierto se usa su pestaña; sin él y
+   con OPTA_USUARIO/OPTA_CLAVE (secretos de GitHub) se entra con la cuenta, así
+   que este paso corre en la nube sin el ordenador del club. Y si Opta no da el
+   vídeo como «Goal» se pide como «Pass», igual que con las acciones. Los 14
+   «vod-url 500» de cada noche tampoco salen así (probado el 25/12 con los del
+   Villarreal B): Opta no tiene ese vídeo, y al tercer intento quedan en sinVideo. */
+const opta = await conectaOpta();
 
-if (!pestana) await fin(8, "no está abierto el Chrome de Opta del club (puerto 9335) con ProVision; se sigue en la próxima pasada");
-
-const ws = new WebSocket(pestana.webSocketDebuggerUrl);
-let idMsg = 0;
-const pendientesCdp = new Map();
-
-ws.onmessage = (m) => {
-  const d = JSON.parse(m.data);
-
-  if (d.id && pendientesCdp.has(d.id)) {
-    pendientesCdp.get(d.id)(d.result ?? { error: d.error });
-    pendientesCdp.delete(d.id);
-  }
-};
-await new Promise((ok, mal) => ((ws.onopen = ok), (ws.onerror = mal)));
-
-/* 24/11/2026: con tope. La pestaña de Opta dejó de contestar a mitad (8 goles subidos) y la promesa se quedó
-   colgada: Node salió con «unsettled top-level await» sin guardar lo hecho. Ahora, a los 90 s o si se cae la
-   conexión, la consulta vuelve con error y el script sigue o acaba guardando. */
-ws.onclose = () => {
-  for (const r of pendientesCdp.values()) r({ error: "conexión con la pestaña de Opta cerrada" });
-  pendientesCdp.clear();
-};
-
-const cdp = (method, params = {}) =>
-  new Promise((r) => {
-    const n = ++idMsg;
-    const reloj = setTimeout(() => {
-      pendientesCdp.delete(n);
-      r({ error: "la pestaña de Opta no contesta en 90 s" });
-    }, 90_000);
-
-    pendientesCdp.set(n, (v) => {
-      clearTimeout(reloj);
-      r(v);
-    });
-    if (ws.readyState !== 1) {
-      clearTimeout(reloj);
-      pendientesCdp.delete(n);
-      r({ error: "conexión con la pestaña de Opta cerrada" });
-      return;
-    }
-    ws.send(JSON.stringify({ id: n, method, params }));
-  });
+if (!opta) await fin(8, "ni Chrome de Opta del club (puerto 9335) ni OPTA_USUARIO/OPTA_CLAVE; se sigue en la próxima pasada");
 
 /** Lo mismo que pide el reproductor de ProVision. */
 async function urlDelGol(g) {
-  const cuerpo = {
-    period: g.parte,
-    gameClock: g.segundo,
-    gameDate: g.fecha,
-    playType: "Goal",
-    gameId: g.partido,
-    numberOfPeriods: 2,
-    periodLength: 45,
-    preEventOffset: -ANTES,
-    postEventOffset: DESPUES,
-    eventMetaData: {},
-  };
-  const r = await cdp("Runtime.evaluate", {
-    expression: `fetch("/vod-url",{method:"POST",headers:{"content-type":"application/json"},body:${JSON.stringify(JSON.stringify(cuerpo))}}).then(async r=>({s:r.status,t:await r.text()})).catch(e=>({s:0,t:String(e)}))`,
-    returnByValue: true,
-    awaitPromise: true,
-  });
-  const v = r?.result?.value;
+  const v = await opta.video({ partido: g.partido, fecha: g.fecha, parte: g.parte, segundo: g.segundo, tipo: "Goal" }, ANTES, DESPUES).catch((e) => ({ error: String(e?.message ?? e).slice(0, 80) }));
 
-  if (!v) return { error: "sin respuesta de la pestaña" };
-  if (v.s === 401 || v.s === 403) return { sesion: true };
-  if (v.s !== 200) return { error: `vod-url ${v.s}` };
+  if (v?.sesion) return { sesion: true };
+  if (v?.url) return { url: v.url };
 
-  try {
-    const j = JSON.parse(v.t);
-
-    return j?.url ? { url: j.url } : { error: "sin vídeo" };
-  } catch {
-    return /login|sign in/i.test(v.t) ? { sesion: true } : { error: "respuesta rara" };
-  }
+  return { error: v?.error ?? "sin vídeo" };
 }
 
 function baja(hls, salida) {
@@ -194,6 +142,32 @@ if (!remates?.cols) await fin(1, "falta opta:remates");
 const doc = docs[CLAVE] ?? { clips: {} };
 
 doc.clips ??= {};
+doc.intentos ??= {};
+doc.sinVideo ??= {};
+
+if (REINTENTAR) {
+  doc.intentos = {};
+  doc.sinVideo = {};
+}
+
+const hoy = new Date().toISOString().slice(0, 10);
+
+/** Un intento fallido más (uno por día); al tercero, «sin vídeo en Opta». */
+function apuntaFallo(g, error) {
+  const a = doc.intentos[g.clave] ?? { n: 0, dia: "" };
+
+  if (a.dia !== hoy) {
+    a.n += 1;
+    a.dia = hoy;
+  }
+  a.error = String(error).slice(0, 120);
+  doc.intentos[g.clave] = a;
+
+  if (a.n >= MAX_INTENTOS) {
+    doc.sinVideo[g.clave] = { desde: hoy, error: a.error, intentos: a.n };
+    delete doc.intentos[g.clave];
+  }
+}
 
 const c = Object.fromEntries(remates.cols.map((k, i) => [k, i]));
 const { dePartido, proximos } = prioridades(docs["castilla:calendario"]?.partidos);
@@ -212,11 +186,12 @@ for (const f of remates.filas) {
 
 const pendientes = [...goles.values()]
   .filter((g) => !doc.clips[g.clave])
+  .filter((g) => !doc.sinVideo[g.clave])
   .filter((g) => OTROS || g.prioridad < 99)
   .sort((a, b) => a.prioridad - b.prioridad || b.fecha.localeCompare(a.fecha) || a.parte - b.parte || a.segundo - b.segundo)
   .slice(0, MAX);
 
-console.log(`Próximos rivales: ${proximos.join(", ")}. Goles pendientes: ${pendientes.length} (de ${goles.size}).`);
+console.log(`Próximos rivales: ${proximos.join(", ")}. Goles pendientes: ${pendientes.length} (de ${goles.size}).${Object.keys(doc.sinVideo).length ? ` Sin vídeo en Opta tras ${MAX_INTENTOS} intentos: ${Object.keys(doc.sinVideo).length} (--reintentar para volver a probar).` : ""}`);
 
 const guarda = async () => {
   doc.actualizado = new Date().toISOString();
@@ -232,11 +207,12 @@ for (const g of pendientes) {
 
   if (v.sesion) {
     await guarda();
-    await fin(8, `la sesión de Opta ha caducado tras ${hechos} goles: entra en ProVision en el Chrome de Opta del club`);
+    await fin(8, `la sesión de Opta ha caducado tras ${hechos} goles: entra en ProVision en el Chrome de Opta del club${process.env.GITHUB_ACTIONS ? " (en la nube: revisa OPTA_USUARIO/OPTA_CLAVE)" : ""}`);
   }
 
   if (!v.url) {
     fallos++;
+    apuntaFallo(g, v.error);
     console.log(`  ${g.fecha} ${g.equipo} (${g.tirador}): ${v.error}`);
     continue;
   }
@@ -246,6 +222,7 @@ for (const g of pendientes) {
 
   if (error) {
     fallos++;
+    apuntaFallo(g, error);
     console.log(`  ${g.fecha} ${g.equipo} (${g.tirador}): ${error}`);
     continue;
   }
@@ -263,6 +240,7 @@ for (const g of pendientes) {
   }
 
   doc.clips[g.clave] = { url, bytes: datos.length, en: new Date().toISOString() };
+  delete doc.intentos[g.clave];
   hechos++;
   console.log(`  [${g.prioridad}] ${g.fecha} ${g.equipo} - ${g.rival}: ${g.tirador} ${Math.floor(g.segundo / 60)}' (${(datos.length / 1e6).toFixed(1)} MB)`);
 
@@ -271,7 +249,7 @@ for (const g of pendientes) {
 
 await guarda();
 await sql.end();
-ws.close();
+opta.cierra?.();
 fs.rmSync(tmp, { recursive: true, force: true });
 
 const total = Object.keys(doc.clips).length;

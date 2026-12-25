@@ -1,132 +1,153 @@
-# Actualización de la jornada — DESDE GITHUB NO FUNCIONA
+# JORNADA NOCTURNA EN LA NUBE — lo que no necesita el ordenador del club
+# (25/12/2026)
 #
-# La actualización nocturna de verdad NO está aquí: corre en el ordenador del
-# cuerpo técnico con "scripts/jornada-nocturna.cmd", programada una sola vez
-# por "scripts/instalar-tarea-nocturna.ps1".
+# El analista: «que todo lo que sea autónomo sin el PC mejor». De la pasada
+# nocturna del PC (scripts/jornada-nocturna.cmd) se hacen aquí los pasos que
+# sólo necesitan Opta (usuario y contraseña), la base o la web pública, en el
+# mismo orden:
 #
-# El 01/09/2026 se montó esto para que corriera solo cada noche y resultó que
-# BeSoccer bloquea las IP de centro de datos: al runner de GitHub le contesta
-# 406 Not Acceptable con cero bytes, mandándole las mismas cabeceras de
-# navegador que sí funcionan desde una conexión doméstica. No era cosa de las
-# cabeceras ni de los secretos —que estaban bien puestos—: es la IP. El propio
-# script de descarga había fallado antes igual, en nueve segundos, que es lo
-# que tardan sus tres reintentos.
+#   1. rivals-informe-opta      el informe de rivales al día con el directo de Opta
+#   2. jugadores-sesion-aprendizaje  dónde coloca el cuerpo técnico a cada uno
+#   3. rivals-cotejo-opta       altas y bajas de los rivales con quien juega (Opta)
+#   4. visionados               la foto del día de las vistas de los clips (web)
+#   5. quiniela-resultados      el 1-X-2 de la jornada (Opta)
+#   6. b2-espacio               fuera el vídeo de acciones de partidos viejos (B2)
+#   7. opta-goles-video         el vídeo de cada gol nuevo, de Opta a B2
 #
-# Se deja el fichero, sin horario, por dos motivos: deja constancia de por qué
-# no se hace aquí, y sigue sirviendo el día que haya un runner propio en una
-# máquina con conexión normal, o un proxy residencial. Se lanza sólo a mano.
+# Cada paso va por scripts/nube-paso.sh: si hoy (Madrid) ya está «ok» en el
+# documento nube:jornada-nocturna se salta; si no, se hace, se apunta ok/fallo
+# y deja su línea en el resumen del run. El PC pregunta lo mismo
+# (scripts/nube-pasos.mjs hecho <paso>) y sólo hace lo que aquí no salió.
 #
-# Si se reactiva, hacen falta dos secretos (Settings → Secrets → Actions):
-#   NEXT_PUBLIC_SUPABASE_URL
-#   SUPABASE_SERVICE_ROLE_KEY
+# Se queda en el PC lo que no puede salir de aquí: BeSoccer (bloquea las IP de
+# centro de datos, comprobado el 01/09/2026 y sigue con antirrobots desde el
+# 02/12), el Chrome de Hudl/Wyscout/YouTube, las carpetas de partidos y la
+# caché local (goles-liga, abp-cortes, valoraciones-opta, rivals-stats…), la
+# clave de Gemini (rfef-goles-resumenes) y el vídeo de acciones de Opta.
+#
+# Cuándo: 22:35 y 23:35 UTC; sólo sigue la que cae pasada la medianoche de
+# Madrid (00:35 en invierno con la de 23:35, 00:35 en verano con la de 22:35),
+# y si GitHub retrasa una, la otra ya no repite lo hecho. El PC hace su pasada
+# a la 01:00. A mano: Actions → «Jornada nocturna en la nube» → Run workflow
+# («forzar» rehace todo aunque ya esté hecho hoy).
+#
+# Secretos (todos ya usados por otros workflows): NEXT_PUBLIC_SUPABASE_URL,
+# SUPABASE_SERVICE_ROLE_KEY, DATOS_PG_URL, OPTA_USUARIO, OPTA_CLAVE, B2_KEY_ID,
+# B2_APP_KEY, B2_BUCKET. El repo es público: el registro sólo enseña la línea
+# RESUMEN de cada script, no sus datos.
 
-name: Jornada nocturna (sólo a mano · BeSoccer bloquea a GitHub)
+name: Jornada nocturna en la nube
 
 on:
-  # Sin "schedule" a propósito: programado fallaba cada noche y llenaba el
-  # correo de avisos de algo que no se puede arreglar desde aquí.
+  schedule:
+    - cron: "35 22 * * *"
+    - cron: "35 23 * * *"
   workflow_dispatch:
     inputs:
-      refrescar:
-        description: "Volver a bajarlo todo, ignorando la caché (desmárcalo para bajar sólo lo que falte)"
+      forzar:
+        description: "Rehacer cada paso aunque hoy ya esté hecho (en la nube o en el PC)"
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  # Dos descargas a la vez se pisarían al subir a Supabase.
-  group: jornada-nocturna
+  group: jornada-nocturna-nube
   cancel-in-progress: false
 
 jobs:
-  actualizar:
+  noche:
     runs-on: ubuntu-latest
-
-    # Son ~190 páginas de BeSoccer con pausa de 1,2 s entre ellas, más las
-    # fichas de jugador. Con hora y media sobra; sin plazo, un cuelgue de
-    # BeSoccer dejaría el trabajo corriendo seis horas.
-    timeout-minutes: 90
-
+    timeout-minutes: 120
+    env:
+      TZ: Europe/Madrid
+      FORZAR: ${{ inputs.forzar && 'true' || 'false' }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      # Reserva de lib/datos/cliente.cjs: vacío = Supabase; con valor = Postgres propio.
+      DATOS_PG_URL: ${{ secrets.DATOS_PG_URL }}
+      OPTA_USUARIO: ${{ secrets.OPTA_USUARIO }}
+      OPTA_CLAVE: ${{ secrets.OPTA_CLAVE }}
+      B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+      B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
+      B2_BUCKET: ${{ secrets.B2_BUCKET }}
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-          cache: npm
-
-      - name: Instalar dependencias
-        run: npm ci --ignore-scripts
-
-      # La caché entre ejecuciones evita volver a pedir lo que no cambia: las
-      # fichas de jugador de BeSoccer son las mismas todos los días salvo que
-      # se haya jugado.
-      - name: Recuperar la caché de descargas
-        uses: actions/cache@v6
-        with:
-          path: .cache
-          key: besoccer-${{ github.run_id }}
-          restore-keys: besoccer-
-
-      # Antes de media hora de descarga, treinta segundos de comprobación.
-      #
-      # Es el paso que descubrió el bloqueo: si BeSoccer nos cierra la puerta,
-      # mejor saberlo aquí y con el código delante que deducirlo por el reloj.
-      - name: ¿Nos deja pasar BeSoccer?
+      # La de las 22:35 UTC en invierno son las 23:35 de Madrid: aún es el día
+      # anterior y la pasada de verdad es la de las 23:35. A mano, siempre.
+      - name: ¿Toca? (hora de Madrid)
+        id: toca
         run: |
-          URL="https://es.besoccer.com/competicion/clasificacion/primera_division_rfef/2027/grupo2"
-
-          ESTADO=$(curl -s -o /tmp/besoccer.html -w "%{http_code}" \
-            --compressed --max-time 45 \
-            -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36" \
-            -H "Accept: text/html,application/xhtml+xml" \
-            -H "Accept-Language: es-ES,es;q=0.9" \
-            "$URL" || echo "000")
-
-          BYTES=$(wc -c < /tmp/besoccer.html)
-
-          echo "BeSoccer ha contestado $ESTADO con $BYTES bytes."
-
-          if [ "$ESTADO" != "200" ] || [ "$BYTES" -lt 20000 ]; then
-            echo "::error::BeSoccer no atiende a este runner (HTTP $ESTADO, $BYTES bytes)."
-            echo "Es el bloqueo por IP de centro de datos que ya está documentado."
-            echo "La descarga va en el PC del cuerpo técnico: scripts/jornada-nocturna.cmd"
-            exit 1
+          h=$(date +%H)
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$h" -lt 12 ]; then
+            echo "seguir=si" >> "$GITHUB_OUTPUT"
+            echo "Pasada de las $(date +%H:%M) de Madrid ($(date +%F))."
+          else
+            echo "seguir=no" >> "$GITHUB_OUTPUT"
+            echo "Son las $(date +%H:%M) en Madrid: todavía no es la noche de la jornada; la hace la siguiente."
           fi
 
-      - name: Resultados, goleadores y alineaciones
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - uses: actions/checkout@v4
+        if: steps.toca.outputs.seguir == 'si'
 
-          # Reserva de lib/datos/cliente.cjs: vacío = Supabase; con valor = Postgres propio (14/11/2026).
+      - uses: actions/setup-node@v4
+        if: steps.toca.outputs.seguir == 'si'
+        with:
+          node-version: 24
+          cache: npm
 
-          DATOS_PG_URL: ${{ secrets.DATOS_PG_URL }}
-        run: node scripts/rivals-informe.mjs ${{ inputs.refrescar && '--refrescar' || '' }}
-
-      - name: Estadísticas de los jugadores rivales
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-
-          # Reserva de lib/datos/cliente.cjs: vacío = Supabase; con valor = Postgres propio (14/11/2026).
-
-          DATOS_PG_URL: ${{ secrets.DATOS_PG_URL }}
-        run: node scripts/rivals-stats.mjs ${{ inputs.refrescar && '--refrescar' || '' }}
-
-      - name: Nuestra plantilla en BeSoccer
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-
-          # Reserva de lib/datos/cliente.cjs: vacío = Supabase; con valor = Postgres propio (14/11/2026).
-
-          DATOS_PG_URL: ${{ secrets.DATOS_PG_URL }}
-        run: node scripts/castilla-besoccer.mjs ${{ inputs.refrescar && '--refrescar' || '' }}
-
-      - name: Qué ha quedado
+      # Sin los scripts de instalación (son de la web), salvo el de
+      # ffmpeg-static, que es el que baja el binario para el vídeo de los goles.
+      - name: Dependencias
+        if: steps.toca.outputs.seguir == 'si'
         run: |
-          echo "Equipos en la caché del informe:"
-          ls -1 .cache/rivals-informe/*.json 2>/dev/null | wc -l
+          npm ci --ignore-scripts --no-audit --no-fund > /dev/null
+          npm rebuild ffmpeg-static > /dev/null
+          {
+            echo "### Jornada nocturna en la nube · $(date '+%d/%m/%Y %H:%M') (Madrid)"
+            echo ""
+            echo "| Paso | Cómo ha ido | Resumen |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 1 · Informe de rivales con Opta
+        if: steps.toca.outputs.seguir == 'si'
+        continue-on-error: true
+        run: bash scripts/nube-paso.sh rivals-informe-opta node scripts/rivals-informe-opta.cjs --escribir
+
+      - name: 2 · Aprendizaje de Jugadores sesión
+        if: steps.toca.outputs.seguir == 'si'
+        continue-on-error: true
+        run: bash scripts/nube-paso.sh jugadores-sesion-aprendizaje node scripts/jugadores-sesion-aprendizaje.mjs
+
+      - name: 3 · Altas y bajas de los rivales con Opta
+        if: steps.toca.outputs.seguir == 'si'
+        continue-on-error: true
+        run: bash scripts/nube-paso.sh rivals-cotejo-opta node scripts/rivals-cotejo-opta.mjs --escribir
+
+      - name: 4 · Vistas de los clips en YouTube
+        if: steps.toca.outputs.seguir == 'si'
+        continue-on-error: true
+        run: bash scripts/nube-paso.sh visionados curl -s --fail -m 180 -o /dev/null -w "HTTP %{http_code}\n" https://rmcf-castilla.onrender.com/api/youtube/visionados
+
+      - name: 5 · Resultados de la quiniela
+        if: steps.toca.outputs.seguir == 'si'
+        continue-on-error: true
+        run: bash scripts/nube-paso.sh quiniela-resultados node scripts/quiniela-resultados.cjs
+
+      - name: 6 · Espacio de Backblaze
+        if: steps.toca.outputs.seguir == 'si'
+        continue-on-error: true
+        run: bash scripts/nube-paso.sh b2-espacio node scripts/b2-espacio.mjs --hacer
+
+      - name: 7 · Vídeo de los goles desde Opta
+        if: steps.toca.outputs.seguir == 'si'
+        continue-on-error: true
+        run: bash scripts/nube-paso.sh opta-goles-video node scripts/opta-goles-video.mjs --max 150
+
+      - name: Lo apuntado hoy
+        if: always() && steps.toca.outputs.seguir == 'si'
+        run: |
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Lo que el PC ya no repetirá esta noche (nube:jornada-nocturna):" >> "$GITHUB_STEP_SUMMARY"
+          node scripts/nube-pasos.mjs resumen | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY" || true

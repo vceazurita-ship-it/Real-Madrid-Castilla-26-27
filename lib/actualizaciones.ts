@@ -139,12 +139,12 @@ export const ACTUALIZACIONES: Actualizacion[] = [
   },
   /* 12/12/2026: «Jugadores rivales en vídeo (Opta)» retirado; los del próximo rival salen de Hudl (hudl-clips). */
   {
-    /* 26/11/2026: scripts/opta-clips-castilla.mjs (scripts/clips-al-dia.cmd: jornada nocturna y tarea de las 6:00). Sólo el administrador. */
+    /* 26/11/2026: scripts/opta-clips-castilla.mjs. Desde el 25/12/2026, en la nube (opta-clips.yml cada 2 h) y en el PC sólo como respaldo con Hudl (clips-al-dia.cmd a las 6:00, 12:00 y 18:00, más las 10:00 de sábado a lunes). Sólo el administrador. */
     clave: "opta-clips-castilla",
     nombre: "Clips de los nuestros (Opta)",
     alimenta: "Laboratorio de clips individuales propios (sólo el administrador): todos los clips de Cestero, Sergio Martínez, Roberto Martín y el 10 de cada partido, con carátula y vídeo completo",
     fuente: "Opta ProVision (evento a evento, números y vídeo del partido)",
-    cuando: "La noche del partido y, si Opta aún no lo tiene, a las 6:00",
+    cuando: "En la nube cada 2 h (7:20-23:20) en cuanto Opta tiene el vídeo; el PC lo repite con Hudl si el vídeo de Opta no trae marcador",
     grupo: "jornada",
     cadaHoras: 8 * 24,
     docs: ["opta:clips-castilla"],
@@ -203,10 +203,10 @@ export const ACTUALIZACIONES: Actualizacion[] = [
   },
   {
     clave: "elite",
-    nombre: "Élite: Primera, Premier, Serie A y Champions",
+    nombre: "Élite: Primera, Premier, Serie A, Ligue 1 y Champions",
     alimenta: "«Área de mejora» de las fichas individuales: cara a cara con la élite",
     fuente: "Wyscout",
-    cuando: "Una vez al mes (con la descarga del martes)",
+    cuando: "Una vez al mes, liga a liga (tarea propia de los miércoles; la Champions no bloquea)",
     grupo: "semanal",
     cadaHoras: 24 * 31,
     ficheros: ["public/data/wys-elite"],
