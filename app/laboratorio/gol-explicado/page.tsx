@@ -25,7 +25,7 @@ export default function GolExplicadoPage() {
         <section className="flex min-w-0 flex-1 flex-col">
           <Topbar />
           <div className="min-w-0 px-4 py-6 sm:px-6 lg:px-10">
-            <AbpHeader area="Gol explicado · Sólo administrador" title="Gol explicado" lead="Cada gol en vídeo y en 2D a la vez, con el relato y la responsabilidad de cada uno." />
+            <AbpHeader area="Gol explicado · Sólo administrador" title="Gol explicado" lead="Cada gol en vídeo y en 2D a la vez: de dónde nace, quién la hace y, en los de en contra, la responsabilidad de cada uno." />
             <div className="mt-6">{cargando && !partidos.length ? <p className="text-white/60">Leyendo los partidos con GPS…</p> : <GolExplicado partidos={partidos} />}</div>
           </div>
         </section>

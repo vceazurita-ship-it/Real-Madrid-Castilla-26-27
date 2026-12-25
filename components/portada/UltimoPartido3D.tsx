@@ -245,7 +245,15 @@ export function UltimoPartido3D() {
       ]
         .filter(Boolean)
         .join(" · "),
-      entrenar: n(y.Corners) > n(x.Corners) ? "defensa del córner: marcas y rechace" : "nuestros córners: primer palo y segunda jugada",
+      /* 25/12/2026 (análisis: «la orden no cita ningún dato»): atada a sus córners y a lo que dieron. */
+      entrenar:
+        n(y.Corners) > n(x.Corners)
+          ? `defensa del córner: marcas y rechace (${n(y.Corners)} suyos${typeof y.ChncSetPl === "number" ? `, ${n(y.ChncSetPl)} ${n(y.ChncSetPl) === 1 ? "ocasión" : "ocasiones"} a balón parado` : ""})`
+          : typeof x.ChncSetPl === "number" && n(x.Corners) > 0
+            ? n(x.ChncSetPl) * 3 < n(x.Corners)
+              ? `convertir más córners en remate: ${n(x.Corners)} nuestros para ${n(x.ChncSetPl)} ${n(x.ChncSetPl) === 1 ? "ocasión" : "ocasiones"} a balón parado`
+              : `mantener lo ensayado: ${n(x.ChncSetPl)} ${n(x.ChncSetPl) === 1 ? "ocasión" : "ocasiones"} a balón parado con ${n(x.Corners)} córners`
+            : "nuestros córners: primer palo y segunda jugada",
       href: hrefMapas,
     },
   ];

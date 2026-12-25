@@ -12,13 +12,16 @@
 | pantalla.
 |
 | De cada jugador sale **la misma ficha que se abre al pulsarlo en la app**:
-| foto y dorsal, posición y rol, la banda de datos, el mapa de zona, el
-| historial de clubes con sus escudos, la franja de etiquetas y el análisis en
-| tres columnas —fortalezas en verde, por dónde se le gana en rojo, y quién es
-| (características y observaciones) en la tercera—. Para que las dos no se
-| separen con el tiempo, el mapa y las columnas de la tabla salen de los
-| módulos que también usa la pantalla (`lib/rivals/heatmap.ts` y
-| `lib/rivals/stats-table.ts`), no de una copia hecha aquí.
+| foto y dorsal, posición y rol, la banda de datos, el panel «en datos» —cómo
+| juega contra los de su puesto (Wyscout), sus tres últimas temporadas con
+| escudos (BeSoccer), lo de su puesto en Opta y su balón parado—, «Cómo
+| pararle», la franja de etiquetas y el análisis en tres columnas —fortalezas
+| en verde, por dónde se le gana en rojo, y quién es (características y
+| observaciones) en la tercera—. Las columnas de la tabla salen del módulo que
+| también usa la pantalla (`lib/rivals/stats-table.ts`) y lo de Wyscout y Opta
+| lo resuelve `lib/rivals/once-pdf-datos.ts` con las mismas cuentas que la
+| ficha de pantalla. El mapa «zona estimada por posición» se quitó el
+| 25/12/2026: no era un dato medido.
 |
 | La portada no manda fuera del documento: pulsar a un jugador —en el campo o
 | en la lista— salta a la página donde está su ficha, dentro del propio PDF.
@@ -45,16 +48,11 @@
 | es donde viven el catálogo de etiquetas y la clasificación por líneas.
 */
 
-import { heatBlobs, HEAT_GRASS, HEAT_STOPS } from "@/lib/rivals/heatmap";
-
 import type { Theme } from "@/lib/theme";
 
 import { highlightSeason, type RivalSeasonStats } from "@/lib/rivals/stats";
 
-import {
-  columnasTemporada,
-  TEMPORADAS_VISIBLES,
-} from "@/lib/rivals/stats-table";
+import { columnasTemporada } from "@/lib/rivals/stats-table";
 
 import type { OncePos } from "@/lib/rivals/once";
 
@@ -99,7 +97,46 @@ export type OncePdfDato = {
   valor: string;
 };
 
-export type OncePdfPlayer = {
+/** Una barra de «Cómo juega»: la métrica, su cifra y su percentil contra los de su puesto. */
+export type OncePdfBarra = {
+  nombre: string;
+  /** Ya con su unidad («38,5 %», «1,2/90'»). */
+  cifra: string;
+  percentil: number;
+  /** De cuántas acciones sale («13 de 34»), si se sabe. */
+  detalle?: string;
+};
+
+/** «Cómo juega» (Wyscout): fuertes y flojos entre las métricas de su puesto. */
+export type OncePdfJuego = {
+  fuertes: OncePdfBarra[];
+  flojos: OncePdfBarra[];
+  /** La base en pequeño: contra cuántos, cuántos minutos, fuente y «tendencia». */
+  base: string;
+};
+
+/** Una cifra suelta de la franja de Opta («Goles · xG» → «5 · 3,1»). */
+export type OncePdfCifra = {
+  label: string;
+  valor: string;
+  detalle?: string;
+};
+
+/**
+ * Lo que la ficha sabe del jugador además de la hoja y BeSoccer (25/12/2026):
+ * lo resuelve `lib/rivals/once-pdf-datos.ts`. Todo es opcional: lo que no
+ * tiene dato no viene y no se pinta.
+ */
+export type OncePdfExtras = {
+  juego?: OncePdfJuego;
+  opta?: { cifras: OncePdfCifra[]; base: string };
+  /** Líneas de balón parado ya escritas («Saca córners: 23 · 6 acaban en remate»). */
+  abp?: string[];
+  /** Hasta tres órdenes para quien le marca, cada una con su cifra. */
+  pararle?: string[];
+};
+
+export type OncePdfPlayer = OncePdfExtras & {
   /** Sólo para ordenar y depurar; no se pinta. */
   clave: string;
   dorsal: string;
@@ -137,7 +174,7 @@ export type OncePdfPlayer = {
   foto: string;
   /** Edad, altura, pie… ya limpios y en el orden en que se leen. */
   datos: OncePdfDato[];
-  /** Slot del mapa de zona (`por`, `ld`, `mc`…) y banda a la que tira. */
+  /** Slot (`por`, `ld`, `mc`…) y banda a la que tira. El PDF ya no pinta el mapa de zona (25/12/2026). */
   slot: string | null;
   side: -1 | 0 | 1;
   /** BeSoccer da columnas distintas a los porteros. */
@@ -468,16 +505,37 @@ const DATO_GAP = 5;
 const CAB_X = PAD + FOTO + PAD;
 const CAB_W = CONTENT_W - CAB_X - PAD;
 
-/* Mapa de zona de la ficha: la misma proporción 2:3 que en pantalla. */
-const ZONA_W = 66;
-const ZONA_H = 99;
+/*
+| El mapa «zona estimada por posición» (66 × 99 pt) se quitó el 25/12/2026:
+| no era un dato medido y se comía el sitio de lo que sí lo es. En su hueco
+| va «Cómo juega» (Wyscout), y debajo la franja de Opta y la de balón parado.
+*/
+
+/*
+| Temporadas en el PDF: las tres últimas (la pantalla enseña cinco). Lo que
+| dice algo antes de un partido es de dónde viene y cuánto juega ahora; la
+| cuarta y la quinta temporada no cambian nada el lunes (jueces, 25/12/2026).
+*/
+const TEMPORADAS_PDF = 3;
+
+/** Alto de una fila de «Cómo juega». */
+const JUEGO_FILA = 11.5;
+/** Alto de la franja de cifras de Opta (rótulo, valor y detalle). */
+const OPTA_CELDA = 24;
+/** Alto de una fila de chapas de balón parado. */
+const ABP_FILA = 15;
+/** Interlineado de «Cómo pararle». */
+const PARARLE_LINEA = 9.5;
+/** Ancho de la columna del rótulo de «Cómo pararle». */
+const PARARLE_ROTULO = 74;
+/** Líneas de «Cómo pararle» como mucho, sumando las que se partan. */
+const PARARLE_MAX_LINEAS = 4;
 
 const TABLA_CABECERA = 12;
 /*
 | Alto de una fila del historial. Eran 15 pt con el club escrito a 5 pt bajo
 | la temporada; ahora el club manda —escudo y nombre legible—, y la fila
-| necesita dos pt más. No le cuesta alto a la ficha: el mapa de zona sigue
-| siendo lo más hondo del bloque de rendimiento.
+| necesita dos pt más.
 */
 const TABLA_FILA = 17;
 
@@ -1016,7 +1074,7 @@ async function cargaFotos(
 
   jugadores.forEach((jugador) =>
     jugador.temporadas
-      .slice(0, TEMPORADAS_VISIBLES)
+      .slice(0, TEMPORADAS_PDF)
       .forEach((season) =>
         (season.escudos ?? []).forEach((escudo) => {
           if (escudo) escudos.add(escudo);
@@ -1664,140 +1722,6 @@ function columnaResumen(
 
 /*
 |--------------------------------------------------------------------------
-| MAPA DE ZONA
-|--------------------------------------------------------------------------
-| El mismo mapa de la ficha de pantalla, con las manchas de
-| `lib/rivals/heatmap.ts`. En SVG el calor se suma con `mix-blend-mode:
-| screen`; aquí no hay mezcla que valga, así que cada mancha se pinta como una
-| pila de anillos ya aplastados contra el césped, y las más flojas van debajo.
-| El resultado no es idéntico al pixel, pero es la misma zona.
-*/
-
-/** Anillos por mancha: más da un degradado más fino y un PDF más pesado. */
-const ANILLOS_CALOR = 10;
-
-/** Color y opacidad del degradado de calor a esa distancia del centro (0-1). */
-function colorCalor(t: number) {
-  const punto = Math.min(1, Math.max(0, t));
-
-  let i = 1;
-
-  while (i < HEAT_STOPS.length - 1 && punto > HEAT_STOPS[i].offset) i += 1;
-
-  const anterior = HEAT_STOPS[i - 1];
-  const siguiente = HEAT_STOPS[i];
-
-  const tramo = siguiente.offset - anterior.offset || 1;
-  const k = Math.min(1, Math.max(0, (punto - anterior.offset) / tramo));
-
-  return {
-    color: mezcla(siguiente.color, anterior.color, k),
-    opacidad: anterior.opacity + (siguiente.opacity - anterior.opacity) * k,
-  };
-}
-
-function dibujaZona(
-  doc: Doc,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  jugador: OncePdfPlayer,
-) {
-  const base = hexToRgb(HEAT_GRASS.centro);
-
-  doc.saveGraphicsState();
-
-  /* Fuera de la línea de banda no se juega: sin recortar, las manchas de
-     banda se derraman por el borde y parecen más anchas de lo que son. */
-  doc.roundedRect(x, y, w, h, 5, 5, null);
-  doc.clip();
-  doc.discardPath();
-
-  /* Césped: el degradado vertical de la ficha, resuelto en franjas. */
-  const franjas = 12;
-
-  for (let i = 0; i < franjas; i += 1) {
-    const hacia = Math.abs(i / (franjas - 1) - 0.5) * 2;
-
-    fill(doc, mezcla(HEAT_GRASS.borde, HEAT_GRASS.centro, hacia));
-    doc.rect(x, y + (h * i) / franjas, w, h / franjas + 0.6, "F");
-  }
-
-  [...heatBlobs(jugador.slot, jugador.side)]
-    .sort((a, b) => a.w - b.w)
-    .forEach((blob) => {
-      for (let anillo = ANILLOS_CALOR; anillo >= 1; anillo -= 1) {
-        const t = anillo / ANILLOS_CALOR;
-        const { color, opacidad } = colorCalor(t);
-        const alfa = opacidad * blob.w;
-
-        /* Por debajo de esto el anillo ya no se distingue del césped y sólo
-           añade objetos al documento. */
-        if (alfa <= 0.02) continue;
-
-        fill(doc, mezcla(color, base, alfa));
-
-        doc.ellipse(
-          x + blob.x * w,
-          y + blob.y * h,
-          blob.rx * w * t,
-          blob.ry * h * t,
-          "F",
-        );
-      }
-    });
-
-  /* Líneas del campo, encima del calor para no perder la referencia. */
-  const linea = mezcla("#FFFFFF", base, 0.28);
-  const m = 2;
-  const cx = x + w / 2;
-
-  stroke(doc, linea, 0.5);
-
-  doc.rect(x + m, y + m, w - m * 2, h - m * 2, "S");
-  doc.line(x + m, y + h / 2, x + w - m, y + h / 2);
-  doc.circle(cx, y + h / 2, w * 0.12, "S");
-
-  const areaW = w * 0.6;
-  const areaH = h * 0.133;
-  const chicaW = w * 0.32;
-  const chicaH = h * 0.053;
-
-  doc.rect(cx - areaW / 2, y + m, areaW, areaH, "S");
-  doc.rect(cx - chicaW / 2, y + m, chicaW, chicaH, "S");
-  doc.rect(cx - areaW / 2, y + h - m - areaH, areaW, areaH, "S");
-  doc.rect(cx - chicaW / 2, y + h - m - chicaH, chicaW, chicaH, "S");
-
-  fill(doc, linea);
-  doc.circle(cx, y + h / 2, 0.7, "F");
-  doc.circle(cx, y + h * 0.093, 0.7, "F");
-  doc.circle(cx, y + h * 0.907, 0.7, "F");
-
-  /* Sentido del ataque: sin esto el campo se lee al revés. */
-  fill(doc, mezcla("#FFFFFF", base, 0.4));
-  doc.triangle(x + w - 11, y + 13, x + w - 7.5, y + 6, x + w - 4, y + 13, "F");
-
-  doc.restoreGraphicsState();
-
-  stroke(doc, C.borde, 0.6);
-  doc.roundedRect(x, y, w, h, 5, 5, "S");
-
-  if (!jugador.posCode) return;
-
-  fuente(doc, 5.5, "bold");
-
-  const anchoEtiqueta = ancho(doc, jugador.posCode) + 8;
-
-  fill(doc, mezcla("#000000", base, 0.55));
-  doc.roundedRect(x + 3, y + 3, anchoEtiqueta, 9, 2.5, 2.5, "F");
-
-  ink(doc, mezcla("#FFFFFF", C.tintaMedia, 0.75));
-  doc.text(jugador.posCode, x + 7, y + 9.4);
-}
-
-/*
-|--------------------------------------------------------------------------
 | TABLA DE TEMPORADAS
 |--------------------------------------------------------------------------
 | Una fila por temporada y todas a la vista, con las mismas columnas que la
@@ -1806,10 +1730,10 @@ function dibujaZona(
 */
 
 function altoTemporadas(jugador: OncePdfPlayer) {
-  const filas = Math.min(jugador.temporadas.length, TEMPORADAS_VISIBLES);
+  const filas = Math.min(jugador.temporadas.length, TEMPORADAS_PDF);
 
-  /* Sin números no hay tabla, sino el aviso de que no los hay. */
-  return filas ? TABLA_CABECERA + filas * TABLA_FILA : 46;
+  /* Sin números no hay tabla, y no se avisa de que no la hay: no sale. */
+  return filas ? TABLA_CABECERA + filas * TABLA_FILA : 0;
 }
 
 /*
@@ -1880,23 +1804,9 @@ function dibujaTemporadas(
   jugador: OncePdfPlayer,
   fotos: FotoCache,
 ) {
-  const temporadas = jugador.temporadas.slice(0, TEMPORADAS_VISIBLES);
+  const temporadas = jugador.temporadas.slice(0, TEMPORADAS_PDF);
 
-  if (!temporadas.length) {
-    stroke(doc, C.borde, 0.5);
-    doc.setLineDashPattern([2, 2], 0);
-    doc.roundedRect(x, y, w, 46, 6, 6, "S");
-    doc.setLineDashPattern([], 0);
-
-    fuente(doc, 7, "normal");
-    ink(doc, C.tintaTenue);
-
-    const aviso = "Sin estadísticas de este jugador en BeSoccer.";
-
-    doc.text(aviso, x + w / 2 - ancho(doc, aviso) / 2, y + 26);
-
-    return;
-  }
+  if (!temporadas.length) return;
 
   const cols = columnasTemporada(jugador.portero, temporadas);
   /* La misma que resalta la ficha de pantalla: la temporada en curso. */
@@ -2106,6 +2016,452 @@ type ColumnaMedida = {
   bloques: BloqueMedido[];
 };
 
+/*
+|--------------------------------------------------------------------------
+| EL JUGADOR EN DATOS (25/12/2026)
+|--------------------------------------------------------------------------
+| Un solo panel con lo medido, de arriba abajo:
+|
+|   · «Cómo juega» (Wyscout) a la izquierda y las tres últimas temporadas
+|     (BeSoccer) a la derecha. Si sólo hay una de las dos, ocupa todo el ancho.
+|   · Una franja de cifras de Opta: lo de su puesto (últimos 5, goles frente a
+|     xG, goles evitados…), cada una con su detalle debajo.
+|   · Una fila de balón parado (Opta) con lo que lanza y lo que remata.
+|
+| Cada bloque lleva su fuente en el rótulo y su base en pequeño. Lo que no
+| tiene dato no sale, y si no sale nada, tampoco el panel.
+*/
+
+/** Aire a cada lado dentro del panel. */
+const DATOS_PAD = 12;
+/** Ancho útil dentro del panel de datos y de «Cómo pararle». */
+const DATOS_W = CONTENT_W - PAD * 2 - DATOS_PAD * 2;
+/** Hueco entre «Cómo juega» y las temporadas. */
+const DATOS_HUECO = 20;
+
+const ROTULO_ABP = "BALÓN PARADO · OPTA";
+
+type MedidasRendimiento = {
+  alto: number;
+  /** El ancho de «Cómo juega» y dónde empiezan las temporadas (desde el borde útil). */
+  juegoW: number;
+  tempX: number;
+  tempW: number;
+  /** La base de «Cómo juega», ya partida. */
+  baseJuego: string[];
+  /** Desplazamientos desde el borde superior del panel; `null` si el bloque no sale. */
+  yCuerpo: number | null;
+  altoCuerpo: number;
+  yOpta: number | null;
+  yAbp: number | null;
+  /** Las chapas de balón parado repartidas en filas. */
+  filasAbp: string[][];
+  anchoRotuloAbp: number;
+};
+
+type MedidasPararle = {
+  alto: number;
+  /** Cada orden, ya partida en líneas. */
+  lineas: string[][];
+};
+
+function altoJuego(juego: OncePdfJuego, baseLineas: number) {
+  const filas = juego.fuertes.length + juego.flojos.length;
+
+  return (
+    filas * JUEGO_FILA +
+    (juego.fuertes.length && juego.flojos.length ? 4 : 0) +
+    4 +
+    baseLineas * 6
+  );
+}
+
+function medidasRendimiento(doc: Doc, jugador: OncePdfPlayer): MedidasRendimiento | null {
+  const juego =
+    jugador.juego && jugador.juego.fuertes.length + jugador.juego.flojos.length
+      ? jugador.juego
+      : null;
+  const hayTemporadas = jugador.temporadas.length > 0;
+  const dos = Boolean(juego && hayTemporadas);
+
+  const juegoW = juego ? (dos ? (DATOS_W - DATOS_HUECO) / 2 : DATOS_W) : 0;
+  const tempX = dos ? juegoW + DATOS_HUECO : 0;
+  const tempW = DATOS_W - tempX;
+
+  let baseJuego: string[] = [];
+
+  if (juego) {
+    fuente(doc, 5, "normal");
+    baseJuego = (doc.splitTextToSize(juego.base, juegoW) as string[]).slice(0, 2);
+  }
+
+  const altoCuerpo = Math.max(
+    juego ? altoJuego(juego, baseJuego.length) : 0,
+    altoTemporadas(jugador),
+  );
+
+  const cifras = jugador.opta?.cifras ?? [];
+  const abp = jugador.abp ?? [];
+
+  if (!altoCuerpo && !cifras.length && !abp.length) return null;
+
+  let c = 0;
+  let yCuerpo: number | null = null;
+  let yOpta: number | null = null;
+  let yAbp: number | null = null;
+
+  if (altoCuerpo) {
+    yCuerpo = 22;
+    c = 22 + altoCuerpo;
+  }
+
+  if (cifras.length) {
+    if (c) c += 6;
+    yOpta = c;
+    c += 15 + OPTA_CELDA;
+  }
+
+  /* Las chapas de balón parado, a lo ancho y saltando de fila si no caben. */
+  fuente(doc, 5.5, "bold");
+
+  const anchoRotuloAbp = anchoRotulo(doc, ROTULO_ABP, 1.2) + 10;
+  const filasAbp: string[][] = [];
+
+  if (abp.length) {
+    let fila: string[] = [];
+    let usado = anchoRotuloAbp;
+
+    abp.forEach((texto) => {
+      fuente(doc, 6, "semibold");
+
+      const w = Math.min(ancho(doc, texto) + 10, DATOS_W - anchoRotuloAbp);
+
+      if (fila.length && usado + w > DATOS_W) {
+        filasAbp.push(fila);
+        fila = [];
+        usado = anchoRotuloAbp;
+      }
+
+      fila.push(texto);
+      usado += w + 5;
+    });
+
+    if (fila.length) filasAbp.push(fila);
+
+    c += c ? 6 : 10;
+    yAbp = c;
+    c += filasAbp.length * ABP_FILA;
+  }
+
+  return {
+    alto: c + 8,
+    juegoW,
+    tempX,
+    tempW,
+    baseJuego,
+    yCuerpo,
+    altoCuerpo,
+    yOpta,
+    yAbp,
+    filasAbp,
+    anchoRotuloAbp,
+  };
+}
+
+function medidasPararle(doc: Doc, jugador: OncePdfPlayer): MedidasPararle | null {
+  const ordenes = (jugador.pararle ?? []).filter((orden) => orden.trim());
+
+  if (!ordenes.length) return null;
+
+  fuente(doc, 7, "normal");
+
+  const w = DATOS_W - PARARLE_ROTULO - 8;
+  const lineas: string[][] = [];
+
+  let total = 0;
+
+  for (const orden of ordenes) {
+    if (total >= PARARLE_MAX_LINEAS) break;
+
+    let partes = doc.splitTextToSize(orden, w) as string[];
+
+    if (total + partes.length > PARARLE_MAX_LINEAS) {
+      partes = partes.slice(0, PARARLE_MAX_LINEAS - total);
+      partes[partes.length - 1] = `${partes[partes.length - 1].trimEnd()}…`;
+    }
+
+    lineas.push(partes);
+    total += partes.length;
+  }
+
+  return {
+    alto: 8 + total * PARARLE_LINEA + (lineas.length - 1) * 2 + 4,
+    lineas,
+  };
+}
+
+/*
+| «Cómo juega»: una fila por métrica —nombre y de cuántas acciones sale, la
+| cifra con su unidad, la barra del percentil con la mediana marcada y la «P»—.
+| Verde lo que hace mejor que la mayoría de su puesto; rojo lo que hace peor.
+*/
+function dibujaJuego(
+  doc: Doc,
+  x: number,
+  y: number,
+  w: number,
+  juego: OncePdfJuego,
+  baseLineas: string[],
+) {
+  const barW = Math.min(56, w * 0.24);
+  const pW = 17;
+  const cifraW = 38;
+  const nombreW = w - barW - pW - cifraW - 10;
+
+  let cy = y;
+
+  const fila = (barra: OncePdfBarra, color: string) => {
+    const base = cy + 8;
+
+    fuente(doc, 7, "normal");
+    ink(doc, C.tinta);
+
+    const nombre = recorta(doc, barra.nombre, nombreW);
+    const anchoNombre = ancho(doc, nombre);
+
+    doc.text(nombre, x, base);
+
+    if (barra.detalle) {
+      fuente(doc, 5.5, "normal");
+
+      if (anchoNombre + 4 + ancho(doc, barra.detalle) <= nombreW) {
+        ink(doc, C.tintaTenue);
+        doc.text(barra.detalle, x + anchoNombre + 4, base);
+      }
+    }
+
+    fuente(doc, 7.5, "bold");
+    ink(doc, C.tinta);
+
+    const cifra = recorta(doc, barra.cifra, cifraW);
+
+    doc.text(cifra, x + nombreW + cifraW - ancho(doc, cifra), base);
+
+    /* La barra: el carril entero es la categoría; lo lleno, su percentil. */
+    const bx = x + nombreW + cifraW + 6;
+    const by = base - 4.2;
+    const p = Math.max(0, Math.min(100, barra.percentil));
+
+    fill(doc, mezcla(C.tintaTenue, C.panelHondo, 0.22));
+    doc.roundedRect(bx, by, barW, 4.4, 2.2, 2.2, "F");
+
+    fill(doc, color);
+    doc.roundedRect(bx, by, Math.max(4.4, (barW * p) / 100), 4.4, 2.2, 2.2, "F");
+
+    /* La mediana de su puesto, para leer «por encima» y «por debajo». */
+    stroke(doc, mezcla(C.tinta, C.panelHondo, 0.45), 0.5);
+    doc.line(bx + barW / 2, by - 1, bx + barW / 2, by + 5.4);
+
+    fuente(doc, 6.5, "bold");
+    ink(doc, realza(color, 0.15));
+    doc.text(`P${p}`, bx + barW + 4, base);
+
+    cy += JUEGO_FILA;
+  };
+
+  juego.fuertes.forEach((barra) => fila(barra, C.verde));
+
+  if (juego.fuertes.length && juego.flojos.length) cy += 4;
+
+  juego.flojos.forEach((barra) => fila(barra, C.rojo));
+
+  fuente(doc, 5, "normal");
+  ink(doc, C.tintaTenue);
+
+  baseLineas.forEach((linea, i) => doc.text(linea, x, cy + 6 + i * 6));
+}
+
+function pintaRendimiento(
+  doc: Doc,
+  jugador: OncePdfPlayer,
+  fotos: FotoCache,
+  x: number,
+  y: number,
+  m: MedidasRendimiento,
+) {
+  const rw = CONTENT_W - PAD * 2;
+  const ix = x + DATOS_PAD;
+
+  fill(doc, C.panelHondo);
+  stroke(doc, C.bordeSuave, 0.6);
+  doc.roundedRect(x, y, rw, m.alto, 7, 7, "FD");
+
+  /* ---------------- CÓMO JUEGA Y TEMPORADAS ---------------- */
+
+  if (m.yCuerpo !== null) {
+    const top = y + m.yCuerpo;
+
+    if (jugador.juego && m.juegoW) {
+      fuente(doc, 5.5, "bold");
+      ink(doc, C.tintaTenue);
+      rotulo(doc, "CÓMO JUEGA · WYSCOUT", ix, y + 14, 1.2);
+
+      dibujaJuego(doc, ix, top, m.juegoW, jugador.juego, m.baseJuego);
+    }
+
+    if (jugador.temporadas.length) {
+      fuente(doc, 5.5, "bold");
+      ink(doc, C.tintaTenue);
+      rotulo(doc, "TEMPORADAS · BESOCCER", ix + m.tempX, y + 14, 1.2);
+
+      dibujaTemporadas(doc, ix + m.tempX, top, m.tempW, jugador, fotos);
+    }
+
+    if (m.juegoW && m.tempX) {
+      stroke(doc, C.bordeSuave, 0.5);
+      const sx = ix + m.tempX - DATOS_HUECO / 2;
+
+      doc.line(sx, y + 8, sx, top + m.altoCuerpo);
+    }
+  }
+
+  /* ---------------- OPTA ---------------- */
+
+  const cifras = jugador.opta?.cifras ?? [];
+
+  if (m.yOpta !== null && cifras.length) {
+    const top = y + m.yOpta;
+
+    if (m.yOpta > 0) {
+      stroke(doc, C.bordeSuave, 0.5);
+      doc.line(ix, top + 2, ix + DATOS_W, top + 2);
+    }
+
+    fuente(doc, 5.5, "bold");
+    ink(doc, C.tintaTenue);
+    rotulo(doc, "ESTA TEMPORADA · OPTA", ix, top + 12, 1.2);
+
+    if (jugador.opta?.base) {
+      fuente(doc, 5.5, "normal");
+      doc.text(jugador.opta.base, ix + DATOS_W - ancho(doc, jugador.opta.base), top + 12);
+    }
+
+    const hueco = 10;
+    const celdaW = (DATOS_W - hueco * 3) / 4;
+
+    cifras.slice(0, 4).forEach((cifra, i) => {
+      const cx = ix + i * (celdaW + hueco);
+      const cy = top + 15;
+
+      fill(doc, mezcla("#FFFFFF", C.panelHondo, 0.04));
+      stroke(doc, C.bordeSuave, 0.5);
+      doc.roundedRect(cx, cy, celdaW, OPTA_CELDA - 2, 5, 5, "FD");
+
+      fuente(doc, 5, "bold");
+      ink(doc, C.tintaTenue);
+
+      const etiqueta = recorta(doc, cifra.label.toUpperCase(), celdaW - 12);
+
+      rotulo(doc, etiqueta, cx + 6, cy + 7, 0.5);
+
+      fuente(doc, 9, "bold");
+      ink(doc, C.tinta);
+
+      const valor = recorta(doc, cifra.valor, celdaW - 12);
+
+      doc.text(valor, cx + 6, cy + 16.5);
+
+      if (cifra.detalle) {
+        const anchoValor = ancho(doc, valor);
+
+        fuente(doc, 5.5, "normal");
+        ink(doc, C.tintaMedia);
+
+        const libre = celdaW - 12 - anchoValor - 5;
+
+        if (libre > 20) {
+          doc.text(recorta(doc, cifra.detalle, libre), cx + 6 + anchoValor + 5, cy + 16.5);
+        }
+      }
+    });
+  }
+
+  /* ---------------- BALÓN PARADO ---------------- */
+
+  if (m.yAbp !== null && m.filasAbp.length) {
+    const top = y + m.yAbp;
+
+    if (m.yAbp > 10) {
+      stroke(doc, C.bordeSuave, 0.5);
+      doc.line(ix, top - 3, ix + DATOS_W, top - 3);
+    }
+
+    fuente(doc, 5.5, "bold");
+    ink(doc, C.tintaTenue);
+    rotulo(doc, ROTULO_ABP, ix, top + 8, 1.2);
+
+    m.filasAbp.forEach((fila, f) => {
+      let cx = ix + m.anchoRotuloAbp;
+
+      fila.forEach((texto) => {
+        fuente(doc, 6, "semibold");
+
+        const cabe = recorta(doc, texto, DATOS_W - m.anchoRotuloAbp - 10);
+
+        cx +=
+          chapa(doc, cabe, cx, top + f * ABP_FILA + 2, {
+            color: C.ambar,
+            fondo: C.panelHondo,
+            tamano: 6,
+            alto: 11,
+            padding: 5,
+            suave: true,
+          }) + 5;
+      });
+    });
+  }
+}
+
+/*
+| «Cómo pararle»: la orden para el que le marca, en una franja con el rojo de
+| «Por dónde se le gana». Sale de lo que la app ya mide —la etiqueta del
+| delantero, el cuadrante del portero, el cambio de papel de sus últimos 5, lo
+| mejor y lo peor contra su puesto—, cada una con su cifra.
+*/
+function pintaPararle(doc: Doc, x: number, y: number, m: MedidasPararle) {
+  const rw = CONTENT_W - PAD * 2;
+  const ix = x + DATOS_PAD;
+
+  fill(doc, mezcla(C.rojo, C.panel, 0.07));
+  stroke(doc, mezcla(C.rojo, C.panel, 0.3), 0.6);
+  doc.roundedRect(x, y, rw, m.alto, 7, 7, "FD");
+
+  fill(doc, C.rojo);
+  doc.circle(ix + 2, y + 11, 1.8, "F");
+
+  fuente(doc, 5.5, "bold");
+  ink(doc, realza(C.rojo, 0.15));
+  rotulo(doc, "CÓMO PARARLE", ix + 8, y + 13, 0.9);
+
+  const tx = ix + PARARLE_ROTULO + 8;
+  let ty = y + 13;
+
+  m.lineas.forEach((lineas, i) => {
+    if (i) ty += 2;
+
+    fill(doc, mezcla(C.rojo, C.panel, 0.6));
+    doc.circle(tx - 5, ty - 2.4, 1.1, "F");
+
+    fuente(doc, 7, "normal");
+    ink(doc, C.tinta);
+
+    lineas.forEach((linea) => {
+      doc.text(linea, tx, ty);
+      ty += PARARLE_LINEA;
+    });
+  });
+}
+
 type MedidasFicha = {
   alto: number;
   /** Filas de la banda de datos, ya repartidas. */
@@ -2121,8 +2477,11 @@ type MedidasFicha = {
   yDatos: number | null;
   /** `null` cuando el jugador no tiene ni vídeo ni enlaces que abrir. */
   yBotones: number | null;
-  yRendimiento: number;
-  altoRendimiento: number;
+  /** `null` cuando no hay ni Wyscout, ni temporadas, ni Opta, ni balón parado. */
+  yRendimiento: number | null;
+  rendimiento: MedidasRendimiento | null;
+  yPararle: number | null;
+  pararle: MedidasPararle | null;
   yTags: number | null;
   yBloques: number | null;
 };
@@ -2153,26 +2512,46 @@ function medidasFicha(doc: Doc, jugador: OncePdfPlayer): MedidasFicha {
     ? filasDatos.length * (DATO_H + DATO_GAP) - DATO_GAP
     : 0;
 
+  /* ---------------- BOTONES ---------------- */
+
+  /*
+  | La vuelta al once vive arriba, en la cabecera; aquí sólo quedan los
+  | enlaces que salen fuera. Desde el 25/12/2026 van en la columna de la
+  | derecha, debajo de la banda de datos y al lado de la foto, y no en una
+  | fila propia bajo ella: ese hueco junto a la foto estaba vacío y la fila
+  | costaba 29 pt, los que se lleva el panel «en datos». Sin enlaces no hay
+  | fila.
+  */
+  const hayBotones = Boolean(jugador.video) || jugador.enlaces.length > 0;
+
+  const finDerecha = (yDatos ?? (mostrarCompleto ? 62 : 52)) + altoDatos;
+
+  const yBotones = hayBotones ? finDerecha + 8 : null;
+
   /* La foto marca el suelo de la cabecera: con pocos datos, la columna de la
      derecha termina antes que ella. */
   const finCabecera = Math.max(
     PAD + FOTO + PAD,
-    (yDatos ?? (mostrarCompleto ? 62 : 52)) + altoDatos + 12,
+    (yBotones !== null ? yBotones + 17 : finDerecha) + 12,
   );
 
-  /* ---------------- BOTONES Y RENDIMIENTO ---------------- */
+  let cursor = finCabecera;
 
-  /* La vuelta al once ya no vive en esta fila —está arriba, en la cabecera—,
-     así que aquí sólo quedan los enlaces que salen fuera. Sin ninguno, la
-     fila no existe y el rendimiento sube a ocupar su sitio. */
-  const hayBotones = Boolean(jugador.video) || jugador.enlaces.length > 0;
+  /* ---------------- EN DATOS ---------------- */
 
-  const yBotones = hayBotones ? finCabecera : null;
-  const yRendimiento = hayBotones ? finCabecera + 17 + 12 : finCabecera;
+  /* Cómo juega, temporadas, Opta y balón parado. Sin nada de eso, el panel
+     no existe y lo de abajo sube. */
+  const rendimiento = medidasRendimiento(doc, jugador);
+  const yRendimiento = rendimiento ? cursor : null;
 
-  const altoRendimiento = 22 + Math.max(ZONA_H + 12, altoTemporadas(jugador)) + 12;
+  if (rendimiento) cursor += rendimiento.alto + 9;
 
-  let cursor = yRendimiento + altoRendimiento + 12;
+  /* ---------------- CÓMO PARARLE ---------------- */
+
+  const pararle = medidasPararle(doc, jugador);
+  const yPararle = pararle ? cursor : null;
+
+  if (pararle) cursor += pararle.alto + 8;
 
   /* ---------------- ETIQUETAS ---------------- */
 
@@ -2242,7 +2621,9 @@ function medidasFicha(doc: Doc, jugador: OncePdfPlayer): MedidasFicha {
     yDatos,
     yBotones,
     yRendimiento,
-    altoRendimiento,
+    rendimiento,
+    yPararle,
+    pararle,
     yTags,
     yBloques,
   };
@@ -2495,7 +2876,7 @@ function pintaFicha(
     const by = y + medidas.yBotones;
     const topeBotones = x + w - PAD;
 
-    let bx = x + PAD;
+    let bx = px;
 
     if (jugador.video) {
       bx +=
@@ -2518,51 +2899,17 @@ function pintaFicha(
     });
   }
 
-  /* ---------------- RENDIMIENTO ---------------- */
+  /* ---------------- EN DATOS ---------------- */
 
-  const ry = y + medidas.yRendimiento;
-  const rw = w - PAD * 2;
-
-  fill(doc, C.panelHondo);
-  stroke(doc, C.bordeSuave, 0.6);
-  doc.roundedRect(x + PAD, ry, rw, medidas.altoRendimiento, 7, 7, "FD");
-
-  fuente(doc, 5.5, "bold");
-  ink(doc, C.tintaTenue);
-  rotulo(doc, "RENDIMIENTO", x + PAD + 12, ry + 14, 1.2);
-
-  if (jugador.temporadas.length) {
-    fuente(doc, 5.5, "normal");
-    ink(doc, C.tintaTenue);
-
-    doc.text("BeSoccer", x + w - PAD - 12 - ancho(doc, "BeSoccer"), ry + 14);
+  if (medidas.yRendimiento !== null && medidas.rendimiento) {
+    pintaRendimiento(doc, jugador, fotos, x + PAD, y + medidas.yRendimiento, medidas.rendimiento);
   }
 
-  const zonaX = x + PAD + 12;
-  const zonaY = ry + 22;
+  /* ---------------- CÓMO PARARLE ---------------- */
 
-  dibujaZona(doc, zonaX, zonaY, ZONA_W, ZONA_H, jugador);
-
-  /* El mapa no está medido y la ficha lo dice en voz alta; el PDF también. */
-  fuente(doc, 4.8, "normal");
-  ink(doc, C.tintaTenue);
-
-  ["Zona estimada", "por posición"].forEach((linea, i) => {
-    doc.text(
-      linea,
-      zonaX + ZONA_W / 2 - ancho(doc, linea) / 2,
-      zonaY + ZONA_H + 5 + i * 5.4,
-    );
-  });
-
-  dibujaTemporadas(
-    doc,
-    zonaX + ZONA_W + 16,
-    zonaY,
-    x + w - PAD - 12 - (zonaX + ZONA_W + 16),
-    jugador,
-    fotos,
-  );
+  if (medidas.yPararle !== null && medidas.pararle) {
+    pintaPararle(doc, x + PAD, y + medidas.yPararle, medidas.pararle);
+  }
 
   /* ---------------- ETIQUETAS ---------------- */
 

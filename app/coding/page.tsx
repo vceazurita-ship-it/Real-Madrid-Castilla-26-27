@@ -40,6 +40,7 @@ import {
   type PointerEvent as PunteroReact,
   type ReactNode,
 } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowDownWideNarrow,
@@ -128,6 +129,9 @@ import {
 import { Sidebar } from "@/components/ui/sidebar";
 import { Bloque, InfoTip, Pastilla, Segmentos, ESTADO } from "@/components/ui/kit";
 import { IrACoding } from "@/components/coding/IrACoding";
+import { leePlantillasRivales, type PlantillaRival } from "@/lib/coding/plantillas-rivales";
+import { accionesDe, jugadorDePlantilla, leeVideoDeJugador } from "@/lib/coding/jugador-de-video";
+import { useAdmin } from "@/hooks/useAdmin";
 import { useEtiquetadoEnVideo } from "@/hooks/useEtiquetadoEnVideo";
 import { enlaceConPartido, urlPostDelPartido } from "@/lib/post-partido";
 import { urlGolesDelEquipo } from "@/lib/rivals/goles-en-video";
@@ -227,10 +231,7 @@ const SIN_SUJETO =
 /*  PLANTILLAS RIVALES                                                 */
 /* ================================================================== */
 
-type PlantillaRival = {
-  equipo: string;
-  jugadores: JugadorCoding[];
-};
+/* 25/12/2026: la lectura vive en lib/coding/plantillas-rivales (también la usa Clips del rival). */
 
 /* 29/10/2026: el nombre del fichero, legible: sin «.mp4», sin guiones bajos y con
    las tildes que el nombre del fichero perdió («Duelos_a_reos» -> «Duelos aéreos»). */
@@ -312,6 +313,27 @@ function GuiaPasos({ hayVideo, hayCortes }: { hayVideo: boolean; hayCortes: bool
   );
 }
 
+/**
+ * `?minutos=` → milisegundos (25/12/2026): separados por comas, «12»
+ * (minuto), «34:30» (mm:ss) o «67.5» (decimal con punto). Lo que no se lee,
+ * fuera; como mucho 30.
+ */
+function leeMinutos(crudo: string | null): number[] {
+  if (!crudo) return [];
+  return crudo
+    .split(/[,;|\s]+/)
+    .map((uno) => uno.trim())
+    .filter(Boolean)
+    .map((uno) => {
+      const hm = /^(\d{1,3}):(\d{1,2})$/.exec(uno);
+      if (hm) return (Number(hm[1]) * 60 + Number(hm[2])) * 1000;
+      const min = Number(uno);
+      return Number.isFinite(min) && min >= 0 && min < 200 ? Math.round(min * 60_000) : NaN;
+    })
+    .filter((ms) => Number.isFinite(ms))
+    .slice(0, 30);
+}
+
 /** mm:ss de unos milisegundos. */
 const mmss = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000));
@@ -378,7 +400,8 @@ function ResumenCortes({ clips, categorias, hayVideo = false, primerVideo }: { c
   const cortes = clips.filter((c) => c.jugadorId !== SUJETO_VIDEO_COMPLETO.id);
   /* 05/12/2026 (jueces, análisis y marketing): sin vídeo y sin cortes ya está «Para empezar» en la lista; la guía de cuatro pasos repetía lo mismo. */
   /* 17/12/2026 (estilo visual común, jueces): con el primer corte hecho, la guía ya no ocupa sitio: los cuatro pasos están en el ⓘ de la cabecera. */
-  if (cortes.length < 2) return (clips.length === 0 && !hayVideo) || cortes.length > 0 ? null : <GuiaPasos hayVideo={hayVideo} hayCortes={false} />;
+  /* 25/12/2026 (los jueces): con vídeos enteros ya en la lista, la guía sale plegada (abierta tapaba medio móvil). */
+  if (cortes.length < 2) return (clips.length === 0 && !hayVideo) || cortes.length > 0 ? null : <GuiaPasos hayVideo={hayVideo} hayCortes={clips.length > 0} />;
   const sueltos = clips.length - cortes.length;
   const porCat = porCategoria(cortes, categorias).filter((f) => f.clave !== "sin-categoria").slice(0, 5);
   const porJug = porJugador(cortes).slice(0, 5);
@@ -459,62 +482,6 @@ function PliegaSinVideo({
       <div className="space-y-4 px-1 pb-1">{children}</div>
     </details>
   );
-}
-
-/**
- * Las plantillas del scouting, con foto.
- *
- * `buildRivalSquads` ya agrupa por equipo para la pizarra, pero se queda con
- * dorsal, nombre y posición: aquí hace falta además el recorte de la cara, que
- * es lo que lleva la carátula del vídeo del jugador.
- */
-function leePlantillasRivales(filas: unknown): PlantillaRival[] {
-  if (!Array.isArray(filas)) return [];
-
-  const equipos = new Map<string, JugadorCoding[]>();
-
-  for (const cruda of filas) {
-    if (!cruda || typeof cruda !== "object") continue;
-
-    const fila = cruda as Record<string, unknown>;
-
-    const equipo = String(fila.NOMBRE_EQUIPO ?? "").trim();
-
-    if (!equipo) continue;
-
-    const nombre =
-      String(fila["NOMBRE DEPORTIVO"] ?? "").trim() ||
-      String(fila.JUGADOR ?? "").trim();
-
-    if (!nombre) continue;
-
-    const dorsal = Number.parseInt(String(fila.DORSAL ?? ""), 10);
-
-    const jugador: JugadorCoding = {
-      id: String(fila.ID_JUGADOR ?? "").trim() || `${equipo}-${nombre}`,
-      nombre,
-      dorsal: Number.isFinite(dorsal) ? dorsal : undefined,
-      foto: String(fila.FOTO ?? "").trim() || undefined,
-      posicion:
-        String(fila["POSICIÓN"] ?? "").trim() ||
-        String(fila["2º POSICIÓN"] ?? "").trim() ||
-        undefined,
-    };
-
-    const actual = equipos.get(equipo);
-
-    if (actual) actual.push(jugador);
-    else equipos.set(equipo, [jugador]);
-  }
-
-  return [...equipos.entries()]
-    .map(([equipo, jugadores]) => ({
-      equipo,
-      jugadores: jugadores.sort(
-        (a, b) => (a.dorsal ?? 99) - (b.dorsal ?? 99),
-      ),
-    }))
-    .sort((a, b) => a.equipo.localeCompare(b.equipo, "es"));
 }
 
 /* ================================================================== */
@@ -781,6 +748,9 @@ function Coding() {
   const ambito: AmbitoCoding =
     params.get("ambito") === "partido" ? "partido" : "rival";
 
+  /* Clips del rival es sección del administrador (25/12/2026): su enlace, sólo para él. */
+  const { admin } = useAdmin();
+
   /* ------------------------------------------------- configuración */
 
   const configDoc = useRemoteDoc<ConfigCoding>({
@@ -865,6 +835,10 @@ function Coding() {
 
   const partidoId = params.get("partido") ?? "";
   const equipoRival = params.get("equipo") ?? "";
+  const fechaPedida = (() => {
+    const crudo = params.get("fecha") || partidoId;
+    return /^\d{4}-\d{2}-\d{2}/.test(crudo) ? crudo.slice(0, 10) : "";
+  })();
 
   /*
   | Contra quién toca esta jornada.
@@ -878,12 +852,17 @@ function Coding() {
   | `cargaOrdenRivales` no lanza nunca: sin calendario se sigue como antes.
   */
   const [ordenRivales, setOrdenRivales] = useState<OrdenRivales>(SIN_ORDEN);
+  /* 25/12/2026: sin el calendario leído no se elige rival por defecto (abría
+     un instante el último jugado y cargaba su sesión antes de pasar al próximo). */
+  const [ordenLeido, setOrdenLeido] = useState(false);
 
   useEffect(() => {
     let vivo = true;
 
     void cargaOrdenRivales().then((orden) => {
-      if (vivo) setOrdenRivales(orden);
+      if (!vivo) return;
+      setOrdenRivales(orden);
+      setOrdenLeido(true);
     });
 
     return () => {
@@ -911,9 +890,21 @@ function Coding() {
     () =>
       claveRivalPropio
         ? null
-        : (partidos.find((uno) => uno.id === partidoId) ?? partidos[0] ?? null),
-    [claveRivalPropio, partidoId, partidos],
+        : (partidos.find((uno) => uno.id === partidoId) ??
+          /* 25/12/2026: `?fecha=AAAA-MM-DD` (o un `partido` que es una fecha), para
+             llegar desde la Réplica o la Sala sin saber el id de la hoja. */
+          (fechaPedida ? partidos.find((uno) => String(uno.date ?? "").slice(0, 10) === fechaPedida) : undefined) ??
+          partidos[0] ??
+          null),
+    [claveRivalPropio, fechaPedida, partidoId, partidos],
   );
+
+  /*
+  | `?minutos=12,34:30,67` (25/12/2026): los momentos que trae quien manda a
+  | la charla (la Réplica). Salen como botones encima del vídeo que saltan a
+  | ese minuto del vídeo abierto; no se crea ningún corte solo.
+  */
+  const minutosPedidos = useMemo(() => leeMinutos(params.get("minutos")), [params]);
 
   /* ------------------------------------------------------ rivales */
 
@@ -988,6 +979,25 @@ function Coding() {
 
     if (pedido) return pedido;
 
+    /*
+    | 25/12/2026 (los tres jueces, Navidad): sin nada en el enlace, EL PRÓXIMO
+    | RIVAL. Abría en el Huesca, ya jugado, a ocho días del Europa: lo que se
+    | corta de un rival es para preparar el partido que viene (el vídeo de
+    | nuestro último partido va en «Nuestro partido»). Si el vídeo abierto
+    | nombra a otro equipo, `rivalEnConflicto` sigue preguntando.
+    */
+    const proximo = ordenRivales.actual
+      ? rivales.find(
+          (uno) =>
+            uno.clave === apodoCoding(ordenRivales.actual) ||
+            apodoSinSiglas(uno.nombre) === apodoSinSiglas(ordenRivales.actual),
+        )
+      : undefined;
+
+    if (proximo) return proximo;
+
+    if (!ordenLeido) return null;
+
     /* 29/10/2026: y si no dice nada, el del último partido jugado (el Algeciras):
        lo que se codifica en la semana es el vídeo del partido que acaba de
        pasar, no el del próximo rival (el Cartagena). Si el vídeo abierto nombra a
@@ -1015,7 +1025,7 @@ function Coding() {
       : undefined;
 
     return deLaJornada ?? rivales[0] ?? null;
-  }, [equipoRival, ordenRivales.actual, rivales, partidos, ultimoJugadoRival]);
+  }, [equipoRival, ordenLeido, ordenRivales.actual, rivales, partidos, ultimoJugadoRival]);
 
   /** La plantilla del scouting de ese rival, si la hay. */
   const plantilla = useMemo(
@@ -1208,6 +1218,26 @@ function Coding() {
    * en 0 y acaba al final no informaba de nada. Quien quiera menos, lo marca
    * encima: el corte completo es uno más de la lista y se borra como los otros.
    */
+  /*
+  | 25/12/2026 (los jueces): un clip de Hudl «RIVAL - JUGADOR - nn - X. Apellido
+  | - acciones» que se abre en el rival que nombra entra ya con su jugador (si
+  | casa con uno solo de la plantilla) y con las acciones de Wyscout como
+  | etiquetas. Antes entraba como «Vídeo completo», que no es de nadie, y no
+  | llegaba ni a su ficha ni a Clips del rival. En una referencia: abreVideos
+  | no se rehace al cambiar de rival.
+  */
+  const sujetoDeVideo = useRef<(nombre: string) => { jugadorId: string; jugadorNombre: string; jugadorDorsal?: number; tags?: string[] } | null>(() => null);
+  useEffect(() => {
+    sujetoDeVideo.current = (nombre: string) => {
+      if (ambito !== "rival" || !rival || jugadores.length === 0) return null;
+      const leido = leeVideoDeJugador(nombre);
+      if (!leido || !mismoClub(leido.rival, rival.nombre)) return null;
+      const suyo = jugadorDePlantilla(leido, jugadores);
+      if (!suyo) return null;
+      return { jugadorId: suyo.id, jugadorNombre: suyo.nombre, jugadorDorsal: suyo.dorsal, tags: accionesDe(leido.accion) };
+    };
+  }, [ambito, jugadores, rival]);
+
   const abreVideos = useCallback(
     (
       elegidos: VideoElegido[],
@@ -1295,7 +1325,7 @@ function Coding() {
           return;
         }
 
-        ponCortesCompletos(medidas, { forzar });
+        ponCortesCompletos(medidas, { forzar, sujetoDe: (nombre) => sujetoDeVideo.current(nombre) });
 
         const sinMedir = medidas.filter((uno) => !(uno.duracionMs > 0));
 
@@ -1599,6 +1629,33 @@ function Coding() {
     setEnCola(0);
     setBucle(false);
   }, [sesionAbierta]);
+
+  /*
+  | `?jugador=<nombre, dorsal o id>` (25/12/2026, los tres jueces): se llega
+  | desde Clips del rival con «Cortar en Coding». El jugador queda elegido
+  | como sujeto —cada corte nace con su nombre— y la lista se filtra a lo
+  | suyo. Va DESPUÉS del vaciado de arriba (mismo cambio de sesión, el orden
+  | de los efectos manda) y una vez por sesión y jugador: si el analista elige
+  | a otro, no se le vuelve a imponer.
+  */
+  const jugadorPedido = (params.get("jugador") ?? "").trim();
+  const jugadorPedidoHecho = useRef("");
+  const jugadorDelEnlace = useMemo(() => {
+    if (!jugadorPedido || jugadores.length === 0) return null;
+    const porId = jugadores.find((uno) => uno.id === jugadorPedido);
+    if (porId) return porId;
+    const dorsal = /^\d{1,2}$/.test(jugadorPedido) ? jugadorPedido : undefined;
+    return jugadorDePlantilla(dorsal ? { dorsal } : { nombre: jugadorPedido }, jugadores);
+  }, [jugadorPedido, jugadores]);
+
+  useEffect(() => {
+    if (!jugadorDelEnlace) return;
+    const clave = `${sesionAbierta}|${jugadorDelEnlace.id}`;
+    if (jugadorPedidoHecho.current === clave) return;
+    jugadorPedidoHecho.current = clave;
+    setSujetoActivo({ tipo: "jugador", id: jugadorDelEnlace.id });
+    setFiltroSujeto(jugadorDelEnlace.id);
+  }, [jugadorDelEnlace, sesionAbierta]);
 
   /* Lo que puede pesar cada fichero que salga. Vive en la pestaña, como el
      modo de corte: es una decisión del momento de exportar. */
@@ -4358,6 +4415,8 @@ function Coding() {
     siguientes.set(clave, valor);
     /* El corte del enlace era de la sesión de antes. */
     siguientes.delete("clip");
+    /* Y el jugador del enlace (25/12/2026), del rival de antes. */
+    if (clave === "equipo" || clave === "partido") siguientes.delete("jugador");
 
     router.replace(`/coding?${siguientes.toString()}`);
   };
@@ -4377,6 +4436,7 @@ function Coding() {
 
     siguientes.set("ambito", nuevo);
     siguientes.delete("clip");
+    siguientes.delete("jugador");
 
     router.replace(`/coding?${siguientes.toString()}`);
   };
@@ -4449,10 +4509,22 @@ function Coding() {
       : "";
   /* 27/11/2026 (jueces, ronda 10): los cortes de comportamiento de verdad, sin los «Vídeo completo». */
   const cortesDeComportamiento = clips.filter((c) => c.sujeto === "colectivo" && c.jugadorId !== SUJETO_VIDEO_COMPLETO.id).length;
+  /*
+  | 25/12/2026 (los tres jueces): la vuelta a Clips del rival, con el mismo
+  | rival y el jugador del enlace (o el del último corte). Es sección del
+  | administrador: sólo a él se le ofrece.
+  */
+  const jugadorDeLosClips = jugadorDelEnlace?.nombre ?? ultimoJugadorRival;
+  const urlClipsDelRival = nombreRival
+    ? `/laboratorio/jugadores-rival?equipo=${encodeURIComponent(nombreRival)}${jugadorDeLosClips ? `&jugador=${encodeURIComponent(jugadorDeLosClips)}` : ""}`
+    : "";
   const enlacesCodingBase =
     ambito === "rival"
       ? nombreRival
         ? [
+            admin && urlClipsDelRival
+              ? { href: urlClipsDelRival, texto: jugadorDeLosClips ? `Clips de ${jugadorDeLosClips}` : "Clips de sus jugadores", icono: ListVideo, title: `Lo de Hudl y lo cortado aquí, por jugador de ${nombreRival} (Clips del rival)` }
+              : { texto: "" },
             /* 18/11/2026: los dos vídeos, en el pop-up de la portada; aparte, «Cómo son sus goles» en Análisis de goles. */
             /* 27/11/2026 (jueces, ronda 10): delante, los cinco que más se usan
                (goles en vídeo, plan, ABP, plantilla y el post); el resto, en «Más». */
@@ -4819,10 +4891,64 @@ function Coding() {
 
             {/* ===================== QUÉ SE CODIFICA ==================== */}
 
+            {/* 25/12/2026 (los jueces): llegado desde Clips del rival con un
+                jugador, se dice a quién se corta y se ofrece la vuelta. */}
+            {jugadorDelEnlace && ambito === "rival" && nombreRival ? (
+              <div className="mt-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2">
+                <p className="min-w-0 flex-1 text-[13px] leading-snug text-white/75">
+                  <b className="text-white">
+                    Cortas a {jugadorDelEnlace.dorsal != null ? `${jugadorDelEnlace.dorsal} · ` : ""}
+                    {jugadorDelEnlace.nombre}
+                  </b>{" "}
+                  de {nombreRival}: queda elegido, cada corte nace con su nombre y la lista enseña sólo lo suyo.
+                </p>
+                {admin && urlClipsDelRival ? (
+                  <Link href={urlClipsDelRival} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-[#C8A96B]/45 px-3 text-[13px] font-semibold text-white/85 transition hover:bg-white/[0.06] hover:text-white">
+                    <ListVideo size={14} aria-hidden className="text-[#C8A96B]" />
+                    Ver sus clips
+                  </Link>
+                ) : null}
+                {filtroSujeto === jugadorDelEnlace.id ? (
+                  <button
+                    type="button"
+                    onClick={() => setFiltroSujeto(null)}
+                    className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-white/15 px-3 text-[13px] font-medium text-white/80 transition hover:bg-white/[0.06] hover:text-white"
+                  >
+                    <X size={14} aria-hidden />
+                    Ver todos los cortes
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* 25/12/2026: los momentos que llegan en `?minutos=` (la Réplica, «Llevar a la charla»). */}
+            {minutosPedidos.length > 0 ? (
+              <div className="mt-4 flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2">
+                <span className="text-[13px] font-semibold text-white">
+                  {minutosPedidos.length === 1 ? "1 momento para cortar" : `${minutosPedidos.length} momentos para cortar`}
+                </span>
+                <InfoTip etiqueta="De dónde salen estos momentos">
+                  Los trae el enlace (por ejemplo, desde la Réplica del partido). Cada botón salta a ese minuto del vídeo abierto: si el vídeo empieza en el saque inicial, cae en la jugada; si es la segunda parte suelta, réstale 45 minutos. No se crea ningún corte solo: márcalo con la I y la O, o con Intro.
+                </InfoTip>
+                {minutosPedidos.map((ms, i) => (
+                  <button
+                    key={`${i}-${ms}`}
+                    type="button"
+                    disabled={!src}
+                    onClick={() => salta(ms)}
+                    title={src ? `Ir al ${mmss(ms)} del vídeo` : "Abre antes el vídeo del partido"}
+                    className="inline-flex min-h-9 items-center rounded-lg border border-white/15 px-2.5 font-mono text-[12px] tabular-nums text-white/85 transition hover:border-[#C8A96B]/50 hover:text-white disabled:opacity-40"
+                  >
+                    {mmss(ms)}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
             {rivalEnConflicto && rival ? (
               <div className="mt-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.08] px-3.5 py-2">
-                {/* 08/11/2026: el rival por defecto es el del último partido
-                    jugado (no el próximo).
+                {/* 08/11/2026: el rival por defecto era el del último partido
+                    jugado; desde el 25/12/2026, el próximo.
                     27/11/2026 (jueces, ronda 10): una línea y un solo botón; quedarse
                     con el de por defecto es la equis (fija el rival y el aviso se va). */}
                 {/* 27/11/2026 (análisis y marketing, ronda 11): la contradicción, como pregunta con sus dos respuestas a la vista. */}

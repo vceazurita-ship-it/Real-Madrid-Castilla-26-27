@@ -102,8 +102,10 @@ const CLAVE: MetricaLab[] = [
 ];
 
 const coma = (v: number, d: number) => v.toFixed(d).replace(".", ",");
-/* 18/11/2026 (ronda 22, fútbol): una cifra, un formato: xG y PPDA por partido con un decimal. */
-const valorTexto = (x: FilaLab) => (x.pos.valor == null ? "" : coma(x.pos.valor, 1));
+/* 18/11/2026 (ronda 22, fútbol): una cifra, un formato: xG y PPDA por partido con un decimal.
+   25/12/2026 (marketing: «0,2 · 20.º de 20» frente a «0,2 · 17.º»): el xG a balón parado, con dos; con uno, dos puestos distintos parecían la misma cifra. */
+const decimalesDe = (a: string) => (a === "xGSetPly" ? 2 : 1);
+const valorTexto = (x: FilaLab) => (x.pos.valor == null ? "" : coma(x.pos.valor, decimalesDe(x.a)));
 
 export function OptaPortada() {
   const { opta, cargando } = useOptaLigero();
@@ -455,7 +457,7 @@ function lecturas(nuestro: FilaLab[], suyo: FilaLab[], rival: string, baseTenden
     if (!fuerte && !flojo) continue;
 
     const n = nuestro.find((x) => x.a === r.a);
-    const decimales = 1;
+    const decimales = decimalesDe(r.a);
     const unidad = r.a === "PPDA" ? "pases por acción defensiva" : "xG por partido";
     /* 18/11/2026 (ronda 23): cada media con su base («nuestra media, 11,9 en 12 partidos»). */
     /* 20/11/2026 (ronda 4, análisis): sin «en 12 partidos» en cada frase; la base va una vez en la cabecera. */

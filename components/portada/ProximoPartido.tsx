@@ -24,7 +24,7 @@ import { traeJson } from "@/lib/hojaCsv";
 import { trackModuleVisit } from "@/lib/module-usage";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useOptaLigero } from "@/hooks/useOptaLigero";
-import { CASTILLA_OPTA } from "@/lib/opta";
+import { CASTILLA_OPTA, num as numOpta } from "@/lib/opta";
 import { ponEquipoElegido } from "@/lib/data-analisis/eleccion-compartida";
 import { nombreCorto } from "@/lib/partido-frases";
 import {
@@ -108,7 +108,9 @@ const ORO = "#D8B45A";
  * del Castilla, que en el panel oscuro del rival parecía suyo).
  */
 export function ProximoPartido({ videosEnPanel = false, junto = null }: { videosEnPanel?: boolean; junto?: ReactNode } = {}) {
-  const { partidos, cargando: sinCalendario, fallo: calendarioTarda, reintentar: reintentaCalendario } = useCalendario();
+  const { partidos, cargando: sinCalendario, fallo: calendarioTarda, reintentar: reintentaCalendario, revisando } = useCalendario();
+  /* Los marcadores de Opta, de respaldo del calendario (25/12/2026): ver `todosAlDia`. */
+  const { opta } = useOptaLigero();
   const [informe, setInforme] = useState<RespuestaPortada | null>(null);
 
   /* Las jornadas de la hoja RIVALES, sólo para dar con el `ID` del rival. */
@@ -156,10 +158,43 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
   | jugados que él, se pide de nuevo antes de pintar (`portadaAlDia`); y si
   | llega algo más nuevo por detrás, se repinta.
   */
-  const jugadosCalendario = useMemo(() => {
-    if (!ahora) return 0;
-    return (alrededorDe(partidos, ahora)?.todos ?? []).filter((uno) => uno.jugado).length;
-  }, [partidos, ahora]);
+  const alrededor = useMemo(
+    () => (!sinCalendario && ahora ? alrededorDe(partidos, ahora) : null),
+    [partidos, sinCalendario, ahora],
+  );
+
+  /*
+  | EL ÚLTIMO JUGADO, SIEMPRE (25/12/2026, jueces de fútbol y análisis). El
+  | escritorio daba «últimos 5» hasta la J16 mientras «El último partido»
+  | (Opta) enseñaba el 3-1 en Huesca de la J17: el calendario de la copia aún
+  | no tenía su marcador. Un partido ya empezado sin marcador en BeSoccer toma
+  | el de Opta de ese día (el mismo cruce por fecha que abre su análisis).
+  */
+  const marcadorOpta = useMemo(() => {
+    const m = new Map<string, { favor: number; contra: number }>();
+    const filas = opta?.partidos ?? [];
+    for (const f of filas) {
+      if (String(f.teamId) !== CASTILLA_OPTA) continue;
+      const dia = String(f.fecha ?? "").slice(0, 10);
+      const otro = filas.find((o) => String(o.partido) === String(f.partido) && String(o.teamId) !== CASTILLA_OPTA);
+      const favor = numOpta(f.Goal);
+      const contra = otro ? numOpta(otro.Goal) : null;
+      if (dia && favor != null && contra != null) m.set(dia, { favor, contra });
+    }
+    return m;
+  }, [opta]);
+
+  const todosAlDia = useMemo<PartidoNuestro[]>(
+    () =>
+      (alrededor?.todos ?? []).map((uno) => {
+        if (uno.jugado || !ahora || Date.parse(uno.cuando) > ahora - 2.5 * 3_600_000) return uno;
+        const m = marcadorOpta.get(uno.cuando.slice(0, 10));
+        return m ? { ...uno, golesFavor: m.favor, golesContra: m.contra, jugado: true } : uno;
+      }),
+    [alrededor, marcadorOpta, ahora],
+  );
+
+  const jugadosCalendario = useMemo(() => todosAlDia.filter((uno) => uno.jugado).length, [todosAlDia]);
 
   useEffect(() => {
     if (sinCalendario || !ahora) return;
@@ -207,13 +242,11 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
     };
   }, []);
 
-  const alrededor = useMemo(
-    () => (!sinCalendario && ahora ? alrededorDe(partidos, ahora) : null),
-    [partidos, sinCalendario, ahora],
-  );
-
   const proximo = alrededor?.proximo ?? null;
-  const anterior = alrededor?.anterior ?? null;
+  const anterior = useMemo(() => {
+    const a = alrededor?.anterior ?? null;
+    return a ? todosAlDia.find((uno) => uno.cuando === a.cuando && uno.jornada === a.jornada) ?? a : null;
+  }, [alrededor, todosAlDia]);
 
   const semana = useMemo(
     () => (proximo ? formaSemana(proximo.cuando, anterior?.cuando ?? null) : []),
@@ -270,13 +303,11 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
 
   const rival = proximo ? equipoDelInforme(informe?.equipos ?? [], proximo.rival) : null;
 
-  /* Los cinco últimos, del más antiguo al más reciente: el de ayer, a la derecha. */
-  const ultimos = useMemo(
-    () => (alrededor?.todos ?? []).filter((uno) => uno.jugado).slice(-5),
-    [alrededor],
-  );
+  /* Los cinco últimos, del más antiguo al más reciente (la lista los da al revés: el más reciente arriba). */
+  const ultimos = useMemo(() => todosAlDia.filter((uno) => uno.jugado).slice(-5), [todosAlDia]);
 
-  const cargando = sinCalendario || ahora === 0;
+  /* 25/12/2026: con la copia contradiciéndose (`revisando`, como mucho 6 s) no se pinta ni fecha, ni hora, ni racha. */
+  const cargando = sinCalendario || ahora === 0 || revisando;
 
   /*
   | El rival, de las dos maneras en que lo piden las pantallas:
@@ -397,13 +428,14 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
     /* `min-w-0`: es un hijo de un grid, y sin esto la tira de días —que es
        más ancha que un teléfono— empuja la columna fuera de la pantalla en vez
        de desplazarse dentro de su caja. */
-    <div className="flex h-full min-w-0 flex-col justify-between gap-7">
-      <div className="min-w-0">
+    /* 25/12/2026 (análisis): por debajo de xl la caja se deshace (`contents`) y sus dos partes entran en la rejilla del héroe con su orden: el partido, después la tarjeta oscura del rival (order-2, en app/page.tsx) y al final lo nuestro (racha, liga, xG). En el móvil el rival quedaba detrás de las tres tarjetas del Castilla. */
+    <div className="contents min-w-0 xl:flex xl:h-full xl:flex-col xl:justify-between xl:gap-7">
+      <div className="order-1 min-w-0 xl:order-none">
         {/* ---------- Rótulos: temporada, jornada y día de la semana ---------- */}
 
         {/* 16/11/2026 (rediseño): una sola línea de contexto en vez de tres chapas; la única chapa es «Hoy MD-n», que es lo que cambia cada día. */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          {diaDeHoy && (
+          {diaDeHoy && !cargando && (
             <span
               className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-bold uppercase tracking-[0.16em]"
               style={{ background: ORO, color: "#0B0F14" }}
@@ -461,9 +493,14 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
                   <span className="basis-full xl:basis-auto">{diaLargo(proximo.cuando)}</span>
                   <span className="hidden text-white/30 xl:inline">·</span>
                   {/* 09/11/2026: hora y campo en un solo trozo: en el móvil el campo largo bajaba de renglón y dejaba «21:15 ·» colgando. */}
+                  {/* 25/12/2026 (los tres jueces): sin hora confirmada (BeSoccer la deja a las 00:00), sólo el día; nunca «00:00». */}
                   <span>
-                    <span className="tabular-nums">{horaCorta(proximo.cuando)}</span>
-                    <span className="mx-2 text-white/30">·</span>
+                    {!/T00:00/.test(proximo.cuando) && horaCorta(proximo.cuando) && horaCorta(proximo.cuando) !== "00:00" ? (
+                      <>
+                        <span className="tabular-nums">{horaCorta(proximo.cuando)}</span>
+                        <span className="mx-2 text-white/30">·</span>
+                      </>
+                    ) : null}
                     {proximo.lado === "casa"
                       ? "En casa"
                       : rival?.estadio
@@ -518,7 +555,7 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
         {/* Mientras llega el calendario, el hueco de la semana ya está: sin él,
             los botones de abajo bajaban de golpe al cargar (Lighthouse medía
             un salto de 0,2 en la portada, 14/10/2026). */}
-        {cargando && semana.length === 0 && (
+        {cargando && (
           <div aria-hidden className="mt-6">
             <div className="grid grid-cols-7 gap-1 pb-1 sm:gap-1.5">
               {Array.from({ length: 7 }, (_, i) => (
@@ -530,7 +567,7 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
           </div>
         )}
 
-        {semana.length > 0 && (
+        {!cargando && semana.length > 0 && (
           <div className="mt-6">
             {/* Una sola fila aunque el micro tenga más de siete días (02/11/2026). Desde el 09/11/2026 cada día tiene un ancho mínimo legible: con 8-9 días en el móvil quedaban palillos; si no caben, la tira se desliza. */}
             {/* 27/11/2026 (jueces): con ocho o más días la tira se desliza en el móvil; el borde derecho se difumina para que se vea que sigue. */}
@@ -779,12 +816,12 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
             return (
               <div className="min-w-0">
                 <p className="mb-2 font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-white/65">{rotulo}</p>
-                <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-stretch gap-1.5">
+                <div className="grid grid-cols-1 items-stretch gap-1.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                   {vista.map((atajo) => (
                     <Atajo key={atajo.texto} href={atajo.href} texto={atajo.texto} title={atajo.title} hoy={atajo.hoy} alPulsar={atajo.alPulsar} />
                   ))}
                   {resto.length ? (
-                    <Desplegable etiqueta={`${resto.length} accesos más para preparar el partido`} boton={<span className="px-1">Más ▾</span>} className="h-full min-h-[44px]" ancho={260}>
+                    <Desplegable etiqueta={`${resto.length} accesos más para preparar el partido`} boton={<span className="px-1"><span className="sm:hidden">{resto.length} accesos más </span><span className="hidden sm:inline">Más </span>▾</span>} className="h-full min-h-[44px] w-full sm:w-auto" ancho={260}>
                       {(cierra) => (
                         <ul className="grid gap-0.5">
                           {resto.map((atajo) => (
@@ -865,10 +902,10 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
       {/* ---------- Cómo vamos: racha y clasificación ---------- */}
 
       {/* 16/11/2026 (rediseño): racha y tabla en dos tarjetas iguales, cada cifra grande con su base debajo. */}
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="order-3 grid min-w-0 gap-2 sm:grid-cols-2 xl:order-none">
         <Racha ultimos={ultimos} cargando={cargando} />
 
-        <Clasificacion informe={informe} jugados={(alrededor?.todos ?? []).filter((uno) => uno.jugado).length} />
+        <Clasificacion informe={informe} jugados={jugadosCalendario} />
 
         {junto ? <div className="min-w-0 sm:col-span-2">{junto}</div> : null}
       </div>
@@ -1034,11 +1071,12 @@ function Racha({ ultimos, cargando }: { ultimos: PartidoNuestro[]; cargando: boo
     <div id="castilla-ultimos" className="portada-celda flex min-w-0 flex-col gap-2 p-4">
       <span className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1">
-          <span className="truncate font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/55">
+          {/* 25/12/2026 (análisis y marketing): a 390 px se cortaba en «ÚLTIMOS 5 P…»; ahora baja de renglón si no cabe. */}
+          <span className="min-w-0 font-mono text-[10px] font-bold uppercase leading-snug tracking-[0.2em] text-white/55">
             Castilla · últimos {ultimos.length || 5} partidos
           </span>
           <InfoTip etiqueta="Cómo se lee">
-            El más reciente arriba. Puntos sacados de los posibles (3 por victoria, 1 por empate). Toca un partido para abrir su análisis; el reloj, el histórico de competición.
+            El más reciente arriba. Puntos sacados de los posibles (3 por victoria, 1 por empate). Bajo cada rival, la jornada, dónde se jugó y el día. Calendario de BeSoccer; si aún no tiene el marcador de un partido ya jugado, va el de Opta. Toca un partido para abrir su análisis; el reloj, el histórico de competición.
           </InfoTip>
         </span>
         <Link
@@ -1061,12 +1099,22 @@ function Racha({ ultimos, cargando }: { ultimos: PartidoNuestro[]; cargando: boo
             <span className="text-sm text-white/60">{`de ${conMarcador.length * 3} puntos`}</span>
           </span>
           {resumen && <span className="text-[12px] text-white/60">{resumen}</span>}
+          {/* 25/12/2026: los goles de esos partidos, que dicen si la racha es de aguantar o de marcar. */}
+          {conMarcador.length > 0 && (
+            <span className="text-[12px] tabular-nums text-white/60">
+              {(() => {
+                const favor = conMarcador.reduce((n, p) => n + (p.golesFavor ?? 0), 0);
+                const contra = conMarcador.reduce((n, p) => n + (p.golesContra ?? 0), 0);
+                return `${favor} ${favor === 1 ? "gol" : "goles"} a favor y ${contra} en contra`;
+              })()}
+            </span>
+          )}
         </span>
       )}
 
       <ul className="flex flex-col gap-1">
         {cargando
-          ? Array.from({ length: 5 }, (_, i) => <li key={i} className="h-9 animate-pulse rounded-lg bg-white/10" />)
+          ? Array.from({ length: 5 }, (_, i) => <li key={i} className="h-11 animate-pulse rounded-lg bg-white/10" />)
           : recientes.map((partido) => {
               const signo = signoResultado(partido.golesFavor, partido.golesContra);
               const color = signo === "V" ? ESTADO.bien : signo === "D" ? ESTADO.alto : ESTADO.neutro;
@@ -1080,14 +1128,19 @@ function Racha({ ultimos, cargando }: { ultimos: PartidoNuestro[]; cargando: boo
                   <span className="w-[54px] shrink-0 rounded-md px-1.5 py-0.5 text-center text-[11px] font-bold" style={{ color, background: `color-mix(in srgb, ${color} 16%, transparent)` }}>
                     {palabra}
                   </span>
-                  <span className="w-8 shrink-0 font-mono text-[11px] text-white/50">J{partido.jornada}</span>
-                  <EscudoDeTira nombre={partido.rival} lado={16} />
-                  <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-white/90">{nombreCorto(partido.rival)}</span>
-                  <span className="shrink-0 text-[11px] text-white/50">{partido.lado === "casa" ? "casa" : "fuera"}</span>
-                  <span className="w-9 shrink-0 text-right font-mono text-[14px] font-bold tabular-nums text-white">{marcador}</span>
+                  <EscudoDeTira nombre={partido.rival} lado={18} />
+                  {/* 25/12/2026 (análisis y marketing): a 390 px el rival salía «Hues…», «Maja…». El nombre tiene ya su renglón entero y debajo, pequeño, la jornada, casa o fuera y el día. */}
+                  <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                    <span className="truncate text-[13px] font-semibold text-white/90">{nombreCorto(partido.rival)}</span>
+                    <span className="truncate text-[11px] text-white/55">
+                      J{partido.jornada} · {partido.lado === "casa" ? "en casa" : "fuera"}
+                      {diaDeLaFila(partido.cuando) ? ` · ${diaDeLaFila(partido.cuando)}` : ""}
+                    </span>
+                  </span>
+                  <span className="w-10 shrink-0 text-right font-mono text-[15px] font-bold tabular-nums text-white">{marcador}</span>
                 </>
               );
-              const clase = "flex min-h-9 min-w-0 items-center gap-2 rounded-lg px-1.5";
+              const clase = "flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-1.5 py-1";
 
               return (
                 <li key={`${partido.jornada}-${partido.cuando}`}>
@@ -1112,6 +1165,16 @@ function Racha({ ultimos, cargando }: { ultimos: PartidoNuestro[]; cargando: boo
       </ul>
     </div>
   );
+}
+
+/** «dom 20 dic», el día de cada fila de la racha (la fecha de BeSoccer ya es la de Madrid). */
+function diaDeLaFila(cuando: string) {
+  const f = cuando.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return "";
+  const d = new Date(`${f}T12:00:00Z`);
+  const semana = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][d.getUTCDay()];
+  const mes = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][d.getUTCMonth()];
+  return `${semana} ${d.getUTCDate()} ${mes}`;
 }
 
 /** Nuestra fila de la tabla, en su tarjeta: el puesto en grande y la base debajo. Lleva al equipo de un vistazo. */

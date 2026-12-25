@@ -84,6 +84,11 @@ export const NOMBRE_FASE: Record<string, string> = {
   transDef: "Tras perder",
   abpDef: "ABP en contra",
 };
+/** El nombre de la fase dentro de una frase: en minúscula, salvo la sigla («balón parado a favor», no «abp a favor»; 25/12/2026, expertos). */
+export const faseEnFrase = (fase: number) => {
+  const n = NOMBRE_FASE[FASES[fase]] ?? "";
+  return n.startsWith("ABP") ? n.replace(/^ABP/, "balón parado") : n.charAt(0).toLowerCase() + n.slice(1);
+};
 
 /** El balón en un segundo de Opta: entre dos eventos, en línea recta; fuera, el último. */
 export function balonEn(eventos: { s: number; x: number; y: number }[], s: number): Punto | null {
@@ -624,16 +629,31 @@ export function controlCastigo(a: Analisis) {
 /* --------------------------------- el gol --------------------------------- */
 
 /** Cada motivo, con el segundo (del corte del gol) en que pasa, si se sabe: la lista salta a él (16/12/2026, expertos). */
-export type Nota = { k: string; nombre: string; nota: number; etiqueta: "clave" | "correcto" | "mejorable"; motivos: { t: string; d: number; s?: number }[] };
+/**
+ * Cada motivo, con el segundo (del corte del gol) en que pasa, si se sabe: la lista salta a él (16/12/2026, expertos).
+ * `papel` (25/12/2026, goles a favor): lo que hizo en la jugada («recupera y da el pase»), en lugar de una nota
+ * que sólo contaba toques.
+ */
+export type Nota = { k: string; nombre: string; nota: number; etiqueta: "clave" | "correcto" | "mejorable"; motivos: { t: string; d: number; s?: number }[]; papel?: string };
 export type Explicacion = {
   notas: Nota[];
   frases: { t: number; texto: string }[];
   claves: { pase: EventoGol | null; remate: EventoGol | null; perdida: EventoGol | null };
   /** Los de campo por detrás del balón a los 5 s de nuestra pérdida (la cifra del relato); null sin pérdida nuestra. */
   detras5: number | null;
+  /**
+   * 25/12/2026 (los tres expertos: «Vigilancias 5» en la tarjeta y «0 vigilaban» en el relato del mismo gol):
+   * UNA sola definición para la tarjeta, el relato y Rompe líneas: los de campo por detrás del balón en el
+   * pase clave (el último pase del que marca antes del gol). `base`: los de campo con GPS.
+   */
+  detrasPase: { n: number; base: number } | null;
+  /** El titular de una línea con la cifra clave («Gol de Aguado: recuperación de Cestero en campo rival, 2 pases y 9 s»). */
+  titular: string;
+  /** La jugada del que marca (a favor): pases y segundos desde el primer evento de la cadena. */
+  cadena: { pases: number; segundos: number; desde: string } | null;
 };
 
-const TIPO_ES: Record<string, string> = { Pass: "pase", TakeOn: "regate", Goal: "gol", AttemptSaved: "remate parado", Miss: "remate fuera", Post: "al palo", Tackle: "entrada", Interception: "intercepción", BallRecovery: "recuperación", Clearance: "despeje", Foul: "falta", Aerial: "duelo aéreo", Dispossessed: "le roban", BallTouch: "toque", Corner: "córner", Save: "parada", Cross: "centro", FreeKick: "falta", ThrowIn: "saque de banda" };
+const TIPO_ES: Record<string, string> = { Pass: "pase", TakeOn: "regate", Goal: "gol", PenaltyGoal: "gol de penalti", AttemptSaved: "remate parado", Miss: "remate fuera", Post: "al palo", Tackle: "entrada", Interception: "intercepción", BallRecovery: "recuperación", Clearance: "despeje", Foul: "falta", Aerial: "duelo aéreo", Dispossessed: "le roban", BallTouch: "toque", Corner: "córner", Save: "parada", Cross: "centro", FreeKick: "falta", ThrowIn: "saque de banda" };
 export const tipoEs = (t: string) => TIPO_ES[t] ?? t;
 
 function zona(x: number, y: number) {
@@ -672,7 +692,7 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
   const apellido = (k: string) => nombre(k).split(" ").slice(-1)[0];
   const corto = (k: string) => (Object.keys(doc.jugadores).filter((j) => apellido(j) === apellido(k)).length > 1 ? nombre(k) : apellido(k));
   const ataca = g.aFavor ? 1 : 2;
-  const remate = [...ev].reverse().find((e) => e[3] === "Goal") ?? null;
+  const remate = [...ev].reverse().find((e) => e[3] === "Goal" || e[3] === "PenaltyGoal") ?? null;
   const pases = ev.filter((e) => e[4] === ataca && e[3] === "Pass" && e[0] <= tGol);
   const pase = pases[pases.length - 1] ?? null;
   /* La pérdida: el último evento nuestro (en contra) o suyo (a favor) antes de la jugada del gol. */
@@ -681,6 +701,18 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
   const frases: { t: number; texto: string }[] = [];
   const notas: Nota[] = [];
   let detras5: number | null = null;
+  let titular = `Gol ${g.aFavor ? "nuestro" : "en contra"} del ${g.minuto + 1}′`;
+  let cadena: Explicacion["cadena"] = null;
+  /* Por detrás del balón en el pase clave: la misma cuenta en la tarjeta, el relato y el titular. */
+  const deCampoGps = Object.keys(pos).filter((k) => doc.jugadores[k]?.puesto !== "Goalkeeper");
+  const detrasPase =
+    pase && pase[1] != null
+      ? (() => {
+          const conPos = deCampoGps.filter((k) => en(k, pase[0]) != null);
+          return { n: conPos.filter((k) => en(k, pase[0])![0] < pase[1]!).length, base: deCampoGps.length };
+        })()
+      : null;
+  const apellidoAutor = (g.autor || "").split(" ").slice(-1)[0] || (g.aFavor ? "nuestro" : "el rival");
 
   if (!g.aFavor) {
     /* Sólo puntúan los que pasaron a menos de 25 m del balón en los 15 s previos. */
@@ -776,8 +808,8 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
       frases.push({ t: primero[0], texto: `Empieza con un ${tipoEs(primero[3])} de ${primero[9] || "ellos"} ${zona(primero[1]!, primero[2]!)}.` });
     }
     if (pase) {
-      const delante = implicados.filter((k) => (en(k, pase[0])?.[0] ?? -1) > pase[1]! && puesto(k) !== "Attacker" && puesto(k) !== "Goalkeeper").length;
-      frases.push({ t: pase[0], texto: `Pase clave de ${pase[9] || "ellos"} ${zona(pase[1]!, pase[2]!)}${delante ? `: ${delante} de los nuestros de atrás o del medio estaban por delante del balón` : ""}.` });
+      /* 25/12/2026: la misma cifra que la tarjeta «Pase clave · por detrás del balón» (antes contaba otra cosa: los de atrás y del medio por delante). */
+      frases.push({ t: pase[0], texto: `Pase clave de ${pase[9] || "ellos"} ${zona(pase[1]!, pase[2]!)}${detrasPase ? `: ${detrasPase.n} de ${detrasPase.base} de los nuestros por detrás del balón${detrasPase.n < 8 ? " (el analista pide 8)" : ""}` : ""}.` });
     }
     if (remate) {
       const br: Punto = [remate[1]!, remate[2]!];
@@ -791,22 +823,78 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
     const peor = notas.flatMap((n) => n.motivos.filter((m) => m.d < 0).map((m) => ({ ...m, k: n.k })));
     const tema = peor.some((m) => /repliegue|recorta/.test(m.t)) ? "la reacción tras perder: los cinco primeros segundos, dos al balón y el resto por detrás" : peor.some((m) => /línea de pase/.test(m.t)) ? "cerrar la línea de pase al hombre libre antes del último pase" : peor.some((m) => /rematador/.test(m.t)) ? "el marcaje dentro del área: llegar al rematador antes que el balón" : peor.some((m) => /delante del balón/.test(m.t)) ? "el repliegue por dentro, por detrás de la línea del balón" : "";
     if (tema) frases.push({ t: tGol + 0.5, texto: `Para entrenar: ${tema}.` });
+    /* El titular: de dónde nace y la cifra que se corrige. */
+    const alto = (x: number) => zona(x, 50).split(",")[0];
+    titular =
+      perdida && perdida[4] === 1 && perdida[5] && detras5 != null
+        ? `Gol de ${apellidoAutor}: pérdida de ${corto(perdida[5])} ${alto(perdida[1]!)} y ${detras5} por detrás del balón a los 5 s`
+        : detrasPase
+          ? `Gol de ${apellidoAutor}: en el pase clave, ${detrasPase.n} de ${detrasPase.base} por detrás del balón${detrasPase.n < 8 ? ` (faltan ${8 - detrasPase.n})` : ""}`
+          : `Gol de ${apellidoAutor} en el ${g.minuto + 1}′`;
   } else {
-    /* A favor: quién la hizo y cómo quedamos atrás (vigilancias). */
-    const nuestros = ev.filter((e) => e[4] === 1 && e[5]);
-    const ultimos = nuestros.slice(-4);
-    frases.push({ t: 0, texto: `Minuto ${g.minuto + 1}. Gol nuestro de ${g.autor}${g.xG != null ? `, ${g.xG.toFixed(2).replace(".", ",")} goles esperados (xG)` : ""}.` });
-    for (const e of ultimos) frases.push({ t: e[0], texto: `${tipoEs(e[3])[0].toUpperCase()}${tipoEs(e[3]).slice(1)} de ${corto(e[5])} ${zona(e[1]!, e[2]!)}.` });
-    if (remate) {
-      const b: Punto = [remate[1]!, remate[2]!];
-      const detras = Object.keys(pos).filter((k) => doc.jugadores[k]?.puesto !== "Goalkeeper" && (en(k, remate[0])?.[0] ?? 999) < b[0] - 20).length;
-      frases.push({ t: remate[0], texto: `En el remate, ${detras} de los nuestros vigilaban por detrás, a más de 20 m del balón.` });
+    /*
+    | A FAVOR (25/12/2026, los tres expertos): el relato como en la charla —dónde
+    | nace, quién la mueve, cuántos pases y segundos, quién define— sin repetir
+    | la zona en cada frase; y cada protagonista con lo que hizo, sin nota (la
+    | de antes era 6 + una por toque: no medía nada).
+    | La cadena: los eventos nuestros seguidos hasta el gol (desde el último del rival).
+    */
+    const iGol = remate ? ev.indexOf(remate) : ev.length - 1;
+    let i0 = iGol;
+    while (i0 > 0 && ev[i0 - 1][4] === 1) i0--;
+    let cad = ev.slice(i0, iGol + 1).filter((e) => e[4] === 1);
+    if (cad.length < 2) cad = ev.filter((e) => e[4] === 1 && e[0] <= tGol).slice(-4);
+    cad = cad.slice(-6);
+    const quien = (e: EventoGol) => (e[5] ? corto(e[5]) : (e[9] || "").split(" ").slice(-1)[0] || "uno de los nuestros");
+    const ultimoPase = [...cad].reverse().find((e) => e[3] === "Pass" && e !== remate) ?? null;
+    const VERBO: Record<string, string> = { BallRecovery: "recupera", Interception: "intercepta", Tackle: "roba", Pass: "da el pase", TakeOn: "regatea", Cross: "centra", Goal: "marca", PenaltyGoal: "marca de penalti", BallTouch: "controla", Aerial: "gana el duelo aéreo", Corner: "saca el córner", FreeKick: "saca la falta", ThrowIn: "saca de banda", Clearance: "despeja", Save: "para" };
+    const verbo = (e: EventoGol) => (e === ultimoPase ? "da el pase del gol" : (VERBO[e[3]] ?? tipoEs(e[3])));
+    const NOMBRE_INICIO: Record<string, string> = { BallRecovery: "recuperación", Interception: "intercepción", Tackle: "robo", Corner: "córner", FreeKick: "falta", ThrowIn: "saque de banda", Pass: "pase", TakeOn: "regate" };
+    frases.push({ t: 0, texto: `Minuto ${g.minuto + 1}. Gol nuestro de ${g.autor}${g.xG != null ? `, un remate de ${g.xG.toFixed(2).replace(".", ",")} goles esperados (xG)` : ""}.` });
+    let zonaAntes = "";
+    for (const e of cad) {
+      const z = e[1] != null && e[2] != null ? zona(e[1], e[2]) : "";
+      /* La zona sólo cuando cambia (antes: «en campo rival, por la derecha» en cada frase). */
+      const dondeTxt = z && z !== zonaAntes ? ` ${z}` : "";
+      zonaAntes = z || zonaAntes;
+      frases.push({ t: e[0], texto: `${quien(e)} ${verbo(e)}${dondeTxt}.` });
     }
-    const prot = new Map<string, number>();
-    for (const e of nuestros) prot.set(e[5], (prot.get(e[5]) ?? 0) + 1);
-    for (const [k, n] of prot) notas.push({ k, nombre: nombre(k), nota: 6 + Math.min(3, n), etiqueta: "clave", motivos: [{ t: `${n} ${n === 1 ? "acción" : "acciones"} con balón en la jugada`, d: Math.min(3, n) }] });
+    const primero = cad[0] ?? null;
+    const pasesN = cad.filter((e) => e[3] === "Pass").length;
+    const segs = primero && remate ? Math.max(0, Math.round(remate[0] - primero[0])) : null;
+    if (primero && remate && primero !== remate) {
+      const desde = `${NOMBRE_INICIO[primero[3]] ?? tipoEs(primero[3])} de ${quien(primero)}`;
+      cadena = { pases: pasesN, segundos: segs ?? 0, desde };
+      frases.push({ t: remate[0] + 0.3, texto: `${pasesN} ${pasesN === 1 ? "pase" : "pases"} y ${segs} s desde la ${desde}.${detrasPase ? ` En el pase clave teníamos ${detrasPase.n} de ${detrasPase.base} por detrás del balón.` : ""}` });
+      const altoIni = primero[1] != null ? zona(primero[1], 50).split(",")[0] : "";
+      titular = `Gol de ${apellidoAutor}: ${desde} ${altoIni}, ${pasesN} ${pasesN === 1 ? "pase" : "pases"} y ${segs} s`.replace(/\s+,/, ",");
+    } else {
+      if (detrasPase && remate) frases.push({ t: remate[0] + 0.3, texto: `En el pase clave teníamos ${detrasPase.n} de ${detrasPase.base} por detrás del balón.` });
+      titular = `Gol de ${apellidoAutor} en el ${g.minuto + 1}′${g.xG != null ? ` · ${g.xG.toFixed(2).replace(".", ",")} xG` : ""}`;
+    }
+    /* Protagonistas: cada uno con lo que hizo, en el orden de la jugada; cada acción salta a su segundo. */
+    const orden: string[] = [];
+    const acciones = new Map<string, EventoGol[]>();
+    for (const e of cad) {
+      if (!e[5]) continue;
+      if (!acciones.has(e[5])) orden.push(e[5]);
+      acciones.set(e[5], [...(acciones.get(e[5]) ?? []), e]);
+    }
+    for (const k of orden) {
+      const es = acciones.get(k)!;
+      const verbos = [...new Set(es.map(verbo))];
+      const papel = verbos.length > 1 ? `${verbos.slice(0, -1).join(", ")} y ${verbos[verbos.length - 1]}` : verbos[0];
+      notas.push({
+        k,
+        nombre: nombre(k),
+        nota: 6 + Math.min(3, es.length),
+        etiqueta: "clave",
+        papel,
+        motivos: es.map((e) => ({ t: `${verbo(e)}${e[1] != null && e[2] != null ? ` ${zona(e[1], e[2])}` : ""}`, d: 0, s: e[0] })),
+      });
+    }
   }
-  return { notas, frases: frases.sort((a, b) => a.t - b.t), claves: { pase, remate, perdida }, detras5 };
+  return { notas, frases: frases.sort((a, b) => a.t - b.t), claves: { pase, remate, perdida }, detras5, detrasPase, titular, cadena };
 }
 
 /* ------------------- acciones por fase y en qué terminan (14/12/2026) ------------------- */

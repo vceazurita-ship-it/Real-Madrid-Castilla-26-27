@@ -786,6 +786,16 @@ export default function Home() {
 
   const escudoDe = useEscudos()
 
+  /* MD+1 y MD+2: el día y el siguiente a un partido jugado (25/12/2026), para el orden de los bloques. */
+  const diaDePost = useMemo(() => {
+    if (sinCalendario || !ahora) return false
+    const anterior = alrededorDe(calendario, ahora)?.anterior
+    if (!anterior) return false
+    const hoy = diaEnMadrid(ahora)
+    const pasados = Math.round((Date.parse(`${hoy}T12:00:00Z`) - Date.parse(`${anterior.cuando.slice(0, 10)}T12:00:00Z`)) / 86_400_000)
+    return pasados >= 1 && pasados <= 2
+  }, [sinCalendario, ahora, calendario])
+
   /*
   | 16/11/2026 (fútbol): la semana del rival se decide SÓLO con el calendario.
   | Antes dependía de que hubiera llegado el resumen de Wyscout: si tardaba,
@@ -929,11 +939,19 @@ export default function Home() {
     const enlaces = enlacesDelRival(jornadasRivales, nombrePanel, proximo && proximo.rival === nombrePanel ? proximo.cuando : undefined)
     const plan = enlaces.find((e) => e.texto === "Plan de partido")
     const id = plan ? new URLSearchParams(plan.href.split("?")[1] ?? "").get("rival") : null
+    const equipo = encodeURIComponent(nombrePanel)
     return [
       ...(id ? [{ href: `/abp-pizarra?rival=${encodeURIComponent(id)}`, texto: "Pizarra ABP" }] : []),
       ...(plan ? [{ href: plan.href, texto: proximo?.jornada ? `Plan J${proximo.jornada}` : "Plan de partido" }] : []),
+      /* 25/12/2026 (fútbol y marketing): sus jugadores en vídeo (Hudl) y el coding del rival, con él ya puesto; los dos son del que prepara el análisis. */
+      ...(admin
+        ? [
+            { href: `/laboratorio/jugadores-rival?equipo=${equipo}`, texto: "Sus jugadores en vídeo" },
+            { href: `/coding?ambito=rival&equipo=${equipo}`, texto: "Cortar en Coding" },
+          ]
+        : []),
     ]
-  }, [nombrePanel, sinCalendario, ahora, calendario, jornadasRivales])
+  }, [nombrePanel, sinCalendario, ahora, calendario, jornadasRivales, admin])
 
   /*
   | SUS ÚLTIMOS 5, CADA UNO A SU ANÁLISIS (20/11/2026, ronda 7, fútbol): el
@@ -1190,7 +1208,7 @@ export default function Home() {
                   /* 18/11/2026 (tarde, el analista: «se ve fea»): todo al pie, también en la semana del rival; arriba, la foto del estadio a la vista (centrado dejaba un hueco negro arriba y abajo). */
                   /* 05/12/2026 (fútbol): en escritorio, a la altura de su contenido (xl:self-start); estirada dejaba ~300 px de fondo vacío bajo «Sus cifras». */
                   /* 14/12/2026 (los tres jueces: «hueco bajo la tarjeta del rival»): en escritorio, pegada arriba al bajar (sticky). */
-                  className={`siempre-oscuro portada-viva group relative flex min-h-[240px] flex-col justify-start overflow-hidden xl:sticky xl:top-20 xl:self-start [&>div]:pointer-events-none [&>p]:pointer-events-none [&>span]:pointer-events-none`}
+                  className={`siempre-oscuro portada-viva group relative order-2 flex min-h-[240px] flex-col justify-start overflow-hidden xl:order-none xl:sticky xl:top-20 xl:self-start [&>div]:pointer-events-none [&>p]:pointer-events-none [&>span]:pointer-events-none`}
                   style={{
                     borderRadius: 20,
                     background:
@@ -1240,6 +1258,7 @@ export default function Home() {
                     style={{ background: "linear-gradient(180deg, rgba(6,13,28,.74) 0%, rgba(11,24,51,.86) 45%, rgba(6,13,28,.95) 100%)" }}
                   />
 
+                  {/* 25/12/2026 (análisis): en el móvil y la tableta esta tarjeta va justo después de «Ficha del rival» y antes de lo nuestro (order-2; ver ProximoPartido). */}
                   {/* 18/11/2026: el escudo ya no va de marca de agua (se montaba sobre los vídeos): va nítido junto al nombre, en FichaRival. */}
 
                   <div aria-hidden className="pointer-events-none absolute inset-x-6 top-0 h-px" style={{ background: "linear-gradient(90deg, transparent, rgba(216,180,90,.8), transparent)" }} />
@@ -1314,8 +1333,11 @@ export default function Home() {
             <SemanaDeLaCasa />
 
             {/* 19/11/2026 (fútbol): de MD-4 a MD-1, «el rival frente a nosotros» va
-                justo detrás del próximo partido (y de la semana de la casa), antes de «Tu día» y los atajos. */}
-            {rivalSemana ? <OptaPortada /> : null}
+                justo detrás del próximo partido (y de la semana de la casa), antes de «Tu día» y los atajos.
+                25/12/2026 (fútbol: «hoy queda por debajo de Tu día, Atajos, Datos destacados y El último partido»):
+                toda la semana. En MD+1 y MD+2, lo que se corrige es el último partido: va él primero y el rival detrás. */}
+            {diaDePost ? <UltimoPartido3D /> : null}
+            <OptaPortada />
 
             {/* ======================= TU DÍA Y MESA DE TRABAJO ================= */}
 
@@ -1340,14 +1362,7 @@ export default function Home() {
               17/11/2026 (fútbol): de MD-4 a MD-1 manda el rival: Opta sube por
               encima del 3D; el resto de la semana, el 3D primero.
             */}
-            {rivalSemana ? (
-              <UltimoPartido3D />
-            ) : (
-              <>
-                <UltimoPartido3D />
-                <OptaPortada />
-              </>
-            )}
+            {diaDePost ? null : <UltimoPartido3D />}
 
             {/* ========================== CIFRAS =============================== */}
 

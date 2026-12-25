@@ -1,6 +1,7 @@
 import type { FilaJugador, FilaPartido } from "./leer";
 import {
   METRICAS,
+  cocienteEnGrupo,
   formatea,
   percentil,
   temporadaDe,
@@ -95,6 +96,22 @@ const DESVIO_GOL = 0.4;
 /** Lo que se le pide a un jugador para juzgarle: los mismos minutos que en el resto de la app. */
 const CUOTA_MINUTOS = 0.6;
 
+/**
+ * LOS EQUIPOS DEL GRUPO, NO TODOS LOS DE LA DESCARGA (25/12/2026, análisis:
+ * «32 equipos del grupo» cuando el resto de la portada dice 20). La descarga
+ * de Wyscout de la temporada trae también a los rivales de un amistoso o de
+ * la Copa (Osasuna, Barcelona, Elche…) con uno o dos partidos. Del grupo son
+ * los que llevan al menos el 40 % de los partidos del que más tiene (y tres
+ * como mínimo); el resto no entra en ninguna comparación.
+ */
+export function soloDelGrupo<T extends { equipo: string }>(filas: T[]): T[] {
+  const cuenta = new Map<string, number>();
+  for (const f of filas) cuenta.set(f.equipo, (cuenta.get(f.equipo) ?? 0) + 1);
+  const tope = Math.max(0, ...cuenta.values());
+  const minimo = Math.max(3, Math.floor(tope * 0.4));
+  return filas.filter((f) => (cuenta.get(f.equipo) ?? 0) >= minimo);
+}
+
 export function alertasDeData(
   partidos: FilaPartido[],
   jugadores: FilaJugador[],
@@ -105,7 +122,7 @@ export function alertasDeData(
 
   const actual = temporadas[temporadas.length - 1] ?? "";
 
-  const liga = partidos.filter((p) => temporadaDe(p.fecha) === actual);
+  const liga = soloDelGrupo(partidos.filter((p) => temporadaDe(p.fecha) === actual));
 
   const equipos = [...new Set(liga.map((p) => p.equipo))];
 
@@ -278,7 +295,8 @@ export function alertasDeData(
       rotulo: lectura ? `${lectura} · por partido` : nombreTitulo,
       valor,
       detalle: metrica.comoLeer,
-      cifra: `${lugar} de los ${todos.length} equipos del grupo (${metrica.mejorAlto ? "más es mejor" : "menos es mejor"}) · mediana ${med} · ${nuestros.length} ${nuestros.length === 1 ? "partido" : "partidos"} del Castilla · Wyscout`,
+      /* 25/12/2026 (análisis): un porcentaje con su base delante, «34 de 154 córners con remate». */
+      cifra: `${baseDelPorcentaje(metrica, nuestros)}${lugar} de los ${todos.length} equipos del grupo (${metrica.mejorAlto ? "más es mejor" : "menos es mejor"}) · mediana ${med} · ${nuestros.length} ${nuestros.length === 1 ? "partido" : "partidos"} del Castilla · Wyscout`,
       fuerza: Math.min(100, Math.abs(p - 50) * 2),
       enlace: metrica.key === "recuperaciones" ? "/laboratorio/transiciones" : "/data-analisis?area=liga",
       /* Todas con la misma forma, «Ver …», como las de jugadores. */
@@ -563,3 +581,11 @@ export function seleccionaAlertas(alertas: Alerta[], tope = 12): Alerta[] {
 export const METRICAS_MIRADAS = METRICAS.filter((m) => m.mejorAlto !== null).length;
 
 export const METRICAS_JUGADOR_MIRADAS = METRICAS_JUGADOR.length;
+
+/** «34 de 154 córners con remate · »: la base de un porcentaje que es un cociente; "" si no lo es. */
+function baseDelPorcentaje(metrica: (typeof METRICAS)[number], filas: FilaPartido[]): string {
+  const c = cocienteEnGrupo(metrica, filas);
+  if (!c) return "";
+  const nombre = metrica.nombre.replace(/\s*%\s*$/, "").toLowerCase();
+  return `${Math.round(c.arriba)} de ${Math.round(c.abajo)} ${nombre} · `;
+}

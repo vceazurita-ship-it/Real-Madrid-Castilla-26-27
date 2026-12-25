@@ -18,9 +18,18 @@ import type { EnlaceRapido } from "@/components/ui/EnlacesRapidos";
 const CHIP_ICONO =
   "inline-flex min-h-[36px] min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2 text-xs font-semibold text-white/80 transition hover:bg-white/[0.07] hover:text-white";
 
+/** «Sus goles en vídeo» → «Sus goles»; «Cómo le marcan» → «Le marcan» (móvil). */
+const textoCorto = (texto: string) => texto.replace(/ en vídeo$/i, "").replace(/^Cómo le marcan$/i, "Le marcan");
+
+/** La vuelta a Clips del rival (25/12/2026): a la vista, no dentro de «Ir a». */
+export function enlaceVisible(e: EnlaceRapido) {
+  return Boolean(e.href) && e.href!.startsWith("/laboratorio/jugadores-rival");
+}
+
 export function IrACoding({ enlaces, className = "" }: { enlaces: EnlaceRapido[]; className?: string }) {
   const visibles = enlaces.filter((e) => Boolean(e.href) || Boolean(e.golesEnVideo?.equipo));
   const menu = visibles.filter((e) => !e.golesEnVideo);
+  const fuera = visibles.filter(enlaceVisible);
   const goles = visibles.filter((e) => e.golesEnVideo);
   if (visibles.length === 0) return null;
   return (
@@ -30,8 +39,19 @@ export function IrACoding({ enlaces, className = "" }: { enlaces: EnlaceRapido[]
         return (
           <BotonGolesEnVideo key={`goles|${e.texto}`} {...e.golesEnVideo!} title={e.title ?? e.texto} className={CHIP_ICONO}>
             <Icono size={14} aria-hidden className="shrink-0 text-[#C8A96B]" />
-            <span className="min-w-0 truncate max-sm:sr-only">{e.texto}</span>
+            {/* 25/12/2026 (los jueces): en el móvil eran dos cámaras iguales sin texto; ahora, su nombre corto. */}
+            <span className="min-w-0 truncate max-sm:hidden">{e.texto}</span>
+            <span className="min-w-0 truncate sm:hidden">{textoCorto(e.texto)}</span>
           </BotonGolesEnVideo>
+        );
+      })}
+      {fuera.map((e) => {
+        const Icono = e.icono ?? ArrowUpRight;
+        return (
+          <Link key={`fuera|${e.href}`} href={e.href ?? ""} title={e.title ?? e.texto} className={`${CHIP_ICONO} border-[#C8A96B]/45`}>
+            <Icono size={14} aria-hidden className="shrink-0 text-[#C8A96B]" />
+            <span className="min-w-0 truncate">{e.texto}</span>
+          </Link>
         );
       })}
       {menu.length > 0 && (

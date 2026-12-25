@@ -49,12 +49,15 @@ export function SemanaDeLaCasa() {
   if (!semana) return null;
 
   const total = dias.reduce((n, [, l]) => n + l.length, 0);
+  /* 25/12/2026 (análisis y marketing): leído el calendario del club y sin ningún partido en la semana, el bloque no sale (antes decía «Ningún partido de la casa esta semana»). */
+  if (!total && (casa || fallo)) return null;
+
   const rango = `${Number(semana.desde.slice(8))}–${Number(semana.hasta.slice(8))} ${new Date(`${semana.hasta}T12:00:00`).toLocaleDateString("es-ES", { month: "short" })}`;
 
   return (
     <Bloque
       titulo={`La semana de la casa · ${rango}`}
-      frase={total ? `${total} ${total === 1 ? "partido" : "partidos"} esta semana entre el Castilla, el primer equipo, el RM C y el Juvenil A.` : casa || fallo ? "Ningún partido de la casa esta semana." : undefined}
+      frase={total ? `${total} ${total === 1 ? "partido" : "partidos"} esta semana entre el Castilla, el primer equipo, el RM C y el Juvenil A.` : undefined}
       info={
         <>
           De lunes a domingo. El nuestro sale del calendario de la temporada; los del primer equipo, el Real Madrid C y el Juvenil A, de la web oficial del club, con la hora sólo cuando el club la ha fijado. Todo el año, en el{" "}

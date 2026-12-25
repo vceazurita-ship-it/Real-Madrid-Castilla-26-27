@@ -23,6 +23,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useMiniatura } from "@/lib/coding/miniaturas";
 import { nombreVideo } from "@/lib/coding/nombres";
+import { leeVideoDeJugador } from "@/lib/coding/jugador-de-video";
 import {
   ChevronDown,
   ChevronUp,
@@ -76,6 +77,15 @@ function leeTags(texto: string) {
    Remates». El nombre entero del fichero sigue en el title. */
 /* 08/11/2026: la misma limpieza que los chips de vídeo (lib/coding/nombres). */
 const nombreLegible = nombreVideo;
+
+/** «HUESCA - SERGI ENRICH - 03 - S. Enrich - Duelos aéreos» → «Sergi Enrich · Duelos aéreos»; si no se lee, el nombre limpio. */
+const enNombrePropio = (texto: string) => texto.toLocaleLowerCase("es").replace(/(^|[\s.'-])(\p{L})/gu, (_, a: string, b: string) => a + b.toLocaleUpperCase("es"));
+function quienYQue(fichero: string) {
+  const leido = leeVideoDeJugador(fichero);
+  if (!leido) return nombreLegible(fichero);
+  const quien = leido.nombre ? enNombrePropio(leido.nombre) : `Dorsal ${leido.dorsal}`;
+  return leido.accion ? `${quien} · ${leido.accion}` : quien;
+}
 
 /** «J. Moreno · 1 contra 1 y dribling» → «J. Moreno»: el jugador del clip suelto, si el nombre del vídeo lo dice (27/11/2026). */
 function quienDelVideo(nombre: string) {
@@ -671,7 +681,8 @@ export function ListaClips({
                       {chapaCategoria(fila.categoria)}
                       {/* 14/12/2026 (jueces, segunda vuelta): el vídeo entero no deja la columna vacía: dice qué es. */}
                       {/* 14/12/2026 (jueces, tercera vuelta): sin la píldora de tres renglones; el nombre del clip, en texto. */}
-                      {!fila.categoria && esCompleto(clip) ? <span className="block max-w-[220px] truncate text-[11px] text-white/60" title={nombreDelVideo(clip) || undefined}>{nombreDelVideo(clip) ? nombreLegible(nombreDelVideo(clip)) : "Vídeo entero"}</span> : null}
+                      {/* 25/12/2026 (los jueces): un clip de Hudl «RIVAL - JUGADOR - nn - …» dice quién y qué («Sergi Enrich · Duelos aéreos»), no el fichero otra vez. */}
+                      {!fila.categoria && esCompleto(clip) ? <span className="block max-w-[220px] truncate text-[11px] text-white/60" title={nombreDelVideo(clip) || undefined}>{nombreDelVideo(clip) ? quienYQue(nombreDelVideo(clip)) : "Vídeo entero"}</span> : null}
                       {chapaTags(fila.clip)}
                     </span>
                   </td>

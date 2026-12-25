@@ -13,7 +13,8 @@
 import { useMemo, useState } from "react";
 
 import { VideoOpta } from "@/components/opta/VideoOpta";
-import { FASES, FINES_ACCION, NOMBRE_FASE, NOMBRE_FIN_CON, NOMBRE_FIN_SIN, accionesPorFase, type Accion, type DocReplica, type FinAccion } from "@/lib/laboratorio/replica";
+import { InfoTip } from "@/components/ui/kit";
+import { FASES, FINES_ACCION, NOMBRE_FASE, NOMBRE_FIN_CON, NOMBRE_FIN_SIN, accionesPorFase, faseEnFrase, type Accion, type DocReplica, type FinAccion } from "@/lib/laboratorio/replica";
 
 const COLOR_FASE: Record<number, string> = { 1: "#4F8FE8", 2: "#2FBF71", 3: "#8E7CF0", 4: "#E8A33D", 5: "#E5484D", 6: "#C46BD0" };
 /* El color dice si es bueno o malo para nosotros: con balón y sin balón, al revés. */
@@ -72,42 +73,39 @@ export function AccionesPorFase({
 
   /* La conclusión: con balón, cuántas acaban en remate y cuántas en pérdida (y dónde más); sin balón, lo mismo del rival. */
   const conRemate = con.filter(remata).length;
-  const conPierde = con.filter((a) => a.fin === "pierde").length;
   const peorCon = filas
     .filter((f) => conBalon(f.fase) && f.n >= 5)
     .map((f) => ({ f, p: f.porFin.get("pierde") ?? 0 }))
     .sort((a, b) => b.p / b.f.n - a.p / a.f.n)[0];
   const sinRemate = sin.filter(remata).length;
-  const robos = sin.filter((a) => a.fin === "pierde").length;
 
   const medianaDe = (fase: number, f: (x: Fila) => number) => mediana(antes.map((fs) => fs.find((x) => x.fase === fase)).filter((x): x is Fila => Boolean(x)).map(f));
   const lista = sel ? filas.find((f) => f.fase === sel.fase)?.acciones.filter((a) => !sel.fin || a.fin === sel.fin) ?? [] : [];
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4" aria-labelledby="acciones-por-fase">
-      <h3 id="acciones-por-fase" className="text-sm font-semibold uppercase tracking-[0.14em] text-white/60">
-        Acciones por fase y en qué terminan
-      </h3>
-      <p className="mt-2 text-[15px] leading-snug text-white">
-        {con.length > 0 && (
-          <>
-            Con balón, <b>{conRemate} de {con.length}</b> acciones acabaron en remate ({pct(conRemate, con.length)} %) y <b>{conPierde}</b> en pérdida en juego ({pct(conPierde, con.length)} %)
-            {peorCon && peorCon.p > 0 ? (
-              <>
-                ; donde más se pierde, {NOMBRE_FASE[FASES[peorCon.f.fase]].toLowerCase()} ({peorCon.p} de {peorCon.f.n}, {pct(peorCon.p, peorCon.f.n)} %)
-              </>
-            ) : null}
-            .{" "}
-          </>
-        )}
-        {sin.length > 0 && (
-          <>
-            Sin balón, el rival remató en <b>{sinRemate} de {sin.length}</b> ({pct(sinRemate, sin.length)} %) y le robamos en juego <b>{robos}</b> ({pct(robos, sin.length)} %).
-          </>
-        )}
+    <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5" aria-labelledby="acciones-por-fase">
+      {/* 25/12/2026 (los tres expertos: «un bloque de texto»): titular de una línea, la explicación al ⓘ y una barra por fase con la mediana de los anteriores. */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <h3 id="acciones-por-fase" className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">
+          Acciones por fase y en qué terminan
+        </h3>
+        <InfoTip etiqueta="Cómo se cuentan las acciones por fase">
+          {acciones.length} acciones de este partido ({minutos}′ con la réplica). Acción: un tramo seguido de balón en juego en la misma fase, de 4 s o más (3 s en las transiciones), como las secuencias del Condicional. La barra: a la izquierda, las que acaban en remate o gol; a la derecha, las que acaban en pérdida (con balón) o en robo nuestro (sin balón); en medio, el resto. Las rayas: la mediana de {nombres || "los anteriores"} para el remate y para la pérdida o el robo. Abre una fase para ver cada final y cada acción.
+        </InfoTip>
+      </div>
+      <p className="mt-1.5 text-base font-semibold leading-snug text-white sm:text-lg">
+        {con.length > 0 ? `Con balón, ${conRemate} de ${con.length} acaban en remate (${pct(conRemate, con.length)} %)` : ""}
+        {con.length > 0 && peorCon && peorCon.p > 0 ? `; donde más se pierde, ${faseEnFrase(peorCon.f.fase)} (${pct(peorCon.p, peorCon.f.n)} %)` : ""}
+        {con.length > 0 && sin.length > 0 ? ". " : ""}
+        {sin.length > 0 ? `Sin balón, el rival remata en ${sinRemate} de ${sin.length}.` : ""}
       </p>
-      <p className="mt-1 text-xs text-white/55">
-        {acciones.length} acciones de este partido ({minutos}′ con la réplica). Acción: un tramo seguido de balón en juego en la misma fase, de 4 s o más (3 s en las transiciones), como las secuencias del Condicional. Abre una fase y toca un final para ver sus acciones e ir a cada una.
+      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-white/60">
+        <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-3 rounded-sm" style={{ background: "#2FBF71" }} aria-hidden />remate o gol (nuestro / suyo, en rojo)</span>
+        <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-3 rounded-sm bg-white/25" aria-hidden />sigue o se para</span>
+        <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-3 rounded-sm" style={{ background: "#E5484D" }} aria-hidden />pérdida (con balón) · robo, en verde (sin balón)</span>
+        {antes.length > 0 && (
+          <span className="inline-flex items-center gap-1"><span className="inline-block h-3 w-[3px] rounded" style={{ background: "rgb(var(--rmcf-ink-rgb, 255 255 255))" }} aria-hidden />mediana de {nombres}</span>
+        )}
       </p>
 
       <ul className="mt-4 space-y-4">
@@ -130,18 +128,31 @@ export function AccionesPorFase({
               : `el rival remata en ${rem} (${pct(rem, f.n)} %)${goles ? `, ${goles} ${goles === 1 ? "gol" : "goles"} en contra` : ""} y le robamos en juego en ${cambia} (${pct(cambia, f.n)} %)`;
             return (
               <li key={f.fase} className="min-w-0">
-                <p className="text-sm leading-snug text-white/85">
-                  <span className="mr-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: COLOR_FASE[f.fase] }} aria-hidden />
-                  <b className="text-white/90">{NOMBRE_FASE[FASES[f.fase]]}</b> · <span className="tabular-nums">{f.n} de {total} acciones {cb ? "con balón" : "sin balón"}</span>: {conclusion}.
-                  {mN != null && (
-                    <span className="text-xs tabular-nums text-white/55">
-                      {" "}
-                      {nombres}: mediana {Math.round(mN)}, {mRem} % {cb ? "remate" : "remate en contra"}, {mPier} % {cb ? "pérdida" : "robo"}.
-                    </span>
-                  )}
-                </p>
+                <div className="grid grid-cols-1 items-center gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto]">
+                  <span className="min-w-0 text-sm text-white/85">
+                    <span className="mr-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: COLOR_FASE[f.fase] }} aria-hidden />
+                    <b className="text-white/90">{NOMBRE_FASE[FASES[f.fase]]}</b> <span className="tabular-nums text-white/55">· {f.n}{mN != null ? ` (med. ${Math.round(mN)})` : ""}</span>
+                  </span>
+                  {(() => {
+                    const pRem = pct(rem, f.n);
+                    const pCam = pct(cambia, f.n);
+                    const colRem = cb ? "#2FBF71" : "#E5484D";
+                    const colCam = cb ? "#E5484D" : "#2FBF71";
+                    return (
+                      <span className="relative block h-4 w-full rounded-full bg-white/10" role="img" aria-label={`${NOMBRE_FASE[FASES[f.fase]]}: ${conclusion}`} title={`${conclusion}${mN != null ? ` · ${nombres}: ${Math.round(mRem ?? 0)} % remate, ${Math.round(mPier ?? 0)} % ${cb ? "pérdida" : "robo"}` : ""}`}>
+                        <span className="absolute inset-y-0 left-0 rounded-l-full" style={{ width: `${pRem}%`, background: colRem }} />
+                        <span className="absolute inset-y-0 right-0 rounded-r-full" style={{ width: `${pCam}%`, background: colCam, opacity: 0.85 }} />
+                        {mRem != null && <span className="absolute -top-1 h-6 w-[3px] rounded" style={{ left: `calc(${mRem}% - 1px)`, background: "rgb(var(--rmcf-ink-rgb, 255 255 255))" }} />}
+                        {mPier != null && <span className="absolute -top-1 h-6 w-[3px] rounded" style={{ right: `calc(${mPier}% - 1px)`, background: "rgb(var(--rmcf-ink-rgb, 255 255 255))" }} />}
+                      </span>
+                    );
+                  })()}
+                  <span className="whitespace-nowrap text-xs tabular-nums text-white/75">
+                    <b className="text-white">{pct(rem, f.n)} %</b> remate{goles ? ` · ${goles} gol${goles === 1 ? "" : "es"}` : ""} · <b className="text-white">{pct(cambia, f.n)} %</b> {cb ? "pérdida" : "robo"}
+                  </span>
+                </div>
                 <details className="mt-1">
-                  <summary className="cursor-pointer text-xs text-white/60 hover:text-white/80">Ver cómo acaban las {f.n} y cada acción</summary>
+                  <summary className="cursor-pointer text-xs text-white/60 hover:text-white/80">Cómo acaban las {f.n} ({f.n} de {total} {cb ? "con balón" : "sin balón"}) y cada acción</summary>
                 <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/55">
                   {NOMBRE_FASE[FASES[f.fase]]}: {f.n} de {total} acciones {cb ? "con balón" : "sin balón"}
                   <button type="button" onClick={() => setSel(abierta && !sel?.fin ? null : { fase: f.fase, fin: null })} aria-pressed={abierta && !sel?.fin} className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-normal normal-case tracking-normal text-white/75 hover:bg-white/[0.06]">

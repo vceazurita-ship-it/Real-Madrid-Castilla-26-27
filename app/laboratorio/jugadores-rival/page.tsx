@@ -45,6 +45,15 @@
  * estos vídeos, con el mismo editor, «Volver a montar», YouTube y descarga
  * (components/laboratorio/ClipsHudlRival.tsx, scripts/hudl-montaje.mjs).
  *
+ * MESA POR JUGADOR Y CODING (25/12/2026, los tres jueces de Navidad: «sale
+ * vacía a ocho días del Europa y no habla con Coding»): abre SIEMPRE en el
+ * próximo rival del calendario (lib/rivals/orden-calendario), haya o no
+ * listas; arriba, una tarjeta por jugador con lo de Hudl y lo cortado en
+ * Coding juntos (components/laboratorio/MesaJugadoresRival.tsx), «Ver
+ * seguido», «Cortar en Coding» (/coding?ambito=rival&equipo=&jugador=) y su
+ * ficha; sin nada, el estado vacío con «Abrir Coding» y «Pedir a Hudl».
+ * Lee ?equipo= y ?jugador= (resalta su tarjeta). Debajo, lo montado de Hudl.
+ *
  * El candado está en layout.tsx (servidor), en la API (/api/opta/clips-jugador
  * y /api/opta/clips-edicion) y en /api/video (la carpeta `privado/` sólo para
  * el administrador).
@@ -52,6 +61,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Clapperboard } from "lucide-react";
+
+import { Segmentos } from "@/components/ui/kit";
+import { MesaJugadoresRival, type CorteCoding } from "@/components/laboratorio/MesaJugadoresRival";
+import { leePlantillasRivales, type PlantillaRival } from "@/lib/coding/plantillas-rivales";
+import { traeJson } from "@/lib/hojaCsv";
+import { cargaOrdenRivales } from "@/lib/rivals/orden-calendario";
+import { mismoClub } from "@/lib/rivals/mismoClub";
 
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
@@ -141,27 +157,93 @@ export default function JugadoresRivalPage() {
 
   /* Los vídeos de jugador que el analista deja en Hudl (versión 2, 09/12/2026). */
   const docHudl = useDocHudl();
-  /* Los equipos por cuándo se revisaron (el próximo rival suele ir primero en la pasada); detrás, los que sólo tienen vídeo de Hudl. */
-  const equipos = useMemo(() => {
-    const deOpta: { teamId: string; nombre: string }[] = [];
-    const soloHudl = new Map<string, (typeof deOpta)[number]>();
-    /* Los rivales con listas de Hudl (11/12/2026) también tienen pestaña aunque no tengan vídeo de Opta. */
-    const conLista = Object.values(docHudl?.listas ?? {})
-      .filter((l) => l.clips.some((c) => c.url))
-      .map((l) => ({ rival: l.rival, url: "lista" }));
-    for (const v of [...Object.values(docHudl?.videos ?? {}), ...conLista]) {
-      if (!v.url || deOpta.some((e) => esDelEquipo(v, e.nombre))) continue;
-      if ([...soloHudl.values()].some((e) => esDelEquipo(v, e.nombre))) continue;
-      const clave = `hudl:${desnuda(v.rival)}`;
-      if (!soloHudl.has(clave)) soloHudl.set(clave, { teamId: clave, nombre: v.rival });
-    }
-    return [...deOpta, ...soloHudl.values()];
-  }, [docHudl]);
-  /* ?equipo=NOMBRE (11/12/2026): desde ABP con Opta y otras pantallas, con el rival ya elegido. */
+
+  /*
+  | 25/12/2026 (los tres jueces): el próximo rival, sus plantillas y lo
+  | cortado en Coding de todos los rivales (una sola lectura).
+  */
+  const [proximo, setProximo] = useState<{ nombre: string; leido: boolean }>({ nombre: "", leido: false });
+  const [ordenCalendario, setOrdenCalendario] = useState<string[]>([]);
+  const [plantillas, setPlantillas] = useState<PlantillaRival[]>([]);
+  const [cortes, setCortes] = useState<CorteCoding[] | null>(null);
+
+  useEffect(() => {
+    let vivo = true;
+    void cargaOrdenRivales().then((orden) => {
+      if (!vivo) return;
+      setProximo({ nombre: orden.actual, leido: true });
+      setOrdenCalendario(orden.equipos);
+    });
+    void traeJson("/api/rivals?action=rivalesPlantillas")
+      .then((datos) => vivo && setPlantillas(leePlantillasRivales(datos)))
+      .catch(() => undefined);
+    fetch("/api/coding/sesiones?ambito=rival&porJugador=1", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => vivo && setCortes(j?.ok && Array.isArray(j.clips) ? (j.clips as CorteCoding[]) : []))
+      .catch(() => vivo && setCortes([]));
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  /* ?equipo=NOMBRE (11/12/2026) y ?jugador=NOMBRE (25/12/2026, desde Coding). */
   const equipoUrl = useParametro("equipo");
-  const elegido = equipos.find((e) => e.teamId === equipo) ?? (equipoUrl ? equipos.find((e) => esDelEquipo({ rival: equipoUrl }, e.nombre)) : undefined) ?? equipos[0];
+  const jugadorUrl = useParametro("jugador");
+
+  /*
+  | Las pestañas: el próximo rival SIEMPRE el primero (aunque no tenga nada
+  | todavía), el de la dirección si es otro, y los que tienen vídeo de Hudl o
+  | cortes de Coding, por calendario. Se juntan por club («HUESCA» = «SD Huesca»).
+  */
+  const equipos = useMemo(() => {
+    type Pestana = { teamId: string; nombre: string; coding: string; proximo: boolean; n: number };
+    const lista: Pestana[] = [];
+    const igual = (a: string, b: string) => mismoClub(a, b) || esDelEquipo({ rival: a }, b);
+    const añade = (nombre: string, extra: Partial<Pestana> = {}) => {
+      const limpio = (nombre ?? "").trim();
+      if (!limpio) return null;
+      let p = lista.find((e) => igual(e.nombre, limpio));
+      if (!p) {
+        p = { teamId: `eq:${desnuda(limpio)}`, nombre: limpio, coding: limpio, proximo: false, n: 0 };
+        lista.push(p);
+      }
+      Object.assign(p, { ...extra, n: p.n + (extra.n ?? 0) });
+      return p;
+    };
+    if (proximo.nombre) añade(proximo.nombre, { proximo: true });
+    if (equipoUrl) añade(equipoUrl);
+    for (const l of Object.values(docHudl?.listas ?? {})) {
+      const n = l.clips.filter((c) => c.url).length;
+      if (n) añade(l.rival, { n });
+    }
+    for (const v of Object.values(docHudl?.videos ?? {})) if (v.url) añade(v.rival, { n: 1 });
+    for (const c of cortes ?? []) {
+      const p = añade(c.sesionTitulo, { n: 1 });
+      /* El nombre con el que el coding guarda al rival, para volver a su sesión. */
+      if (p) p.coding = c.sesionTitulo;
+    }
+    const puesto = (nombre: string) => {
+      const i = ordenCalendario.findIndex((e) => igual(e, nombre));
+      return i < 0 ? 999 : i;
+    };
+    return lista.sort((a, b) => Number(b.proximo) - Number(a.proximo) || puesto(a.nombre) - puesto(b.nombre) || a.nombre.localeCompare(b.nombre, "es"));
+  }, [cortes, docHudl, equipoUrl, ordenCalendario, proximo.nombre]);
+
+  const elegido =
+    equipos.find((e) => e.teamId === equipo) ??
+    (equipoUrl ? equipos.find((e) => mismoClub(e.nombre, equipoUrl) || esDelEquipo({ rival: equipoUrl }, e.nombre)) : undefined) ??
+    equipos[0];
   /* Los vídeos sueltos de Hudl («RIVAL - JUGADOR») del rival elegido. */
   const jugadores = useMemo(() => ({ sueltos: elegido ? videosDelEquipo(docHudl, elegido.nombre) : [] }), [docHudl, elegido]);
+  const plantilla = useMemo(
+    () => (elegido ? (plantillas.find((p) => mismoClub(p.equipo, elegido.nombre) || esDelEquipo({ rival: elegido.nombre }, p.equipo))?.jugadores ?? []) : []),
+    [elegido, plantillas],
+  );
+  const cortesDelRival = useMemo(
+    () => (elegido ? (cortes ?? []).filter((c) => mismoClub(c.sesionTitulo, elegido.nombre) || esDelEquipo({ rival: c.sesionTitulo }, elegido.nombre)) : []),
+    [cortes, elegido],
+  );
+  const leyendo = !docHudl || cortes === null || !proximo.leido;
 
   return (
     <main className="min-h-screen bg-[#0B0F14] text-white">
@@ -172,62 +254,74 @@ export default function JugadoresRivalPage() {
           <div className="min-w-0 px-4 py-6 sm:px-6 lg:px-10">
             <AbpHeader
               area="Laboratorio Scout · Sólo administrador"
-              title="Jugadores rivales en vídeo"
-              lead="Los jugadores del próximo rival que mandas a Hudl («RIVAL - JUGADOR»): cada lista sale clipeada, montada en un vídeo con portada y rótulos, editable y lista para subir al canal."
+              title="Clips del rival"
+              lead="Cada jugador del próximo rival con lo que mandas a Hudl y lo que cortas en Coding, juntos: verlo seguido, cortar más o abrir su ficha."
             />
 
-            {!docHudl && <div className="mt-6 h-40 animate-pulse rounded-2xl bg-white/[0.05]" />}
-            {docHudl && !equipos.length && (
-              <p className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/70">
-                Todavía no hay vídeos. Manda a Hudl una lista por jugador del próximo rival titulada «RIVAL - JUGADOR» (por ejemplo «ZARAGOZA - JARDI»): esa noche sale clipeada y montada aquí, o antes con «Pedir a Hudl».
-              </p>
-            )}
+            {/* Sin el calendario leído no se pinta ninguna pestaña: abriría un instante en otro rival. */}
+            {(!proximo.leido || (leyendo && !elegido)) && <div className="mt-6 h-40 animate-pulse rounded-2xl bg-white/[0.05]" />}
 
-            {elegido && (
+            {elegido && proximo.leido && (
               <>
-                <div className="mt-5 flex flex-wrap items-center gap-2">
-                  {equipos.map((e) => {
-                    const on = e.teamId === elegido.teamId;
-                    const escudo = escudoDe(e.nombre);
-                    return (
-                      <button
-                        key={e.teamId}
-                        type="button"
-                        onClick={() => setEquipo(e.teamId)}
-                        className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition ${
-                          on ? "border-[#C8A96B]/70 bg-[#C8A96B]/15 text-white" : "border-white/15 text-white/65 hover:text-white"
-                        }`}
-                      >
-                        {escudo ? <img src={escudo} alt="" className="h-5 w-5 object-contain" /> : <Clapperboard className="h-4 w-4" />}
-                        {e.nombre}
-                      </button>
-                    );
-                  })}
+                <div className="mt-5 min-w-0">
+                  <Segmentos
+                    etiqueta="Rival"
+                    valor={elegido.teamId}
+                    onCambia={(v) => setEquipo(v)}
+                    opciones={equipos.map((e) => {
+                      const escudo = escudoDe(e.nombre);
+                      return {
+                        k: e.teamId,
+                        t: (
+                          <>
+                            {escudo ? <img src={escudo} alt="" className="h-4 w-4 object-contain" /> : <Clapperboard className="h-3.5 w-3.5" />}
+                            {e.nombre}
+                            {e.proximo ? <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#C8A96B]">próximo</span> : null}
+                          </>
+                        ),
+                        ...(e.n ? { n: e.n } : {}),
+                      };
+                    })}
+                  />
                 </div>
 
-                {/* El rival elegido en las otras pantallas, a un toque (11/12/2026, los jueces). */}
+                {/* El rival elegido en las otras pantallas, a un toque (11/12/2026, los jueces); Coding primero (25/12/2026). */}
                 <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/60">
                   <span className="font-semibold text-white/80">{elegido.nombre}:</span>
+                  <a href={`/coding?ambito=rival&equipo=${encodeURIComponent(elegido.coding)}`} className="underline decoration-white/25 underline-offset-2 hover:text-white">Coding</a>
                   <a href={`/rivals?equipo=${encodeURIComponent(elegido.nombre)}`} className="underline decoration-white/25 underline-offset-2 hover:text-white">Plantilla</a>
                   <a href={`/scout-rival-individual?equipo=${encodeURIComponent(elegido.nombre)}`} className="underline decoration-white/25 underline-offset-2 hover:text-white">Scout individual</a>
                   <a href={`/scout-rival-abp?equipo=${encodeURIComponent(elegido.nombre)}`} className="underline decoration-white/25 underline-offset-2 hover:text-white">Su balón parado</a>
                   <a href={`/duelos?equipo=${encodeURIComponent(elegido.nombre)}`} className="underline decoration-white/25 underline-offset-2 hover:text-white">Duelos</a>
                 </p>
 
-                {(
-                  <ClipsHudlRival
-                    key={elegido.nombre}
+                {leyendo ? (
+                  <div className="mt-5 h-40 animate-pulse rounded-2xl bg-white/[0.05]" />
+                ) : (
+                  <MesaJugadoresRival
+                    key={elegido.teamId}
                     equipo={elegido.nombre}
+                    equipoCoding={elegido.coding}
+                    esProximo={elegido.proximo}
+                    plantilla={plantilla}
                     docHudl={docHudl}
-                    escudo={escudoDe(elegido.nombre)}
-                    escudoDe={escudoDe}
-                    onAbrir={(rival) => {
-                      const e = equipos.find((x) => esDelEquipo({ rival }, x.nombre));
-                      if (e) setEquipo(e.teamId);
-                      document.getElementById("clips-hudl-rival")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                    }}
+                    cortes={cortesDelRival}
+                    jugadorPedido={jugadorUrl}
                   />
                 )}
+
+                <ClipsHudlRival
+                  key={elegido.nombre}
+                  equipo={elegido.nombre}
+                  docHudl={docHudl}
+                  escudo={escudoDe(elegido.nombre)}
+                  escudoDe={escudoDe}
+                  onAbrir={(rival) => {
+                    const e = equipos.find((x) => esDelEquipo({ rival }, x.nombre));
+                    if (e) setEquipo(e.teamId);
+                    document.getElementById("clips-hudl-rival")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                />
                 {/* Los vídeos sueltos de Hudl titulados «RIVAL - JUGADOR». */}
                 {jugadores.sueltos.length > 0 && (
                   <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">

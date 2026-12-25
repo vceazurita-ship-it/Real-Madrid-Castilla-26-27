@@ -291,16 +291,10 @@ export function ClipsHudlRival({
 
   const mesa = <MesaHudl docHudl={docHudl} montaje={doc} ediciones={ediciones} rivalElegido={equipo} onAbrir={onAbrir} escudoDe={escudoDe} />;
 
-  if (!listas.length) {
-    return (
-      <>
-      {mesa}
-      <p id="clips-hudl-rival" className="scroll-mt-20 mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/70">
-        De {equipo} todavía no hay listas en Hudl. Crea una titulada «RIVAL - JUGADOR» (por ejemplo «ZARAGOZA - JARDI») con sus clips de Wyscout: se corta y se monta sola cada noche o al pulsar «Pedir a Hudl».
-      </p>
-      </>
-    );
-  }
+  /* 25/12/2026: sin listas de este rival, sólo la mesa de Hudl de todos; el
+     «cómo se hace» y los dos botones van en la mesa por jugador de la página
+     (components/laboratorio/MesaJugadoresRival.tsx), que no repite el aviso. */
+  if (!listas.length) return <span id="clips-hudl-rival" className="block scroll-mt-20">{mesa}</span>;
 
   return (
     <>

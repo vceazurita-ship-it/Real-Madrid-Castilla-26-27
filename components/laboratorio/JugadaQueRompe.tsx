@@ -54,7 +54,8 @@ import {
   type Punto,
 } from "@/lib/laboratorio/replica";
 import { VideoOpta } from "@/components/opta/VideoOpta";
-import { hrefReplica, type PartidoIndice } from "@/components/laboratorio/ReplicaPartido";
+import { hrefCodingPartido, hrefReplica, type PartidoIndice } from "@/components/laboratorio/ReplicaPartido";
+import { Pastilla } from "@/components/ui/kit";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aviso } from "@/lib/avisos";
 import { lecturaRuptura, rotuloEn, type LecturaRuptura } from "@/lib/laboratorio/gps-sala";
@@ -125,7 +126,23 @@ export function JugadaQueRompe() {
   const { docs, cargando } = useDocsOpta<[Archivo]>("opta:directo:archivo");
   const archivo = docs[0];
   const proximo = useProximoRival();
-  const [modo, setModo] = useState<Modo>("nosotros");
+  /*
+  | 25/12/2026 (experto de fútbol: «en la previa lo que se prepara es quién nos
+  | rompe a nosotros»): abre en «Nosotros» hasta 2 días después de nuestro último
+  | partido (la charla del lunes) y en «Próximo rival» el resto de la semana.
+  | Lo que se elija a mano manda. El día se lee fuera del render (regla de pureza).
+  */
+  const [elegido, setModo] = useState<Modo | null>(null);
+  const [hoy, setHoy] = useState("");
+  useEffect(() => {
+    let vivo = true;
+    void Promise.resolve().then(() => {
+      if (vivo) setHoy(new Date().toISOString().slice(0, 10));
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
   /* 16/12/2026: la jornada y el rival de cada partido nuestro, del índice del Condicional (pesa poco y ya está en caché). */
   const { docs: dIndice } = useDocsOpta<[{ partidos?: PartidoIndice[] }]>("condicional:indice");
   const indice = useMemo<Indice>(() => new Map((dIndice[0]?.partidos ?? []).map((p) => [String(p.partido), p])), [dIndice]);
@@ -156,6 +173,13 @@ export function JugadaQueRompe() {
     };
   }, [archivo, proximo]);
 
+  const sugerido: Modo = (() => {
+    const ultimo = String(plan.nuestro?.fecha ?? "").slice(0, 10);
+    if (!hoy || !ultimo || !plan.rival) return "nosotros";
+    const dias = (Date.parse(hoy) - Date.parse(ultimo)) / 86400000;
+    return dias > 2 ? "rival" : "nosotros";
+  })();
+  const modo: Modo = elegido ?? sugerido;
   const elegidos = useMemo(
     () =>
       modo === "rival" ? plan.rivalIds : plan.nuestro ? [plan.nuestro] : [],
@@ -390,7 +414,36 @@ function Calculo({
     );
 
   const nJugadores = grupos!.length;
+  /* 25/12/2026 (experto de fútbol: «7 m · P10 se lee como malo; lo que vale es la amenaza»): la lista se rotula por la amenaza y su percentil. */
+  const xtBase = calculo!.base.map((b) => b.xtSuyo);
+  const pXt = (j: Jugada) => percentil(j.xtSuyo, xtBase);
+  /* La conclusión de arriba: quién rompe más, por qué carril y cuántas acaban en remate. */
+  const porJugador = new Map<string, Jugada[]>();
+  for (const j of lista) porJugador.set(j.jugador, [...(porJugador.get(j.jugador) ?? []), j]);
+  const masRompe = [...porJugador.entries()].sort((a, b) => b[1].length - a[1].length || Math.max(...b[1].map((x) => x.xtSuyo)) - Math.max(...a[1].map((x) => x.xtSuyo)))[0] ?? null;
+  const mejor = [...lista].sort((a, b) => b.xtSuyo - a.xtSuyo)[0] ?? null;
+  const conRemate = lista.filter((j) => j.final.remate).length;
+  const carrilMas = (() => {
+    if (!masRompe) return null;
+    const c = new Map<string, number>();
+    for (const j of masRompe[1]) c.set(j.carrilInicio, (c.get(j.carrilInicio) ?? 0) + 1);
+    const top = [...c.entries()].sort((a, b) => b[1] - a[1])[0];
+    return top ? { carril: top[0].replace(/^banda/, "la banda").replace(/^carril/, "el carril"), veces: top[1] } : null;
+  })();
+  const conclusion =
+    masRompe && mejor
+      ? modo === "rival"
+        ? `${corto(mejor.jugador)} es su amenaza: ${conSigno(mejor.xtSuyo)} de xT (P${pXt(mejor) ?? "—"}); ${conRemate} de ${lista.length} jugadas acaban en remate`
+        : `${corto(masRompe[0])} rompe más (${masRompe[1].length} de ${lista.length}${carrilMas ? `, por ${carrilMas.carril}` : ""}); ${conRemate} de ${lista.length} acaban en remate`
+      : null;
   return (
+    <div className="space-y-4">
+      {conclusion && (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h2 className="min-w-0 text-base font-semibold leading-snug text-white sm:text-lg">{conclusion}</h2>
+          {lista.length <= TENDENCIA_JUGADAS * 2 && <Pastilla color="#8A8F98">tendencia · {lista.length} jugadas</Pastilla>}
+        </div>
+      )}
     <div className="grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
       {/* 16/12/2026 (expertos): en el móvil, la lista quedaba al final; arriba, un selector. */}
       <label className="order-0 flex min-w-0 flex-col gap-1 text-xs text-white/60 lg:hidden">
@@ -405,7 +458,7 @@ function Calculo({
           {lista.map((j) => (
             <option key={j.id} value={j.id}>
               {j.jugador} · {minutoTexto(j.minuto, j.parte)}
-              {modo === "rival" ? ` · vs ${j.rival}` : ""} · {Math.round(j.metros)} m · xT {conSigno(j.xtSuyo)}
+              {modo === "rival" ? ` · vs ${j.rival}` : ""} · xT {conSigno(j.xtSuyo)}{pXt(j) != null ? ` (P${pXt(j)})` : ""} · {Math.round(j.metros)} m
             </option>
           ))}
         </select>
@@ -485,7 +538,8 @@ function Calculo({
                     <span className="mt-0.5 block text-xs tabular-nums text-white/60">
                       {modo === "rival" &&
                         `${j.fecha.slice(8, 10)}/${j.fecha.slice(5, 7)} · `}
-                      {Math.round(j.metros)} m · amenaza (xT) suya {conSigno(j.xtSuyo)}
+                      <b className="text-white/90">xT {conSigno(j.xtSuyo)}</b>
+                      {pXt(j) != null ? ` · P${pXt(j)}` : ""} · {Math.round(j.metros)} m
                       {j.final.remate
                         ? ` · ${j.final.resultado.toLowerCase()}`
                         : j.entraArea
@@ -510,6 +564,8 @@ function Calculo({
             </ul>
           </div>
         ))}
+        {/* 25/12/2026 (expertos): un gráfico de conjunto —todas las jugadas, de dónde a dónde y si acaban en remate—; pinchable. */}
+        <Conjunto lista={lista} elegida={jugada} elige={elige} />
       </aside>
       {/* En el móvil, primero la sala y debajo la lista. */}
       {jugada && (
@@ -583,6 +639,7 @@ function Calculo({
           })()}
         </div>
       )}
+    </div>
     </div>
   );
 }
@@ -1002,7 +1059,7 @@ function Detalle({
         </span>
       </div>
       {gps && <SalaGps jugada={jugada} gps={gps} t={t} salta={salta} />}
-      <Tarjeta jugada={jugada} cuerpo={cuerpo} notas={notas} rotulo={rotuloPartido(jugada, indice, modo)} modo={modo} />
+      <Tarjeta jugada={jugada} cuerpo={cuerpo} notas={notas} rotulo={rotuloPartido(jugada, indice, modo)} modo={modo} indice={indice} />
       <div className="flex flex-wrap items-center gap-2">
         <VideoOpta
           evento={{
@@ -1040,26 +1097,32 @@ function definicionTiempo(j: Jugada) {
     : `segundos desde que arranca, ya en campo rival, hasta ${hasta} (reloj de Opta)`;
 }
 
+/** Qué es la jugada: rompe líneas si el balón supera alguna; si no, ruptura hacia el área (25/12/2026, expertos). */
+const nombreJugada = (j: Jugada) => (j.lineas ? `Rompe ${j.lineas === 1 ? "una línea" : `${j.lineas} líneas`}` : j.entraArea || j.finEnArea ? "Ruptura hacia el área" : "Ruptura");
+
 /** Los contadores que corren con la jugada (encima del vídeo; en el móvil, debajo). */
 function cifrasDe(jugada: Jugada, l: Lectura, t: number) {
   const cifras: { k: string; v: string; marca?: string; vivo: boolean }[] = [
     {
       k: "Metros ganados",
       v: `${Math.round(l.metros)} m`,
+      marca: !l.metrosListo && t >= jugada.t0 ? "llevan" : undefined,
       vivo: !l.metrosListo && t >= jugada.t0,
     },
   ];
+  /* 25/12/2026 (marketing: «5 s en el vídeo y 9 s en la tarjeta»): mientras corre, «llevan»; al acabar, la cifra final, la misma que la tarjeta. */
   if (jugada.desde)
     cifras.push({
       k: etiquetaTiempo(jugada),
       /* A segundos enteros: el reloj de Opta no da décimas (experto de análisis). */
       v: l.reloj ? `${Math.round(l.reloj.s)} s` : "—",
-      marca: "≈",
+      marca: l.reloj && !l.reloj.listo ? "llevan" : "≈",
       vivo: Boolean(l.reloj && !l.reloj.listo),
     });
-  if (jugada.lineas != null)
+  /* 25/12/2026 (expertos: «rompe líneas con 0 líneas»): sólo si supera alguna. */
+  if (jugada.lineas)
     cifras.push({
-      k: "Líneas cruzadas",
+      k: "Líneas superadas",
       v: String(l.lineas),
       marca: "est.",
       vivo: false,
@@ -1121,13 +1184,18 @@ function Rotulo({
       )}
 
       {/* Abajo a la izquierda, como un rótulo de tele: el jugador y, debajo, los contadores que corren. El marcador de la retransmisión (arriba) queda a la vista. */}
-      {dato && <FichaDatoTV m={dato} />}
+      {/* 25/12/2026 (marketing: en el móvil tapaban medio vídeo): sólo desde 640 px. */}
+      {dato && (
+        <div className="hidden sm:block">
+          <FichaDatoTV m={dato} />
+        </div>
+      )}
       {/* Subido del borde (editor de vídeo): margen de seguridad del 5 % y dos cifras como mucho.
           El velocímetro va en el mismo bloque, encima del nombre (16/12/2026): suelto a la
           derecha se apilaba con la ficha del GPS y el campo pequeño. */}
       <div className="absolute bottom-[5%] left-[3%] max-w-[62%] space-y-1 sm:max-w-[64%] sm:space-y-1.5">
         {corriendo && conVideo && (
-          <div className="w-[min(340px,100%)]">
+          <div className="hidden w-[min(340px,100%)] sm:block">
             <VelocimetroTV enLinea v={gps!.velEn(t)} punta={gps!.punta} dorsal={jugada.dorsal} nombre={jugada.jugador.split(" ").slice(-1)[0]} />
           </div>
         )}
@@ -1146,7 +1214,7 @@ function Rotulo({
               className="truncate text-[8px] font-bold uppercase tracking-[0.2em] sm:text-[10px]"
               style={{ color: AMARILLO }}
             >
-              Rompe líneas{" "}
+              {nombreJugada(jugada)}{" "}
               <span style={{ color: "rgba(255,255,255,.6)" }}>
                 · {relojPartido(Math.max(0, t))} · vs {jugada.rival}
               </span>
@@ -1620,6 +1688,9 @@ type Notas = {
 };
 
 const pTexto = (p: number | null) => (p == null ? "" : `P${p}`);
+/** El percentil con el color de su tramo (pieza de tele: colores fijos): verde el tercio alto, rojo el bajo, gris en medio. */
+const colorP = (p: number | null | undefined) =>
+  p == null ? { background: "rgba(255,255,255,.1)", color: "#FFFFFF" } : p >= 67 ? { background: "rgba(47,191,113,.22)", color: "#7CF0B2" } : p <= 33 ? { background: "rgba(229,72,77,.22)", color: "#FF8A8A" } : { background: "rgba(255,255,255,.12)", color: "rgba(255,255,255,.85)" };
 /** Los enlaces de la tarjeta (pieza de tele: colores fijos, igual en día y en noche). */
 const ENLACE_TV = { background: "rgba(255,255,255,.08)", border: "1px solid rgba(255,255,255,.18)", color: "rgba(255,255,255,.85)" } as const;
 const kmh = (v: number | null) => (v == null ? "—" : `≈ ${Math.round(v)} km/h`);
@@ -1632,7 +1703,7 @@ const kmh = (v: number | null) => (v == null ? "—" : `≈ ${Math.round(v)} km/
 function Portada({ jugada, notas }: { jugada: Jugada; notas: Notas }) {
   return (
     <PortadaTV
-      antetitulo={`Rompe líneas · ${jugada.equipo} vs ${jugada.rival} · ${minutoTexto(jugada.minuto, jugada.parte)}`}
+      antetitulo={`${nombreJugada(jugada)} · ${jugada.equipo} vs ${jugada.rival} · ${minutoTexto(jugada.minuto, jugada.parte)}`}
       dorsal={jugada.dorsal}
       nombre={jugada.jugador}
       cifras={[
@@ -1904,6 +1975,48 @@ function Huella({
   );
 }
 
+/*
+| EL CONJUNTO (25/12/2026, expertos: «la lista son tarjetas de texto; antes del
+| vídeo, un campo con todas las rupturas»): cada jugada, del punto donde arranca
+| al aro donde la deja; oro si acaba en remate, verde si pisa el área. Se pincha
+| para verla.
+*/
+function Conjunto({ lista, elegida, elige }: { lista: Jugada[]; elegida: Jugada | null; elige: (id: string) => void }) {
+  if (lista.length < 2) return null;
+  const visibles = lista.slice(0, 24);
+  const remates = lista.filter((j) => j.final.remate).length;
+  return (
+    <div className="siempre-oscuro overflow-hidden rounded-2xl" style={{ background: "#0B0F14", border: "1px solid rgba(255,255,255,.1)", color: "#FFFFFF" }}>
+      <p className="px-3 pt-2.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em]" style={{ color: AMARILLO }}>
+        Las {lista.length} jugadas · {remates} con remate
+      </p>
+      <Cesped etiqueta={`Las ${lista.length} jugadas, de dónde arrancan a dónde dejan el balón`} compacto>
+        {visibles.map((j) => {
+          const activa = elegida?.id === j.id;
+          const col = activa ? "#FFFFFF" : j.final.remate ? AMARILLO : j.finEnArea || j.entraArea ? "#7CF0B2" : "rgba(255,255,255,.55)";
+          return (
+            <g key={j.id} onClick={() => elige(j.id)} style={{ cursor: "pointer" }} opacity={elegida && !activa ? 0.7 : 1}>
+              <title>{`${j.jugador} · ${minutoTexto(j.minuto, j.parte)} · xT ${conSigno(j.xtSuyo)}${j.final.remate ? ` · ${j.final.resultado.toLowerCase()}` : ""}`}</title>
+              <line x1={sx(j.inicio.x)} y1={sy(j.inicio.y)} x2={sx(j.fin.x)} y2={sy(j.fin.y)} stroke="transparent" strokeWidth={36} />
+              <line x1={sx(j.inicio.x)} y1={sy(j.inicio.y)} x2={sx(j.fin.x)} y2={sy(j.fin.y)} stroke={col} strokeWidth={activa ? 9 : 6} strokeLinecap="round" />
+              <circle cx={sx(j.inicio.x)} cy={sy(j.inicio.y)} r={9} fill={col} />
+              <circle cx={sx(j.fin.x)} cy={sy(j.fin.y)} r={13} fill="none" stroke={col} strokeWidth={4} />
+              {j.dorsal && (
+                <text x={sx(j.inicio.x)} y={sy(j.inicio.y) - 15} textAnchor="middle" fontSize={18} fontWeight={800} fill={col} stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
+                  {j.dorsal}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </Cesped>
+      <p className="px-3 pb-2.5 pt-1 text-[10px]" style={{ color: "rgba(255,255,255,.6)" }}>
+        Atacan hacia la derecha · punto: arranca (con su dorsal) · aro: la deja · <span style={{ color: AMARILLO }}>oro: remate</span> · <span style={{ color: "#7CF0B2" }}>verde: pisa el área</span>
+      </p>
+    </div>
+  );
+}
+
 /** La tarjeta de la jugada: las cifras finales (fijas, no corren) y lo que el vídeo no dice. */
 function Tarjeta({
   jugada,
@@ -1911,6 +2024,7 @@ function Tarjeta({
   notas,
   rotulo,
   modo,
+  indice,
 }: {
   jugada: Jugada;
   cuerpo: string | null;
@@ -1918,24 +2032,29 @@ function Tarjeta({
   /** «12/12/2026 · J16 · Real Zaragoza». */
   rotulo: string;
   modo: Modo;
+  indice?: Indice;
 }) {
   const f = jugada.final;
-  const datos: { k: string; v: string; nota: string; def?: string }[] = [
+  /* 25/12/2026 (expertos): la amenaza primero (es lo que vale) y cada percentil con el color de su tramo. */
+  const datos: { k: string; v: string; nota: string; def?: string; p?: number | null }[] = [
+    {
+      k: "Amenaza esperada (xT) suya",
+      v: conSigno(jugada.xtSuyo),
+      nota: pTexto(notas.xt),
+      p: notas.xt,
+      def: "lo que sube la probabilidad de gol con sus pases y conducciones",
+    },
     {
       k: "Metros ganados",
       v: `${Math.round(jugada.metros)} m`,
       nota: pTexto(notas.metros),
+      p: notas.metros,
     },
     {
       k: "Ritmo hacia portería",
       v: kmh(jugada.ritmo),
       nota: pTexto(notas.ritmo),
-    },
-    {
-      k: "Amenaza esperada (xT) suya",
-      v: conSigno(jugada.xtSuyo),
-      nota: pTexto(notas.xt),
-      def: "lo que sube la probabilidad de gol con sus pases y conducciones",
+      p: notas.ritmo,
     },
   ];
   if (jugada.desde)
@@ -1945,11 +2064,13 @@ function Tarjeta({
       nota: "",
       def: definicionTiempo(jugada),
     });
-  datos.push({
-    k: "Líneas cruzadas por el balón (est.)",
-    v: jugada.lineas == null ? "—" : String(jugada.lineas),
-    nota: "",
-  });
+  /* 25/12/2026 (expertos): «Líneas cruzadas 0» en una pantalla de romper líneas confundía; sólo cuando supera alguna. */
+  if (jugada.lineas)
+    datos.push({
+      k: "Líneas superadas por el balón (est.)",
+      v: String(jugada.lineas),
+      nota: "",
+    });
   if (jugada.regates)
     datos.push({ k: "Regates ganados", v: String(jugada.regates), nota: "" });
   if (jugada.duelos)
@@ -1965,10 +2086,10 @@ function Tarjeta({
     titular = f.dePrimeras ? "Remate de primeras" : "Remate";
     detalle = [
       f.rematadorId !== jugada.jugadorId
-        ? `de ${f.rematador} (la rompe él y asiste)`
-        : "la rompe y remata él",
+        ? `${corto(jugada.jugador)} rompe y asiste; remata ${f.rematador}`
+        : `${corto(jugada.jugador)} rompe y remata`,
       cuerpo ?? "",
-      f.xG != null ? `xG ${dec(f.xG)}` : "",
+      f.xG != null ? `goles esperados (xG) ${dec(f.xG)}` : "",
       f.resultado,
     ]
       .filter(Boolean)
@@ -2016,12 +2137,25 @@ function Tarjeta({
                     Gol explicado ›
                   </Link>
                 )}
+                {/* 25/12/2026 (expertos): cortarla en Coding con el partido y el minuto puestos. */}
+                <Link href={hrefCodingPartido(jugada.fecha, indice?.get(jugada.partido)?.jornada ?? null, { parte: jugada.parte, s: jugada.t0 - ANTES_S })} className="rounded-full px-2 py-0.5" style={ENLACE_TV} title={`El coding del partido: la jugada es el ${minutoTexto(jugada.minuto, jugada.parte)}`}>
+                  Cortar en Coding ›
+                </Link>
               </>
             )}
             {modo === "rival" && (
-              <Link href={`/rivals?equipo=${encodeURIComponent(jugada.equipo)}`} className="rounded-full px-2 py-0.5" style={ENLACE_TV} title={`La ficha del ${jugada.equipo} en Plantillas rivales`}>
-                Ficha del {jugada.equipo} ›
-              </Link>
+              <>
+                {/* 25/12/2026 (expertos): del jugador rival, a sus clips, a la ficha de su equipo y a Coding con el rival puesto. */}
+                <Link href={`/laboratorio/jugadores-rival?equipo=${encodeURIComponent(jugada.equipo)}&jugador=${encodeURIComponent(jugada.jugador)}`} className="rounded-full px-2 py-0.5" style={ENLACE_TV} title={`Los clips de ${jugada.jugador}`}>
+                  Sus clips ›
+                </Link>
+                <Link href={`/rivals?equipo=${encodeURIComponent(jugada.equipo)}`} className="rounded-full px-2 py-0.5" style={ENLACE_TV} title={`La ficha del ${jugada.equipo} en Plantillas rivales`}>
+                  Ficha del {jugada.equipo} ›
+                </Link>
+                <Link href={`/coding?equipo=${encodeURIComponent(jugada.equipo)}`} className="rounded-full px-2 py-0.5" style={ENLACE_TV} title={`El coding del ${jugada.equipo}`}>
+                  Coding del {jugada.equipo} ›
+                </Link>
+              </>
             )}
           </p>
         </div>
@@ -2047,10 +2181,7 @@ function Tarjeta({
               {d.nota && (
                 <span
                   className="rounded px-1.5 py-0.5 text-xs font-bold"
-                  style={{
-                    background: "rgba(255,216,77,.15)",
-                    color: AMARILLO,
-                  }}
+                  style={colorP(d.p)}
                   title={`Percentil entre ${notas.n} jugadas de los dos equipos en ${notas.partidos} ${notas.partidos === 1 ? "partido" : "partidos"}`}
                 >
                   {d.nota}
@@ -2068,8 +2199,11 @@ function Tarjeta({
       {/* 16/12/2026 (expertos): contra qué es el percentil, a la vista, y si es poca base, tendencia. */}
       {(notas.xt != null || notas.metros != null) && (
         <p className="px-4 pt-2 text-[11px] leading-snug" style={{ color: "rgba(255,255,255,0.7)" }}>
-          P70 = percentil 70: mejor que el 70 % de las {notas.n} jugadas que entran de los dos equipos en{" "}
-          {notas.partidos === 1 ? `ese partido (${rotulo})` : `esos ${notas.partidos} partidos`}; más es mejor.
+          {(() => {
+            const p = notas.xt ?? notas.metros ?? 50;
+            return `P${p} = percentil ${p}: mejor que el ${p} % de las ${notas.n} jugadas que entran de los dos equipos en `;
+          })()}
+          {notas.partidos === 1 ? `ese partido (${rotulo})` : `esos ${notas.partidos} partidos`}; más es mejor. Verde, tercio alto; rojo, tercio bajo.
           {notas.n < 30 ? ` Con ${notas.n} jugadas, tendencia.` : ""}
         </p>
       )}

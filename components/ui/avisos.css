@@ -589,3 +589,19 @@ body:has(.sala-raiz) .pildora-avisos {
     display: none;
   }
 }
+
+/* 25/12/2026 (jueces de la portada: «la píldora "2 avisos" tapa el título de
+   "Castilla · últimos 5"»). En el ordenador, en las pantallas con la cabecera
+   pegada de siempre (components/ui/topbar.tsx), la píldora sube al centro de
+   esa cabecera, que está vacío: fuera del contenido. La lista se abre hacia
+   abajo. Por debajo de 1280 px (donde no cabe sin pisar el título) sigue abajo a la izquierda. */
+@media (min-width: 1280px) {
+  body:has([data-barra-superior]) .pildora-avisos {
+    top: 1.875rem;
+    bottom: auto;
+    left: 50%;
+    translate: -50% 0;
+    flex-direction: column-reverse;
+    align-items: center;
+  }
+}

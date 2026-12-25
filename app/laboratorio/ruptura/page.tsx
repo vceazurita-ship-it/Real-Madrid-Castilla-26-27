@@ -22,7 +22,7 @@ export default function RupturaPage() {
             <AbpHeader
               area="Laboratorio · Sólo administrador"
               title="Rompe líneas"
-              lead="Quién rompe líneas hacia el área: su huella, cómo le llega el balón y cada jugada en vídeo con los datos encima, como en la tele."
+              lead="Quién rompe hacia el área —superando líneas o a la espalda—: todas las jugadas en un campo, su huella y cada una en vídeo con los datos encima."
             />
             <div className="mt-6">
               <JugadaQueRompe />

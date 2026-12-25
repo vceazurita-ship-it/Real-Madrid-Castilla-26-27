@@ -2002,10 +2002,11 @@ for (const ev of eventos) {
   docReplica.balon.push([ev.parte, Math.round(ev.segundo * 10) / 10, Math.round(nos ? ev.x : 100 - ev.x), Math.round(nos ? ev.y : 100 - ev.y), ev.tipo, nos ? 1 : 2, nos ? (clave.get(ev.jugadorId) ?? "") : ""]);
 }
 const nombreOpta = new Map(tabla(directo.jugadores ?? null).map((j) => [String(j.playerId), visible(String(j.jugador ?? ""))]));
-const golesOpta = eventos.filter((e) => e.tipo === "Goal" || e.tipo === "OwnGoal" || e.tipo === "GolPropia");
+/* 25/12/2026: el penalti marcado llega como «PenaltyGoal» y se quedaba fuera de Gol explicado (J5, J6 y J17). */
+const golesOpta = eventos.filter((e) => e.tipo === "Goal" || e.tipo === "PenaltyGoal" || e.tipo === "OwnGoal" || e.tipo === "GolPropia");
 const docGoles = { partido: PARTIDO, fecha: informe.fecha, rival: informe.rival, hecho: informe.hecho, version: 1, hz: 5, codigo: docSecuencias.codigo, campo: docSecuencias.campo, jugadores: nombresSeq, goles: [] };
 for (const ev of golesOpta) {
-  const propia = ev.tipo !== "Goal";
+  const propia = ev.tipo === "OwnGoal" || ev.tipo === "GolPropia";
   const aFavor = (ev.teamId === CASTILLA) !== propia;
   const ini = Math.max(BASE[ev.parte], ev.segundo - 20);
   const fin = Math.min(finOpta[ev.parte] + 3, ev.segundo + 2);

@@ -5014,8 +5014,19 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Coding",
     resumen: "Marcar las acciones de nuestro partido o de un rival y sacar los cortes en vídeo.",
     origen: "El vídeo lo pone el usuario (carpeta de partidos, enlace o su ordenador); los cortes, las listas y la configuración se guardan solos en Supabase («coding:…»). Partidos, del calendario de BeSoccer; rivales y plantillas, de la hoja RIVALES.",
-    revisada: "2026-12-17",
+    revisada: "2026-12-25",
     bloques: [
+      {
+        titulo: "Lo nuevo (25/12/2026): conectado con Clips del rival",
+        filas: [
+          { que: "Abre en el próximo rival", es: "Sin rival en la dirección, el coding de un rival abre en el próximo rival del calendario (antes, en el último jugado: el Huesca a ocho días del Europa). Mientras se lee el calendario no se elige ninguno, para no cargar un instante otra sesión. Si el vídeo abierto nombra a otro equipo, sigue la pregunta «¿De quién son estos cortes?»", cuenta: "Próximo rival = cargaOrdenRivales().actual (lib/rivals/orden-calendario.ts), la misma regla de /rivals; el último jugado queda de respaldo" },
+          { que: "Llegar con un jugador", es: "Con ?jugador= (nombre, dorsal o id de la hoja) el jugador queda elegido como sujeto —cada corte nace con su nombre— y la lista enseña sólo lo suyo. Una franja dice «Cortas a 9 · Nombre de Rival» con «Ver sus clips» y «Ver todos los cortes». Cambiar de rival, de partido o de ámbito suelta el jugador del enlace", cuenta: "Se casa con la plantilla del rival por nombre o apellido y, si hay dos, por dorsal (lib/coding/jugador-de-video.ts, las reglas de las listas de Hudl)" },
+          { que: "Vuelta a sus clips", es: "Para el administrador, «Clips de <jugador>» (o «Clips de sus jugadores») va el primero en «Ir a ▾» y además a la vista, junto al menú: abre Clips del rival con el mismo rival y el jugador del enlace o del último corte", cuenta: "/laboratorio/jugadores-rival?equipo=<rival>&jugador=<nombre>" },
+          { que: "Clips de Hudl que se abren aquí", es: "Un vídeo «RIVAL - JUGADOR - 03 - X. Apellido - Duelos aéreos» abierto con ese rival entra ya con su jugador (si casa con uno solo de la plantilla) y las acciones de Wyscout como etiquetas, en vez de «Vídeo completo». Los que ya estaban como vídeo entero dicen en la lista «Sergi Enrich · Duelos aéreos» en lugar de repetir el fichero, y cuentan en la ficha del jugador y en Clips del rival", cuenta: "Se lee el nombre del fichero; lo guardado no se cambia" },
+          { que: "Momentos que llegan de fuera", es: "Con ?minutos=12,34:30,67 sale una franja «N momentos para cortar» con un botón por momento que salta a ese minuto del vídeo abierto. No crea cortes. Con ?fecha=AAAA-MM-DD (o ?partido=AAAA-MM-DD) se abre nuestro partido de ese día sin saber su id", cuenta: "Minutos separados por comas: «12» (minuto), «34:30» (mm:ss) o «67.5»; como mucho 30. Pensado para «Llevar a la charla» desde la Réplica" },
+          { que: "Móvil", es: "Los dos botones de vídeo dicen «Sus goles» y «Le marcan» (antes, dos cámaras sin texto). Con sólo vídeos enteros en la sesión, «Codificar en cuatro pasos» sale plegado" },
+        ],
+      },
       {
         titulo: "Estilo visual común (17/12/2026)",
         filas: [
@@ -5186,7 +5197,7 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Ficha del rival",
     resumen: "El rival en una frase, su once probable en el campo (con el sistema que más usa según Wyscout), la plantilla por puesto y la ficha de cada jugador.",
     origen: "Hoja RIVALES (plantillas, fichas y análisis); BeSoccer (tabla, resultados, alineaciones, minutos y tarjetas, en Supabase; desde la J15, que BeSoccer no deja leer, resultados, goles, alineaciones y tabla de Opta); Wyscout de toda la categoría; Opta (quién crea la amenaza, contra nosotros, revulsivos y goles en vídeo, con los cortes de opta:goles-video); resúmenes del canal de la RFEF. El once probable y los recursos, en Supabase.",
-    revisada: "2026-12-24",
+    revisada: "2026-12-25",
     bloques: [
       RELACIONISTA,
       {
@@ -5622,6 +5633,18 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Fortalezas · Debilidades · Características · Observaciones", es: "Lo escribe (o lo dicta) el analista; se guarda solo" },
           { que: "Editar datos", es: "Los campos de la hoja; el vídeo se puede elegir de la lista del canal" },
           { que: "Cortes del coding", es: "Lo marcado de él en /coding, con «Abrir el coding»" },
+        ],
+      },
+      {
+        titulo: "La ficha del jugador en el PDF del once y del portero (25/12/2026)",
+        filas: [
+          { que: "Cabecera", es: "Foto, dorsal, puesto, nombre y la banda de datos: edad, altura, peso, pie, procedencia y el estado sólo si no es «activo». Nacimiento e incorporación ya no van en el PDF (siguen en la ficha de la app). «Ver vídeo», «Informe» y «BeSoccer» van al lado de la foto, debajo de los datos", cuenta: "Hoja RIVALES" },
+          { que: "Cómo juega · Wyscout", es: "Hasta 3 puntos fuertes (verde) y 2 flojos (rojo) entre las métricas de su puesto, cada uno con su cifra, de cuántas acciones sale («36 de 51», «24 en total») y una barra con su percentil (la raya es la mediana). Debajo, la base: contra cuántos de su puesto, minutos y partidos", cuenta: "El mismo perfil que «Cómo juega» de la ficha (/api/data-analisis?perfiles=, métricas de METRICAS_DEL_PUESTO, ≥ 90′ los iguales). Fuerte = P60 o más; flojo = P40 o menos; sin porcentajes de menos de 15 intentos ni penaltis. Con menos de 270′ no sale; con menos de 450′ lleva «tendencia». lib/rivals/once-pdf-datos.ts → juegoDe" },
+          { que: "Temporadas · BeSoccer", es: "Las 3 últimas (en la app, 5), con club y escudo. Sin temporadas no sale nada (antes ponía «Sin estadísticas»)" },
+          { que: "Esta temporada · Opta", es: "Hasta 4 cifras según su puesto: sus últimos 5 partidos de su equipo (de titular, jugados y minutos); delantero o mediapunta, goles frente a xG y % de remates desde fuera; portero, goles evitados y cuántos le marcan desde fuera; medios, bandas y laterales, ocasiones creadas y xA", cuenta: "opta:jugadores, opta:jugadores-partidos y opta:remates (sin penaltis), las mismas cuentas que «Cómo define», «Portero» y «¿Ha cambiado de papel?» de la ficha (definicion-delantero.ts, portero-tiros-evitados.ts, cambio-de-papel.ts). Últimos 5 = los 5 partidos más recientes de su equipo en Opta" },
+          { que: "Balón parado · Opta", es: "Sólo si lo hace: córners sacados (cuántos acaban en remate y asistencias), faltas centradas y a puerta, penaltis (marcados de tirados y el lado que más repite, visto desde el lanzador) y remates a balón parado (de cabeza y goles)", cuenta: "opta:jugadores (Corners, KeyPsCrn, AstCrnr, CrossFK, ShotDirFK, GoalDirFK), opta:penaltis y opta:remates de córner, falta y banda. Mínimos: 5 córners, 3 faltas centradas o 2 directas, 3 remates" },
+          { que: "Cómo pararle", es: "Hasta tres órdenes para quien le marca, cada una con su cifra: la etiqueta del delantero («Tira de lejos: …»), el cuadrante del portero, si en sus últimos 5 llega más o menos al área y, con Wyscout, qué negarle (P80 o más) y por dónde atacarle (P20 o menos)", cuenta: "Los mismos textos de orden de la ficha de la app; «Marca lo que dicen sus ocasiones» no se escribe porque no es una orden" },
+          { que: "Lo que ya no está", es: "El mapa «zona estimada por posición»: no era un dato medido. Lo que no tiene dato no sale; si Opta o Wyscout no contestan en 20 s el PDF sale sin ellos" },
         ],
       },
       {
@@ -7640,8 +7663,25 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "El próximo partido, lo que toca hoy, el rival y el equipo en cifras de un vistazo, y la puerta a todas las áreas.",
     origen:
       "El calendario de BeSoccer y la clasificación (BeSoccer; desde la J15, recalculada con los resultados de Opta al acabar cada partido), la hoja RIVALES (para abrir cada pantalla con el rival puesto), la hoja de registro del microciclo, Opta (xG, PPDA, balón parado y momentum), los informes de Wyscout (Data Análisis), la hoja de seguimiento y el calendario oficial de realmadrid.com (primer equipo, Real Madrid C y Juvenil A; las horas del RM C, de los horarios de la RFEF). Ninguna cifra se escribe aquí.",
-    revisada: "2026-12-24",
+    revisada: "2026-12-25",
     bloques: [
+      {
+        titulo: "Lo nuevo (25/12/2026, repaso de los jueces)",
+        filas: [
+          { que: "Calendario al día", es: "La portada ya no se queda con la copia vieja del calendario guardada en el aparato: cuando llega la nueva por detrás, se repinta sola. Si la copia se contradice (un partido jugado hace más de tres horas sin marcador), espera hasta 6 s a la lectura buena antes de pintar fecha, hora, semana y racha", cuenta: "hooks/useCalendario.ts (reparte lo renovado a todos y calendarioDudoso)" },
+          { que: "Castilla · últimos 5 partidos", es: "Incluye siempre el último jugado: si BeSoccer aún no tiene su marcador, va el de Opta de ese día. Cada fila: Ganó / Empató / Perdió, escudo, el rival con su renglón entero y debajo la jornada, en casa o fuera y el día (dom 20 dic); el marcador a la derecha. Bajo los puntos, los goles a favor y en contra de esos partidos. El título baja de renglón en el móvil en vez de cortarse", cuenta: "Calendario de BeSoccer (castilla:calendario) y, de respaldo, opta:partidos (Goal de cada equipo, cruzado por la fecha)" },
+          { que: "Hora del partido", es: "Sin hora confirmada (BeSoccer la deja a las 00:00) sólo sale el día; nunca «00:00»" },
+          { que: "Orden de la portada", es: "«El rival frente a nosotros» (Opta) va justo debajo del próximo partido toda la semana, no sólo de MD-4 a MD-1. En MD+1 y MD+2 va antes «El último partido». En el móvil y la tableta la tarjeta oscura del rival va justo después de «Ficha del rival» y antes de la racha, la liga y el xG del Castilla" },
+          { que: "Preparar el partido en el móvil", es: "Los accesos en una columna, a todo el ancho (se partía «Microciclo ABP»), y «N accesos más ▾» debajo" },
+          { que: "Preparar contra él", es: "Para el administrador, además de Pizarra ABP y Plan, «Sus jugadores en vídeo» (Laboratorio → jugadores del rival) y «Cortar en Coding», los dos con el rival ya puesto" },
+          { que: "La semana de la casa", es: "Si no hay ningún partido de la casa en la semana, el bloque no sale" },
+          { que: "Píldora de avisos", es: "En el ordenador (desde 1280 px) sube al centro de la cabecera de arriba y la lista se abre hacia abajo: ya no tapa el título de la racha. En el móvil y la tableta sigue abajo a la izquierda", cuenta: "components/ui/avisos.css" },
+          { que: "Tu día", es: "«Detallar la sesión de mañana» visto otro día (lo siguiente, las atrasadas) dice qué sesión es: «Detallar la sesión del martes 29 · Lunes 28/12»" },
+          { que: "Datos destacados", es: "Los equipos del grupo son los 20 del grupo: la descarga de Wyscout traía también a los rivales de amistosos y Copa (32). Un porcentaje lleva su base delante («34 de 154 córners con remate · …»)", cuenta: "Equipos con al menos el 40 % de los partidos del que más tiene (y 3 como mínimo); lib/data-analisis/alertas.ts (soloDelGrupo)" },
+          { que: "El rival frente a nosotros", es: "El xG a balón parado con dos decimales (con uno, «0,2 · 20.º» y «0,2 · 17.º» parecían la misma cifra)" },
+          { que: "El último partido", es: "La orden del balón parado cita sus cifras: córners de cada uno y ocasiones a balón parado que dieron" },
+        ],
+      },
       {
         titulo: "La semana de la casa (19/12/2026)",
         filas: [
@@ -9349,11 +9389,22 @@ export const AYUDAS: AyudaDePagina[] = [
     ruta: "/laboratorio/jugadores-rival",
     titulo: "Clips del rival",
     resumen:
-      "Sólo el administrador. Cada jugador del próximo rival en un vídeo de unos 3 a 4 minutos (la selección de clips apunta a 2 min y, desde el 10/12, cada clip lleva 4 s más antes y 6 s más después de contexto) con lo que mejor hace y con los rasgos de su puesto (hacia dónde regatea, desde dónde centra, cómo remata, qué hace tras robo, si arriesga en su campo…), sacado de sus últimos 5 partidos.",
+      "Sólo el administrador. Abre en el próximo rival y junta, por jugador, lo que mandas a Hudl («RIVAL - JUGADOR») y lo que cortas en Coding: verlo seguido, cortar más en Coding con el rival y el jugador ya elegidos, su ficha y su duelo. Debajo, cada lista de Hudl montada en un vídeo editable y listo para el canal.",
     origen:
       "Opta ProVision desde el Chrome de Opta del club (puerto 9335): la temporada de los jugadores de la categoría, el evento a evento de los últimos 5 partidos del rival y el vídeo de cada momento (/vod-url). Lo monta scripts/opta-clips-jugador.mjs cada noche y a las 6:00 (scripts/clips-al-dia.cmd: paso 12 de la jornada nocturna y la tarea de las 6:00), para el rival de la próxima jornada: sus últimos partidos se preguntan a Opta, así que el vídeo se rehace la noche en que el rival juega (o a las 6:00 si Opta aún no lo tenía), sin esperar al lunes; si el tope de 100 minutos lo deja a medias, sigue en la pasada siguiente. En el menú: Rival › Laboratorio de clips rivales; los rasgos, del evento a evento de esos 5 partidos (scripts/opta-rasgos-jugador.mjs); el vídeo va a B2 en la carpeta privado/ y los datos al documento opta:clips-jugador. Lo editado a mano va a opta:clips-jugador-edicion (por /api/opta/clips-edicion); «Volver a montar» deja el encargo clips-video al ordenador del club (scripts/clips-montaje.mjs → opta-clips-jugador.mjs --edicion). Ni los documentos (vetados en /api/docs) ni el vídeo (/api/video) se sirven a quien no sea el administrador.",
-    revisada: "2026-12-15",
+    revisada: "2026-12-25",
     bloques: [
+      {
+        titulo: "Lo nuevo (25/12/2026): una mesa por jugador con Hudl y Coding",
+        filas: [
+          { que: "Siempre el próximo rival", es: "Abre en el próximo rival del calendario aunque todavía no tenga nada (antes salía en blanco). Las pestañas (Segmentos): el próximo primero, con «próximo», el de la dirección (?equipo=) y los que tienen vídeo de Hudl o cortes de Coding, por calendario, cada uno con su cifra", cuenta: "Próximo rival = cargaOrdenRivales().actual (lib/rivals/orden-calendario.ts). Los equipos se juntan por club: «HUESCA» (Hudl), «SD Huesca» (hoja) y «Huesca» (Coding) son uno" },
+          { que: "Una tarjeta por jugador", es: "Foto o dorsal, nombre, dorsal y puesto; «6 clips de Hudl», «1 vídeo de Hudl · 3:20» y «4 cortes de Coding · 1:06»; las cuatro acciones que más enseñan sus clips en barras con su cifra; «Ver seguido (n)», «Cortar más en Coding», «Ficha» (Scout individual) y «Duelo», con el jugador ya elegido. Si algún corte se hizo con un vídeo del portátil, «se ven en Coding» abre ese corte", cuenta: "Hudl: hudl:clips-rival (listas y vídeos sueltos del rival, casados por nombre o dorsal con la plantilla de la hoja RIVALES). Coding: /api/coding/sesiones?ambito=rival&porJugador=1, los cortes de jugador de las sesiones coding:rival:… y los «vídeo entero» cuyo fichero nombra al jugador («HUESCA - SERGI ENRICH - 03 - …», lib/coding/jugador-de-video.ts). Acciones: categoría y etiquetas del corte, o las del título del clip de Wyscout" },
+          { que: "Ver seguido", es: "Un reproductor encima de la página que encadena sus cortes de Coding (del inicio al fin de cada corte) y sus clips y vídeos de Hudl; ← y → pasan, Esc cierra", cuenta: "Sólo entra lo que el servidor puede servir: vídeos de la carpeta de partidos (/api/coding/video), enlaces y lo de Hudl en B2 (/api/video)" },
+          { que: "El resto de la plantilla", es: "Debajo, los jugadores sin vídeo todavía como botones que abren Coding con ese jugador elegido" },
+          { que: "Sin nada todavía", es: "«CE Europa · próximo rival. Corta a sus jugadores en Coding o trae sus listas de Hudl» con «Abrir Coding con …» y «Pedir a Hudl» (los dos funcionan) y su plantilla para elegir a quién cortar. El aviso repetido de «todavía no hay listas» ya no sale" },
+          { que: "Ida y vuelta con Coding", es: "«Cortar en Coding» abre /coding?ambito=rival&equipo=<rival>&jugador=<nombre>; desde Coding, «Clips de <jugador>» vuelve aquí con ?equipo=&jugador=, y su tarjeta sale resaltada y centrada. En la fila del rival, «Coding» el primero" },
+        ],
+      },
       {
         titulo: "Lo nuevo (15/12/2026): sólo el rival de la jornada ocupa espacio",
         filas: [
@@ -9839,6 +9890,18 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "condicional:replica:<partido>, que escribe el motor del Condicional (scripts/condicional/gps-partido.mjs, apartado 10) al procesar cada jornada: posiciones a 2 por segundo de los de GPS fiable, la fase de cada medio segundo y todos los eventos de Opta con x/y. Se lee sólo al abrir la pantalla (~500 KB por partido). Inspirada en «pitch-replay» (X, 13/12/2026)",
     bloques: [
       {
+        titulo: "Lo nuevo (25/12/2026, expertos): la charla primero",
+        filas: [
+          { que: "Orden", es: "Arriba, un titular de una línea («El rival castigó 37 de 79 roturas; lo que más se repite: …»); debajo, «Para el vídeo del lunes: lo que se repite»; luego 4 cifras y el campo. Antes, 7 fichas negras con párrafos y un hueco vacío iban primero" },
+          { que: "Llevar a la charla", es: "Cada patrón lleva «Llevar a la charla · ✗ 56′ ✗ 91′ ✓ 16′»: abre Coding con nuestro partido de ese día, la grabación táctica de la jornada y un botón por momento para cortar, y copia al portapapeles los minutos de los dos cortes malos y el bueno (parte y reloj de inicio y fin)", cuenta: "/coding?ambito=partido&fecha=AAAA-MM-DD&tactica=J&minutos=55:17,90:40,15:02 (minuto:segundo de partido, 3 s antes de cada rotura). Coding enseña «N momentos para cortar», un botón por momento que salta a ese minuto del vídeo abierto; no crea clips y supone que el vídeo empieza en el saque inicial" },
+          { que: "4 cifras arriba", es: "Forma rota en defensa organizada, roturas castigadas, repliegue tras perder y encima del balón a los 3 s. Cada una con su base en una línea, la mediana de los 3 partidos anteriores con un punto (verde mejor, rojo peor, gris parecido) y la definición al ⓘ", cuenta: "La mediana de los anteriores: forma rota y castigadas comparan el %; repliegue y encima del balón se recalculan en los anteriores con lecturaReplica() sin velocidades (lib/laboratorio/gps-sala.ts)" },
+          { que: "El resto, al panel del campo", es: "Quien más abre la forma, centrales separados y los que tardan en volver pasan al panel de la derecha, con su ⓘ. La «altura de los 2 centrales» va en la tarjeta «Altura de la línea» (los 4 más retrasados · 2 centrales: N m): ya no son dos fichas casi iguales" },
+          { que: "Acciones por fase", es: "Una barra por fase: a la izquierda las que acaban en remate o gol, a la derecha las que acaban en pérdida (con balón) o en robo nuestro (sin balón), con las rayas de la mediana de los anteriores; a la derecha, los dos %. «ABP a favor» dentro de frase sale como «balón parado a favor». El desglose y cada acción, plegados como antes" },
+          { que: "Momentos clave", es: "Las 6 más graves a la vista y «Ver las N castigadas» para el resto. «Ver en 2D» baja al campo. «Coding» de cada momento abre la jornada con ese minuto para cortar" },
+          { que: "Pantalla completa", es: "Botón junto a la velocidad: el campo (y el vídeo, si está) a pantalla completa; en el móvil intenta girar a horizontal para que se lean los dorsales" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (16/12/2026, expertos)",
         filas: [
           { que: "Jornada", es: "Un desplegable con flechas (‹ anterior, › siguiente) en vez de dos filas de chips; cada jornada con su resultado. La dirección acepta ?partido=ID o ?j=NN y el momento con ?parte=&s= (segundos de partido) o ?min=: Gol explicado y Rompe líneas abren aquí la réplica en esa jugada" },
@@ -9895,16 +9958,28 @@ export const AYUDAS: AyudaDePagina[] = [
         ],
       },
     ],
-    revisada: "2026-12-16",
+    revisada: "2026-12-25",
   },
 
   /* ==================== GOL EXPLICADO (13/12/2026, sólo admin) ==================== */
   {
     ruta: "/laboratorio/gol-explicado",
     titulo: "Gol explicado",
-    resumen: "Cada gol de los partidos con GPS, contado en 2D: los 20 s previos con las flechas de Opta y las carreras de los nuestros, un relato que se narra solo y la responsabilidad de cada uno.",
+    resumen: "Cada gol de los partidos con GPS, contado en 2D y en vídeo: un titular de una línea, los 20 s previos con las flechas de Opta y las carreras de los nuestros, un relato que se narra solo; a favor, quién la hizo y qué hizo cada uno; en contra, la responsabilidad de cada uno.",
     origen: "condicional:goles:<partido> (scripts/condicional/gps-partido.mjs, apartado 10): para cada gol de Opta, las posiciones a 5 por segundo y la velocidad de los nuestros con GPS fiable desde 20 s antes hasta 2 después, y los eventos de Opta de ese rato (con el final del pase, el xG y el nombre). Inspirado en el gol explicado de Astra (X, 12/12/2026)",
     bloques: [
+      {
+        titulo: "Lo nuevo (25/12/2026, expertos): cifras que cuadran",
+        filas: [
+          { que: "Por detrás del balón, una sola cifra", es: "Antes la tarjeta decía «Vigilancias 5» (en el pase) y el relato «0 de los nuestros vigilaban» (a más de 20 m, en el remate). Ahora tarjeta, relato y titular dicen lo mismo: los de campo por detrás del balón en el pase clave («Pase clave · por detrás del balón: 5 de 10»). Es la misma definición que Rompe líneas", cuenta: "detrasPase en explicaGol() (lib/laboratorio/replica.ts); el pase clave es el último pase del equipo que marca antes del gol" },
+          { que: "Los goles que faltaban", es: "Los penaltis no salían (la J17 anunciaba 3 a favor y había 2 fichas; lo mismo en J5 y J6): Opta los da como «PenaltyGoal» y el motor del Condicional sólo preparaba «Goal». Ya está corregido en el motor; hasta que se vuelva a procesar cada partido, el gol que falta sale como ficha «· penalti, vídeo» con su vídeo de Opta, sin 2D", cuenta: "Si el recuento de la jornada no cuadra con las fichas, se lee opta:directo:<partido> (sólo entonces) y se añaden los goles que no están (misma parte y ±5 s)" },
+          { que: "Titular", es: "Encima del vídeo, una línea con la conclusión: a favor «Gol de Aguado: recuperación de Cestero en campo rival, 2 pases y 9 s»; en contra, la pérdida que lo origina y cuántos había por detrás a los 5 s, o cuántos por detrás en el pase clave y los que faltan para 8" },
+          { que: "A favor, sin nota", es: "Fuera la nota «6 + una por acción» (todos salían «Clave»: sólo contaba toques). «Quién la hizo»: cada uno, en el orden de la jugada, con lo que hizo («recupera y da el pase», «da el pase del gol», «marca»); cada acción salta a su segundo del vídeo. En contra, la nota sigue igual y su escala va al ⓘ" },
+          { que: "Relato como en la charla", es: "La zona sólo se dice cuando cambia (antes «en campo rival, por la derecha» en cada frase) y se cierra con pases y segundos desde el inicio de la jugada y los que quedaban por detrás del balón" },
+          { que: "Rótulos del 2D", es: "Los eventos llevan el nombre de los dos equipos; el del rival, con su equipo entre paréntesis (antes salía «pase · Ruiz» sin decir quién era)" },
+          { que: "Enlaces", es: "«Cortar en Coding (25′)»: el coding de ese partido con la grabación de la jornada y el momento para cortar (15 s antes del gol). «Todos los goles» lleva a Análisis de goles" },
+        ],
+      },
       {
         titulo: "Lo nuevo (16/12/2026, expertos)",
         filas: [
@@ -9938,12 +10013,12 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "La jugada", es: "Los nuestros con estela de 2 s, del color de su valoración (oro clave, blanco correcto, rojo mejorable) y su velocidad si van a más de 19,8 km/h; el balón; las flechas de los pases (discontinuas) y del remate, con el nombre del rival que lo hace. Abajo, el subtítulo de la frase del relato que toca" },
           { que: "Con voz", es: "Al reproducir, la réplica se para en cada frase hasta que la voz del navegador la acaba (modo explicación). «Cámara lenta», «Desde el principio» y un botón por frase para saltar. La voz es de borrador: para el vestuario, mejor la del entrenador" },
           { que: "Responsabilidades (en contra)", es: "Se parte de 6 y se acota de 0 a 10; sólo los que pasaron a menos de 25 m del balón en los 15 s previos", cuenta: "Reglas del experto de fútbol: defensa o medio más de 5 m por delante del balón en el pase clave −1; presiona al pasador a ≤ 4 m en los 2 s previos +1; a ≤ 3 m de la línea del pase +1, y el más cercano a más de 8 m −1; el más cercano al rematador a ≤ 3 m +1, de 3 a 6 m 0, a más de 6 m −2; el que pierde el balón y no recorta 5 m en 3 s −1; por delante del balón al perderlo, repliegue por debajo de 19,8 km/h −1 y por encima de 25 km/h +1; el último, más de 3 m por detrás de su línea con el remate por detrás de ella, −1 (habilita)" },
-          { que: "A favor", es: "Quién intervino con balón en la jugada y cuántos de los nuestros vigilaban atrás (a más de 20 m por detrás del balón) en el remate" },
+          { que: "A favor", es: "Quién intervino con balón en la jugada, qué hizo cada uno y cuántos de los nuestros quedaban por detrás del balón en el pase clave (desde el 25/12/2026; antes, a más de 20 m en el remate)" },
           { que: "Vista jugador y relato", es: "«Vista jugador» quita las cifras y deja clave, correcto o mejorable. «Copiar» lleva el relato y las valoraciones al portapapeles" },
         ],
       },
     ],
-    revisada: "2026-12-16",
+    revisada: "2026-12-25",
   },
 
   /* ==================== LA JUGADA QUE ROMPE (15/12/2026, sólo admin) ==================== */
@@ -9954,9 +10029,22 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "El evento a evento de Opta: opta:directo:archivo (qué partidos hay, acabados) y opta:directo:<partido> (eventos y jugadores). El próximo rival sale del calendario del Castilla (el mismo corte que la portada). La parte del cuerpo del remate, de opta:remates (se pide sólo al abrir una jugada que acaba en remate). El vídeo, de opta:video-partes: el HLS de cada parte entera que el ordenador del club pide a Opta cada 6 h (scripts/opta-video-partes.mjs), para los partidos del Castilla y los 5 últimos del próximo rival. Se calcula en el navegador (lib/laboratorio/jugada-que-rompe.ts); no se escribe nada",
     bloques: [
       {
+        titulo: "Lo nuevo (25/12/2026, expertos)",
+        filas: [
+          { que: "Abre según la semana", es: "En «Nosotros» hasta 2 días después de nuestro último partido (la charla del lunes) y en «Próximo rival» el resto de la semana, que es cuando se prepara quién nos rompe. Lo que se elija a mano manda" },
+          { que: "Titular y campo de conjunto", es: "Arriba, una línea: «Aguado rompe más (2 de 4, por la banda izquierda); 2 de 4 acaban en remate» (rival: su mayor amenaza con su xT y percentil). Bajo la lista, un campo con todas las jugadas, de donde arrancan (con el dorsal) a donde la dejan: oro si acaban en remate, verde si pisan el área; se pincha para verla" },
+          { que: "Por la amenaza", es: "La lista y el selector del móvil se rotulan por la amenaza (xT) y su percentil; los metros, después. En la tarjeta, la amenaza va primero. Cada percentil con el color de su tramo: verde el tercio alto, rojo el bajo, gris en medio; el pie explica el percentil que se ve" },
+          { que: "Líneas", es: "«Líneas cruzadas 0» ya no sale: la cifra sólo aparece si el balón supera alguna línea («Líneas superadas»). El rótulo de la jugada dice «Rompe una línea / N líneas» o, si no supera ninguna, «Ruptura hacia el área» o «Ruptura»" },
+          { que: "Por detrás del balón", es: "Antes «Vigilancias 10» contaba a todos los de campo. Ahora «Por detrás del balón: N de M» en el pase que le llega, con la misma definición que Gol explicado" },
+          { que: "Contadores en vivo", es: "Mientras corre la jugada, «Metros ganados» y el tiempo llevan «llevan»; al acabar, la cifra final, la misma que la tarjeta. En el móvil, el velocímetro y el dato del GPS ya no tapan el vídeo (salen desde 640 px)" },
+          { que: "Remate", es: "«Aguado rompe y asiste; remata Carvajal · goles esperados (xG) 0,46 · fuera» (antes «(la rompe él y asiste)»)" },
+          { que: "Enlaces", es: "Nosotros: «Cortar en Coding» con el partido, la grabación de la jornada y el minuto. Próximo rival: «Sus clips» (Clips del rival con el equipo y el jugador), la ficha de su equipo y «Coding del rival»" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (16/12/2026): Rompe líneas",
         filas: [
-          { que: "Se abre con los nuestros", es: "Por defecto sale «Nosotros (última jornada)»; «Próximo rival» es la segunda opción, para verlo cuando se quiera" },
+          { que: "Se abre con los nuestros", es: "Por defecto salía «Nosotros (última jornada)». Desde el 25/12/2026, depende del día de la semana (ver arriba)" },
           { que: "Rótulos sobre el vídeo", es: "Todos con el mismo acabado de tele (cristal oscuro, borde fino y sombra). El velocímetro del GPS va ahora encima del rótulo del jugador, abajo a la izquierda, en vez de suelto a media altura a la derecha: así la derecha queda para el dato del GPS (arriba) y el campo pequeño (abajo), sin pisarse" },
           { que: "Amenaza esperada (xT), explicada", es: "La primera vez que sale (lista, «Qué jugadas entran» y tarjeta) se dice qué es: lo que la jugada sube la probabilidad de gol con sus pases y conducciones. En la lista, «amenaza (xT) suya»" },
           { que: "Percentil con su población", es: "Bajo las cifras de la tarjeta, a la vista: «P70 = mejor que el 70 % de las N jugadas que entran de los dos equipos en ese partido (fecha · J16 · rival)». Con menos de 30 jugadas, «tendencia». Con 5 jugadas o menos de un jugador, «mejor de N (tendencia)»" },
@@ -10027,7 +10115,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Estimado con eventos de Opta: la trayectoria entre eventos es aproximada (no hay tracking) y las líneas del rival son una altura media del partido, no su posición en esa jugada.",
       "Un partido que aún no tiene evento a evento no entra; si el próximo rival no sale en el calendario o en el directo de Opta, se dice.",
     ],
-    revisada: "2026-12-16",
+    revisada: "2026-12-25",
   },
 
   /* ==================== ROBOS Y TRANSICIONES (12/11/2026) ==================== */

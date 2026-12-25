@@ -13,7 +13,7 @@ import {
   temporadaDe,
   valorEnGrupo,
 } from "@/lib/data-analisis/metricas";
-import { alertasDeData, seleccionaAlertas } from "@/lib/data-analisis/alertas";
+import { alertasDeData, seleccionaAlertas, soloDelGrupo } from "@/lib/data-analisis/alertas";
 import { equiposConMuestra, golesAbpDeEquipo } from "@/lib/data-analisis/goles-abp";
 import { proponeTipologia } from "@/lib/rivals/tipologia-wyscout";
 import { perfilesDeEquipo } from "@/lib/rivals/perfil-wyscout";
@@ -377,7 +377,8 @@ function resumenDePortada(datos: Dataset) {
 
   const actual = temporadas[temporadas.length - 1] ?? "";
 
-  const deLaLiga = datos.partidos.filter((p) => temporadaDe(p.fecha) === actual);
+  /* 25/12/2026: sólo los del grupo (sin los rivales de amistosos y Copa de la descarga): ver `soloDelGrupo`. */
+  const deLaLiga = soloDelGrupo(datos.partidos.filter((p) => temporadaDe(p.fecha) === actual));
 
   const equipos = [...new Set(deLaLiga.map((p) => p.equipo))];
 

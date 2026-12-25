@@ -16,7 +16,7 @@ import { Migas } from "@/components/ui/Migas";
  */
 export function Topbar() {
   return (
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0B0F14]/85 backdrop-blur-xl">
+    <header data-barra-superior className="sticky top-0 z-30 border-b border-white/10 bg-[#0B0F14]/85 backdrop-blur-xl">
       {/* En el móvil, más baja (14/11/2026): 16 px menos de cabecera pegada en cada pantalla. */}
       <div className="flex items-center justify-between px-4 py-3 md:px-10 md:py-5">
         {/*

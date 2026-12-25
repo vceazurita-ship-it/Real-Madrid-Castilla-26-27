@@ -13,16 +13,19 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ClipboardList, Copy, Film, Gauge, Pause, Play, RotateCcw, Target, Users, Volume2, VolumeX } from "lucide-react";
+import { Clapperboard, ClipboardList, Copy, Film, Gauge, ListVideo, Pause, Play, RotateCcw, Target, Users, Volume2, VolumeX } from "lucide-react";
 
 import { Cesped, aMedioCampo } from "@/components/condicional/Secuencias";
 import { hrefFichaRival, hrefVista } from "@/components/condicional/utiles";
-import { SelectorJornada, hrefReplica, leeDireccion, partidoPedido, type PartidoIndice } from "@/components/laboratorio/ReplicaPartido";
+import { SelectorJornada, hrefCodingPartido, hrefReplica, leeDireccion, partidoPedido, type PartidoIndice } from "@/components/laboratorio/ReplicaPartido";
 import { AMARILLO, ChuletaTeclas, CurvaTV, Destello, EstelaVel, FichaDatoTV, FranjaCifras, LeyendaVel, PortadaTV, useRelojSala, useSincronia, useTeclasSala, useVideoDeLaParte } from "@/components/laboratorio/sala-tv";
 import { lecturaGol, rotuloEn } from "@/lib/laboratorio/gps-sala";
 import { VideoOpta } from "@/components/opta/VideoOpta";
+import { InfoTip, Pastilla } from "@/components/ui/kit";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aviso } from "@/lib/avisos";
+import { CASTILLA_OPTA, type TablaOpta } from "@/lib/opta";
+import { leeJugadores } from "@/lib/opta-directo-mapas";
 import { balonEn, decodifica, explicaGol, tipoEs, type DocGoles, type Gol, type Punto } from "@/lib/laboratorio/replica";
 
 import { useTextosEntrenar } from "@/components/ui/textos-analisis";
@@ -78,6 +81,37 @@ const colorResultado = (p: PartidoIndice) => {
 };
 const ENLACE = "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-white/75 transition hover:bg-white/[0.06] hover:text-white";
 
+/*
+| LOS GOLES QUE NO ESTÁN EN EL DOCUMENTO DEL GPS (25/12/2026, los tres expertos:
+| «la J17 anuncia 3 a favor y sólo hay fichas de 2»). La causa: el motor del
+| Condicional (scripts/condicional/gps-partido.mjs) sólo preparaba los eventos
+| «Goal», y Opta da el penalti marcado como «PenaltyGoal». Hasta que el partido
+| se vuelva a procesar, el gol que falta sale del evento a evento de Opta
+| (opta:directo:<partido>, que sólo se pide si el recuento no cuadra) con su
+| vídeo, sin 2D ni relato.
+*/
+type GolSoloVideo = { parte: number; segundo: number; minuto: number; aFavor: boolean; autor: string; penalti: boolean };
+type Ficha = { k: string; parte: number; segundo: number; minuto: number; aFavor: boolean; autor: string; gol: Gol | null; solo: GolSoloVideo | null };
+const TIPOS_GOL = new Set(["Goal", "PenaltyGoal", "OwnGoal", "GolPropia"]);
+
+function golesDeOpta(d: { eventos?: TablaOpta; jugadores?: TablaOpta } | null): GolSoloVideo[] {
+  const t = d?.eventos;
+  if (!t?.cols?.length || !Array.isArray(t.filas)) return [];
+  const c = (n: string) => t.cols.indexOf(n);
+  const [iT, iP, iS, iTi, iJ] = ["teamId", "parte", "segundo", "tipo", "jugadorId"].map(c);
+  const nombres = new Map(leeJugadores(d?.jugadores).map((j) => [j.id, j.nombre]));
+  const out: GolSoloVideo[] = [];
+  for (const f of t.filas) {
+    const tipo = String(f[iTi] ?? "");
+    if (!TIPOS_GOL.has(tipo)) continue;
+    const propia = tipo === "OwnGoal" || tipo === "GolPropia";
+    const nuestro = String(f[iT] ?? "") === CASTILLA_OPTA;
+    const segundo = Number(f[iS] ?? 0);
+    out.push({ parte: Number(f[iP] ?? 1), segundo, minuto: Math.floor(segundo / 60), aFavor: nuestro !== propia, autor: nombres.get(String(f[iJ] ?? "")) ?? "", penalti: tipo === "PenaltyGoal" });
+  }
+  return out;
+}
+
 export function GolExplicado({ partidos }: { partidos: PartidoIndice[] }) {
   /* Sólo las jornadas con goles: las que no tienen ninguno no se nombran. */
   const conGoles = partidos.filter((p) => (p.goles?.nuestros ?? 0) + (p.goles?.suyos ?? 0) > 0);
@@ -89,33 +123,78 @@ export function GolExplicado({ partidos }: { partidos: PartidoIndice[] }) {
   const { docs, cargando } = useDocsOpta<[DocGoles]>(...(partido ? [`condicional:goles:${partido}`] : []));
   const doc = docs[0] ?? null;
   const [i, setI] = useState(0);
+  /* ¿Cuadra el recuento? Si faltan goles en el documento del GPS, el evento a evento de Opta los completa (sólo entonces se pide). */
+  const goles = useMemo(() => doc?.goles ?? [], [doc]);
+  const faltan = Boolean(doc && meta?.goles && goles.filter((g) => g.aFavor).length + goles.filter((g) => !g.aFavor).length < meta.goles.nuestros + meta.goles.suyos);
+  const { docs: dOpta } = useDocsOpta<[{ eventos?: TablaOpta; jugadores?: TablaOpta }]>(...(faltan ? [`opta:directo:${partido}`] : []));
+  const fichas = useMemo<Ficha[]>(() => {
+    const deDoc: Ficha[] = goles.map((g, k) => ({ k: `g${k}`, parte: g.parte, segundo: g.segundo, minuto: g.minuto, aFavor: g.aFavor, autor: g.autor, gol: g, solo: null }));
+    const extra: Ficha[] = faltan
+      ? golesDeOpta(dOpta[0] ?? null)
+          .filter((x) => !goles.some((g) => g.parte === x.parte && Math.abs(g.segundo - x.segundo) <= 5))
+          .map((x, k) => ({ k: `o${k}`, parte: x.parte, segundo: x.segundo, minuto: x.minuto, aFavor: x.aFavor, autor: x.autor, gol: null, solo: x }))
+      : [];
+    return [...deDoc, ...extra].sort((a, b) => a.parte - b.parte || a.segundo - b.segundo);
+  }, [goles, faltan, dOpta]);
   if (!conGoles.length) return <p className="text-white/60">Ningún partido con GPS procesado tiene goles todavía.</p>;
-  const goles = doc?.goles ?? [];
+  const actual = fichas[Math.min(i, fichas.length - 1)] ?? null;
+  const otroGol = (d: number) => setI((k) => Math.max(0, Math.min(fichas.length - 1, k + d)));
   return (
     <div className="space-y-4">
       {/* 15/12/2026 (expertos): partido y gol en una sola franja, para que el reproductor suba. */}
       {/* 16/12/2026 (expertos): un desplegable con el resultado y el recuento, y los goles como fichas. */}
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <SelectorJornada partidos={conGoles} valor={partido} cambia={(p) => { setPartido(p); setI(0); }} color={colorResultado} etiqueta={(p) => `J${p.jornada ?? "?"} · ${p.rival} (${p.goles?.nuestros ?? 0}-${p.goles?.suyos ?? 0}) · ${recuento(p)}`} />
-        {goles.length > 0 && <span className="mx-1 hidden h-5 w-px bg-white/15 sm:block" />}
-        {goles.map((g, k) => (
-          <button key={k} type="button" onClick={() => setI(k)} className={`rounded-full border px-3 py-1 text-left text-sm ${i === k ? "border-white/40 bg-white/10" : "border-white/15 hover:border-white/30"}`}>
-            <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${g.aFavor ? "bg-emerald-400" : "bg-red-400"}`} />
-            <b className="tabular-nums">{g.minuto + 1}′</b> {g.autor || "—"}
+        {fichas.length > 0 && <span className="mx-1 hidden h-5 w-px bg-white/15 sm:block" />}
+        {fichas.map((f, k) => (
+          <button key={f.k} type="button" onClick={() => setI(k)} title={f.solo ? `${f.solo.penalti ? "De penalti" : "Gol"}: sólo vídeo (sin 2D del GPS)` : undefined} className={`rounded-full border px-3 py-1 text-left text-sm ${actual === f ? "border-white/40 bg-white/10" : "border-white/15 hover:border-white/30"}`}>
+            <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${f.aFavor ? "bg-emerald-400" : "bg-red-400"}`} />
+            <b className="tabular-nums">{f.minuto + 1}′</b> {f.autor || "—"}
+            {f.solo && <span className="ml-1 text-xs text-white/55">· {f.solo.penalti ? "penalti, " : ""}vídeo</span>}
           </button>
         ))}
+        <Link href="/analisis-goles" className={`${ENLACE} ml-auto`} title="Franjas, local y visitante y tipología de todos los goles de la temporada">
+          <ListVideo size={13} className="text-[#C8A96B]" aria-hidden />
+          Todos los goles
+        </Link>
       </div>
       {cargando && !doc ? (
         <p className="text-white/60">Leyendo los goles…</p>
-      ) : !doc?.goles?.length ? (
+      ) : !actual ? (
         <p className="text-white/60">Este partido aún no tiene los goles preparados: se crean la próxima vez que se procese en el Condicional.</p>
       ) : (
         <>
-          {meta && <EnlacesDelGol p={meta} g={doc.goles[Math.min(i, doc.goles.length - 1)]} />}
-          <Explicador key={`${partido}-${i}`} doc={doc} g={doc.goles[Math.min(i, doc.goles.length - 1)]} fecha={meta?.fecha ?? doc.fecha} otroGol={(d) => setI((k) => Math.max(0, Math.min(doc.goles.length - 1, k + d)))} />
+          {meta && <EnlacesDelGol p={meta} g={actual} />}
+          {actual.gol && doc ? (
+            <Explicador key={`${partido}-${actual.k}`} doc={doc} g={actual.gol} fecha={meta?.fecha ?? doc.fecha} otroGol={otroGol} />
+          ) : actual.solo ? (
+            <SoloVideo key={`${partido}-${actual.k}`} partido={partido} rival={meta?.rival ?? doc?.rival ?? ""} fecha={meta?.fecha ?? doc?.fecha ?? ""} g={actual.solo} />
+          ) : null}
         </>
       )}
     </div>
+  );
+}
+
+/* El gol que sólo tiene vídeo: titular de una línea, su corte de Opta y por qué no hay 2D. */
+function SoloVideo({ partido, rival, fecha, g }: { partido: string; rival: string; fecha: string; g: GolSoloVideo }) {
+  return (
+    <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <Pastilla color={g.aFavor ? "#2FBF71" : "#E5484D"}>{g.aFavor ? "A favor" : "En contra"}</Pastilla>
+        {g.penalti && <Pastilla color="#C8A96B">De penalti</Pastilla>}
+        <InfoTip etiqueta="Por qué este gol no tiene 2D">
+          El motor del Condicional sólo preparaba la réplica 2D de los goles en jugada; Opta da el penalti marcado como otro tipo de evento y se quedaba fuera. Ya está corregido: en cuanto el partido se vuelva a procesar, este gol tendrá su 2D, su relato y sus cifras. Mientras, su vídeo.
+        </InfoTip>
+      </div>
+      <p className="mt-2 text-lg font-semibold leading-snug text-white">
+        {g.minuto + 1}′ · {g.penalti ? "Penalti" : "Gol"} de {g.autor || (g.aFavor ? "los nuestros" : rival || "el rival")}
+        {rival ? <span className="text-white/60"> · vs {rival}</span> : null}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <VideoOpta evento={{ partido, fecha, parte: g.parte, segundo: g.segundo }} etiqueta="▶ Ver el gol" descripcion={`${g.penalti ? "Penalti" : "Gol"} del ${g.minuto + 1}′`} />
+      </div>
+    </section>
   );
 }
 
@@ -123,14 +202,19 @@ export function GolExplicado({ partidos }: { partidos: PartidoIndice[] }) {
 | ENLACES CON EL PARTIDO Y EL RIVAL YA ELEGIDOS (16/12/2026, expertos): la
 | réplica de esta jugada (con el momento puesto), el Condicional de la jornada,
 | el informe post, la ficha y el ABP del rival.
+| 25/12/2026 (expertos): «Cortar en Coding» con el partido y el minuto.
 */
-function EnlacesDelGol({ p, g }: { p: PartidoIndice; g: Gol }) {
+function EnlacesDelGol({ p, g }: { p: PartidoIndice; g: { parte: number; segundo: number; minuto: number } }) {
   const j = p.jornada != null ? ` J${p.jornada}` : "";
   return (
     <nav aria-label="Este gol en el resto de la plataforma" className="flex min-w-0 flex-wrap items-center gap-1.5">
       <Link href={hrefReplica(p.partido, g.parte, g.segundo - 15)} className={ENLACE} title={`La réplica del partido 15 s antes del gol del ${g.minuto + 1}′`}>
         <Film size={13} className="text-[#C8A96B]" aria-hidden />
         Réplica de esta jugada ({g.minuto + 1}′)
+      </Link>
+      <Link href={hrefCodingPartido(p.fecha, p.jornada, { parte: g.parte, s: g.segundo - 15 })} className={ENLACE} title={`El coding del partido: el gol es el ${g.minuto + 1}′ de la ${g.parte}.ª parte`}>
+        <Clapperboard size={13} className="text-[#C8A96B]" aria-hidden />
+        Cortar en Coding ({g.minuto + 1}′)
       </Link>
       <Link href={hrefVista(p.partido, { vista: "equipo" })} className={ENLACE}>
         <Gauge size={13} className="text-[#C8A96B]" aria-hidden />
@@ -301,7 +385,9 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
   const relato = ex.frases.map((f) => f.texto).join(" ");
   const copia = async () => {
     try {
-      await navigator.clipboard.writeText(`${relato}\n\n${ex.notas.map((x) => `${x.nombre}: ${vistaJugador ? TEXTO_ETQ[x.etiqueta] : x.nota} · ${x.motivos.map((m) => m.t).join("; ") || "sin nada que señalar"}`).join("\n")}`);
+      await navigator.clipboard.writeText(
+        `${ex.titular}\n\n${relato}\n\n${ex.notas.map((x) => (x.papel ? `${x.nombre}: ${x.papel}` : `${x.nombre}: ${vistaJugador ? TEXTO_ETQ[x.etiqueta] : x.nota} · ${x.motivos.map((m) => m.t).join("; ") || "sin nada que señalar"}`)).join("\n")}`,
+      );
       aviso.exito("Relato y notas copiados");
     } catch {
       aviso.error("No se ha podido copiar");
@@ -337,7 +423,8 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
   | favor, el que más hizo), los «Correcto» plegados, cada nombre a su ficha y
   | su seguimiento y cada motivo con su segundo, al vídeo.
   */
-  const ordenadas = [...ex.notas].sort((a, b2) => (g.aFavor ? b2.nota - a.nota : a.nota - b2.nota));
+  /* 25/12/2026: a favor, en el orden de la jugada (ya viene así), sin nota. */
+  const ordenadas = g.aFavor ? ex.notas : [...ex.notas].sort((a, b2) => a.nota - b2.nota);
   const correctos = g.aFavor ? [] : ordenadas.filter((x) => x.etiqueta === "correcto");
   const arriba = g.aFavor ? ordenadas : ordenadas.filter((x) => x.etiqueta !== "correcto");
   const relojDe = (s2: number) => {
@@ -350,9 +437,16 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
         <button type="button" onClick={() => setSel((v) => (v === x.k ? null : x.k))} aria-pressed={sel === x.k} title="Resaltarlo en el 2D" className="min-w-0 truncate text-left font-semibold hover:underline">
           {x.nombre}
         </button>
-        <span className={`ml-auto shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${x.etiqueta === "correcto" ? "bg-white/10 text-white/80" : ""}`} style={x.etiqueta === "correcto" ? undefined : { background: `${COLOR_ETQ[x.etiqueta]}22`, color: x.etiqueta === "clave" ? "#A88540" : "#E5484D" }}>
-          {vistaJugador ? TEXTO_ETQ[x.etiqueta] : `${x.nota} · ${TEXTO_ETQ[x.etiqueta]}`}
-        </span>
+        {x.papel ? (
+          /* 25/12/2026 (expertos): a favor, lo que hizo, no una nota que sólo contaba toques. */
+          <span className="ml-auto min-w-0 shrink truncate text-right text-xs font-semibold text-white/85" title={x.papel}>
+            {x.papel}
+          </span>
+        ) : (
+          <span className={`ml-auto shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${x.etiqueta === "correcto" ? "bg-white/10 text-white/80" : ""}`} style={x.etiqueta === "correcto" ? undefined : { background: `${COLOR_ETQ[x.etiqueta]}22`, color: x.etiqueta === "clave" ? "#A88540" : "#E5484D" }}>
+            {vistaJugador ? TEXTO_ETQ[x.etiqueta] : `${x.nota} · ${TEXTO_ETQ[x.etiqueta]}`}
+          </span>
+        )}
       </span>
       <span className="mt-0.5 flex gap-2 text-[11px]">
         <Link href={fichaDe(x.nombre)} className="text-white/55 underline decoration-white/30 underline-offset-2 hover:text-white" title={`La ficha de ${x.nombre} en Individual`}>
@@ -365,7 +459,7 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
       {x.motivos.length > 0 && (
         <span className="mt-1 block space-y-0.5 text-xs text-white/65">
           {x.motivos.map((m, k) => {
-            const signo = <span className={m.d > 0 ? "text-emerald-300" : m.d < 0 ? "text-red-300" : "text-white/50"}>{vistaJugador ? (m.d > 0 ? "+" : m.d < 0 ? "−" : "·") : m.d > 0 ? `+${m.d}` : m.d < 0 ? `${m.d}` : "0"}</span>;
+            const signo = x.papel ? <span className="text-white/50">·</span> : <span className={m.d > 0 ? "text-emerald-300" : m.d < 0 ? "text-red-300" : "text-white/50"}>{vistaJugador ? (m.d > 0 ? "+" : m.d < 0 ? "−" : "·") : m.d > 0 ? `+${m.d}` : m.d < 0 ? `${m.d}` : "0"}</span>;
             return m.s != null ? (
               <button
                 key={k}
@@ -412,10 +506,11 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
                 </>
               )}
               <circle cx={x1} cy={y1} r={6} fill={col} />
+              {/* 25/12/2026 (marketing: «pase · Ruiz» no salía en el relato): el nombre de los dos equipos, el rival marcado como tal. */}
               {reciente && (
-                <text x={x1 + 10} y={y1 - 10} fontSize={18} fontWeight={800} fill={col}>
+                <text x={x1 + 10} y={y1 - 10} fontSize={18} fontWeight={800} fill={col} stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
                   {tipoEs(e[3])}
-                  {e[4] === 2 && e[9] ? ` · ${e[9].split(" ").slice(-1)[0]}` : ""}
+                  {e[4] === 1 ? (e[5] && doc.jugadores[e[5]] ? ` · ${doc.jugadores[e[5]].nombre.split(" ").slice(-1)[0]}` : e[9] ? ` · ${e[9].split(" ").slice(-1)[0]}` : "") : e[9] ? ` · ${e[9].split(" ").slice(-1)[0]} (${doc.rival})` : ` · ${doc.rival}`}
                 </text>
               )}
             </g>
@@ -478,6 +573,12 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
   );
 
   return (
+    <div className="space-y-3">
+      {/* 25/12/2026 (kit y expertos): el titular de una línea con la cifra clave, antes del vídeo. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <Pastilla color={g.aFavor ? "#2FBF71" : "#E5484D"}>{g.aFavor ? "A favor" : "En contra"}</Pastilla>
+        <h2 className="min-w-0 text-base font-semibold leading-snug text-white sm:text-lg">{ex.titular}</h2>
+      </div>
     <div className="grid gap-5 2xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0 space-y-3">
         <div className="siempre-oscuro overflow-hidden rounded-2xl" style={{ background: "#05080B", color: "#FFFFFF" }}>
@@ -645,26 +746,32 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
       <aside className="min-w-0 space-y-3">
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-white/60">{g.aFavor ? "Protagonistas" : "Responsabilidades"}</h3>
-            <label className="ml-auto flex items-center gap-1.5 rounded-full border border-white/15 px-2 py-0.5 text-xs text-white/70">
-              <input type="checkbox" checked={vistaJugador} onChange={(e) => setVistaJugador(e.target.checked)} className="accent-[#C8A96B]" />
-              Vista jugador
-            </label>
+            <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">{g.aFavor ? "Quién la hizo" : "Responsabilidades"}</h3>
+            <InfoTip etiqueta={g.aFavor ? "Cómo se lee: quién la hizo" : "Cómo se puntúa"}>
+              {g.aFavor
+                ? "Los nuestros que tocan el balón en la jugada del gol (desde que la tenemos hasta el remate), en orden, con lo que hizo cada uno. Cada acción lleva al vídeo un segundo antes. Sin nota: en un gol a favor contar toques no mide nada."
+                : "Nota sobre 10: se parte de 6 y cada motivo suma o resta. 7 o más, Clave · 6, Correcto · 5 o menos, Mejorable. Arriba, el más responsable. Sólo cuentan los que pasaron a menos de 25 m del balón en los 15 s previos. Reglas del experto de fútbol; el GPS se equivoca unos 4 m, así que las distancias cortas son orientativas. La nota es interna: en «vista jugador», sólo clave, correcto o mejorable. Un solo gol: tendencia."}
+            </InfoTip>
+            {!g.aFavor && (
+              <label className="ml-auto flex items-center gap-1.5 rounded-full border border-white/15 px-2 py-0.5 text-xs text-white/70">
+                <input type="checkbox" checked={vistaJugador} onChange={(e) => setVistaJugador(e.target.checked)} className="accent-[#C8A96B]" />
+                Vista jugador
+              </label>
+            )}
           </div>
-          {/* 16/12/2026 (expertos): la escala a la vista, sin desplegar; con un solo gol, tendencia. */}
-          {ex.notas.length > 0 && (
-            <p className="mt-2 text-xs leading-snug text-white/65">
-              {g.aFavor ? (
-                <>Nota sobre 10: 6 más una por cada acción con balón en la jugada (hasta 9); todos salen como <b className="text-white/85">Clave</b>.</>
-              ) : (
-                <>
-                  Nota sobre 10: se parte de 6 y cada motivo suma o resta. <b className="text-white/85">7 o más, Clave</b> · <b className="text-white/85">6, Correcto</b> · <b className="text-white/85">5 o menos, Mejorable</b>. Arriba, el más responsable.
-                </>
-              )}{" "}
-              <span className="rounded-full border border-white/20 px-1.5 text-[11px] text-white/60">tendencia · un solo gol</span>
+          {/* 25/12/2026 (kit): la escala, al ⓘ; a la vista sólo la línea que se lee. */}
+          {ex.notas.length > 0 && !g.aFavor && (
+            <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs leading-snug text-white/65">
+              Arriba, el más responsable · 7 o más Clave, 5 o menos Mejorable
+              <Pastilla color="#8A8F98">tendencia · un solo gol</Pastilla>
             </p>
           )}
-          {!ex.notas.length && <p className="mt-2 text-sm text-white/55">Ninguno de los nuestros con GPS pasó a menos de 25 m del balón en los 15 s previos.</p>}
+          {ex.notas.length > 0 && g.aFavor && ex.cadena && (
+            <p className="mt-2 text-xs leading-snug text-white/65">
+              {ex.cadena.pases} {ex.cadena.pases === 1 ? "pase" : "pases"} y {ex.cadena.segundos} s desde la {ex.cadena.desde}
+            </p>
+          )}
+          {!ex.notas.length && <p className="mt-2 text-sm text-white/55">{g.aFavor ? "Ninguno de los que tocan el balón en la jugada lleva GPS." : "Ninguno de los nuestros con GPS pasó a menos de 25 m del balón en los 15 s previos."}</p>}
           <ul className="mt-3 space-y-2">{arriba.map(filaNota)}</ul>
           {correctos.length > 0 && (
             <details className="mt-2">
@@ -674,14 +781,11 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
               <ul className="mt-2 space-y-2">{correctos.map(filaNota)}</ul>
             </details>
           )}
-          <details className="mt-3 text-[11px] leading-snug text-white/45">
-            <summary className="cursor-pointer">Cómo se puntúa</summary>
-            <p className="mt-1">{g.aFavor ? "A favor: quién intervino con balón y cuántos vigilaban atrás." : "Se parte de 6 (de 0 a 10). Sólo cuentan los que pasaron a menos de 25 m del balón en los 15 s previos. Reglas del experto de fútbol; el GPS se equivoca unos 4 m, así que las distancias cortas son orientativas. La nota es interna: en «vista jugador», sólo clave, correcto o mejorable. Cada motivo con su minuto lleva al vídeo un segundo antes."}</p>
-          </details>
         </div>
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-white/60">El relato</h3>
+            <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">El relato</h3>
+            <InfoTip etiqueta="Cómo se escribe el relato">Sale solo de los eventos de Opta (quién toca, dónde y cuándo) y del GPS de los nuestros, frase a frase con su segundo: se pincha una frase arriba para ir a ella. La voz es la del navegador, de borrador; para el vestuario, mejor la del entrenador.</InfoTip>
             <button type="button" onClick={copia} className="ml-auto inline-flex items-center gap-1 rounded-full border border-white/15 px-2.5 py-0.5 text-xs text-white/75 hover:bg-white/10">
               <Copy size={12} /> Copiar
             </button>
@@ -694,9 +798,9 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
               </span>
             ))}
           </p>
-          <p className="mt-2 text-[11px] text-white/45">La voz es la del navegador, de borrador; para el vestuario, mejor la del entrenador.</p>
         </div>
       </aside>
+    </div>
     </div>
   );
 }

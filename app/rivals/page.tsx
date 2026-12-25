@@ -433,6 +433,30 @@ function idDeJugador(player: RivalPlayer) {
 }
 
 /*
+| Lo que la ficha del PDF sabe además de la hoja y BeSoccer (25/12/2026):
+| «Cómo juega» (Wyscout), lo de su puesto en Opta, su balón parado y «Cómo
+| pararle». Lo resuelve `lib/rivals/once-pdf-datos.ts` con la plantilla entera
+| (el cruce de nombres es uno a uno) y, si falla o tarda, el PDF sale como
+| antes: nunca se queda sin documento por esto.
+*/
+async function conDatosExtra(
+  equipo: string,
+  fichas: { player: RivalPlayer; ficha: OncePdfPlayer }[],
+  plantilla: RivalPlayer[],
+): Promise<OncePdfPlayer[]> {
+  try {
+    const { cargaExtrasPdf } = await import("@/lib/rivals/once-pdf-datos");
+    const extras = await cargaExtrasPdf(equipo, plantilla, idDeJugador);
+
+    return fichas.map(({ player, ficha }) => ({ ...ficha, ...(extras.get(idDeJugador(player)) ?? {}) }));
+  } catch (error) {
+    console.error("[rivals] datos extra del PDF", error);
+
+    return fichas.map(({ ficha }) => ficha);
+  }
+}
+
+/*
 | El mismo once al defender (27/11/2026, ronda 11, fútbol): con tres centrales,
 | los dos carrileros bajan y el 3-4-3 es un 5-2-3 (el 3-5-2, un 5-3-2).
 | `null` si el dibujo no es de tres atrás.
@@ -1351,22 +1375,24 @@ export default function RivalPlayersPage() {
 
       const edad = textoUtil(player.EDAD);
 
-      /* La misma banda de datos que se lee en la cabecera de la ficha. */
+      /*
+      | La banda de datos, como se lee en la cabecera de la ficha («1,87 m»,
+      | «Diestro»). Desde el 25/12/2026 sin nacimiento ni incorporación, que no
+      | cambian nada el lunes y le quitaban sitio a lo medido (jueces), y el
+      | estado sólo cuando no es «activo»: se ve la excepción, la baja.
+      */
+      const cm = centimetros(textoUtil(player.ALTURA));
+      const kg = kilos(textoUtil(player.PESO));
+      const pie = pieDominante(textoUtil(player["PIE DOMINANTE"]));
+      const estadoHoja = textoUtil(player.ESTADO);
+
       const datos = [
-        { label: "Edad", valor: edad ? `${edad} años` : "" },
-        { label: "Altura", valor: textoUtil(player.ALTURA) },
-        { label: "Peso", valor: textoUtil(player.PESO) },
-        { label: "Pie", valor: textoUtil(player["PIE DOMINANTE"]) },
-        { label: "Estado", valor: textoUtil(player.ESTADO) },
+        { label: "Edad", valor: edad ? (/^\d+$/.test(edad) ? `${edad} años` : edad) : "" },
+        { label: "Altura", valor: cm ? `${(cm / 100).toFixed(2).replace(".", ",")} m` : textoUtil(player.ALTURA) },
+        { label: "Peso", valor: kg ? `${kg} kg` : textoUtil(player.PESO) },
+        { label: "Pie", valor: pie ? pie.charAt(0) + pie.slice(1).toLowerCase() : textoUtil(player["PIE DOMINANTE"]) },
+        { label: "Estado", valor: /^activ/i.test(estadoHoja) ? "" : estadoHoja },
         { label: "Procedencia", valor: textoUtil(player.PROCEDENCIA) },
-        {
-          label: "Nacimiento",
-          valor: textoUtil(player["LUGAR DE NACIMIENTO"]),
-        },
-        {
-          label: "Incorporación",
-          valor: textoUtil(player["FECHA INCORPORACIÓN"]),
-        },
       ].filter((dato) => dato.valor);
 
       /* La ficha y el vídeo viajan aparte del resto de enlaces: el PDF les
@@ -1479,12 +1505,15 @@ export default function RivalPlayersPage() {
         }
 
         try {
+          const fichas = [...filas]
+            .sort((a, b) => ordenDelOnce(a.player, b.player))
+            .map(({ player, estado }) => ({ player, ficha: fichaDePdf(player, estado) }));
+          const plantilla = players.filter((p) => p.NOMBRE_EQUIPO === equipo);
+
           const datos = {
             equipo,
             escudo: escudoDe(equipo),
-            jugadores: [...filas]
-              .sort((a, b) => ordenDelOnce(a.player, b.player))
-              .map(({ player, estado }) => fichaDePdf(player, estado)),
+            jugadores: fichas.map(({ ficha }) => ficha),
             tema: theme,
             campo: once.doc.campo,
             variante,
@@ -1494,6 +1523,10 @@ export default function RivalPlayersPage() {
             titulo,
             vuelta: "/rivals",
             tarea: async ({ avanza }) => {
+              avanza("Cruzando Wyscout y Opta…");
+
+              datos.jugadores = await conDatosExtra(equipo, fichas, plantilla);
+
               avanza("Montando el PDF…");
 
               const { buildOncePdf } = await import("@/lib/rivals/once-pdf");
@@ -1531,9 +1564,13 @@ export default function RivalPlayersPage() {
       setExportando(true);
 
       try {
-        const jugadores: OncePdfPlayer[] = [...filas]
-          .sort((a, b) => ordenDelOnce(a.player, b.player))
-          .map(({ player, estado }) => fichaDePdf(player, estado));
+        const jugadores: OncePdfPlayer[] = await conDatosExtra(
+          equipoDelOnce,
+          [...filas]
+            .sort((a, b) => ordenDelOnce(a.player, b.player))
+            .map(({ player, estado }) => ({ player, ficha: fichaDePdf(player, estado) })),
+          players.filter((p) => p.NOMBRE_EQUIPO === equipoDelOnce),
+        );
 
         const datos = {
           equipo: equipoDelOnce,
@@ -1573,7 +1610,7 @@ export default function RivalPlayersPage() {
         setExportando(false);
       }
     },
-    [equipoDelOnce, escudoDe, theme, once.doc, fichaDePdf],
+    [equipoDelOnce, escudoDe, theme, once.doc, fichaDePdf, players],
   );
 
   const exportarOncePdf = useCallback(async () => {
@@ -2524,9 +2561,13 @@ export default function RivalPlayersPage() {
       if (filas.length === 0) {
         avisos.push("PDF de la plantilla: no hay once marcado ni alineaciones de donde proponerlo.");
       } else {
-        const jugadores: OncePdfPlayer[] = [...filas]
-          .sort((a, b) => ordenDelOnce(a.player, b.player))
-          .map(({ player, estado }) => fichaDePdf(player, estado));
+        const jugadores: OncePdfPlayer[] = await conDatosExtra(
+          equipo,
+          [...filas]
+            .sort((a, b) => ordenDelOnce(a.player, b.player))
+            .map(({ player, estado }) => ({ player, ficha: fichaDePdf(player, estado) })),
+          players.filter((p) => p.NOMBRE_EQUIPO === equipo),
+        );
 
         const { buildOncePdf } = await import("@/lib/rivals/once-pdf");
 

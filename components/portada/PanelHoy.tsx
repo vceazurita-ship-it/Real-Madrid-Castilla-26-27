@@ -384,7 +384,8 @@ function TuDia() {
           {deHoy?.tipo === "libre" ? "Día libre en el microciclo." : "Hoy está despejado."}
           {siguiente && (
             <>
-              {" "}Lo siguiente: <span className="font-semibold text-white/90">{siguiente.texto}</span>
+              {/* 25/12/2026 (fútbol): un viernes salía «Detallar la sesión de mañana · Lunes 28/12»; «mañana» es la del día de la tarea, así que se dice cuál. */}
+              {" "}Lo siguiente: <span className="font-semibold text-white/90">{textoDesde(siguiente.texto, siguiente.fecha, hoy)}</span>
               <span className="text-white/55"> · {rotuloDia(siguiente.fecha)}</span>
             </>
           )}
@@ -464,10 +465,10 @@ function TuDia() {
                               onClick={() => trackModuleVisit(t.href!)}
                               className="min-w-0 flex-1 font-medium text-white/90 underline decoration-white/25 underline-offset-2 hover:decoration-current"
                             >
-                              {t.texto}
+                              {textoDesde(t.texto, t.fecha, hoy)}
                             </Link>
                           ) : (
-                            <span className="min-w-0 flex-1 font-medium text-white/90">{t.texto}</span>
+                            <span className="min-w-0 flex-1 font-medium text-white/90">{textoDesde(t.texto, t.fecha, hoy)}</span>
                           )}
                           <button
                             type="button"
@@ -665,4 +666,17 @@ function MesaDeTrabajo({ admin }: { admin: boolean }) {
       ) : null}
     </section>
   );
+}
+
+/**
+ * «Detallar la sesión de mañana» dicho desde hoy (25/12/2026, fútbol). La
+ * tarea es del día anterior a la sesión; vista otro día (lo siguiente, las
+ * atrasadas), «mañana» engaña: se dice qué sesión es, «la sesión del martes 29».
+ */
+function textoDesde(texto: string, fecha: string, hoy: string) {
+  if (fecha === hoy || !/de mañana/.test(texto) || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return texto;
+  const d = new Date(`${fecha}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  const nombre = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][d.getUTCDay()];
+  return texto.replace("de mañana", `del ${nombre} ${d.getUTCDate()}`);
 }

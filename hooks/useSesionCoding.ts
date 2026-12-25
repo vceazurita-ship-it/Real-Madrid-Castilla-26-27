@@ -264,6 +264,18 @@ export function useSesionCoding(opciones: {
          * Un vídeo que ya tiene cortes nunca recibe otro.
          */
         forzar?: boolean;
+        /**
+         * De quién es cada vídeo, por su nombre (25/12/2026): los clips de
+         * Hudl de un jugador rival llegan como «RIVAL - JUGADOR - nn - …» y
+         * su corte entero nace ya con el jugador y sus acciones como
+         * etiquetas, en vez de como «Vídeo completo», que no es de nadie.
+         */
+        sujetoDe?: (nombre: string) => {
+          jugadorId: string;
+          jugadorNombre: string;
+          jugadorDorsal?: number;
+          tags?: string[];
+        } | null;
       } = {},
     ) => {
       const validos = lista.filter(
@@ -290,13 +302,26 @@ export function useSesionCoding(opciones: {
 
           if (clips.some((clip) => (clip.video ?? primero) === nombre)) continue;
 
+          const suyo = opciones.sujetoDe?.(nombre) ?? null;
+
           const clip = creaClip(
-            borradorVideoCompleto(duracionMs),
+            suyo
+              ? {
+                  ...borradorVideoCompleto(duracionMs),
+                  sujeto: "jugador",
+                  jugadorId: suyo.jugadorId,
+                  jugadorNombre: suyo.jugadorNombre,
+                  jugadorDorsal: suyo.jugadorDorsal,
+                }
+              : borradorVideoCompleto(duracionMs),
             siguienteNumero(clips),
             ahora,
           );
 
-          clips = [...clips, { ...clip, video: nombre }];
+          clips = [
+            ...clips,
+            { ...clip, video: nombre, ...(suyo?.tags?.length ? { tags: suyo.tags } : {}) },
+          ];
         }
 
         return { ...actual, clips, videosConCorte: [...marcados] };

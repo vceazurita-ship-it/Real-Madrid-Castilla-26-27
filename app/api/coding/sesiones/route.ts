@@ -1,7 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { listDocs } from "@/lib/docStore";
-import type { ClipCoding, SesionCoding } from "@/lib/coding/modelo";
+import { listDocs, readDoc } from "@/lib/docStore";
+import {
+  apodoSinSiglas,
+  CLAVE_CONFIG_CODING,
+  normalizaConfig,
+  SUJETO_VIDEO_COMPLETO,
+  type ClipCoding,
+  type SesionCoding,
+} from "@/lib/coding/modelo";
+import { quienDelClip, type QuienDelClip } from "@/lib/coding/jugador-de-video";
+import { esDelEquipo } from "@/lib/hudl-clips";
 import { idVigente } from "@/lib/fichajes";
 import { normalizePlayerName } from "@/lib/playerImages";
 
@@ -16,6 +25,12 @@ import { normalizePlayerName } from "@/lib/playerImages";
  * - con `jugador`: **sus** clips de todas las sesiones, ya con el partido al
  *   que pertenece cada uno, que es lo que pinta la biblioteca de la ficha.
  *   Con `nombre` (uno o varios), el cruce es por nombre: ver `esDelJugador`.
+ *   Desde el 25/12/2026 entran también los «Vídeo completo» cuyo fichero
+ *   nombra al jugador («HUESCA - SERGI ENRICH - 03 - …», lo que baja Hudl).
+ * - con `porJugador=1` (25/12/2026, Clips del rival): los cortes de jugador
+ *   de las sesiones de rival —de un `equipo` o de todos—, cada uno con
+ *   `quien` (de quién es, también los vídeos enteros por su fichero) y el
+ *   nombre de su categoría. Es la mesa por jugador de /laboratorio/jugadores-rival.
  *
  * No duplica nada: la fuente sigue siendo el documento de cada sesión.
  */
@@ -40,7 +55,22 @@ export type ClipConPartido = ClipCoding & {
   fuente: SesionCoding["fuente"];
   /** Cómo abrir el coding justo en este clip. */
   enlace: string;
+  /** De quién es (con `porJugador`): el jugador elegido o el que nombra su fichero. */
+  quien?: QuienDelClip;
+  /** El nombre de su categoría (con `porJugador`). */
+  categoria?: string;
 };
+
+/** ¿Es la sesión de este rival? «SD Huesca», «Huesca» y «HUESCA» son el mismo. */
+function esDelRival(sesion: SesionCoding, equipo: string) {
+  if (!equipo) return true;
+
+  return (
+    apodoSinSiglas(sesion.titulo) === apodoSinSiglas(equipo) ||
+    apodoSinSiglas(sesion.refId) === apodoSinSiglas(equipo) ||
+    esDelEquipo({ rival: sesion.titulo }, equipo)
+  );
+}
 
 /*
 | ¿Es de este jugador el clip?
@@ -62,7 +92,23 @@ function esDelJugador(
   clip: ClipCoding,
   jugador: string,
   nombres: string[],
+  rival = "",
 ): boolean {
+  /* Un vídeo entero de Hudl «RIVAL - JUGADOR - nn - …» de este rival: por su fichero. */
+  if (clip.jugadorId === SUJETO_VIDEO_COMPLETO.id) {
+    const leido = nombres.length ? quienDelClip(clip, rival || undefined) : null;
+
+    if (!leido?.deFichero || !rival) return false;
+
+    const suyo = normalizePlayerName(leido.nombre);
+    const fichas = suyo.split(" ").filter((pieza) => pieza.length > 1);
+
+    return (
+      fichas.length > 0 &&
+      nombres.some((nombre) => fichas.every((pieza) => nombre.split(" ").includes(pieza)))
+    );
+  }
+
   if (clip.sujeto === "colectivo") return false;
 
   const mismoId = idVigente(clip.jugadorId) === idVigente(jugador);
@@ -88,6 +134,8 @@ function esDelJugador(
 export async function GET(request: NextRequest) {
   const jugador = request.nextUrl.searchParams.get("jugador");
   const ambito = request.nextUrl.searchParams.get("ambito");
+  const porJugador = request.nextUrl.searchParams.get("porJugador") === "1";
+  const equipo = (request.nextUrl.searchParams.get("equipo") ?? "").trim();
   const nombres = [
     ...new Set(
       request.nextUrl.searchParams
@@ -109,6 +157,46 @@ export async function GET(request: NextRequest) {
         Array.isArray(documento.data?.clips),
     );
 
+    if (porJugador) {
+      const config = normalizaConfig((await readDoc(CLAVE_CONFIG_CODING).catch(() => null))?.data);
+      const nombreCategoria = new Map(config.categorias.map((uno) => [uno.id, uno.nombre]));
+      const clips: ClipConPartido[] = [];
+
+      for (const documento of sesiones) {
+        const sesion = documento.data;
+
+        if (sesion.ambito !== "rival" || !esDelRival(sesion, equipo)) continue;
+
+        for (const clip of sesion.clips) {
+          const quien = quienDelClip(clip, sesion.titulo);
+
+          if (!quien) continue;
+
+          const parametros = new URLSearchParams({ ambito: "rival", equipo: sesion.titulo, clip: clip.id });
+          const suyo =
+            (clip.video
+              ? (sesion.videos ?? []).find((video) => video.nombre === clip.video)
+              : (sesion.videos ?? [])[0]) ??
+            sesion.fuente ??
+            null;
+
+          clips.push({
+            ...clip,
+            fuente: suyo,
+            sesion: documento.key,
+            sesionTitulo: sesion.titulo,
+            ambito: sesion.ambito,
+            refId: sesion.refId,
+            enlace: `/coding?${parametros.toString()}`,
+            quien,
+            ...(nombreCategoria.get(clip.categoriaId) ? { categoria: nombreCategoria.get(clip.categoriaId) } : {}),
+          });
+        }
+      }
+
+      return NextResponse.json({ ok: true, clips });
+    }
+
     if (!jugador) {
       const resumen: Resumen[] = sesiones.map((documento) => ({
         clave: documento.key,
@@ -128,7 +216,7 @@ export async function GET(request: NextRequest) {
       const sesion = documento.data;
 
       for (const clip of sesion.clips) {
-        if (!esDelJugador(clip, jugador, nombres)) continue;
+        if (!esDelJugador(clip, jugador, nombres, sesion.ambito === "rival" ? sesion.titulo : "")) continue;
 
         const parametros = new URLSearchParams({ ambito: sesion.ambito });
 

@@ -26,21 +26,56 @@ export async function cargaCalendario(opciones: { forzar?: boolean } = {}): Prom
   return (await cargaCalendarioONulo(opciones)) ?? [];
 }
 
+/*
+| LO NUEVO LLEGA A TODOS (25/12/2026, jueces de la portada). `traeJson` enseña
+| la copia del aparato y renueva por detrás, pero nadie pasaba `alRenovar`: el
+| escritorio se quedó con un calendario de antes de la J17 (Huesca 1-3 sin
+| marcador, el Europa el domingo a las 00:00) aunque lo bueno ya había llegado,
+| y la portada daba «últimos 5» sin el último partido. Ahora lo renovado se
+| reparte a todos los `useCalendario` montados.
+*/
+type OyeCalendario = (partidos: PartidoCastilla[]) => void;
+const oyentes = new Set<OyeCalendario>();
+const reparte = (partidos: PartidoCastilla[]) => {
+  for (const oye of oyentes) oye(partidos);
+};
+const partidosDe = (r: RespuestaDoc | null | undefined) => (Array.isArray(r?.data?.partidos) ? r.data.partidos : []);
+
 /** Como `cargaCalendario`, pero `null` si no se pudo leer: distingue el fallo del calendario vacío. */
 export async function cargaCalendarioONulo(opciones: { forzar?: boolean } = {}): Promise<PartidoCastilla[] | null> {
   try {
-    const r = await traeJson<RespuestaDoc>(URL_CALENDARIO, opciones);
+    const r = await traeJson<RespuestaDoc>(URL_CALENDARIO, { ...opciones, alRenovar: (nuevo) => reparte(partidosDe(nuevo)) });
 
-    return Array.isArray(r?.data?.partidos) ? r.data.partidos : [];
+    return partidosDe(r);
   } catch {
     return null;
   }
 }
 
 /**
+ * UNA COPIA QUE SE CONTRADICE (25/12/2026). Un partido que empezó hace más de
+ * tres horas (y menos de tres semanas) sin marcador: la copia es de antes de
+ * jugarse. Se pide al servidor una vez por pestaña, sin copia, antes de dar por
+ * buena la lista; mientras tanto `revisando` es `true`.
+ */
+export function calendarioDudoso(partidos: PartidoCastilla[], ahora: number): boolean {
+  if (!ahora) return false;
+
+  return partidos.some((p) => {
+    const t = Date.parse(p.cuando);
+
+    return Number.isFinite(t) && t < ahora - 3 * 3_600_000 && t > ahora - 21 * 86_400_000 && (p.golesLocal === null || p.golesVisitante === null);
+  });
+}
+
+let revision: Promise<void> | null = null;
+let revisado = false;
+
+/**
  * El calendario en un componente: `partidos` (vacío mientras llega o si
  * falla) y `cargando`. Con la copia del aparato suele estar al primer
- * render útil.
+ * render útil. `revisando`: la copia se contradecía y se está pidiendo la
+ * buena (ver `calendarioDudoso`).
  */
 export function useCalendario() {
   const [partidos, setPartidos] = useState<PartidoCastilla[]>([]);
@@ -49,9 +84,27 @@ export function useCalendario() {
      quedarse en el esqueleto para siempre. */
   const [fallo, setFallo] = useState(false);
   const [intento, setIntento] = useState(0);
+  const [revisando, setRevisando] = useState(false);
 
   useEffect(() => {
     let vivo = true;
+
+    const oye: OyeCalendario = (lista) => {
+      if (vivo && lista.length) setPartidos(lista);
+    };
+    oyentes.add(oye);
+
+    /* Como mucho 6 s de espera: si el servidor tarda, se enseña lo que hay y lo bueno repinta al llegar. */
+    const espera = (promesa: Promise<void>) => {
+      setRevisando(true);
+      const tope = setTimeout(() => {
+        if (vivo) setRevisando(false);
+      }, 6_000);
+      void promesa.finally(() => {
+        clearTimeout(tope);
+        if (vivo) setRevisando(false);
+      });
+    };
 
     const reloj = setTimeout(() => {
       if (!vivo) return;
@@ -68,10 +121,26 @@ export function useCalendario() {
       setPartidos(lista);
       setFallo(false);
       setCargando(false);
+
+      /* Fuera del render: aquí sí se puede mirar el reloj. */
+      if (revision) {
+        espera(revision);
+      } else if (!revisado && calendarioDudoso(lista, Date.now())) {
+        revisado = true;
+        revision = cargaCalendarioONulo({ forzar: true })
+          .then((buena) => {
+            if (buena?.length) reparte(buena);
+          })
+          .finally(() => {
+            revision = null;
+          });
+        espera(revision);
+      }
     });
 
     return () => {
       vivo = false;
+      oyentes.delete(oye);
       clearTimeout(reloj);
     };
   }, [intento]);
@@ -82,8 +151,10 @@ export function useCalendario() {
     setIntento((n) => n + 1);
   };
 
-  return { partidos, cargando, fallo, reintentar };
+  return { partidos, cargando, fallo, reintentar, revisando };
 }
+
+
 
 /**
  * El reloj, apuntado una vez y fuera del render (21/11/2026): 0 en el primer
