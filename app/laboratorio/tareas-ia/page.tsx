@@ -20,17 +20,34 @@
  *    una frase de qué y por qué; se puede deshacer.
  * 5. Biblioteca en la base (sólo admin), PDF de dos hojas y «Abrir en la
  *    pizarra táctica» (tablero NUEVO, no pisa ninguno).
+ *
+ * 25/12/2026, tercera vuelta («mucho mejor aún, top top», con el asistente
+ * del Athletic de referencia):
+ * - Pedidos rápidos por momento del juego, micrófono, comodines internos y
+ *   exteriores y medidas fijadas (vacío = las decide la IA).
+ * - Contexto con datos: disponibles según el estado de la plantilla (los
+ *   lesionados, primer equipo, selección y sancionados no entran) y el
+ *   scouting del próximo rival de la hoja RIVALES, que se activa solo en la
+ *   semana del partido.
+ * - Claude piensa primero TRES CAMINOS distintos (con diagnóstico y «Por
+ *   qué»), que se ven al momento como tarjetas, y luego diseña cada tarea
+ *   sabiendo cuáles son las otras dos.
+ * - Tarjetas «PROPUESTA n» con el campo animado al pasar el ratón, resumen y
+ *   «Por qué»; ajustes en un toque (jugadores, espacio, tiempo, intensidad,
+ *   condicionantes); chips de fases bajo el campo.
+ * - Exportar: PDF, compartir el PDF (WhatsApp/correo desde el móvil) y la
+ *   tarea en texto para pegar.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookmarkPlus, ChevronDown, ClipboardCopy, FileDown, LayoutDashboard, Send, SlidersHorizontal, Sparkles, Trash2, Undo2, Wand2, Zap } from "lucide-react";
+import { BookmarkPlus, ChevronDown, ClipboardCopy, FileDown, LayoutDashboard, MessageSquareText, Send, Share2, SlidersHorizontal, Sparkles, Trash2, Undo2, Wand2, Zap } from "lucide-react";
 import { toast } from "sonner";
 
 import { AbpHeader, Button } from "@/components/abp/ui";
-import { CampoTarea, encuadreDe } from "@/components/laboratorio/tareas/CampoTarea";
 import { FichaTarea, HOJA_PDF, HojasPdfTarea } from "@/components/laboratorio/tareas/FichaTarea";
+import { AJUSTES_RAPIDOS, BotonDictado, PEDIDOS_RAPIDOS, TarjetaCamino, TarjetaPropuesta } from "@/components/laboratorio/tareas/Propuestas";
 import { VisorTarea } from "@/components/laboratorio/tareas/VisorTarea";
 import { Bloque, ESTADO, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
 import { Sidebar } from "@/components/ui/sidebar";
@@ -45,13 +62,13 @@ import {
   aDocPizarra,
   filaRegistroPro,
   formatoPro,
-  m2PorJugadorPro,
   minutosTexto,
-  preparaFases,
+  textoParaCompartir,
   tiempoTotalPro,
   validaTareaPro,
   type MotorPro,
   type ObjetivosPro,
+  type PlanPropuesta,
   type TareaPro,
 } from "@/lib/laboratorio/tareas-pro";
 
@@ -100,7 +117,7 @@ function PanelProgreso({ p, ahora, aGemini }: { p: Progreso; ahora: number; aGem
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
         <div className="h-full rounded-full bg-[#C8A96B] transition-[width] duration-700" style={{ width: `${Math.max(2, p.pct)}%` }} />
       </div>
-      <ol className="mt-3 grid gap-1.5 sm:grid-cols-5">
+      <ol className="mt-3 grid gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
         {p.etapas.map((e, i) => {
           const hecha = i < p.etapa;
           const ahoraEs = i === p.etapa;
@@ -118,41 +135,6 @@ function PanelProgreso({ p, ahora, aGemini }: { p: Progreso; ahora: number; aGem
 }
 
 /* ------------------------------------------------------------------ */
-/*  Tarjeta de propuesta                                               */
-/* ------------------------------------------------------------------ */
-
-function TarjetaPropuesta({ t, i, activa, onElige, fotos }: { t: TareaPro; i: number; activa: boolean; onElige: () => void; fotos: Record<string, string> }) {
-  const calc = useMemo(() => preparaFases(t), [t]);
-  const encuadre = useMemo(() => encuadreDe(t), [t]);
-  return (
-    <button
-      type="button"
-      onClick={onElige}
-      aria-pressed={activa}
-      className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border text-left transition ${activa ? "border-[#C8A96B]/80 bg-[#C8A96B]/10 shadow-[0_0_0_1px_rgba(200,169,107,0.4)]" : "border-white/10 bg-white/[0.02] hover:border-white/25"}`}
-    >
-      <div className="w-full bg-[#123A25]" style={{ aspectRatio: `${encuadre.w} / ${encuadre.h}`, maxHeight: 220 }}>
-        <CampoTarea tarea={t} calc={calc} fase={0} t={0} modo="pizarra" encuadre={encuadre} fotos={fotos} nombres={false} className="h-full w-full" />
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3">
-        <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/50">
-          {i + 1} · {t.tipo} · {t.fase}
-        </span>
-        <span className="text-[15px] font-semibold leading-snug text-white">{t.titulo}</span>
-        <span className="flex flex-wrap gap-x-1.5 font-mono text-[11px] tabular-nums text-white/70">
-          <span>{formatoPro(t)}</span>·<span>{t.espacio.largo}×{t.espacio.ancho} m</span>·<span>{m2PorJugadorPro(t)} m²/j</span>·
-          <span>
-            {t.series}×{minutosTexto(t.minutos)}
-          </span>
-          ·<span>int. {t.intensidad}</span>
-        </span>
-        <span className="line-clamp-3 text-[12.5px] leading-snug text-white/65">{t.objetivoPrincipal}</span>
-      </div>
-    </button>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 
 export default function CreadorTareasPage() {
   const router = useRouter();
@@ -165,10 +147,20 @@ export default function CreadorTareasPage() {
   const [verChips, setVerChips] = useState(false);
   const [mdElegido, setMd] = useState<string | null>(null);
   const md = mdElegido ?? casa.mdSugerido;
-  const [campo, setCampo] = useState(18);
-  const [porteros, setPorteros] = useState<"0" | "1" | "2">("2");
-  const [usarRival, setUsarRival] = useState(false);
+  /* De campo y porteros: si no se tocan, los disponibles según la plantilla. */
+  const [campoElegido, setCampo] = useState<number | null>(null);
+  const campo = campoElegido ?? (casa.disponibles?.campo ? Math.max(4, Math.min(26, casa.disponibles.campo)) : 18);
+  const [porterosElegidos, setPorteros] = useState<"0" | "1" | "2" | null>(null);
+  const porteros: "0" | "1" | "2" = porterosElegidos ?? (casa.disponibles ? (String(Math.min(2, casa.disponibles.porteros)) as "0" | "1" | "2") : "2");
+  /* Contra el próximo rival: solo en su semana (≤ 5 días) si no se toca. */
+  const [usarRivalElegido, setUsarRival] = useState<boolean | null>(null);
+  const usarRival = usarRivalElegido ?? (!!casa.proximo && casa.proximo.dias <= 5 && !!casa.rival);
+  const [comInt, setComInt] = useState(0);
+  const [comExt, setComExt] = useState(0);
+  const [largo, setLargo] = useState("");
+  const [ancho, setAncho] = useState("");
   const [tanda, setTanda] = useState(0);
+  const [plan, setPlan] = useState<PlanPropuesta | null>(null);
 
   /* Lo propuesto y lo elegido */
   const [propuestas, setPropuestas] = useState<TareaPro[]>([]);
@@ -185,7 +177,7 @@ export default function CreadorTareasPage() {
   const [biblioteca, setBiblioteca] = useState<Guardada[] | null>(null);
   const [pc, setPc] = useState<EstadoPc>(null);
   const [ahora, setAhora] = useState(0);
-  const [pdf, setPdf] = useState<TareaPro | null>(null);
+  const [pdf, setPdf] = useState<{ tarea: TareaPro; modo: "descargar" | "compartir" } | null>(null);
   const hojasRef = useRef<HTMLDivElement>(null);
 
   const trabajando = progreso !== null;
@@ -228,7 +220,18 @@ export default function CreadorTareasPage() {
     if (trabajando) return;
     const siguiente = otra ? tanda + 1 : 0;
     const nPorteros = Number(porteros);
-    const objetivos: ObjetivosPro = { ...chips, texto: frase.trim() || undefined, md, campo, porteros: nPorteros, rival: usarRival };
+    const objetivos: ObjetivosPro = {
+      ...chips,
+      texto: frase.trim() || undefined,
+      md,
+      campo,
+      porteros: nPorteros,
+      rival: usarRival,
+      ...(comInt ? { comodinesInt: comInt } : {}),
+      ...(comExt ? { comodinesExt: comExt } : {}),
+      ...(Number(largo) >= 6 ? { largo: Math.min(105, Math.round(Number(largo))) } : {}),
+      ...(Number(ancho) >= 6 ? { ancho: Math.min(68, Math.round(Number(ancho))) } : {}),
+    };
     const pedidoTexto = [frase, ...Object.values(chips)].filter(Boolean).join(" ");
     const contexto = casa.contextoPara({ md, campo, porteros: nPorteros, usarRival, pedido: pedidoTexto });
     setAviso("");
@@ -240,6 +243,7 @@ export default function CreadorTareasPage() {
       const sello = Date.now().toString(36);
       const conId = tareas.map((t, i) => ({ ...t, id: `${sello}-${i}` }));
       setPropuestas(conId);
+      setPlan(resultado.plan ?? null);
       setViaPropuestas(via);
       setAviso(nota);
       setTanda(siguiente);
@@ -266,12 +270,12 @@ export default function CreadorTareasPage() {
   };
 
   /* ---------------- Conversar ---------------- */
-  const aplicaCambio = async () => {
-    const texto = pedido.trim();
+  const aplicaCambio = async (rapido?: string) => {
+    const texto = (rapido ?? pedido).trim();
     if (!texto || trabajando || !tarea) return;
     const antes = tarea;
     setConversacion((c) => [...c, { quien: "yo", texto }]);
-    setPedido("");
+    if (!rapido) setPedido("");
     setAhora(Date.now());
     try {
       const contexto = casa.contextoPara({ md: antes.md || md, campo, porteros: Number(porteros), usarRival, pedido: texto });
@@ -354,9 +358,19 @@ export default function CreadorTareasPage() {
     }
   };
 
-  const exportaPdf = () => {
+  const exportaPdf = (modo: "descargar" | "compartir" = "descargar") => {
     if (!tarea || pdf) return;
-    setPdf(tarea);
+    setPdf({ tarea, modo });
+  };
+
+  const copiaTexto = async () => {
+    if (!tarea) return;
+    try {
+      await navigator.clipboard.writeText(textoParaCompartir(tarea));
+      toast.success("Tarea copiada en texto", { description: "Lista para pegar en WhatsApp o en un correo." });
+    } catch {
+      toast.error("No se ha podido copiar al portapapeles");
+    }
   };
 
   /* Cuando las hojas están montadas, se capturan y se arma el PDF. */
@@ -379,8 +393,26 @@ export default function CreadorTareasPage() {
           /* JPEG: en PNG las dos hojas pasaban de 20 MB. */
           doc.addImage(dataUrl, "JPEG", 0, 0, W, H, undefined, "FAST");
         }
-        doc.save(`tarea-${nombreArchivo(pdf.titulo)}.pdf`);
-        toast.success("PDF descargado", { id: espera });
+        const nombre = `tarea-${nombreArchivo(pdf.tarea.titulo)}.pdf`;
+        /* Compartir (móvil: WhatsApp, correo…): si el navegador no puede o ya no deja (el gesto caducó mientras se hacía), se descarga. */
+        if (pdf.modo === "compartir") {
+          const archivo = new File([doc.output("blob")], nombre, { type: "application/pdf" });
+          const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+          if (nav.canShare?.({ files: [archivo] })) {
+            try {
+              await nav.share({ files: [archivo], title: pdf.tarea.titulo, text: pdf.tarea.porque || pdf.tarea.objetivoPrincipal });
+              toast.success("PDF compartido", { id: espera });
+              return;
+            } catch (e) {
+              if ((e as Error)?.name === "AbortError") {
+                toast.dismiss(espera);
+                return;
+              }
+            }
+          }
+        }
+        doc.save(nombre);
+        toast.success(pdf.modo === "compartir" ? "Este navegador no comparte archivos: PDF descargado" : "PDF descargado", { id: espera });
       } catch (error) {
         toast.error("No se ha podido hacer el PDF", { id: espera, description: (error as Error)?.message });
       } finally {
@@ -437,7 +469,28 @@ export default function CreadorTareasPage() {
                 </>
               }
             >
-              <label className="block min-w-0">
+              <div className="mb-3 flex min-w-0 flex-col gap-2">
+                {PEDIDOS_RAPIDOS.map((g) => (
+                  <div key={g.momento} className="flex min-w-0 items-center gap-2">
+                    <span className="w-24 shrink-0 font-mono text-[10px] font-bold uppercase leading-tight tracking-[0.12em] text-white/55 sm:w-36">{g.momento}</span>
+                    <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:thin]">
+                      {g.frases.map((f) => (
+                        <button
+                          key={f}
+                          type="button"
+                          onClick={() => setFrase(f)}
+                          aria-pressed={frase === f}
+                          className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-[12px] transition ${frase === f ? "border-[#C8A96B]/70 bg-[#C8A96B]/15 font-semibold text-[#E9C46A]" : "border-white/12 text-white/70 hover:border-white/25 hover:text-white"}`}
+                        >
+                          {f}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex min-w-0 items-start gap-2">
+              <label className="block min-w-0 flex-1">
                 <span className="sr-only">Qué quieres trabajar, en una frase</span>
                 <textarea
                   value={frase}
@@ -453,6 +506,8 @@ export default function CreadorTareasPage() {
                   className="w-full min-w-0 resize-y rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-[15px] text-white placeholder:text-white/35 focus:border-[#C8A96B]/60 focus:outline-none"
                 />
               </label>
+              <BotonDictado etiqueta="Dictar qué quieres trabajar" alTexto={(t) => setFrase(t)} />
+              </div>
 
               <div className="mt-3 flex min-w-0 flex-wrap items-end gap-x-5 gap-y-3">
                 <div className="min-w-0">
@@ -467,6 +522,7 @@ export default function CreadorTareasPage() {
                     max={26}
                     value={campo}
                     onChange={(e) => setCampo(Math.max(4, Math.min(26, Number(e.target.value) || 4)))}
+                    title={casa.disponibles ? `Disponibles hoy según la plantilla: ${casa.disponibles.campo} de campo y ${casa.disponibles.porteros} porteros` : undefined}
                     className="h-9 w-20 rounded-lg border border-white/10 bg-white/[0.03] px-2 text-center font-mono text-sm tabular-nums text-white focus:border-[#C8A96B]/60 focus:outline-none"
                   />
                 </label>
@@ -474,11 +530,31 @@ export default function CreadorTareasPage() {
                   <span className="mb-1 block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">Porteros</span>
                   <Segmentos etiqueta="Porteros" pequeño valor={porteros} onCambia={setPorteros} opciones={[{ k: "0", t: "0" }, { k: "1", t: "1" }, { k: "2", t: "2" }]} />
                 </div>
+                {(
+                  [
+                    ["Com. int.", comInt, setComInt, "Comodines internos: juegan dentro con el que tiene el balón"],
+                    ["Com. ext.", comExt, setComExt, "Comodines exteriores: por fuera, en bandas o fondos"],
+                  ] as const
+                ).map(([t, v, set, titulo]) => (
+                  <label key={t} className="min-w-0" title={titulo}>
+                    <span className="mb-1 block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">{t}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={6}
+                      value={v || ""}
+                      placeholder="IA"
+                      onChange={(e) => set(Math.max(0, Math.min(6, Number(e.target.value) || 0)))}
+                      className="h-9 w-16 rounded-lg border border-white/10 bg-white/[0.03] px-2 text-center font-mono text-sm tabular-nums text-white placeholder:text-white/35 focus:border-[#C8A96B]/60 focus:outline-none"
+                    />
+                  </label>
+                ))}
                 {casa.proximo && (
                   <button
                     type="button"
                     aria-pressed={usarRival}
-                    onClick={() => setUsarRival((u) => !u)}
+                    onClick={() => setUsarRival(!usarRival)}
+                    title={casa.rival ? `${casa.rival.campos.length} apuntes del scouting de ${casa.rival.equipo} (hoja RIVALES)` : "Sin scouting escrito de este rival: sólo se le dice quién es"}
                     className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[12.5px] font-semibold transition ${usarRival ? "border-[#C8A96B]/70 bg-[#C8A96B]/15 text-[#E9C46A]" : "border-white/12 text-white/60 hover:text-white"}`}
                   >
                     Contra {casa.proximo.rival}
@@ -491,6 +567,14 @@ export default function CreadorTareasPage() {
 
               {verChips && (
                 <div className="mt-3 grid min-w-0 gap-x-5 gap-y-2.5 lg:grid-cols-2">
+                  <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+                    <span className="w-28 shrink-0 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">Espacio (m)</span>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <input aria-label="Largo en metros" inputMode="numeric" value={largo} placeholder="Largo · IA" onChange={(e) => setLargo(e.target.value.replace(/[^0-9]/g, "").slice(0, 3))} className="h-9 w-24 rounded-lg border border-white/10 bg-white/[0.03] px-2 text-center font-mono text-sm tabular-nums text-white placeholder:text-white/35 focus:border-[#C8A96B]/60 focus:outline-none" />
+                      <span className="text-white/50">×</span>
+                      <input aria-label="Ancho en metros" inputMode="numeric" value={ancho} placeholder="Ancho · IA" onChange={(e) => setAncho(e.target.value.replace(/[^0-9]/g, "").slice(0, 2))} className="h-9 w-24 rounded-lg border border-white/10 bg-white/[0.03] px-2 text-center font-mono text-sm tabular-nums text-white placeholder:text-white/35 focus:border-[#C8A96B]/60 focus:outline-none" />
+                    </div>
+                  </div>
                   {GRUPOS_OBJETIVO.map((g) => (
                     <div key={g.clave} className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
                       <span className="w-28 shrink-0 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">{g.nombre}</span>
@@ -514,7 +598,7 @@ export default function CreadorTareasPage() {
                 <span className="text-[12px] text-white/50">
                   {casa.cargando
                     ? "Cargando registro, plantilla y modelo de juego…"
-                    : `Contexto: ${casa.cuentas.registro.toLocaleString("es-ES")} tareas del registro · ${casa.cuentas.plantilla} jugadores · ${casa.cuentas.modelo} principios`}
+                    : `Contexto: ${casa.cuentas.registro.toLocaleString("es-ES")} tareas del registro · ${casa.cuentas.plantilla} disponibles${casa.ausentes.length ? ` (${casa.ausentes.length} fuera)` : ""} · ${casa.cuentas.modelo} principios${casa.rival && usarRival ? ` · scouting de ${casa.rival.equipo} (${casa.cuentas.rival})` : ""}`}
                 </span>
               </div>
             </Bloque>
@@ -522,14 +606,28 @@ export default function CreadorTareasPage() {
             {progreso && <PanelProgreso p={progreso} ahora={Math.max(ahora, progreso.desde)} aGemini={aGemini} />}
             {aviso && !progreso && <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[13px] text-white/70">{aviso}</p>}
 
-            {/* 2. Las tres propuestas */}
-            {propuestas.length > 0 && viaPropuestas && (
+            {/* 2a. Mientras Claude diseña: los tres caminos ya decididos y las tareas según salen */}
+            {progreso?.tipo === "proponer" && (progreso.plan || progreso.parciales.some(Boolean)) && (
+              <Bloque titulo="Tres propuestas" frase={progreso.plan ? progreso.plan.ideas.map((x) => x.titulo).join(" · ") : "Saliendo…"} info="Claude decide primero tres caminos distintos para lo que pides y luego dibuja cada tarea sabiendo cuáles son las otras dos. Cada tarjeta se completa cuando su tarea está lista.">
+                {progreso.plan?.diagnostico && <p className="mb-3 max-w-4xl text-[14px] leading-relaxed text-white/80">{progreso.plan.diagnostico}</p>}
+                <div className="grid min-w-0 gap-3 md:grid-cols-3">
+                  {[0, 1, 2].map((i) => {
+                    const lista = validaTareaPro(progreso.parciales[i], "opus", `parcial-${i}`);
+                    return lista ? <TarjetaPropuesta key={i} t={lista} i={i} activa={false} onElige={() => toast("Espera a que estén las tres", { description: "En cuanto acaben podrás elegirla y ajustarla." })} fotos={casa.fotos} /> : <TarjetaCamino key={i} i={i} idea={progreso.plan?.ideas[i]} />;
+                  })}
+                </div>
+              </Bloque>
+            )}
+
+            {/* 2b. Las tres propuestas */}
+            {propuestas.length > 0 && viaPropuestas && progreso?.tipo !== "proponer" && (
               <Bloque
                 titulo="Tres propuestas"
                 frase={propuestas.map((p) => formatoPro(p)).join(" · ")}
-                info="Tres caminos distintos para lo mismo: de menor complejidad, la situación de juego y la de mayor transferencia al partido. El campo enseña la primera fase; al elegir una se ve entera abajo."
+                info="Tres caminos distintos para lo mismo, de menos a más parecido al partido. Cada tarjeta dice el formato, el espacio, la regla que la define y por qué; el campo se anima al pasar el ratón (y en la elegida). «Elegir y ajustar» la abre entera abajo."
                 accion={<Pastilla color={COLOR_MOTOR[viaPropuestas === "opus" ? "opus" : viaPropuestas]}>{NOMBRE_MOTOR[viaPropuestas === "opus" ? "opus" : viaPropuestas]}</Pastilla>}
               >
+                {plan?.diagnostico && <p className="mb-3 max-w-4xl text-[14px] leading-relaxed text-white/80">{plan.diagnostico}</p>}
                 <div className="grid min-w-0 gap-3 md:grid-cols-3">
                   {propuestas.map((p, i) => (
                     <TarjetaPropuesta key={p.id} t={p} i={i} activa={p.id === tarea?.id} onElige={() => elige(p)} fotos={casa.fotos} />
@@ -554,14 +652,31 @@ export default function CreadorTareasPage() {
                     <Button icon={BookmarkPlus} onClick={() => void guarda()}>
                       Guardar en la biblioteca
                     </Button>
-                    <Button icon={FileDown} onClick={exportaPdf} disabled={pdf !== null}>
-                      {pdf ? "Haciendo el PDF…" : "PDF"}
+                    <Button icon={FileDown} onClick={() => exportaPdf("descargar")} disabled={pdf !== null}>
+                      {pdf?.modo === "descargar" ? "Haciendo el PDF…" : "PDF"}
+                    </Button>
+                    <Button icon={Share2} onClick={() => exportaPdf("compartir")} disabled={pdf !== null} title="El PDF a WhatsApp, correo… (en el móvil o la tableta; si el navegador no comparte archivos, se descarga)">
+                      {pdf?.modo === "compartir" ? "Preparando…" : "Compartir"}
+                    </Button>
+                    <Button icon={MessageSquareText} onClick={() => void copiaTexto()} title="La tarea entera en texto, con negritas de WhatsApp">
+                      Texto
                     </Button>
                     <Button icon={ClipboardCopy} onClick={() => void copiaFila()} title="Fila con las columnas del registro del microciclo">
                       Fila del registro
                     </Button>
                   </div>
 
+                  {(tarea.resumen || tarea.porque) && (
+                    <div className="mb-3 max-w-4xl space-y-1 text-[14px] leading-snug">
+                      {tarea.resumen && <p className="text-white/85">{tarea.resumen}</p>}
+                      {tarea.porque && (
+                        <p className="text-white/70">
+                          <b className="font-semibold text-[#C8A96B]">Por qué: </b>
+                          {tarea.porque}
+                        </p>
+                      )}
+                    </div>
+                  )}
                   <div className="grid min-w-0 gap-4 xl:grid-cols-12">
                     <div className="min-w-0 xl:col-span-8">
                       <VisorTarea key={`${tarea.id}-${version}-${faseVisor}`} tarea={tarea} fotos={casa.fotos} faseInicial={faseVisor} />
@@ -596,6 +711,20 @@ export default function CreadorTareasPage() {
                           </li>
                         ))}
                       </ul>
+                      <div className="mt-3 flex min-w-0 flex-wrap gap-1.5" aria-label="Ajustes en un toque">
+                        {AJUSTES_RAPIDOS.map((a) => (
+                          <button
+                            key={a.t}
+                            type="button"
+                            disabled={trabajando}
+                            onClick={() => void aplicaCambio(a.pedido)}
+                            title={`${a.grupo}: ${a.pedido}`}
+                            className="rounded-full border border-white/12 px-2.5 py-1 text-[12px] text-white/75 transition hover:border-[#C8A96B]/60 hover:text-white disabled:opacity-40"
+                          >
+                            {a.t}
+                          </button>
+                        ))}
+                      </div>
                       <form
                         className="mt-3 flex min-w-0 gap-2"
                         onSubmit={(e) => {
@@ -610,6 +739,7 @@ export default function CreadorTareasPage() {
                           aria-label="Cambio que quieres en la tarea"
                           className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white placeholder:text-white/35 focus:border-[#C8A96B]/60 focus:outline-none"
                         />
+                        <BotonDictado etiqueta="Dictar el cambio" alTexto={(t) => setPedido(t)} />
                         <Button type="submit" icon={Send} disabled={!pedido.trim() || trabajando} aria-label="Aplicar el cambio">
                           {progreso?.tipo === "cambiar" ? "…" : "Aplicar"}
                         </Button>
@@ -674,7 +804,7 @@ export default function CreadorTareasPage() {
           </div>
         </section>
       </div>
-      {pdf && <HojasPdfTarea ref={hojasRef} tarea={pdf} fotos={casa.fotos} />}
+      {pdf && <HojasPdfTarea ref={hojasRef} tarea={pdf.tarea} fotos={casa.fotos} />}
     </main>
   );
 }

@@ -10,6 +10,10 @@
  * `duracion` (×0,5, ×1 o ×2), se sostiene un instante al acabar y pasa a la
  * siguiente; al final vuelve a empezar. «Pizarra» enseña la fase quieta con
  * todas sus flechas, como en un papel.
+ *
+ * 25/12/2026: debajo, una fila de chips con las fases por su nombre
+ * («1. Atraer por dentro», «2. Cambiar de orientación»…), como en el
+ * asistente del Athletic: un toque salta a esa fase y la reproduce.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -120,7 +124,34 @@ export function VisorTarea({ tarea, fotos, faseInicial = 0 }: { tarea: TareaPro;
 
   const poseedor = instante?.poseedor ? tarea.jugadores.find((j) => j.id === instante.poseedor) : undefined;
 
+  const chipsFases =
+    calc.length > 1 ? (
+      <div className="flex min-w-0 gap-1.5 overflow-x-auto border-t border-white/10 bg-[#0B0F14]/85 px-3 py-2 [scrollbar-width:thin]" role="tablist" aria-label="Fases de la tarea">
+        {calc.map((cf, i) => (
+          <button
+            key={i}
+            type="button"
+            role="tab"
+            aria-selected={i === fase}
+            onClick={() => {
+              setModo("animado");
+              setJuega(true);
+              irA(i);
+            }}
+            className={cn(
+              "shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[12px] font-semibold transition",
+              i === fase ? "border-[#C8A96B] bg-[#C8A96B] text-black" : "border-white/12 text-white/70 hover:border-white/25 hover:text-white",
+            )}
+          >
+            {i + 1}. {cf.fase.nombre}
+          </button>
+        ))}
+      </div>
+    ) : null;
+
   const reproductor = (
+    <>
+    {chipsFases}
     <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-white/10 bg-[#0B0F14]/85 px-3 py-2">
       <div className="flex items-center gap-1">
         <button type="button" onClick={() => irA(fase - 1)} className="grid h-9 w-9 place-items-center rounded-lg text-white/70 transition hover:bg-white/10 hover:text-white" aria-label="Fase anterior" title="Fase anterior">
@@ -170,6 +201,7 @@ export function VisorTarea({ tarea, fotos, faseInicial = 0 }: { tarea: TareaPro;
         </button>
       </div>
     </div>
+    </>
   );
 
   return (

@@ -133,6 +133,10 @@ export type TareaPro = {
   objetivoPrincipal: string;
   objetivosSecundarios: string[];
   justificacion: string;
+  /** 25/12/2026: una línea para la tarjeta — formato, espacio y la regla que la define. */
+  resumen?: string;
+  /** 25/12/2026: una frase — el problema (del rival o del objetivo) que resuelve. */
+  porque?: string;
   /** Principios del modelo de juego del club que trabaja, citados. */
   principios: string[];
   espacio: { x: number; y: number; largo: number; ancho: number };
@@ -243,6 +247,31 @@ export function filaRegistroPro(t: TareaPro) {
     `${t.titulo}. ${t.series}x${minutosTexto(t.minutos)}, pausa ${minutosTexto(t.pausa)}. ${t.reglas.join(" · ")}`.replace(/[\t\n]+/g, " "),
   ];
   return `${cabecera.join("\t")}\n${valores.join("\t")}`;
+}
+
+/**
+ * 25/12/2026: la tarea en texto para pegar en WhatsApp o en un correo (con
+ * *negritas* de WhatsApp): lo que hace falta para montarla y dirigirla.
+ */
+export function textoParaCompartir(t: TareaPro) {
+  const m2 = m2PorJugadorPro(t);
+  const l = (titulo: string, items: string[]) => (items.length ? `\n*${titulo}*\n${items.map((x) => `• ${x}`).join("\n")}` : "");
+  return [
+    `*${t.titulo}*${t.md ? ` · ${t.md}` : ""}`,
+    `${t.tipo} · ${formatoPro(t)} · ${t.espacio.largo}×${t.espacio.ancho} m (${m2} m²/j) · ${t.series}×${minutosTexto(t.minutos)}, pausa ${minutosTexto(t.pausa)} · int. ${t.intensidad}/10`,
+    t.porque ? `\n*Por qué:* ${t.porque}` : t.justificacion ? `\n*Por qué:* ${t.justificacion}` : "",
+    t.organizacion ? `\n*Organización*\n${t.organizacion}` : "",
+    l("Reglas", t.reglas),
+    l("Puntuación", t.puntuacion),
+    l("Fases", t.fases.map((f, i) => `${i + 1}. ${f.nombre}: ${f.texto}`)),
+    l("Puntos clave", t.claves.map((c) => `${c.rol}: ${c.puntos.join("; ")}`)),
+    l("Progresión", t.progresiones),
+    l("Regresión", t.regresiones),
+    l("Errores a corregir", t.errores),
+    t.material.length ? `\n*Material:* ${t.material.join(", ")}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 /* ------------------------------------------------------------------ */
@@ -462,6 +491,8 @@ export function validaTareaPro(crudo: unknown, motor: MotorPro, idPorDefecto = "
     objetivoPrincipal: texto(crudo.objetivoPrincipal, 160) || titulo,
     objetivosSecundarios: lista(crudo.objetivosSecundarios, 4, 140),
     justificacion: texto(crudo.justificacion, 700),
+    ...(texto(crudo.resumen, 260) ? { resumen: texto(crudo.resumen, 260) } : {}),
+    ...(texto(crudo.porque, 260) ? { porque: texto(crudo.porque, 260) } : {}),
     principios: lista(crudo.principios, 5, 200),
     espacio,
     series: Math.round(limita(numero(crudo.series, 4), LIM.series[0], LIM.series[1])),
@@ -744,13 +775,38 @@ export type ContextoCasa = {
   porteros: number;
   proximo?: { rival: string; fecha: string; dias: number; lado?: string } | null;
   usarRival?: boolean;
-  plantilla: { nombre: string; puesto: string; dorsal?: number; conBalon?: string; sinBalon?: string }[];
+  plantilla: { nombre: string; puesto: string; dorsal?: number; conBalon?: string; sinBalon?: string; estado?: string }[];
+  /** 25/12/2026: los que hoy no pueden entrenar con el grupo (lesión, primer equipo, selección, sanción). */
+  ausentes?: { nombre: string; estado: string }[];
+  /** 25/12/2026: lo que dice el scouting del próximo rival (hoja RIVALES), campo a campo. */
+  rivalScouting?: { equipo: string; jornada?: string; campos: { campo: string; texto: string }[] } | null;
   ejemplos: EjemploCasa[];
   referenciaMd: { md: string; sesiones: number; tareas: number; minutos: number; intensidad: number }[];
   modelo: { fase: string; bloque: string; apartado: string; principio: string }[];
 };
 
-export type ObjetivosPro = Objetivos & { md?: string; campo?: number; porteros?: number; rival?: boolean };
+export type ObjetivosPro = Objetivos & {
+  md?: string;
+  campo?: number;
+  porteros?: number;
+  rival?: boolean;
+  /** 25/12/2026, como en el asistente del Athletic: comodines y medidas fijadas por el entrenador (vacío = lo decide la IA). */
+  comodinesInt?: number;
+  comodinesExt?: number;
+  largo?: number;
+  ancho?: number;
+};
+
+/** Lo que el entrenador ha fijado a mano y la tarea tiene que respetar. */
+export function restriccionesEnTexto(o: ObjetivosPro): string[] {
+  const r: string[] = [];
+  if (o.comodinesInt) r.push(`Comodines INTERNOS: exactamente ${o.comodinesInt} (equipo C, dentro del espacio).`);
+  if (o.comodinesExt) r.push(`Comodines EXTERIORES: exactamente ${o.comodinesExt} (equipo C, por fuera del espacio, en las bandas o los fondos).`);
+  if (o.largo && o.ancho) r.push(`Espacio fijado: ${o.largo} × ${o.ancho} m (largo × ancho). Respétalo.`);
+  else if (o.largo) r.push(`Largo del espacio fijado: ${o.largo} m.`);
+  else if (o.ancho) r.push(`Ancho del espacio fijado: ${o.ancho} m.`);
+  return r;
+}
 
 /** Lo mínimo que se necesita de una fila del registro (`RegistroTarea`). */
 export type FilaRegistroCasa = {
@@ -871,6 +927,15 @@ export function contextoEnTexto(c: ContextoCasa, { corto = false } = {}) {
   partes.push(`DISPONIBLES: ${c.campo} jugadores de campo + ${c.porteros} porteros.`);
   if (c.proximo) partes.push(`PRÓXIMO PARTIDO: ${c.proximo.rival} (${c.proximo.fecha}${c.proximo.lado ? `, ${c.proximo.lado}` : ""}, en ${c.proximo.dias} días).${c.usarRival ? " El entrenador quiere que la tarea prepare ESTE partido." : " Úsalo sólo si el objetivo lo pide."}`);
 
+  if (c.rivalScouting?.campos.length && (c.usarRival || !corto)) {
+    const lista = c.rivalScouting.campos.slice(0, c.usarRival ? 40 : 12);
+    partes.push(
+      `SCOUTING DEL PRÓXIMO RIVAL — ${c.rivalScouting.equipo}${c.rivalScouting.jornada ? ` (J${c.rivalScouting.jornada})` : ""}, de la hoja del cuerpo técnico${c.usarRival ? ". Diseña PARA explotar sus debilidades y neutralizar lo que hace bien; di en \"porque\" qué rasgo concreto suyo ataca la tarea" : " (úsalo sólo si encaja con lo pedido)"}:\n${lista.map((x) => `- ${x.campo}: ${recorta(x.texto, c.usarRival ? 260 : 140)}`).join("\n")}`,
+    );
+  }
+
+  if (c.ausentes?.length) partes.push(`NO DISPONIBLES HOY (no los pongas en la tarea): ${c.ausentes.map((a) => `${a.nombre} (${a.estado.toLowerCase()})`).join(", ")}.`);
+
   if (c.ejemplos.length) {
     partes.push(
       `TAREAS REALES DEL REGISTRO DEL CLUB (así escribe y entrena la casa; usa su vocabulario):\n${c.ejemplos
@@ -893,7 +958,7 @@ export function contextoEnTexto(c: ContextoCasa, { corto = false } = {}) {
     partes.push(
       `PLANTILLA DEL CASTILLA (nombre · puesto · dorsal · foco individual del cuerpo técnico). Pon nombre real a los jugadores de la tarea (A, B y comodines son todos nuestros; los porteros, porteros reales):\n${c.plantilla
         .slice(0, 34)
-        .map((p) => `- ${p.nombre} · ${p.puesto}${p.dorsal ? ` · ${p.dorsal}` : ""}${!corto && p.conBalon ? ` · con balón: ${recorta(p.conBalon, 110)}` : ""}${!corto && p.sinBalon ? ` · sin balón: ${recorta(p.sinBalon, 90)}` : ""}`)
+        .map((p) => `- ${p.nombre} · ${p.puesto}${p.dorsal ? ` · ${p.dorsal}` : ""}${p.estado ? ` · ${p.estado.toLowerCase()}` : ""}${!corto && p.conBalon ? ` · con balón: ${recorta(p.conBalon, 110)}` : ""}${!corto && p.sinBalon ? ` · sin balón: ${recorta(p.sinBalon, 90)}` : ""}`)
         .join("\n")}`,
     );
   }
@@ -920,6 +985,8 @@ const FORMATO_TAREA = `FORMATO DE SALIDA — SOLO un objeto JSON, sin texto ante
   "objetivoPrincipal": "una línea, en el vocabulario del registro (p. ej. «Ataque CP · Último tercio»)",
   "objetivosSecundarios": ["…", "…"],
   "justificacion": "2-3 frases: por qué ESTA tarea para ESTE objetivo y este día (espacio, densidad, reglas)",
+  "resumen": "UNA línea para la tarjeta: formato + espacio + la regla que la define (p. ej. «10v10 + 2 porteros en 80×64 m con dos carriles exteriores de 10 m; gol tras centro desde el carril = 2»)",
+  "porque": "UNA frase: el problema concreto que resuelve (p. ej. «El rival junta sus líneas: recibir entre ellas obliga a un central a salir y abre el hueco»)",
   "principios": ["principio del modelo de juego del club que trabaja, citado"],
   "espacio": { "x": 52, "y": 8, "largo": 53, "ancho": 52 },
   "series": 4, "minutos": 5, "pausa": 1.5, "pausaTipo": "pasiva",
@@ -964,12 +1031,83 @@ OFICIO (lo que separa una tarea de élite de una de manual):
 - Elementos: conos en las esquinas del espacio, porterías (grandes en la línea de fondo) y miniporterías con "sentido" = hacia dónde va el balón para marcar ("+x" si se marca atacando hacia x creciente), zonas y líneas que explican las reglas.
 - Español de España, de entrenador a entrenador, frases cortas y concretas. Nada de relleno.`;
 
+/* ------------------------------------------------------------------ */
+/*  EL PLAN: TRES CAMINOS DISTINTOS ANTES DE DISEÑAR (25/12/2026)      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Como el asistente del Athletic («Quiero atacar un bloque bajo» → por fuera,
+ * tercer hombre entre líneas, asedio con presión tras pérdida): primero una
+ * llamada corta decide TRES soluciones distintas al mismo problema, con su
+ * porqué; después cada tarea se diseña sabiendo cuál le toca y cuáles son las
+ * otras dos, así no salen tres variantes de la misma idea.
+ */
+export type IdeaPlan = { titulo: string; tipo: string; idea: string; porque: string; formato: string };
+export type PlanPropuesta = { diagnostico: string; ideas: IdeaPlan[] };
+
+export function validaPlan(crudo: unknown): PlanPropuesta | null {
+  if (!esObjeto(crudo) || !Array.isArray(crudo.ideas)) return null;
+  const ideas = crudo.ideas
+    .filter(esObjeto)
+    .map((i) => {
+      const tipo = texto(i.tipo, 40);
+      return {
+        titulo: texto(i.titulo, 90),
+        tipo: TIPOS_PRO.find((x) => x.toLowerCase() === tipo.toLowerCase()) ?? (tipo || "Situación de Juego"),
+        idea: texto(i.idea, 320),
+        porque: texto(i.porque, 260),
+        formato: texto(i.formato, 60),
+      };
+    })
+    .filter((i) => i.titulo && i.idea);
+  if (ideas.length < 3) return null;
+  return { diagnostico: texto(crudo.diagnostico, 420), ideas: ideas.slice(0, 3) };
+}
+
+export function encargoPlan(o: ObjetivosPro, contexto: ContextoCasa, pedido: string[]) {
+  return `Eres el entrenador (licencia UEFA Pro) del Real Madrid Castilla, filial de élite en Primera Federación. Tu cuerpo técnico te dice qué quiere trabajar y tú, ANTES de diseñar nada, propones TRES caminos distintos para conseguirlo.
+
+LO QUE SE PIDE
+${pedido.length ? pedido.map((p) => `- ${p}`).join("\n") : "- Libre: lo más útil para este día del microciclo"}
+${restriccionesEnTexto(o)
+  .map((r) => `- ${r}`)
+  .join("\n")}
+
+${contextoEnTexto(contexto, { corto: true })}
+
+CÓMO TIENEN QUE SER LOS TRES CAMINOS
+- Tres SOLUCIONES distintas al mismo problema, no tres formatos de la misma idea: cada una ataca el problema por un mecanismo o una zona diferente (p. ej., para «atacar un bloque bajo»: 1) por los carriles exteriores con cambio de orientación y centro; 2) encontrar al tercer hombre entre líneas; 3) asedio al área con presión tras pérdida para volver a atacar).
+- De menos a más transferencia al partido: la 1 repite mucho el comportamiento, la 3 es lo más parecido a competir. Tipos distintos entre sí.
+- Cada una cabe en el día (${contexto.md}) y en los disponibles (${contexto.campo} de campo + ${contexto.porteros} porteros).
+- "titulo": como se diría en la pizarra, ≤ 9 palabras, empezando por el verbo («Atacar el bloque bajo por los carriles exteriores»).
+- "idea": 1-2 frases con el formato, el espacio y la regla clave que provoca el comportamiento.
+- "porque": UNA frase con el problema concreto que resuelve${contexto.usarRival && contexto.rivalScouting ? ", citando el rasgo del rival que explota" : ""}.
+- "formato": p. ej. «10v10 + 2 porteros».
+- "diagnostico": 2 frases de entrenador a entrenador: qué pide resolver lo que se quiere trabajar (y, si toca, cómo es el rival) y por qué estos tres caminos.
+- Español de España, frases cortas, sin relleno.
+
+SALIDA — SOLO este JSON, sin texto fuera ni \`\`\`:
+{ "diagnostico": "…", "ideas": [ { "titulo": "…", "tipo": "uno de: ${TIPOS_PRO.join(" | ")}", "idea": "…", "porque": "…", "formato": "…" }, {…}, {…} ] }`;
+}
+
+/** El hueco de una tarea cuando ya hay plan: la idea que le toca y las otras dos, para no repetirlas. */
+export function huecoDeIdea(plan: PlanPropuesta, i: number) {
+  const idea = plan.ideas[i];
+  const otras = plan.ideas.filter((_, k) => k !== i);
+  return `TAREA ${i + 1} de 3 — DESARROLLA ESTE CAMINO (ya elegido con el cuerpo técnico):
+«${idea.titulo}» (${idea.tipo}${idea.formato ? `, ${idea.formato}` : ""}): ${idea.idea}
+Por qué: ${idea.porque}
+Usa ese título (puedes pulirlo) y ese tipo. Las otras dos propuestas son «${otras[0]?.titulo ?? ""}» y «${otras[1]?.titulo ?? ""}»: la tuya NO puede parecerse a ellas; resuelve el problema por SU camino.
+Referencia de complejidad para este hueco (manda el camino si no encaja): ${HUECOS_PROPUESTA[i].replace(/^TAREA \d de 3 — /, "")}`;
+}
+
 export function encargoPropuesta(o: ObjetivosPro, contexto: ContextoCasa, pedido: string[], hueco: string) {
+  const fijado = restriccionesEnTexto(o);
   return `Eres el entrenador (licencia UEFA Pro) del Real Madrid Castilla, filial de élite en Primera Federación. Diseñas una tarea de entrenamiento para tu cuerpo técnico, con la metodología y el vocabulario de la casa.
 
 LO QUE SE PIDE
 ${pedido.length ? pedido.map((p) => `- ${p}`).join("\n") : "- Libre: una tarea útil para este día del microciclo"}
-
+${fijado.length ? `\nFIJADO POR EL ENTRENADOR (obligatorio):\n${fijado.map((r) => `- ${r}`).join("\n")}\n` : ""}
 ${hueco}
 
 ${contextoEnTexto(contexto)}
@@ -1049,6 +1187,8 @@ export const TAREA_PRO_SCHEMA = {
     objetivoPrincipal: S("string"),
     objetivosSecundarios: LISTA_S,
     justificacion: S("string"),
+    resumen: S("string"),
+    porque: S("string"),
     principios: LISTA_S,
     espacio: { type: "object", properties: { x: S("number"), y: S("number"), largo: S("number"), ancho: S("number") }, required: ["x", "y", "largo", "ancho"] },
     series: S("integer"),
@@ -1137,13 +1277,30 @@ export const TAREA_PRO_SCHEMA = {
       },
     },
   },
-  required: ["titulo", "tipo", "fase", "md", "objetivoPrincipal", "objetivosSecundarios", "justificacion", "espacio", "series", "minutos", "pausa", "intensidad", "carga", "organizacion", "reglas", "puntuacion", "progresiones", "regresiones", "claves", "errores", "material", "jugadores", "elementos", "fases"],
+  required: ["titulo", "tipo", "fase", "md", "objetivoPrincipal", "objetivosSecundarios", "justificacion", "resumen", "porque", "espacio", "series", "minutos", "pausa", "intensidad", "carga", "organizacion", "reglas", "puntuacion", "progresiones", "regresiones", "claves", "errores", "material", "jugadores", "elementos", "fases"],
 };
 
 export const CAMBIO_PRO_SCHEMA = {
   type: "object",
   properties: { cambio: S("string"), porque: S("string"), tarea: TAREA_PRO_SCHEMA },
   required: ["cambio", "porque", "tarea"],
+};
+
+/** El plan de tres caminos (ver `encargoPlan`). */
+export const PLAN_SCHEMA = {
+  type: "object",
+  properties: {
+    diagnostico: S("string"),
+    ideas: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { titulo: S("string"), tipo: S("string", { enum: TIPOS_PRO }), idea: S("string"), porque: S("string"), formato: S("string") },
+        required: ["titulo", "tipo", "idea", "porque", "formato"],
+      },
+    },
+  },
+  required: ["diagnostico", "ideas"],
 };
 
 /* ------------------------------------------------------------------ */
@@ -1323,12 +1480,32 @@ function ondula(puntos: { x: number; y: number }[]) {
 /* ------------------------------------------------------------------ */
 
 /** La plantilla (ya corregida por `cargaPlantilla`) con el foco individual de la hoja, por nombre. */
+/** 25/12/2026: estados de la plantilla que no entrenan con el grupo. */
+const NO_ENTRENA = /^(LESIONADO|PRIMER EQUIPO|SELECCI[OÓ]N|SANCIONADO)$/i;
+/** Los que entrenan con matices (se le dice a la IA para que dosifique). */
+const CON_MATIZ = /^(CONTROL DE CARGA|TOCADO|REINCORPORACI[OÓ]N)$/i;
+
+/** Los de la plantilla que hoy no pueden entrenar con el grupo. */
+export function ausentesDePlantilla(jugadores: { nombre: string; apodo?: string; esCastilla?: boolean; estado?: string; activo?: boolean }[]) {
+  return jugadores
+    .filter((j) => j.esCastilla !== false && j.activo !== false && (j.apodo || j.nombre) && NO_ENTRENA.test(String(j.estado ?? "").trim()))
+    .map((j) => ({ nombre: j.apodo || j.nombre, estado: String(j.estado).trim() }));
+}
+
+/** Disponibles de hoy según la plantilla: de campo y porteros (null si no hay plantilla). */
+export function disponiblesDePlantilla(jugadores: { nombre: string; posicion?: string; esCastilla?: boolean; estado?: string; activo?: boolean }[]) {
+  const ok = jugadores.filter((j) => j.esCastilla !== false && j.activo !== false && j.nombre && !NO_ENTRENA.test(String(j.estado ?? "").trim()));
+  if (!ok.length) return null;
+  const porteros = ok.filter((j) => /portero|^por$|^pt$|^gk$/i.test(String(j.posicion ?? "").trim())).length;
+  return { campo: ok.length - porteros, porteros };
+}
+
 export function plantillaParaContexto(
-  jugadores: { nombre: string; apodo?: string; posicion?: string; dorsal?: number; esCastilla?: boolean }[],
+  jugadores: { nombre: string; apodo?: string; posicion?: string; dorsal?: number; esCastilla?: boolean; estado?: string; activo?: boolean }[],
   focos: Record<string, { conBalon?: string; sinBalon?: string }> = {},
 ): ContextoCasa["plantilla"] {
   return jugadores
-    .filter((j) => j.esCastilla !== false && (j.apodo || j.nombre))
+    .filter((j) => j.esCastilla !== false && j.activo !== false && (j.apodo || j.nombre) && !NO_ENTRENA.test(String(j.estado ?? "").trim()))
     .map((j) => {
       const f = focos[sinTildes(j.nombre)] ?? focos[sinTildes(j.apodo ?? "")] ?? {};
       return {
@@ -1337,6 +1514,7 @@ export function plantillaParaContexto(
         ...(j.dorsal ? { dorsal: j.dorsal } : {}),
         ...(f.conBalon ? { conBalon: recorta(f.conBalon, 160) } : {}),
         ...(f.sinBalon ? { sinBalon: recorta(f.sinBalon, 120) } : {}),
+        ...(CON_MATIZ.test(String(j.estado ?? "").trim()) ? { estado: String(j.estado).trim() } : {}),
       };
     });
 }

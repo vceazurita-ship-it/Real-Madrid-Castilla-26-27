@@ -143,7 +143,7 @@ import { encargaDescarga } from "@/lib/trabajos/descargas";
 /*  DÓNDE ESTÁ LA IMAGEN                                               */
 /* ================================================================== */
 
-type Encaje = { izquierda: number; arriba: number; ancho: number; alto: number };
+export type Encaje = { izquierda: number; arriba: number; ancho: number; alto: number };
 
 const SIN_ENCAJE: Encaje = { izquierda: 0, arriba: 0, ancho: 0, alto: 0 };
 
@@ -155,7 +155,7 @@ const SIN_ENCAJE: Encaje = { izquierda: 0, arriba: 0, ancho: 0, alto: 0 };
  * sería un `setState` síncrono— y aun así el lienzo aparece colocado en el
  * primer fotograma.
  */
-function useEncaje(video: HTMLVideoElement | null): Encaje {
+export function useEncaje(video: HTMLVideoElement | null): Encaje {
   const [encaje, setEncaje] = useState<Encaje>(SIN_ENCAJE);
 
   useEffect(() => {

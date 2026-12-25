@@ -7,11 +7,16 @@ import { objetivosEnTexto, proponePorReglas } from "@/lib/laboratorio/tareas-ia"
 import {
   CAMBIO_PRO_SCHEMA,
   HUECOS_PROPUESTA,
+  PLAN_SCHEMA,
   TAREA_PRO_SCHEMA,
   deTareaVieja,
   encargoCambio,
+  encargoPlan,
   encargoPropuesta,
+  huecoDeIdea,
+  validaPlan,
   validaTareaPro,
+  type PlanPropuesta,
   type ContextoCasa,
   type ObjetivosPro,
   type TareaPro,
@@ -53,7 +58,7 @@ const TOPE_ENTRADA = 160_000;
 const MODEL = "gemini-2.5-flash";
 const TOPE_GEMINI_MS = 75_000;
 
-type Respuesta = { tareas?: TareaPro[]; tarea?: TareaPro; cambio?: string; porque?: string; modelo?: string };
+type Respuesta = { tareas?: TareaPro[]; tarea?: TareaPro; cambio?: string; porque?: string; modelo?: string; plan?: PlanPropuesta; diagnostico?: string };
 
 type Pedido = {
   id: string;
@@ -90,12 +95,12 @@ function motivoDe(error: unknown) {
   return "Gemini no ha contestado";
 }
 
-async function pideAGemini(texto: string, esquema: object): Promise<unknown> {
+async function pideAGemini(texto: string, esquema: object, tope = TOPE_GEMINI_MS, intentos = 2): Promise<unknown> {
   const clave = process.env.GEMINI_API_KEY;
   if (!clave) throw new Error("Sin clave de Gemini");
   const ai = new GoogleGenAI({ apiKey: clave });
   let ultimo: unknown = null;
-  for (let intento = 0; intento < 2; intento++) {
+  for (let intento = 0; intento < intentos; intento++) {
     try {
       const respuesta = await Promise.race([
         ai.models.generateContent({
@@ -103,7 +108,7 @@ async function pideAGemini(texto: string, esquema: object): Promise<unknown> {
           contents: [{ role: "user", parts: [{ text: texto }] }],
           config: { temperature: 0.6, responseMimeType: "application/json", responseJsonSchema: esquema, thinkingConfig: { thinkingBudget: 0 } },
         }),
-        new Promise<never>((_, rechaza) => setTimeout(() => rechaza(new Error("Se agotó el tiempo")), TOPE_GEMINI_MS)),
+        new Promise<never>((_, rechaza) => setTimeout(() => rechaza(new Error("Se agotó el tiempo")), tope)),
       ]);
       return JSON.parse(respuesta.text ?? "");
     } catch (error) {
@@ -117,30 +122,40 @@ async function pideAGemini(texto: string, esquema: object): Promise<unknown> {
 
 const contextoVacio = (o: ObjetivosPro): ContextoCasa => ({ md: o.md || "MD-3", campo: o.campo || 18, porteros: o.porteros ?? 2, plantilla: [], ejemplos: [], referenciaMd: [], modelo: [] });
 
-/** Tres tareas: Gemini (una llamada por hueco, en paralelo) y lo que falte, del generador por reglas. */
+/**
+ * Tres tareas: Gemini (25/12/2026: primero los tres caminos, como Claude;
+ * después una llamada por camino, en paralelo) y lo que falte, del generador
+ * por reglas.
+ */
 async function proponeSinOpus(entrada: Pedido["entrada"], tanda = 0): Promise<{ via: "gemini" | "reglas"; resultado: Respuesta; aviso: string }> {
   const objetivos = entrada.objetivos ?? {};
   const contexto = entrada.contexto ?? contextoVacio(objetivos);
   const lineas = objetivosEnTexto(objetivos);
   const sello = Date.now().toString(36);
+  /* El plan, con tope corto: si no llega en 20 s, los huecos de siempre (la ruta tiene 120 s). */
+  const plan = await pideAGemini(encargoPlan(objetivos, contexto, lineas), PLAN_SCHEMA, 20_000, 1)
+    .then(validaPlan)
+    .catch(() => null);
+  const conPlan = plan ? { plan, diagnostico: plan.diagnostico } : {};
   const salen = await Promise.allSettled(
     HUECOS_PROPUESTA.map(async (hueco, i) => {
-      const crudo = await pideAGemini(encargoPropuesta(objetivos, contexto, lineas, hueco), TAREA_PRO_SCHEMA);
+      const crudo = await pideAGemini(encargoPropuesta(objetivos, contexto, lineas, plan ? huecoDeIdea(plan, i) : hueco), TAREA_PRO_SCHEMA);
       const t = validaTareaPro(crudo, "gemini", `gemini-${sello}-${i}`);
       if (!t) throw new Error("Respuesta no válida");
       t.id = `gemini-${sello}-${i}`;
       if (!t.md) t.md = contexto.md;
+      if (plan && !t.porque) t.porque = plan.ideas[i].porque;
       return t;
     }),
   );
   const buenas = salen.flatMap((s) => (s.status === "fulfilled" ? [s.value] : []));
   const fallo = salen.find((s): s is PromiseRejectedResult => s.status === "rejected")?.reason;
-  if (buenas.length === 3) return { via: "gemini", resultado: { tareas: buenas, modelo: "Gemini 2.5 Flash" }, aviso: "" };
+  if (buenas.length === 3) return { via: "gemini", resultado: { tareas: buenas, modelo: "Gemini 2.5 Flash", ...conPlan }, aviso: "" };
   const relleno = proponePorReglas(objetivos, tanda)
     .slice(0, 3 - buenas.length)
     .map((v, i) => ({ ...deTareaVieja(v, contexto.md), id: `reglas-${sello}-${i}` }));
   if (!buenas.length) return { via: "reglas", resultado: { tareas: relleno, modelo: "Generador propio" }, aviso: `Hechas con el generador propio: ${motivoDe(fallo)}.` };
-  return { via: "gemini", resultado: { tareas: [...buenas, ...relleno], modelo: "Gemini 2.5 Flash" }, aviso: `Gemini dio ${buenas.length} válida${buenas.length > 1 ? "s" : ""}; el resto, del generador propio.` };
+  return { via: "gemini", resultado: { tareas: [...buenas, ...relleno], modelo: "Gemini 2.5 Flash", ...conPlan }, aviso: `Gemini dio ${buenas.length} válida${buenas.length > 1 ? "s" : ""}; el resto, del generador propio.` };
 }
 
 async function cambiaSinOpus(entrada: Pedido["entrada"]): Promise<{ via: "gemini" | "reglas"; resultado: Respuesta; aviso: string }> {

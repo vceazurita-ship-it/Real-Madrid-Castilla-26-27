@@ -19,11 +19,11 @@
 import { useCallback, useRef, useState } from "react";
 
 import { avisaHecho } from "@/lib/aviso-hecho";
-import type { TareaPro } from "@/lib/laboratorio/tareas-pro";
+import type { PlanPropuesta, TareaPro } from "@/lib/laboratorio/tareas-pro";
 
 export type ViaRespuesta = "opus" | "gemini" | "reglas";
 
-export type Resultado = { tareas?: TareaPro[]; tarea?: TareaPro; cambio?: string; porque?: string; modelo?: string; aviso?: string; segundos?: number };
+export type Resultado = { tareas?: TareaPro[]; tarea?: TareaPro; cambio?: string; porque?: string; modelo?: string; aviso?: string; segundos?: number; plan?: PlanPropuesta; diagnostico?: string };
 
 export type Progreso = {
   tipo: "proponer" | "cambiar";
@@ -35,10 +35,13 @@ export type Progreso = {
   detalle: string;
   modelo?: string;
   desde: number;
+  /** Las tareas que ya han salido, en su sitio (null = aún no). */
   parciales: unknown[];
+  /** 25/12/2026: los tres caminos, antes de que estén las tareas. */
+  plan?: PlanPropuesta | null;
 };
 
-const ETAPAS_ESPERA = ["Enviado al PC del club", "Contexto de la casa", "Opus diseña", "Comprobación", "Listo"];
+const ETAPAS_ESPERA = ["Enviado al PC del club", "Contexto de la casa", "Tres caminos", "Claude diseña", "Comprobación", "Listo"];
 const RECOGIDA_MS = 20_000;
 const TOPE_MS = 9 * 60_000;
 
@@ -86,7 +89,7 @@ export function useEncargoTareas() {
           /* Opus ya lo tenía: no se puede anular, se espera. */
           cortado = false;
         }
-        const e = await json<{ estado: string; etapa?: number; etapas?: string[]; pct?: number; detalle?: string; modelo?: string; parciales?: unknown[]; resultado?: Resultado; error?: string }>(
+        const e = await json<{ estado: string; etapa?: number; etapas?: string[]; pct?: number; detalle?: string; modelo?: string; parciales?: unknown[]; plan?: PlanPropuesta; resultado?: Resultado; error?: string }>(
           await fetch(`/api/laboratorio/tareas-ia?id=${encodeURIComponent(id)}`, { cache: "no-store" }),
         ).catch(() => null);
         if (!e) continue;
@@ -101,6 +104,7 @@ export function useEncargoTareas() {
           modelo: e.modelo ?? e.resultado?.modelo,
           desde,
           parciales: Array.isArray(e.parciales) ? e.parciales : [],
+          plan: e.plan ?? null,
         });
         if (e.estado === "hecho" && e.resultado) return { via: "opus", resultado: e.resultado, aviso: e.resultado.aviso ?? "" };
         if (e.estado === "fallido" || e.estado === "anulado") {

@@ -5017,6 +5017,19 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-25",
     bloques: [
       {
+        titulo: "Lo nuevo (25/12/2026): Análisis visual del vídeo (Laboratorio, sólo administrador)",
+        filas: [
+          { que: "Qué hace", es: "Con un vídeo abierto, debajo del reproductor, «Análisis visual · Laboratorio» → «Activar análisis». Detecta a los jugadores del fotograma que se ve (en pausa y reproduciendo), los reparte en dos equipos por el color de la camiseta y pinta encima, con interruptores: Cajas (con un número que sigue al jugador), Equipos (elipse en los pies; árbitro y porteros en amarillo como «otro»), Último defensor, Bloque y Rayas del campo. El titular dice cuántos hay en el campo, cuántos de cada equipo y cuánto tarda cada análisis", cuenta: "components/coding/AnalisisVisual.tsx y lib/coding/vision/ (deteccion, color, equipos, seguimiento, campo, pinta, motor). Modelo RF-DETR nano de Roboflow (Apache-2.0, COCO, ONNX de onnx-community en Hugging Face), con onnxruntime-web 1.31.1 desde jsDelivr: WebGPU si el aparato lo tiene, si no WASM (más lento). El vídeo no se sube: todo corre en el navegador; el modelo se baja una vez (54 MB, o 29 MB en WASM) y queda en la caché del navegador" },
+          { que: "Quién es jugador", es: "Sólo las personas que pisan césped: se descartan grada, banquillo y cámaras. El balón no se pinta (a ese tamaño el modelo da más falsos que aciertos)", cuenta: "Confianza ≥ 0,35; césped = color medido en la mitad baja de cada fotograma (no un tono fijo: con focos de noche una camiseta amarilla parecía césped); al menos un 30 % de césped justo bajo los pies" },
+          { que: "Finura", es: "Rápida (1 pasada), Normal (2) o Fina (6). En WASM empieza en Rápida", cuenta: "El modelo mira cuadrados de 384 × 384 (otros tamaños, medido, no detectan): Rápida aplasta el fotograma entero; Normal, 2 cuadrados del alto completo; Fina, 6 de 0,6 del alto. Medido en un nocturno 1080p: 16, 17 y 19 jugadores de unos 20 a la vista" },
+          { que: "Equipos", es: "Colores automáticos o elegidos a mano (los dos cuadros de color); «Colores automáticos» vuelve a lo calculado", cuenta: "Color medio del torso (sin césped ni negros) en Lab; k-medias en dos grupos, en dos pasadas para que el árbitro no arrastre un centro; «otro» si queda a más de 3 veces la dispersión típica (entre 15 y 28). El equipo de cada número se vota entre análisis seguidos" },
+          { que: "Último defensor", es: "Del equipo elegido («Línea de A / de B») y con la portería que defiende («A defiende ← / →»). Sin calibrar es una raya vertical con el cartel «Sin calibrar: referencia en la imagen, no es la línea real»; calibrado, la línea en perspectiva y los metros a su portería", cuenta: "El jugador de campo más retrasado de ese equipo (el portero cae en «otro» y no cuenta): el fuera de juego se mide con el penúltimo rival, que casi siempre es él. Si el árbitro sale con el color de un equipo, puede marcarlo a él" },
+          { que: "Calibrar el campo", es: "«Calibrar el campo»: se pinchan 4 o más puntos que se vean (esquinas del área, medio campo con la banda, cortes del círculo…), se nombra cada uno en la lista y se arrastran para afinar; las rayas del campo salen punteadas encima para comprobarlo. Se guarda en este navegador para ese vídeo. La pastilla dice el error en píxeles", cuenta: "Homografía por DLT normalizado (mínimos cuadrados con más de 4 puntos). Campo de 105 × 68 m, editable. La huella de la imagen (48 × 27 en grises) se compara con la del momento de calibrar: por debajo de 0,9 de parecido la calibración queda «En pausa · la cámara se ha movido». Con la cámara de la tele eso pasa en medio segundo: calibrar sirve sobre todo en pausa o con cámara fija" },
+          { que: "Bloque y velocidad", es: "Calibrado, «Bloque de A / de B»: altura (de su línea de fondo al jugador de campo más retrasado), largo y ancho en metros, sólo con al menos 7 jugadores de campo a la vista. Junto al número de cada jugador, km/h aproximados", cuenta: "Velocidad = recorrido de los pies en el campo en la última 1,2 s del vídeo, con 3 posiciones como mínimo en ≥ 0,5 s; por encima de 40 km/h se descarta. Sólo con la cámara quieta" },
+          { que: "Captura con análisis", es: "PNG del fotograma con lo pintado, al tamaño del vídeo, para el informe", cuenta: "Se pinta sobre una copia del fotograma en el navegador. Si el vídeo viene de otro sitio (B2 tras el 302 de /api/video) y el navegador no deja leer sus píxeles, sale «Volver a abrirlo con permiso de lectura», que lo reabre con crossorigin en el mismo segundo; si el servidor no lo concede (B2 sólo a https, no a localhost) se deshace solo y lo dice" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (25/12/2026, ronda 3): los mismos jugadores que Rompe líneas",
         filas: [
           { que: "Sus rupturas", es: "El primer encargo de «Qué cortar» es el jugador que Rompe líneas da como su amenaza, con sus cifras: «Sus rupturas: Flavio Ribeiro · 21 rupturas en 4 de sus últimos 5 partidos, 12 por la banda izquierda», con «Elegirle» y, para el administrador y el rival de la semana, «Ver sus rupturas». Sin ese dato, «Su atacante que más juega» con sus minutos y su punto fuerte en palabras (antes se llamaba «desmarques y rupturas» y lo justificaba un dato de pase corto)", cuenta: "hooks/useAmenazasRival.ts: el resumen que deja Rompe líneas en el aparato (sus 3 de más xT en todos sus pases y conducciones de sus últimos 5 partidos con evento a evento de Opta, y de cada uno sus jugadas que entran, en cuántos partidos y el carril donde más arranca; lib/laboratorio/jugada-que-rompe.ts). Si falta y entra el administrador con el rival de la semana, se calcula aquí con los mismos documentos opta:directo; si no, se sigue por minutos. Se casa con la plantilla de la hoja por nombre" },
@@ -9325,40 +9338,44 @@ export const AYUDAS: AyudaDePagina[] = [
     ruta: "/laboratorio/tareas-ia",
     titulo: "Creador de tareas",
     resumen:
-      "Sólo el administrador. Dices qué quieres trabajar, el día del microciclo y cuántos hay; Claude Fable 5.2 (el modelo más capaz; Opus 5.6 si falla) diseña tres tareas con la voz de la casa, eliges una, la ves animada en el campo con la cámara de la pizarra, le pides cambios hablando y la guardas, la sacas en PDF o la abres en la pizarra táctica.",
+      "Sólo el administrador. Dices qué quieres trabajar (o tocas un pedido rápido, o lo dictas), el día del microciclo y cuántos hay; Claude Fable 5.2 (el modelo más capaz; Opus 5.6 si falla) piensa primero tres caminos distintos con su «Por qué», que se ven al momento, y luego diseña las tres tareas con la voz de la casa, los disponibles de la plantilla y el scouting del próximo rival. Eliges una, la ves animada en el campo, la ajustas con un toque o hablando, y la guardas, la compartes en PDF o texto o la abres en la pizarra táctica.",
     origen:
-      "Claude Fable 5.2 en el PC del club con la suscripción (0 €), y Opus 5.6 si Fable falla: la web deja un pedido (documento tareas-ia:pedido:<id> y la cola tareas-ia:cola), el vigía lo recoge en ~3 s y lanza scripts/tareas-ia-opus.mjs, que llama a Claude Code sin herramientas y comprueba el JSON. Antes, el navegador junta el contexto de la casa: tareas reales del registro (hoja de registro de tareas; hasta 18, primero las del mismo MD, las que comparten palabras con lo pedido y las mejor valoradas), la plantilla con dorsales, puestos y focos individuales (CON_BALON / SIN_BALON), los principios activos del modelo de juego (hoja del modelo) y el próximo partido (calendario). Si el PC no lo recoge en 20 s o falla, contesta Gemini 2.5 Flash; si tampoco, el generador propio. La biblioteca vive en la base (tareas-ia:biblioteca), sólo para el administrador.",
-    revisada: "2026-12-24",
+      "Claude Fable 5.2 en el PC del club con la suscripción (0 €), y Opus 5.6 si Fable falla: la web deja un pedido (documento tareas-ia:pedido:<id> y la cola tareas-ia:cola), el vigía lo recoge en ~3 s y lanza scripts/tareas-ia-opus.mjs, que llama a Claude Code sin herramientas y comprueba el JSON. Antes, el navegador junta el contexto de la casa: tareas reales del registro (hoja de registro de tareas; hasta 18, primero las del mismo MD, las que comparten palabras con lo pedido y las mejor valoradas), la plantilla con dorsales, puestos y focos individuales (CON_BALON / SIN_BALON), los principios activos del modelo de juego (hoja del modelo), el próximo partido (calendario), el scouting de ese rival (hoja RIVALES por /api/rivals: campos DEF_*, OF_*, TRANSICION_*, ABP y fortalezas/debilidades de su jornada) y los disponibles (estado de la plantilla: lesionado, primer equipo, selección y sancionado no entran; control de carga, tocado y reincorporación van avisados). En el PC, una primera llamada corta (esfuerzo bajo, ~15-30 s) decide los tres caminos y un diagnóstico; después las tres tareas a la vez, cada una sabiendo cuál le toca y cuáles son las otras dos. Si el PC no lo recoge en 20 s o falla, contesta Gemini 2.5 Flash (también con plan de tres caminos); si tampoco, el generador propio. La biblioteca vive en la base (tareas-ia:biblioteca), sólo para el administrador.",
+    revisada: "2026-12-25",
     bloques: [
       {
         titulo: "Qué quieres trabajar",
         filas: [
-          { que: "La frase", es: "Se lee entera y es lo que más pesa: «quiero atacar un bloque bajo», «salida de tres ante presión 4-4-2»…; Intro lanza el pedido" },
+          { que: "Pedidos rápidos", es: "Frases listas por momento del juego (ataque y defensa organizados, transiciones, balón parado): un toque y se escriben en la caja" },
+          { que: "La frase", es: "Se lee entera y es lo que más pesa: «quiero atacar un bloque bajo», «salida de tres ante presión 4-4-2»…; Intro lanza el pedido. El micrófono la dicta (Chrome, Edge, Safari; en Firefox no sale)" },
           { que: "Día", es: "MD+1, MD-5 a MD-1; por defecto el que toca según los días que faltan al próximo partido. Fija el perfil de carga que se le pide a Opus", cuenta: "MD-4 tensión (40-90 m²/jugador), MD-3 duración (120-250 m²/jugador, 9v9-11v11), MD-2 velocidad, MD-1 activación; además, la media real de minutos e intensidad de ese MD en el registro" },
-          { que: "De campo y Porteros", es: "Los disponibles: las tareas se diseñan para esa cifra exacta (sobrantes como comodines o rotaciones)" },
-          { que: "Contra (rival)", es: "Sale si hay próximo partido; hace que la tarea piense en ese rival" },
-          { que: "Afinar", es: "Los chips de antes (táctico, técnico, condicional…), opcionales" },
-          { que: "Contexto", es: "Cuántas tareas del registro, jugadores y principios del modelo se han leído" },
+          { que: "De campo y Porteros", es: "Por defecto, los disponibles de hoy según el estado de la plantilla (al pasar el ratón se ve la cuenta); se pueden cambiar. Las tareas se diseñan para esa cifra exacta", cuenta: "jugadores activos del Castilla sin estado lesionado, primer equipo, selección ni sancionado; porteros = puesto «Portero» (como mucho 2 en la tarea)" },
+          { que: "Com. int. y Com. ext.", es: "Comodines internos (dentro del espacio) y exteriores (bandas o fondos). Vacío («IA») = los decide Claude; con número, la tarea lleva exactamente esos" },
+          { que: "Contra (rival)", es: "Sale si hay próximo partido; encendido solo en su semana (5 días o menos) si hay scouting escrito. Le pasa a Claude el scouting de esa jornada para que la tarea explote sus debilidades, y el «Por qué» dice qué rasgo suyo ataca" },
+          { que: "Afinar", es: "Espacio fijado (largo × ancho en metros; vacío = lo decide la IA) y los chips de antes (táctico, técnico, condicional…), opcionales" },
+          { que: "Contexto", es: "Cuántas tareas del registro, disponibles (y cuántos fuera), principios del modelo y apuntes del scouting del rival se han leído" },
         ],
       },
       {
         titulo: "El avance",
         filas: [
           { que: "Pastilla", es: "Quién está trabajando: «Claude Opus 5.6 · PC del club», «Gemini 2.5 Flash · respaldo» o «Generador propio · último recurso»" },
-          { que: "Etapas y %", es: "Las del PC de verdad: recibido, contexto, Opus diseña (las tres tareas a la vez, cada una con su %), comprobación y listo. Suele tardar unos 2 minutos; al acabar avisa (también con la pestaña escondida)" },
+          { que: "Etapas y %", es: "Las del PC de verdad: recibido, contexto, tres caminos, Claude diseña (las tres tareas a la vez, cada una con su %), comprobación y listo. Los tres caminos salen en unos 20-30 s y ya se ven como tarjetas; cada tarjeta se completa cuando su tarea está. En total suele tardar unos 2-3 minutos; al acabar avisa (también con la pestaña escondida)" },
           { que: "Que conteste Gemini ya", es: "Corta la espera; si Opus ya había empezado, se sigue esperando a Opus" },
         ],
       },
       {
         titulo: "Tres propuestas",
         filas: [
-          { que: "Las tres", es: "Tres caminos para lo mismo: de menor complejidad, la situación de juego y la de mayor transferencia al partido. El campo enseña la primera fase" },
+          { que: "Diagnóstico", es: "Dos frases de Claude: qué pide resolver lo que se quiere trabajar (y el rival, si toca) y por qué estos tres caminos" },
+          { que: "Las tres", es: "Tres SOLUCIONES distintas al mismo problema (p. ej., por fuera, tercer hombre entre líneas, asedio con presión tras pérdida), de menos a más parecido al partido. Cada tarjeta «PROPUESTA n · tipo» lleva el campo (en pizarra; animado por fases al pasar el ratón o en la elegida), el título, una línea con formato, espacio y la regla que la define, el «Por qué», y formato · espacio · m²/j · series × minutos · intensidad. «Elegir y ajustar» la abre abajo" },
         ],
       },
       {
         titulo: "La tarea",
         filas: [
-          { que: "Visor", es: "El campo de la pizarra táctica con su cámara (TV, cenital, portería, seguir balón o jugador, órbita) y las fases animadas: pases y centros con su curva, conducciones, desmarques con estela, presiones. Animación o Pizarra (la fase quieta con todas sus flechas), Figuras o Fichas, nombres, ½×/1×/2× y barra para ir a cualquier momento. El texto de la fase va debajo" },
+          { que: "Resumen y Por qué", es: "Encima del campo: la línea de la tarjeta y el problema que resuelve" },
+          { que: "Visor", es: "El campo de la pizarra táctica con su cámara (TV, cenital, portería, seguir balón o jugador, órbita) y las fases animadas: pases y centros con su curva, conducciones, desmarques con estela, presiones. Chips con cada fase por su nombre («1. Atraer por dentro»…): un toque salta a ella. Animación o Pizarra (la fase quieta con todas sus flechas), Figuras o Fichas, nombres, ½×/1×/2× y barra para ir a cualquier momento. El texto de la fase va debajo" },
           { que: "Formato", es: "«10v8 +2P»: blancos contra rojos/azules, comodines en amarillo, porteros en verde y morado" },
           { que: "Espacio y m²/jugador", es: "Largo × ancho en metros sobre 105 × 68", cuenta: "largo × ancho ÷ jugadores de campo (sin porteros)" },
           { que: "Series y Tiempo", es: "Series × minutos, pausa activa o pasiva", cuenta: "tiempo total = series × minutos + (series − 1) × pausa" },
@@ -9369,14 +9386,17 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Fases", es: "Cada fase en pizarra; al tocarla, el visor salta a ella" },
           { que: "Abrir en la pizarra táctica", es: "Crea una pizarra NUEVA («Tarea · título») con una escena por fase y una final; nunca pisa una existente" },
           { que: "Guardar en la biblioteca", es: "En la base, hasta 150, sólo las ve el administrador" },
-          { que: "PDF", es: "Dos hojas A4 apaisadas con la paleta del club: la tarea con el campo y la ficha; las fases y la dirección (claves, progresión, errores, carga y material)" },
+          { que: "PDF", es: "Dos hojas A4 apaisadas con la paleta del club: la tarea con el campo, el «Por qué» y la ficha; las fases y la dirección (claves, progresión, errores, carga y material)" },
+          { que: "Compartir", es: "El mismo PDF al menú de compartir del aparato (WhatsApp, correo…). Si el navegador no comparte archivos (casi todos los de ordenador) o el permiso caduca mientras se hace, se descarga" },
+          { que: "Texto", es: "Copia la tarea entera en texto con negritas de WhatsApp (formato, espacio, por qué, organización, reglas, puntuación, fases, puntos clave, progresión, regresión, errores y material)" },
           { que: "Fila del registro", es: "Copia cabecera y fila con tabuladores para pegar en la hoja de registro; no escribe nada" },
         ],
       },
       {
         titulo: "Habla con la tarea",
         filas: [
-          { que: "Caja de texto", es: "Cualquier cambio en palabras; Opus devuelve la tarea entera cambiada (ficha, campo y fases) y una frase de qué y por qué. La pastilla del mensaje dice quién lo ha hecho" },
+          { que: "Ajustes en un toque", es: "+1 comodín, comodines fuera, superioridad +2, menos/más espacio, más corta, más series, más intensa, para MD-1, 2 toques, gol doble, tras pérdida y sin porteros: cada chip manda ese cambio en palabras (al pasar el ratón se ve la frase)" },
+          { que: "Caja de texto", es: "Cualquier cambio en palabras (o dictado con el micrófono); Claude devuelve la tarea entera cambiada (ficha, campo y fases) y una frase de qué y por qué. La pastilla del mensaje dice quién lo ha hecho" },
           { que: "Deshacer", es: "Vuelve a la versión anterior (hasta 20)" },
         ],
       },
@@ -9452,6 +9472,12 @@ export const AYUDAS: AyudaDePagina[] = [
       "Opta ProVision desde el Chrome de Opta del club (puerto 9335): la temporada de los jugadores de la categoría, el evento a evento de los últimos 5 partidos del rival y el vídeo de cada momento (/vod-url). Lo monta scripts/opta-clips-jugador.mjs a las 6:00, 12:00 y 18:00, y también a las 10:00 los sábados, domingos y lunes, la mañana después de cada partido (scripts/clips-al-dia.cmd, tarea propia desde el 25/12/2026; ya no va en la jornada nocturna), para el rival de la próxima jornada: sus últimos partidos se preguntan a Opta, así que el vídeo se rehace la noche en que el rival juega (o a las 6:00 si Opta aún no lo tenía), sin esperar al lunes; si el tope de 100 minutos lo deja a medias, sigue en la pasada siguiente. En el menú: Rival › Laboratorio de clips rivales; los rasgos, del evento a evento de esos 5 partidos (scripts/opta-rasgos-jugador.mjs); el vídeo va a B2 en la carpeta privado/ y los datos al documento opta:clips-jugador. Lo editado a mano va a opta:clips-jugador-edicion (por /api/opta/clips-edicion); «Volver a montar» deja el encargo clips-video al ordenador del club (scripts/clips-montaje.mjs → opta-clips-jugador.mjs --edicion). Ni los documentos (vetados en /api/docs) ni el vídeo (/api/video) se sirven a quien no sea el administrador.",
     revisada: "2026-12-25",
     bloques: [
+      {
+        titulo: "Lo nuevo (25/12/2026): Análisis visual en «Ver seguido»",
+        filas: [
+          { que: "Análisis visual", es: "Debajo del reproductor de «Ver seguido», el mismo «Análisis visual · Laboratorio» del Coding: jugadores y equipos por color encima del clip, último defensor, calibración del campo con 4 puntos y «Captura con análisis» en PNG. Sigue activo al pasar de un clip a otro", cuenta: "components/coding/AnalisisVisual.tsx (lo explica la ayuda del Coding). Los clips de B2 llegan por el 302 de /api/video: si el navegador no deja leer sus píxeles, «Volver a abrirlo con permiso de lectura» lo reabre con crossorigin en el mismo segundo (B2 sólo lo concede a orígenes https; si falla, se deshace solo)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (25/12/2026, ronda 3): las amenazas de Rompe líneas y frases de vestuario",
         filas: [

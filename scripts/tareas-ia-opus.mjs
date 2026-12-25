@@ -9,7 +9,14 @@
  * 1. Se queda el pedido (sólo si sigue «pedido»: si la web ya contestó con
  *    Gemini porque tardaba, lo marcó «anulado» y aquí no se hace nada).
  * 2. Arma el encargo con el contexto de la casa que mandó la web (tareas
- *    reales del registro, carga por MD, modelo de juego, plantilla, rival).
+ *    reales del registro, carga por MD, modelo de juego, plantilla con
+ *    disponibles, scouting del próximo rival).
+ * 2b. (25/12/2026, listón del asistente del Athletic) PRIMERO una llamada
+ *    corta (esfuerzo bajo) decide TRES caminos distintos con su porqué y un
+ *    diagnóstico; se publican en el pedido (`plan`) y la pantalla enseña ya
+ *    las tres tarjetas. Después cada tarea se diseña sabiendo cuál le toca y
+ *    cuáles son las otras dos (`huecoDeIdea`). Si el plan falla, los huecos
+ *    de siempre.
  * 3. Lanza Claude Code SIN VENTANA con el modelo opus, sin herramientas
  *    (sólo piensa y escribe), con la sesión del token de usuario
  *    CLAUDE_CODE_OAUTH_TOKEN que hereda del vigía. Una propuesta son TRES
@@ -53,6 +60,8 @@ const SALIDA = arg("--salida");
 /* Fable 5.2 es el modelo más capaz (24/12/2026); si no responde o da error, Opus 5.6. */
 const MODELOS = (process.env.TAREAS_IA_MODELO || "fable,opus").split(",").map((m) => m.trim()).filter(Boolean);
 const ESFUERZO = process.env.TAREAS_IA_ESFUERZO || "medium";
+/** El plan de tres caminos es corto: con esfuerzo bajo sale en ~15-30 s. */
+const ESFUERZO_PLAN = process.env.TAREAS_IA_ESFUERZO_PLAN || "low";
 const PLAZO_MS = 7 * 60_000;
 /** Lo que suele ocupar una tarea en JSON: la barra avanza con lo escrito. */
 const CARACTERES_TAREA = 15_000;
@@ -146,7 +155,7 @@ async function opus(encargo, opciones) {
   return r;
 }
 
-function llamaClaude(encargo, { alTexto, etiqueta }, MODELO) {
+function llamaClaude(encargo, { alTexto, etiqueta, esfuerzo = ESFUERZO }, MODELO) {
   if (!CLAUDE) return Promise.resolve({ ok: false, texto: "", error: "no está Claude Code en este ordenador (~/.local/bin/claude.exe)" });
   const esCmd = CLAUDE.endsWith(".cmd");
   const args = [
@@ -159,7 +168,7 @@ function llamaClaude(encargo, { alTexto, etiqueta }, MODELO) {
     "--model",
     MODELO,
     "--effort",
-    ESFUERZO,
+    esfuerzo,
     "--tools",
     "",
     "--strict-mcp-config",
@@ -244,7 +253,7 @@ const nombreModelo = (m) =>
 /*  LOS TRABAJOS                                                       */
 /* ------------------------------------------------------------------ */
 
-const ETAPAS_PROPUESTA = ["Recibido en el PC del club", "Contexto de la casa", "Claude diseña las tres tareas", "Comprobación y animación", "Listo"];
+const ETAPAS_PROPUESTA = ["Recibido en el PC del club", "Contexto de la casa", "Tres caminos", "Claude diseña las tres tareas", "Comprobación y animación", "Listo"];
 const ETAPAS_CAMBIO = ["Recibido en el PC del club", "Claude rehace la tarea", "Comprobación", "Listo"];
 
 function contextoDe(entrada) {
@@ -260,6 +269,8 @@ function contextoDe(entrada) {
     ejemplos: Array.isArray(c.ejemplos) ? c.ejemplos.slice(0, 24) : [],
     referenciaMd: Array.isArray(c.referenciaMd) ? c.referenciaMd : [],
     modelo: Array.isArray(c.modelo) ? c.modelo.slice(0, 160) : [],
+    ausentes: Array.isArray(c.ausentes) ? c.ausentes.slice(0, 30) : [],
+    rivalScouting: c.rivalScouting && Array.isArray(c.rivalScouting.campos) ? { ...c.rivalScouting, campos: c.rivalScouting.campos.slice(0, 45) } : null,
   };
 }
 
@@ -268,35 +279,54 @@ async function proponer(entrada) {
   const objetivos = entrada.objetivos ?? {};
   const lineas = V.objetivosEnTexto(objetivos);
   const sello = Date.now().toString(36);
+  let modelo = "";
 
   apunta(
     {
       etapa: 1,
-      pct: 8,
-      detalle: `${contexto.ejemplos.length} tareas reales del registro, ${contexto.plantilla.length} jugadores, ${contexto.modelo.length} principios del modelo · ${contexto.md}`,
+      pct: 5,
+      detalle: `${contexto.ejemplos.length} tareas reales del registro, ${contexto.plantilla.length} disponibles, ${contexto.modelo.length} principios del modelo${contexto.rivalScouting ? `, scouting de ${contexto.rivalScouting.equipo}` : ""} · ${contexto.md}`,
     },
     { ya: true },
   );
 
+  /* 1. Tres caminos distintos (rápido). */
+  apunta({ etapa: 2, pct: 6, detalle: "Claude piensa tres caminos distintos para lo que pides" }, { ya: true });
+  let plan = null;
+  const desdePlan = Date.now();
+  const relojPlan = setInterval(() => apunta({ etapa: 2, pct: Math.min(14, 6 + Math.round((Date.now() - desdePlan) / 4000)) }), 3_000);
+  try {
+    const r = await opus(P.encargoPlan(objetivos, contexto, lineas), { etiqueta: "plan", esfuerzo: ESFUERZO_PLAN });
+    if (r.modelo) modelo = nombreModelo(r.modelo);
+    plan = r.ok ? P.validaPlan(P.extraeJson(r.texto)) : null;
+    if (!r.ok && /login|auth|token|credit/i.test(r.error)) throw new Error(r.error);
+    console.log(plan ? `Plan en ${Math.round((Date.now() - desdePlan) / 1000)} s: ${plan.ideas.map((x) => `«${x.titulo}»`).join(" · ")}` : `Sin plan (${r.error || "respuesta no válida"}): huecos de siempre`);
+  } finally {
+    clearInterval(relojPlan);
+  }
+  if (plan) apunta({ etapa: 3, pct: 15, plan, detalle: plan.ideas.map((x, i) => `${i + 1}. ${x.titulo}`).join(" · "), ...(modelo ? { modelo } : {}) }, { ya: true });
+
+  /* 2. Las tres tareas a la vez, cada una con su camino. */
   const lleva = [0, 0, 0];
   const hechas = [null, null, null];
   const desde = Date.now();
-  let modelo = "";
+  const etapaTareas = 3;
   const pinta = () => {
     const pensado = Math.min(0.2, ((Date.now() - desde) / PIENSA_MS) * 0.2);
     const parte = lleva.map((n, i) => (hechas[i] ? 1 : n > 0 ? Math.min(0.97, 0.2 + (n / CARACTERES_TAREA) * 0.8) : pensado));
     const media = parte.reduce((a, b) => a + b, 0) / 3;
     apunta({
-      etapa: 2,
-      pct: Math.round(10 + media * 82),
-      detalle: parte.map((p, i) => `Tarea ${i + 1}: ${hechas[i] ? "lista" : lleva[i] > 0 ? `${Math.round(p * 100)} %` : "pensando"}`).join(" · "),
-      parciales: hechas.filter(Boolean),
+      etapa: etapaTareas,
+      pct: Math.round(16 + media * 78),
+      detalle: parte.map((p, i) => `${plan ? plan.ideas[i].titulo.split(" ").slice(0, 4).join(" ") : `Tarea ${i + 1}`}: ${hechas[i] ? "lista" : lleva[i] > 0 ? `${Math.round(p * 100)} %` : "pensando"}`).join(" · "),
+      parciales: hechas.map((h) => h ?? null),
       ...(modelo ? { modelo } : {}),
     });
   };
 
   const unaTarea = async (i) => {
-    const encargo = P.encargoPropuesta(objetivos, contexto, lineas, P.HUECOS_PROPUESTA[i]);
+    const hueco = plan ? P.huecoDeIdea(plan, i) : P.HUECOS_PROPUESTA[i];
+    const encargo = P.encargoPropuesta(objetivos, contexto, lineas, hueco);
     for (let intento = 0; intento < 2; intento++) {
       const r = await opus(intento ? `${encargo}\n\nIMPORTANTE: tu respuesta anterior no se pudo leer como JSON válido de una tarea. Devuelve SOLO el objeto JSON, completo.` : encargo, {
         etiqueta: `t${i + 1}${intento ? "b" : ""}`,
@@ -315,6 +345,7 @@ async function proponer(entrada) {
       if (t) {
         t.id = `opus-${sello}-${i}`;
         if (!t.md) t.md = contexto.md;
+        if (plan && !t.porque) t.porque = plan.ideas[i].porque;
         hechas[i] = t;
         console.log(`Tarea ${i + 1}: «${t.titulo}» (${P.formatoPro(t)}, ${t.fases.length} fases)`);
         pinta();
@@ -325,18 +356,19 @@ async function proponer(entrada) {
     return { error: "la respuesta no era una tarea válida" };
   };
 
-  apunta({ etapa: 2, pct: 10, detalle: "Opus empieza las tres tareas a la vez" }, { ya: true });
+  apunta({ etapa: etapaTareas, pct: 16, detalle: "Claude diseña las tres tareas a la vez" }, { ya: true });
   /* Mientras piensa no escribe nada: la barra se mueve con el reloj. */
   const reloj = setInterval(pinta, 3_000);
   const resultados = await Promise.all([0, 1, 2].map(unaTarea)).finally(() => clearInterval(reloj));
   const tareas = resultados.map((r) => r.tarea).filter(Boolean);
 
-  apunta({ etapa: 3, pct: 96, detalle: `${tareas.length} de 3 tareas válidas` }, { ya: true });
+  apunta({ etapa: 4, pct: 96, detalle: `${tareas.length} de 3 tareas válidas` }, { ya: true });
   if (!tareas.length) throw new Error(resultados.map((r) => r.error).filter(Boolean)[0] ?? "ninguna tarea válida");
   return {
     tareas,
+    ...(plan ? { plan, diagnostico: plan.diagnostico } : {}),
     modelo: modelo || "Claude Opus",
-    ...(tareas.length < 3 ? { aviso: `Opus dio ${tareas.length} de 3 tareas válidas.` } : {}),
+    ...(tareas.length < 3 ? { aviso: `Claude dio ${tareas.length} de 3 tareas válidas.` } : {}),
   };
 }
 

@@ -116,6 +116,7 @@ import {
   ReutilizaPizarra,
 } from "@/components/coding/PizarraVideo";
 import { PanelPantallaCompleta } from "@/components/coding/PanelPantallaCompleta";
+import { AnalisisVisual } from "@/components/coding/AnalisisVisual";
 import {
   SelectorFuente,
   type VideoElegido,
@@ -1171,6 +1172,9 @@ function Coding() {
   const reproductor = useReproductor(videoRef, sesion.sesion.fps);
 
   const { elemento, estado, montaVideo, salta, tiempoAhoraMs } = reproductor;
+
+  /* 25/12/2026: hueco bajo el vídeo para los mandos del Análisis visual (Laboratorio, admin). */
+  const [hostAnalisisVisual, setHostAnalisisVisual] = useState<HTMLDivElement | null>(null);
 
   /*
   | De dónde reproduce el vídeo. Se **deriva** de la fuente guardada en la
@@ -5260,6 +5264,14 @@ function Coding() {
                   | este mismo `div` el que se pone a pantalla completa cuando
                   | se enseña el análisis en la sala.
                   */}
+                  {/*
+                  | 25/12/2026: Análisis visual (Laboratorio, sólo admin). Su lienzo va
+                  | ANTES que la pizarra para que lo dibujado quede encima; los mandos
+                  | salen por portal al hueco de debajo del vídeo. `key` = la fuente:
+                  | otro vídeo, otra calibración.
+                  */}
+                  {src && admin ? <AnalisisVisual key={src} video={elemento} fuente={src} panel={hostAnalisisVisual} /> : null}
+
                   {src && (
                     <PizarraVideo
                       video={elemento}
@@ -5500,6 +5512,8 @@ function Coding() {
                     </div>
                   )}
                 </div>
+
+                {src && admin ? <div ref={setHostAnalisisVisual} className="min-w-0 empty:hidden" /> : null}
 
                 {/* 16/11/2026 (expertos, ronda 18): las teclas de marcar, siempre a la vista bajo el vídeo. */}
                 {src ? (

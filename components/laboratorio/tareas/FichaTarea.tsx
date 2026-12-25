@@ -261,7 +261,12 @@ export const HojasPdfTarea = forwardRef<HTMLDivElement, { tarea: TareaPro; fotos
             </div>
           </div>
           <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
-            {tarea.justificacion && <SeccionPdf titulo="Por qué esta tarea">{tarea.justificacion}</SeccionPdf>}
+            {(tarea.porque || tarea.justificacion) && (
+              <SeccionPdf titulo="Por qué esta tarea">
+                {tarea.porque && <b style={{ display: "block", marginBottom: 4 }}>{tarea.porque}</b>}
+                {tarea.justificacion}
+              </SeccionPdf>
+            )}
             {tarea.organizacion && <SeccionPdf titulo="Organización">{tarea.organizacion}</SeccionPdf>}
             <SeccionPdf titulo="Reglas que provocan">
               <ListaPdf items={tarea.reglas} />

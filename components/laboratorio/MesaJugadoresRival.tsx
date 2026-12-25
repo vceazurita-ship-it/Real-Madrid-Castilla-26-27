@@ -32,6 +32,7 @@ import Link from "next/link";
 import { ChevronDown, ChevronLeft, ChevronRight, Play, Scissors, Swords, UserRound, X, Zap } from "lucide-react";
 
 import { Bloque, InfoTip, ORO_CP, Pastilla, ESTADO } from "@/components/ui/kit";
+import { AnalisisVisual } from "@/components/coding/AnalisisVisual";
 import { jugadorDePlantilla } from "@/lib/coding/jugador-de-video";
 import { dorsalFiable, dorsalesRepetidos } from "@/lib/coding/plantillas-rivales";
 import { useRivalPerfiles } from "@/hooks/useRivalPerfiles";
@@ -159,6 +160,9 @@ function piezasDe(f: Ficha): Pieza[] {
 function VerSeguido({ titulo, piezas, onCerrar }: { titulo: string; piezas: Pieza[]; onCerrar: () => void }) {
   const [n, setN] = useState(0);
   const video = useRef<HTMLVideoElement>(null);
+  /* 25/12/2026: el Análisis visual (Laboratorio) necesita el elemento en estado y un hueco para sus mandos. */
+  const [elVideo, setElVideo] = useState<HTMLVideoElement | null>(null);
+  const [hostVisual, setHostVisual] = useState<HTMLDivElement | null>(null);
   const pieza = piezas[Math.min(n, piezas.length - 1)];
   const siguiente = () => setN((i) => (i + 1 < piezas.length ? i + 1 : i));
   /* El fin de un corte se ve en varios timeupdate seguidos: se avanza una vez por pieza. */
@@ -184,7 +188,7 @@ function VerSeguido({ titulo, piezas, onCerrar }: { titulo: string; piezas: Piez
 
   return (
     <div role="dialog" aria-modal="true" aria-label={`Ver seguido: ${titulo}`} className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-2 sm:p-6" onClick={onCerrar}>
-      <div className="w-full max-w-4xl min-w-0 overflow-hidden rounded-2xl border border-white/15 bg-[#0B0F14]" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[100dvh] w-full max-w-4xl min-w-0 overflow-y-auto rounded-2xl border border-white/15 bg-[#0B0F14]" onClick={(e) => e.stopPropagation()}>
         <div className="flex min-w-0 items-center gap-2 px-3 py-2">
           <p className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{titulo}</p>
           <span className="shrink-0 font-mono text-[12px] tabular-nums text-white/60">
@@ -194,9 +198,13 @@ function VerSeguido({ titulo, piezas, onCerrar }: { titulo: string; piezas: Piez
             <X size={16} />
           </button>
         </div>
+        <div className="relative min-w-0">
         <video
           key={`${n}|${pieza.src}`}
-          ref={video}
+          ref={(el) => {
+            video.current = el;
+            setElVideo(el);
+          }}
           src={pieza.src}
           controls
           autoPlay
@@ -211,6 +219,8 @@ function VerSeguido({ titulo, piezas, onCerrar }: { titulo: string; piezas: Piez
           }}
           onEnded={(e) => alFinal(e.currentTarget)}
         />
+        <AnalisisVisual video={elVideo} fuente={pieza.src} panel={hostVisual} />
+        </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2">
           <button type="button" onClick={() => setN((i) => Math.max(0, i - 1))} disabled={n === 0} aria-label="Anterior" className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 text-white/80 disabled:opacity-35">
             <ChevronLeft size={16} />
@@ -221,6 +231,7 @@ function VerSeguido({ titulo, piezas, onCerrar }: { titulo: string; piezas: Piez
           <Pastilla color={pieza.origen === "Coding" ? ORO_CP : ESTADO.bajo}>{pieza.origen}</Pastilla>
           <p className="min-w-0 flex-1 truncate text-[13px] text-white/80">{pieza.titulo}</p>
         </div>
+        <div ref={setHostVisual} className="min-w-0 px-3 pb-3 empty:hidden" />
       </div>
     </div>
   );
