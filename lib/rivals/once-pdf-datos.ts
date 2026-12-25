@@ -21,9 +21,9 @@
  *   bandas y laterales: ocasiones creadas y xA.
  * - **Balón parado** (Opta): córners sacados, faltas centradas y directas,
  *   penaltis (de cuántos, a qué lado) y remates a balón parado.
- * - **Cómo pararle**: hasta tres órdenes que ya existen en la app con su
- *   cifra (la etiqueta del delantero, el cuadrante del portero, el cambio de
- *   papel de sus últimos 5) y, con Wyscout, qué negarle y por dónde atacarle.
+ * - **Lo que más destaca** (25/12/2026, sustituye a «Cómo pararle»): en la
+ *   franja de Opta, las cifras en las que está en P80 o más frente a los de su
+ *   puesto en toda la categoría (450' o más); sólo el dato y su percentil.
  *
  * Lo que no tiene dato no sale (regla del analista: nada de «sin datos»). El
  * PDF se monta igual sin nada de esto, y si Opta tarda más de `PLAZO_MS` se
@@ -35,7 +35,7 @@
 import { num, aObjetos, PUESTO_OPTA, DOCS_OPTA, type Celda, type TablaOpta } from "@/lib/opta";
 import { casaEquipo, ladoDe, penaltisDe, pistaDe, rematesDe, type Penalti, type Remate } from "@/lib/opta-eventos";
 import { asignaPerfiles, type PerfilWyscout, type RasgoWyscout } from "@/lib/rivals/perfil-wyscout";
-import { MINUTOS_TENDENCIA, enQue, nombreDelRasgo } from "@/lib/rivals/metricas-del-puesto";
+import { MINUTOS_TENDENCIA, nombreDelRasgo } from "@/lib/rivals/metricas-del-puesto";
 import { definicionDelantero, ETIQUETAS, rematesPorTirador } from "@/lib/rivals/definicion-delantero";
 import { cambioDePapel, ETIQUETAS_PAPEL } from "@/lib/rivals/cambio-de-papel";
 import { CUADRANTES, porteroTirosEvitados } from "@/lib/rivals/portero-tiros-evitados";
@@ -138,35 +138,75 @@ export function juegoDe(perfil: PerfilWyscout | null | undefined): OncePdfJuego 
   };
 }
 
-/** Las dos órdenes que salen de Wyscout: qué negarle y por dónde atacarle. */
-function ordenesWyscout(perfil: PerfilWyscout | null | undefined): string[] {
-  if (!perfil || perfil.muestraCorta) return [];
 
-  const todas = (perfil.delPuesto ?? []).filter(fiable).sort((a, b) => b.percentil - a.percentil);
-  const fuerte = todas[0] && todas[0].percentil >= 80 ? todas[0] : null;
-  const ultima = todas[todas.length - 1];
-  const flojo = ultima && ultima.percentil <= 20 && ultima !== fuerte ? ultima : null;
+/*
+| Lo que más destaca con Opta: frente a los de su mismo puesto en toda la
+| categoría (450' o más), las cifras positivas en las que está más alto. Por 90'
+| las de volumen; los porcentajes, con un mínimo de intentos. Sólo P80 o más.
+*/
+const METRICAS_DESTACA: { col: string; label: string; tipo: "p90" | "pct"; intentos?: string; minIntentos?: number; solo?: (puesto: string) => boolean }[] = [
+  { col: "Goal", label: "Goles", tipo: "p90" },
+  { col: "ExpG", label: "Goles esperados (xG)", tipo: "p90" },
+  { col: "Ast", label: "Asistencias", tipo: "p90" },
+  { col: "xA", label: "Asistencias esperadas (xA)", tipo: "p90" },
+  { col: "Chance", label: "Ocasiones creadas", tipo: "p90" },
+  { col: "TouchOpBox", label: "Toques en el área rival", tipo: "p90" },
+  { col: "ThrghBlCmp", label: "Pases al hueco buenos", tipo: "p90" },
+  { col: "CrossCmp", label: "Centros buenos", tipo: "p90" },
+  { col: "Recovery", label: "Recuperaciones", tipo: "p90" },
+  { col: "PosWonA3rd", label: "Robos en campo rival", tipo: "p90" },
+  { col: "Int", label: "Intercepciones", tipo: "p90" },
+  { col: "Clrnce", label: "Despejes", tipo: "p90" },
+  { col: "AerialWon", label: "Duelos aéreos ganados", tipo: "p90" },
+  { col: "Pass%", label: "Acierto en el pase", tipo: "pct", intentos: "PsAtt", minIntentos: 200 },
+  { col: "Duel%", label: "Duelos ganados", tipo: "pct" },
+  { col: "Saves", label: "Paradas", tipo: "p90", solo: (p) => p === "Portero" },
+];
 
-  const partes: string[] = [];
+const MIN_DESTACA = 450;
 
-  if (fuerte) {
-    const donde = enQue(fuerte);
+function destacadosOpta(fila: Fila, todos: Fila[]): OncePdfCifra[] {
+  const puesto = PUESTO_OPTA[String(fila.puesto ?? "")] ?? "";
+  const min = num(fila.Min);
 
-    partes.push(`Negarle ${donde || nombreDelRasgo(fuerte).toLowerCase()} (P${Math.round(fuerte.percentil)} en ${nombreDelRasgo(fuerte).toLowerCase()})`);
+  if (!puesto || !min || min < MIN_DESTACA) return [];
+
+  const iguales = todos.filter((f) => (PUESTO_OPTA[String(f.puesto ?? "")] ?? "") === puesto && (num(f.Min) ?? 0) >= MIN_DESTACA);
+
+  if (iguales.length < 10) return [];
+
+  const valorDe = (f: Fila, m: (typeof METRICAS_DESTACA)[number]) => {
+    const v = num(f[m.col]);
+    if (v == null) return null;
+    /* Opta da los porcentajes como fracción (0,87) en unas tablas y como 87 en otras. */
+    if (m.tipo === "pct") return m.intentos && (num(f[m.intentos]) ?? 0) < (m.minIntentos ?? 0) ? null : v <= 1 ? v * 100 : v;
+    return (v / (num(f.Min) ?? 1)) * 90;
+  };
+
+  const salida: { label: string; valor: string; p: number }[] = [];
+
+  for (const m of METRICAS_DESTACA) {
+    if (m.solo ? !m.solo(puesto) : puesto === "Portero") continue;
+
+    const yo = valorDe(fila, m);
+    if (yo == null || yo <= 0) continue;
+
+    const otros = iguales.map((f) => valorDe(f, m)).filter((v): v is number => v != null);
+    if (otros.length < 10) continue;
+
+    const p = Math.round((otros.filter((v) => v < yo).length / otros.length) * 100);
+    if (p < 80) continue;
+
+    salida.push({ label: m.label, valor: m.tipo === "pct" ? `${coma(yo)} %` : `${coma(yo, 2)}/90'`, p });
   }
 
-  if (flojo) {
-    const donde = enQue(flojo);
-
-    partes.push(`atacarle ${donde || nombreDelRasgo(flojo).toLowerCase()} (P${Math.round(flojo.percentil)} en ${nombreDelRasgo(flojo).toLowerCase()})`);
-  }
-
-  if (!partes.length) return [];
-
-  const frase = partes.join("; ");
-
-  return [`${frase.charAt(0).toUpperCase()}${frase.slice(1)}.`];
+  return salida
+    .sort((a, b) => b.p - a.p)
+    .slice(0, 3)
+    .map((d) => ({ label: d.label, valor: d.valor, detalle: `P${d.p}`, destaca: true }));
 }
+
+
 
 /*
 |--------------------------------------------------------------------------
@@ -477,23 +517,26 @@ export function extrasDeFichas<T extends FichaHoja>(
     const opta = ctx ? optaPorFicha.get(clave) : undefined;
     const deOpta = opta && ctx ? optaDe(opta.fila, ctx) : null;
 
-    const pararle = [...(deOpta?.ordenes ?? []), ...ordenesWyscout(perfil)].slice(0, 3);
+    /* 25/12/2026: lo que más destaca (Opta frente a su puesto en la categoría) va en la misma franja de Opta, sin alto extra. */
+    const destacados = opta && ctx ? destacadosOpta(opta.fila, ctx.jugadores) : [];
 
     const extras: OncePdfExtras = {};
 
     if (juego) extras.juego = juego;
 
-    if (deOpta?.cifras.length) {
+    const propias = (deOpta?.cifras ?? []).slice(0, destacados.length ? Math.max(2, 4 - destacados.length) : 4);
+    const cifrasOpta = [...propias, ...destacados].slice(0, 4);
+
+    if (cifrasOpta.length) {
       const min = num(opta!.fila.Min);
 
       extras.opta = {
-        cifras: deOpta.cifras.slice(0, 4),
-        base: `Opta · esta temporada${min ? ` · ${miles(min)}'` : ""}`,
+        cifras: cifrasOpta,
+        base: `Opta · esta temporada${min ? ` · ${miles(min)}'` : ""}${cifrasOpta.some((c) => c.destaca) ? " · P = percentil frente a su puesto en la categoría" : ""}`,
       };
     }
 
     if (deOpta?.abp.length) extras.abp = deOpta.abp.slice(0, 3);
-    if (pararle.length) extras.pararle = pararle;
 
     if (Object.keys(extras).length) salida.set(clave, extras);
   }

@@ -120,6 +120,8 @@ export type OncePdfCifra = {
   label: string;
   valor: string;
   detalle?: string;
+  /** Una de «lo que más destaca»: el percentil del detalle va en verde. */
+  destaca?: boolean;
 };
 
 /**
@@ -132,8 +134,12 @@ export type OncePdfExtras = {
   opta?: { cifras: OncePdfCifra[]; base: string };
   /** Líneas de balón parado ya escritas («Saca córners: 23 · 6 acaban en remate»). */
   abp?: string[];
-  /** Hasta tres órdenes para quien le marca, cada una con su cifra. */
-  pararle?: string[];
+  /**
+   * 25/12/2026 (analista: «reemplaza Cómo pararle por algún dato estadístico
+   * positivo más característico, sin texto, sólo el dato»): hasta tres cifras
+   * en las que más destaca y que no salen ya en «Cómo juega».
+   */
+  destacados?: OncePdfCifra[];
 };
 
 export type OncePdfPlayer = OncePdfExtras & {
@@ -524,12 +530,6 @@ const JUEGO_FILA = 11.5;
 const OPTA_CELDA = 24;
 /** Alto de una fila de chapas de balón parado. */
 const ABP_FILA = 15;
-/** Interlineado de «Cómo pararle». */
-const PARARLE_LINEA = 9.5;
-/** Ancho de la columna del rótulo de «Cómo pararle». */
-const PARARLE_ROTULO = 74;
-/** Líneas de «Cómo pararle» como mucho, sumando las que se partan. */
-const PARARLE_MAX_LINEAS = 4;
 
 const TABLA_CABECERA = 12;
 /*
@@ -2061,8 +2061,6 @@ type MedidasRendimiento = {
 
 type MedidasPararle = {
   alto: number;
-  /** Cada orden, ya partida en líneas. */
-  lineas: string[][];
 };
 
 function altoJuego(juego: OncePdfJuego, baseLineas: number) {
@@ -2168,36 +2166,10 @@ function medidasRendimiento(doc: Doc, jugador: OncePdfPlayer): MedidasRendimient
   };
 }
 
-function medidasPararle(doc: Doc, jugador: OncePdfPlayer): MedidasPararle | null {
-  const ordenes = (jugador.pararle ?? []).filter((orden) => orden.trim());
+function medidasPararle(_doc: Doc, jugador: OncePdfPlayer): MedidasPararle | null {
+  if (!(jugador.destacados ?? []).length) return null;
 
-  if (!ordenes.length) return null;
-
-  fuente(doc, 7, "normal");
-
-  const w = DATOS_W - PARARLE_ROTULO - 8;
-  const lineas: string[][] = [];
-
-  let total = 0;
-
-  for (const orden of ordenes) {
-    if (total >= PARARLE_MAX_LINEAS) break;
-
-    let partes = doc.splitTextToSize(orden, w) as string[];
-
-    if (total + partes.length > PARARLE_MAX_LINEAS) {
-      partes = partes.slice(0, PARARLE_MAX_LINEAS - total);
-      partes[partes.length - 1] = `${partes[partes.length - 1].trimEnd()}…`;
-    }
-
-    lineas.push(partes);
-    total += partes.length;
-  }
-
-  return {
-    alto: 8 + total * PARARLE_LINEA + (lineas.length - 1) * 2 + 4,
-    lineas,
-  };
+  return { alto: 15 + OPTA_CELDA };
 }
 
 /*
@@ -2374,8 +2346,8 @@ function pintaRendimiento(
       if (cifra.detalle) {
         const anchoValor = ancho(doc, valor);
 
-        fuente(doc, 5.5, "normal");
-        ink(doc, C.tintaMedia);
+        fuente(doc, cifra.destaca ? 6.5 : 5.5, cifra.destaca ? "bold" : "normal");
+        ink(doc, cifra.destaca ? realza(C.verde, 0.1) : C.tintaMedia);
 
         const libre = celdaW - 12 - anchoValor - 5;
 
@@ -2428,37 +2400,49 @@ function pintaRendimiento(
 | delantero, el cuadrante del portero, el cambio de papel de sus últimos 5, lo
 | mejor y lo peor contra su puesto—, cada una con su cifra.
 */
-function pintaPararle(doc: Doc, x: number, y: number, m: MedidasPararle) {
-  const rw = CONTENT_W - PAD * 2;
+function pintaPararle(doc: Doc, x: number, y: number, m: MedidasPararle, jugador: OncePdfPlayer) {
   const ix = x + DATOS_PAD;
+  const cifras = (jugador.destacados ?? []).slice(0, 3);
 
-  fill(doc, mezcla(C.rojo, C.panel, 0.07));
-  stroke(doc, mezcla(C.rojo, C.panel, 0.3), 0.6);
-  doc.roundedRect(x, y, rw, m.alto, 7, 7, "FD");
-
-  fill(doc, C.rojo);
-  doc.circle(ix + 2, y + 11, 1.8, "F");
+  void m;
+  fill(doc, C.verde);
+  doc.circle(ix + 2, y + 9.5, 1.8, "F");
 
   fuente(doc, 5.5, "bold");
-  ink(doc, realza(C.rojo, 0.15));
-  rotulo(doc, "CÓMO PARARLE", ix + 8, y + 13, 0.9);
+  ink(doc, C.tintaTenue);
+  rotulo(doc, "LO QUE MÁS DESTACA · P = PERCENTIL FRENTE A SU PUESTO", ix + 8, y + 12, 1.2);
 
-  const tx = ix + PARARLE_ROTULO + 8;
-  let ty = y + 13;
+  const hueco = 10;
+  const celdaW = (DATOS_W - hueco * 2) / 3;
 
-  m.lineas.forEach((lineas, i) => {
-    if (i) ty += 2;
+  cifras.forEach((cifra, i) => {
+    const cx = ix + i * (celdaW + hueco);
+    const cy = y + 15;
 
-    fill(doc, mezcla(C.rojo, C.panel, 0.6));
-    doc.circle(tx - 5, ty - 2.4, 1.1, "F");
+    fill(doc, mezcla(C.verde, C.panelHondo, 0.92));
+    stroke(doc, mezcla(C.verde, C.panel, 0.35), 0.5);
+    doc.roundedRect(cx, cy, celdaW, OPTA_CELDA - 2, 5, 5, "FD");
 
-    fuente(doc, 7, "normal");
+    fuente(doc, 5, "bold");
+    ink(doc, C.tintaTenue);
+    rotulo(doc, recorta(doc, cifra.label.toUpperCase(), celdaW - 12), cx + 6, cy + 7, 0.5);
+
+    fuente(doc, 9, "bold");
     ink(doc, C.tinta);
 
-    lineas.forEach((linea) => {
-      doc.text(linea, tx, ty);
-      ty += PARARLE_LINEA;
-    });
+    const valor = recorta(doc, cifra.valor, celdaW - 12);
+
+    doc.text(valor, cx + 6, cy + 16.5);
+
+    if (cifra.detalle) {
+      const anchoValor = ancho(doc, valor);
+      const libre = celdaW - 12 - anchoValor - 5;
+
+      fuente(doc, 6.5, "bold");
+      ink(doc, realza(C.verde, 0.1));
+
+      if (libre > 14) doc.text(recorta(doc, cifra.detalle, libre), cx + 6 + anchoValor + 5, cy + 16.5);
+    }
   });
 }
 
@@ -2908,7 +2892,7 @@ function pintaFicha(
   /* ---------------- CÓMO PARARLE ---------------- */
 
   if (medidas.yPararle !== null && medidas.pararle) {
-    pintaPararle(doc, x + PAD, y + medidas.yPararle, medidas.pararle);
+    pintaPararle(doc, x + PAD, y + medidas.yPararle, medidas.pararle, jugador);
   }
 
   /* ---------------- ETIQUETAS ---------------- */
