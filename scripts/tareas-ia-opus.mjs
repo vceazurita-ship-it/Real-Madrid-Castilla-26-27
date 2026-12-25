@@ -63,6 +63,10 @@ const ESFUERZO = process.env.TAREAS_IA_ESFUERZO || "medium";
 /** El plan de tres caminos es corto: con esfuerzo bajo sale en ~15-30 s. */
 const ESFUERZO_PLAN = process.env.TAREAS_IA_ESFUERZO_PLAN || "low";
 const PLAZO_MS = 7 * 60_000;
+/** El plan: un solo intento, con el primer modelo y plazo corto; si no llega, los huecos de siempre. */
+const PLAZO_PLAN_MS = 70_000;
+/** Errores tras los que no se prueba el siguiente modelo ni se reintenta: un modelo muerto no quema 14 min. */
+const ABORTA = /plazo|login|auth|token|credit|limit/i;
 /** Lo que suele ocupar una tarea en JSON: la barra avanza con lo escrito. */
 const CARACTERES_TAREA = 15_000;
 /** Lo que suele pensar antes de escribir: mientras, la barra avanza con el reloj (hasta un 20 %). */
@@ -150,12 +154,16 @@ async function opus(encargo, opciones) {
   for (const m of MODELOS) {
     r = await llamaClaude(encargo, opciones, m);
     if (r.ok) return r;
+    if (ABORTA.test(r.error)) {
+      console.error(`[tareas-ia] ${m} falló: ${r.error}; no se prueba otro modelo`);
+      return r;
+    }
     console.error(`[tareas-ia] ${m} falló: ${r.error}; siguiente modelo`);
   }
   return r;
 }
 
-function llamaClaude(encargo, { alTexto, etiqueta, esfuerzo = ESFUERZO }, MODELO) {
+function llamaClaude(encargo, { alTexto, etiqueta, esfuerzo = ESFUERZO, plazo = PLAZO_MS }, MODELO) {
   if (!CLAUDE) return Promise.resolve({ ok: false, texto: "", error: "no está Claude Code en este ordenador (~/.local/bin/claude.exe)" });
   const esCmd = CLAUDE.endsWith(".cmd");
   const args = [
@@ -216,13 +224,13 @@ function llamaClaude(encargo, { alTexto, etiqueta, esfuerzo = ESFUERZO }, MODELO
     });
 
     const reloj = setTimeout(() => {
-      error = `plazo agotado (${PLAZO_MS / 60_000} min)`;
+      error = `plazo agotado (${plazo >= 60_000 ? `${Math.round(plazo / 60_000)} min` : `${Math.round(plazo / 1000)} s`})`;
       try {
         spawn("taskkill", ["/PID", String(hijo.pid), "/T", "/F"], { windowsHide: true });
       } catch {
         hijo.kill();
       }
-    }, PLAZO_MS);
+    }, plazo);
 
     hijo.on("error", (e) => {
       clearTimeout(reloj);
@@ -296,10 +304,12 @@ async function proponer(entrada) {
   const desdePlan = Date.now();
   const relojPlan = setInterval(() => apunta({ etapa: 2, pct: Math.min(14, 6 + Math.round((Date.now() - desdePlan) / 4000)) }), 3_000);
   try {
-    const r = await opus(P.encargoPlan(objetivos, contexto, lineas), { etiqueta: "plan", esfuerzo: ESFUERZO_PLAN });
+    /* Un solo intento con el primer modelo y plazo corto: si se agota, las tres tareas por los huecos de siempre. */
+    const r = await llamaClaude(P.encargoPlan(objetivos, contexto, lineas), { etiqueta: "plan", esfuerzo: ESFUERZO_PLAN, plazo: PLAZO_PLAN_MS }, MODELOS[0]);
     if (r.modelo) modelo = nombreModelo(r.modelo);
     plan = r.ok ? P.validaPlan(P.extraeJson(r.texto)) : null;
-    if (!r.ok && /login|auth|token|credit/i.test(r.error)) throw new Error(r.error);
+    /* Sin sesión o sin cuota tampoco saldrían las tareas; el plazo agotado, en cambio, sólo quita el plan. */
+    if (!r.ok && /login|auth|token|credit|limit/i.test(r.error)) throw new Error(r.error);
     console.log(plan ? `Plan en ${Math.round((Date.now() - desdePlan) / 1000)} s: ${plan.ideas.map((x) => `«${x.titulo}»`).join(" · ")}` : `Sin plan (${r.error || "respuesta no válida"}): huecos de siempre`);
   } finally {
     clearInterval(relojPlan);
@@ -338,7 +348,7 @@ async function proponer(entrada) {
       if (r.modelo) modelo = nombreModelo(r.modelo);
       if (!r.ok) {
         console.log(`Tarea ${i + 1}: Claude ha fallado (${r.error})`);
-        if (/plazo|login|auth|token|credit|limit/i.test(r.error)) return { error: r.error };
+        if (ABORTA.test(r.error)) return { error: r.error };
         continue;
       }
       const t = P.validaTareaPro(P.extraeJson(r.texto), "opus", `opus-${sello}-${i}`);
@@ -390,7 +400,7 @@ async function cambiar(entrada) {
     });
     if (r.modelo) modelo = nombreModelo(r.modelo);
     if (!r.ok) {
-      if (/plazo|login|auth|token|credit|limit/i.test(r.error)) throw new Error(r.error);
+      if (ABORTA.test(r.error)) throw new Error(r.error);
       continue;
     }
     const crudo = P.extraeJson(r.texto);

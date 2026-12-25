@@ -175,11 +175,19 @@ function destacadosOpta(fila: Fila, todos: Fila[]): OncePdfCifra[] {
 
   if (iguales.length < 10) return [];
 
-  const valorDe = (f: Fila, m: (typeof METRICAS_DESTACA)[number]) => {
+  /*
+  | Opta da los porcentajes como fracción (0,87) en unas tablas y como 87 en
+  | otras. Se decide por el conjunto entero (25/12/2026): si el mayor es ≤ 1,
+  | todo es fracción; mirar valor a valor convertía un 1 % real en un 100 %.
+  */
+  const factorPct = (m: (typeof METRICAS_DESTACA)[number]) => {
+    const brutos = [fila, ...iguales].map((f) => num(f[m.col])).filter((v): v is number => v != null);
+    return brutos.length && Math.max(...brutos) <= 1 ? 100 : 1;
+  };
+  const valorDe = (f: Fila, m: (typeof METRICAS_DESTACA)[number], factor: number) => {
     const v = num(f[m.col]);
     if (v == null) return null;
-    /* Opta da los porcentajes como fracción (0,87) en unas tablas y como 87 en otras. */
-    if (m.tipo === "pct") return m.intentos && (num(f[m.intentos]) ?? 0) < (m.minIntentos ?? 0) ? null : v <= 1 ? v * 100 : v;
+    if (m.tipo === "pct") return m.intentos && (num(f[m.intentos]) ?? 0) < (m.minIntentos ?? 0) ? null : v * factor;
     return (v / (num(f.Min) ?? 1)) * 90;
   };
 
@@ -188,10 +196,11 @@ function destacadosOpta(fila: Fila, todos: Fila[]): OncePdfCifra[] {
   for (const m of METRICAS_DESTACA) {
     if (m.solo ? !m.solo(puesto) : puesto === "Portero") continue;
 
-    const yo = valorDe(fila, m);
+    const factor = m.tipo === "pct" ? factorPct(m) : 1;
+    const yo = valorDe(fila, m, factor);
     if (yo == null || yo <= 0) continue;
 
-    const otros = iguales.map((f) => valorDe(f, m)).filter((v): v is number => v != null);
+    const otros = iguales.map((f) => valorDe(f, m, factor)).filter((v): v is number => v != null);
     if (otros.length < 10) continue;
 
     const p = Math.round((otros.filter((v) => v < yo).length / otros.length) * 100);

@@ -30,9 +30,9 @@ export const MODELO_VISION = {
   nombre: "RF-DETR nano (COCO)",
   autor: "Roboflow · exportado a ONNX por onnx-community",
   licencia: "Apache-2.0",
-  /** fp16: 54 MB. Se baja una vez y lo guarda la caché del navegador. */
-  url: "https://huggingface.co/onnx-community/rfdetr_nano-ONNX/resolve/main/onnx/model_fp16.onnx",
-  /** int8 (29 MB) para WASM, donde el fp16 no acelera. */
+  /** fp32: 108 MB. El fp16 en WebGPU no detecta a nadie (medido el 25/12 en Intel Gen12: logit máximo −2,5 frente a 2,8 del fp32 con el mismo fotograma); el fp32 va a ~230 ms por trozo. Se baja una vez y lo guarda la caché del navegador. */
+  url: "https://huggingface.co/onnx-community/rfdetr_nano-ONNX/resolve/main/onnx/model.onnx",
+  /** int8 (29 MB) para WASM, sin tarjeta gráfica. */
   urlLigera: "https://huggingface.co/onnx-community/rfdetr_nano-ONNX/resolve/main/onnx/model_int8.onnx",
   ficha: "https://huggingface.co/onnx-community/rfdetr_nano-ONNX",
 } as const;

@@ -91,8 +91,8 @@ const ENLACE = "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap roun
 | (opta:directo:<partido>, que sólo se pide si el recuento no cuadra) con su
 | vídeo, sin 2D ni relato.
 */
-type GolSoloVideo = { parte: number; segundo: number; minuto: number; aFavor: boolean; autor: string; penalti: boolean };
-type Ficha = { k: string; parte: number; segundo: number; minuto: number; aFavor: boolean; autor: string; gol: Gol | null; solo: GolSoloVideo | null };
+type GolSoloVideo = { parte: number; segundo: number; minuto: number; aFavor: boolean; autor: string; penalti: boolean; propia: boolean };
+type Ficha = { k: string; parte: number; segundo: number; minuto: number; aFavor: boolean; autor: string; propia: boolean; gol: Gol | null; solo: GolSoloVideo | null };
 const TIPOS_GOL = new Set(["Goal", "PenaltyGoal", "OwnGoal", "GolPropia"]);
 
 function golesDeOpta(d: { eventos?: TablaOpta; jugadores?: TablaOpta } | null): GolSoloVideo[] {
@@ -108,7 +108,7 @@ function golesDeOpta(d: { eventos?: TablaOpta; jugadores?: TablaOpta } | null): 
     const propia = tipo === "OwnGoal" || tipo === "GolPropia";
     const nuestro = String(f[iT] ?? "") === CASTILLA_OPTA;
     const segundo = Number(f[iS] ?? 0);
-    out.push({ parte: Number(f[iP] ?? 1), segundo, minuto: Math.floor(segundo / 60), aFavor: nuestro !== propia, autor: nombres.get(String(f[iJ] ?? "")) ?? "", penalti: tipo === "PenaltyGoal" });
+    out.push({ parte: Number(f[iP] ?? 1), segundo, minuto: Math.floor(segundo / 60), aFavor: nuestro !== propia, autor: nombres.get(String(f[iJ] ?? "")) ?? "", penalti: tipo === "PenaltyGoal", propia });
   }
   return out;
 }
@@ -151,11 +151,11 @@ export function GolExplicado({ partidos }: { partidos: PartidoIndice[] }) {
   const faltan = Boolean(doc && meta?.goles && goles.filter((g) => g.aFavor).length + goles.filter((g) => !g.aFavor).length < meta.goles.nuestros + meta.goles.suyos);
   const { docs: dOpta } = useDocsOpta<[{ eventos?: TablaOpta; jugadores?: TablaOpta }]>(...(faltan ? [`opta:directo:${partido}`] : []));
   const fichas = useMemo<Ficha[]>(() => {
-    const deDoc: Ficha[] = goles.map((g, k) => ({ k: `g${k}`, parte: g.parte, segundo: g.segundo, minuto: g.minuto, aFavor: g.aFavor, autor: g.autor, gol: g, solo: null }));
+    const deDoc: Ficha[] = goles.map((g, k) => ({ k: `g${k}`, parte: g.parte, segundo: g.segundo, minuto: g.minuto, aFavor: g.aFavor, autor: g.autor, propia: g.propia, gol: g, solo: null }));
     const extra: Ficha[] = faltan
       ? golesDeOpta(dOpta[0] ?? null)
           .filter((x) => !goles.some((g) => g.parte === x.parte && Math.abs(g.segundo - x.segundo) <= 5))
-          .map((x, k) => ({ k: `o${k}`, parte: x.parte, segundo: x.segundo, minuto: x.minuto, aFavor: x.aFavor, autor: x.autor, gol: null, solo: x }))
+          .map((x, k) => ({ k: `o${k}`, parte: x.parte, segundo: x.segundo, minuto: x.minuto, aFavor: x.aFavor, autor: x.autor, propia: x.propia, gol: null, solo: x }))
       : [];
     return [...deDoc, ...extra].sort((a, b) => a.parte - b.parte || a.segundo - b.segundo);
   }, [goles, faltan, dOpta]);
@@ -173,6 +173,7 @@ export function GolExplicado({ partidos }: { partidos: PartidoIndice[] }) {
           <button key={f.k} type="button" onClick={() => setI(k)} title={f.solo ? `${f.solo.penalti ? "De penalti" : "Gol"}: sólo vídeo (sin 2D del GPS)` : undefined} className={`rounded-full border px-3 py-1 text-left text-sm ${actual === f ? "border-white/40 bg-white/10" : "border-white/15 hover:border-white/30"}`}>
             <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${f.aFavor ? "bg-emerald-400" : "bg-red-400"}`} />
             <b className="tabular-nums">{f.minuto + 1}′</b> {f.autor || "—"}
+            {f.propia && <span className="ml-1 text-xs text-white/55">· en propia</span>}
             {f.solo && <span className="ml-1 text-xs text-white/55">· {f.solo.penalti ? "penalti, " : ""}vídeo</span>}
           </button>
         ))}
@@ -211,7 +212,7 @@ function SoloVideo({ partido, rival, fecha, g }: { partido: string; rival: strin
         </InfoTip>
       </div>
       <p className="mt-2 text-lg font-semibold leading-snug text-white">
-        {g.minuto + 1}′ · {g.penalti ? "Penalti" : "Gol"} de {g.autor || (g.aFavor ? "los nuestros" : rival || "el rival")}
+        {g.minuto + 1}′ · {g.penalti ? "Penalti" : g.propia ? "Gol en propia puerta" : "Gol"} de {g.autor || (g.aFavor ? "los nuestros" : rival || "el rival")}
         {rival ? <span className="text-white/60"> · vs {rival}</span> : null}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -575,7 +576,7 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
                     <span className="block text-[9px] font-bold uppercase tracking-[0.25em] sm:text-[10px]" style={{ color: AMARILLO }}>
                       <span style={{ color: g.aFavor ? AMARILLO : "#FF8A8A" }}>{g.aFavor ? "A favor" : "En contra"}</span> · vs {doc.rival}
                     </span>
-                    <span className="fuente-club block truncate text-sm font-bold uppercase sm:text-xl">{g.autor || "—"}</span>
+                    <span className="fuente-club block truncate text-sm font-bold uppercase sm:text-xl">{g.autor || "—"}{g.propia ? " (en propia)" : ""}</span>
                   </span>
                 </div>
                 {/* El relato como subtítulo, abajo: arriba tapaba el marcador de la tele. */}

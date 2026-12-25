@@ -39,7 +39,7 @@
  *   tarea en texto para pegar.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BookmarkPlus, ChevronDown, ClipboardCopy, FileDown, LayoutDashboard, MessageSquareText, Send, Share2, SlidersHorizontal, Sparkles, Trash2, Undo2, Wand2, Zap } from "lucide-react";
@@ -182,6 +182,16 @@ export default function CreadorTareasPage() {
 
   const trabajando = progreso !== null;
 
+  /* La tarea que se ve ahora, para no pisarla con un cambio que llega tarde (25/12/2026). */
+  const tareaRef = useRef<TareaPro | null>(tarea);
+  useEffect(() => {
+    tareaRef.current = tarea;
+  }, [tarea]);
+
+  /* Las tareas que ya han salido, validadas una vez por cada cambio de parciales (no en cada segundo del reloj). */
+  const parciales = progreso?.parciales;
+  const parcialesValidas = useMemo(() => [0, 1, 2].map((i) => (parciales ? validaTareaPro(parciales[i], "opus", `parcial-${i}`) : null)), [parciales]);
+
   /* Estado del PC del club y biblioteca, al entrar. */
   const cargaBiblioteca = useCallback(async () => {
     const r = await fetch("/api/laboratorio/tareas-ia?biblioteca=1", { cache: "no-store" }).catch(() => null);
@@ -261,6 +271,10 @@ export default function CreadorTareasPage() {
 
   const elige = (t: TareaPro) => {
     if (t === tarea) return;
+    if (trabajando) {
+      toast("Espera a que termine", { description: "Cuando acabe el cambio en curso podrás elegir otra tarea." });
+      return;
+    }
     setTarea(t);
     setVersion((v) => v + 1);
     setHistorial([]);
@@ -290,10 +304,13 @@ export default function CreadorTareasPage() {
       const cambiada = nueva && JSON.stringify({ ...nueva, motor: "" }) !== JSON.stringify({ ...antes, motor: "" });
       if (nueva && cambiada) {
         nueva.id = antes.id;
-        setHistorial((h) => [...h, antes].slice(-20));
-        setTarea(nueva);
         setPropuestas((ps) => ps.map((p) => (p.id === antes.id ? nueva : p)));
-        setVersion((v) => v + 1);
+        /* Sólo se pinta si sigue a la vista la tarea que se pidió cambiar. */
+        if (tareaRef.current?.id === antes.id) {
+          setHistorial((h) => [...h, antes].slice(-20));
+          setTarea(nueva);
+          setVersion((v) => v + 1);
+        }
       }
       setConversacion((c) => [
         ...c,
@@ -612,7 +629,7 @@ export default function CreadorTareasPage() {
                 {progreso.plan?.diagnostico && <p className="mb-3 max-w-4xl text-[14px] leading-relaxed text-white/80">{progreso.plan.diagnostico}</p>}
                 <div className="grid min-w-0 gap-3 md:grid-cols-3">
                   {[0, 1, 2].map((i) => {
-                    const lista = validaTareaPro(progreso.parciales[i], "opus", `parcial-${i}`);
+                    const lista = parcialesValidas[i];
                     return lista ? <TarjetaPropuesta key={i} t={lista} i={i} activa={false} onElige={() => toast("Espera a que estén las tres", { description: "En cuanto acaben podrás elegirla y ajustarla." })} fotos={casa.fotos} /> : <TarjetaCamino key={i} i={i} idea={progreso.plan?.ideas[i]} />;
                   })}
                 </div>

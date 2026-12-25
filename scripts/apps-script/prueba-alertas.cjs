@@ -104,6 +104,8 @@ let disparadores = [{ getHandlerFunction: () => "revisarAlertas" }];
 
 /* 25/12/2026: lo que contesta la web a «¿sale el correo de las alertas?» (Ajustes → Correos automáticos). */
 let correoEncendido = true;
+/* Cómo contesta la web: "ok" (200 con permitido), un código (p. ej. 503) o "red" (UrlFetchApp lanza). */
+let webContesta = "ok";
 const preguntas = [];
 
 const contexto = {
@@ -164,6 +166,8 @@ const contexto = {
   UrlFetchApp: {
     fetch: (url) => {
       preguntas.push(url);
+      if (webContesta === "red") throw new Error("Address unavailable");
+      if (webContesta !== "ok") return { getResponseCode: () => webContesta, getContentText: () => JSON.stringify({ error: "no se ha podido leer Ajustes" }) };
       return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ permitido: correoEncendido }) };
     },
   },
@@ -617,6 +621,31 @@ llama("borrarAlerta", { id: alerta.id });
  */
 const apagada = Object.assign({}, alerta, { id: "ALE-APAGADA", activa: true, envios: 0, ultimoEnvio: "", proximoEnvio: enUnRato(-5), repeticion: "una" });
 llama("guardarAlerta", { alerta: apagada });
+
+/*
+ * LA WEB NO CONTESTA (503 o red caída): no se sabe si está encendido, así que
+ * el repaso no manda, no salta la fecha ni apaga la alerta; la siguiente
+ * pasada lo vuelve a intentar.
+ */
+const antesDeLaDuda = (llama("listarAlertas").alertas || []).find((a) => a.id === "ALE-APAGADA") || {};
+
+for (const modo of [503, "red", 500]) {
+  webContesta = modo;
+  enviados.length = 0;
+  preguntas.length = 0;
+
+  const mandadas = contexto.revisarAlertas();
+  const despues = (llama("listarAlertas").alertas || []).find((a) => a.id === "ALE-APAGADA") || {};
+
+  comprueba(
+    `la web contesta ${modo} → no manda, pregunta una vez y no toca la fila`,
+    mandadas === 0 && enviados.length === 0 && preguntas.length === 1 &&
+      despues.activa === true && despues.proximoEnvio === antesDeLaDuda.proximoEnvio && String(despues.envios) === String(antesDeLaDuda.envios),
+    { mandadas, enviados: enviados.length, preguntas: preguntas.length, antes: antesDeLaDuda, despues },
+  );
+}
+
+webContesta = "ok";
 correoEncendido = false;
 enviados.length = 0;
 preguntas.length = 0;

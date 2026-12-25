@@ -14,8 +14,8 @@
 | De cada jugador sale **la misma ficha que se abre al pulsarlo en la app**:
 | foto y dorsal, posición y rol, la banda de datos, el panel «en datos» —cómo
 | juega contra los de su puesto (Wyscout), sus tres últimas temporadas con
-| escudos (BeSoccer), lo de su puesto en Opta y su balón parado—, «Cómo
-| pararle», la franja de etiquetas y el análisis en tres columnas —fortalezas
+| escudos (BeSoccer), lo de su puesto en Opta (con lo que más destaca frente
+| a su puesto) y su balón parado—, la franja de etiquetas y el análisis en tres columnas —fortalezas
 | en verde, por dónde se le gana en rojo, y quién es (características y
 | observaciones) en la tercera—. Las columnas de la tabla salen del módulo que
 | también usa la pantalla (`lib/rivals/stats-table.ts`) y lo de Wyscout y Opta
@@ -134,12 +134,6 @@ export type OncePdfExtras = {
   opta?: { cifras: OncePdfCifra[]; base: string };
   /** Líneas de balón parado ya escritas («Saca córners: 23 · 6 acaban en remate»). */
   abp?: string[];
-  /**
-   * 25/12/2026 (analista: «reemplaza Cómo pararle por algún dato estadístico
-   * positivo más característico, sin texto, sólo el dato»): hasta tres cifras
-   * en las que más destaca y que no salen ya en «Cómo juega».
-   */
-  destacados?: OncePdfCifra[];
 };
 
 export type OncePdfPlayer = OncePdfExtras & {
@@ -2034,7 +2028,7 @@ type ColumnaMedida = {
 
 /** Aire a cada lado dentro del panel. */
 const DATOS_PAD = 12;
-/** Ancho útil dentro del panel de datos y de «Cómo pararle». */
+/** Ancho útil dentro del panel de datos. */
 const DATOS_W = CONTENT_W - PAD * 2 - DATOS_PAD * 2;
 /** Hueco entre «Cómo juega» y las temporadas. */
 const DATOS_HUECO = 20;
@@ -2057,10 +2051,6 @@ type MedidasRendimiento = {
   /** Las chapas de balón parado repartidas en filas. */
   filasAbp: string[][];
   anchoRotuloAbp: number;
-};
-
-type MedidasPararle = {
-  alto: number;
 };
 
 function altoJuego(juego: OncePdfJuego, baseLineas: number) {
@@ -2164,12 +2154,6 @@ function medidasRendimiento(doc: Doc, jugador: OncePdfPlayer): MedidasRendimient
     filasAbp,
     anchoRotuloAbp,
   };
-}
-
-function medidasPararle(_doc: Doc, jugador: OncePdfPlayer): MedidasPararle | null {
-  if (!(jugador.destacados ?? []).length) return null;
-
-  return { alto: 15 + OPTA_CELDA };
 }
 
 /*
@@ -2336,10 +2320,32 @@ function pintaRendimiento(
 
       rotulo(doc, etiqueta, cx + 6, cy + 7, 0.5);
 
-      fuente(doc, 9, "bold");
+      /*
+      | 25/12/2026: en las que destacan, el percentil («P93») es el dato y no se
+      | cae nunca: se mide antes y, si no cabe, se encoge la cifra.
+      */
+      const util = celdaW - 12;
+      const detalleDestaca = cifra.destaca && cifra.detalle ? cifra.detalle : "";
+      let anchoDetalle = 0;
+
+      if (detalleDestaca) {
+        fuente(doc, 6.5, "bold");
+        anchoDetalle = ancho(doc, detalleDestaca);
+      }
+
+      let tamValor = 9;
+      fuente(doc, tamValor, "bold");
+
+      if (detalleDestaca) {
+        while (tamValor > 6 && ancho(doc, cifra.valor) > util - anchoDetalle - 5) {
+          tamValor -= 0.5;
+          fuente(doc, tamValor, "bold");
+        }
+      }
+
       ink(doc, C.tinta);
 
-      const valor = recorta(doc, cifra.valor, celdaW - 12);
+      const valor = recorta(doc, cifra.valor, detalleDestaca ? Math.max(10, util - anchoDetalle - 5) : util);
 
       doc.text(valor, cx + 6, cy + 16.5);
 
@@ -2349,9 +2355,11 @@ function pintaRendimiento(
         fuente(doc, cifra.destaca ? 6.5 : 5.5, cifra.destaca ? "bold" : "normal");
         ink(doc, cifra.destaca ? realza(C.verde, 0.1) : C.tintaMedia);
 
-        const libre = celdaW - 12 - anchoValor - 5;
+        const libre = util - anchoValor - 5;
 
-        if (libre > 20) {
+        if (detalleDestaca) {
+          doc.text(detalleDestaca, cx + 6 + anchoValor + 5, cy + 16.5);
+        } else if (libre > 20) {
           doc.text(recorta(doc, cifra.detalle, libre), cx + 6 + anchoValor + 5, cy + 16.5);
         }
       }
@@ -2394,58 +2402,6 @@ function pintaRendimiento(
   }
 }
 
-/*
-| «Cómo pararle»: la orden para el que le marca, en una franja con el rojo de
-| «Por dónde se le gana». Sale de lo que la app ya mide —la etiqueta del
-| delantero, el cuadrante del portero, el cambio de papel de sus últimos 5, lo
-| mejor y lo peor contra su puesto—, cada una con su cifra.
-*/
-function pintaPararle(doc: Doc, x: number, y: number, m: MedidasPararle, jugador: OncePdfPlayer) {
-  const ix = x + DATOS_PAD;
-  const cifras = (jugador.destacados ?? []).slice(0, 3);
-
-  void m;
-  fill(doc, C.verde);
-  doc.circle(ix + 2, y + 9.5, 1.8, "F");
-
-  fuente(doc, 5.5, "bold");
-  ink(doc, C.tintaTenue);
-  rotulo(doc, "LO QUE MÁS DESTACA · P = PERCENTIL FRENTE A SU PUESTO", ix + 8, y + 12, 1.2);
-
-  const hueco = 10;
-  const celdaW = (DATOS_W - hueco * 2) / 3;
-
-  cifras.forEach((cifra, i) => {
-    const cx = ix + i * (celdaW + hueco);
-    const cy = y + 15;
-
-    fill(doc, mezcla(C.verde, C.panelHondo, 0.92));
-    stroke(doc, mezcla(C.verde, C.panel, 0.35), 0.5);
-    doc.roundedRect(cx, cy, celdaW, OPTA_CELDA - 2, 5, 5, "FD");
-
-    fuente(doc, 5, "bold");
-    ink(doc, C.tintaTenue);
-    rotulo(doc, recorta(doc, cifra.label.toUpperCase(), celdaW - 12), cx + 6, cy + 7, 0.5);
-
-    fuente(doc, 9, "bold");
-    ink(doc, C.tinta);
-
-    const valor = recorta(doc, cifra.valor, celdaW - 12);
-
-    doc.text(valor, cx + 6, cy + 16.5);
-
-    if (cifra.detalle) {
-      const anchoValor = ancho(doc, valor);
-      const libre = celdaW - 12 - anchoValor - 5;
-
-      fuente(doc, 6.5, "bold");
-      ink(doc, realza(C.verde, 0.1));
-
-      if (libre > 14) doc.text(recorta(doc, cifra.detalle, libre), cx + 6 + anchoValor + 5, cy + 16.5);
-    }
-  });
-}
-
 type MedidasFicha = {
   alto: number;
   /** Filas de la banda de datos, ya repartidas. */
@@ -2464,8 +2420,6 @@ type MedidasFicha = {
   /** `null` cuando no hay ni Wyscout, ni temporadas, ni Opta, ni balón parado. */
   yRendimiento: number | null;
   rendimiento: MedidasRendimiento | null;
-  yPararle: number | null;
-  pararle: MedidasPararle | null;
   yTags: number | null;
   yBloques: number | null;
 };
@@ -2529,13 +2483,6 @@ function medidasFicha(doc: Doc, jugador: OncePdfPlayer): MedidasFicha {
   const yRendimiento = rendimiento ? cursor : null;
 
   if (rendimiento) cursor += rendimiento.alto + 9;
-
-  /* ---------------- CÓMO PARARLE ---------------- */
-
-  const pararle = medidasPararle(doc, jugador);
-  const yPararle = pararle ? cursor : null;
-
-  if (pararle) cursor += pararle.alto + 8;
 
   /* ---------------- ETIQUETAS ---------------- */
 
@@ -2606,8 +2553,6 @@ function medidasFicha(doc: Doc, jugador: OncePdfPlayer): MedidasFicha {
     yBotones,
     yRendimiento,
     rendimiento,
-    yPararle,
-    pararle,
     yTags,
     yBloques,
   };
@@ -2887,12 +2832,6 @@ function pintaFicha(
 
   if (medidas.yRendimiento !== null && medidas.rendimiento) {
     pintaRendimiento(doc, jugador, fotos, x + PAD, y + medidas.yRendimiento, medidas.rendimiento);
-  }
-
-  /* ---------------- CÓMO PARARLE ---------------- */
-
-  if (medidas.yPararle !== null && medidas.pararle) {
-    pintaPararle(doc, x + PAD, y + medidas.yPararle, medidas.pararle, jugador);
   }
 
   /* ---------------- ETIQUETAS ---------------- */

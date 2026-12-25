@@ -54,9 +54,11 @@ export async function cargaCalendarioONulo(opciones: { forzar?: boolean } = {}):
 
 /**
  * UNA COPIA QUE SE CONTRADICE (25/12/2026). Un partido que empezó hace más de
- * tres horas (y menos de tres semanas) sin marcador: la copia es de antes de
- * jugarse. Se pide al servidor una vez por pestaña, sin copia, antes de dar por
- * buena la lista; mientras tanto `revisando` es `true`.
+ * tres horas (y menos de tres días) sin marcador: la copia es de antes de
+ * jugarse. Más viejo que eso y sin marcador es un aplazado, no una copia
+ * atrasada. Se pide al servidor sin copia hasta que una petición salga bien
+ * (una por pestaña); mientras tanto `revisando` es `true`, pero la pantalla
+ * pinta lo que hay y lo bueno repinta al llegar.
  */
 export function calendarioDudoso(partidos: PartidoCastilla[], ahora: number): boolean {
   if (!ahora) return false;
@@ -64,7 +66,7 @@ export function calendarioDudoso(partidos: PartidoCastilla[], ahora: number): bo
   return partidos.some((p) => {
     const t = Date.parse(p.cuando);
 
-    return Number.isFinite(t) && t < ahora - 3 * 3_600_000 && t > ahora - 21 * 86_400_000 && (p.golesLocal === null || p.golesVisitante === null);
+    return Number.isFinite(t) && t < ahora - 3 * 3_600_000 && t > ahora - 3 * 86_400_000 && (p.golesLocal === null || p.golesVisitante === null);
   });
 }
 
@@ -126,10 +128,12 @@ export function useCalendario() {
       if (revision) {
         espera(revision);
       } else if (!revisado && calendarioDudoso(lista, Date.now())) {
-        revisado = true;
         revision = cargaCalendarioONulo({ forzar: true })
           .then((buena) => {
-            if (buena?.length) reparte(buena);
+            /* Sólo una petición que salió bien da la revisión por hecha: si falla, la próxima visita lo reintenta. */
+            if (buena === null) return;
+            revisado = true;
+            if (buena.length) reparte(buena);
           })
           .finally(() => {
             revision = null;

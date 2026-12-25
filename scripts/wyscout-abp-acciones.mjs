@@ -576,6 +576,9 @@ async function principal() {
 
           if (hechos % 20 === 0) console.log(`    … ${hechos}/${pendientes.length}`);
         } catch (error) {
+          /* Sesión caída (25/12/2026): no es culpa del partido; no se apunta como fallo (no lo acerca a SALTADO) y no se sigue pidiendo. */
+          if (/login|401|403|caducado/i.test(String(error?.message ?? error))) throw error;
+
           const clave = `${fuente.slug}/${p.id}`;
 
           const antes = estado.fallos[clave];
@@ -596,9 +599,6 @@ async function principal() {
 
             fallos.push(`${p.titulo}`);
           }
-
-          /* Si se ha caído la sesión, no tiene sentido seguir pidiendo. */
-          if (/login|401|403|caducado/i.test(error.message)) throw error;
         }
 
         await espera(250);

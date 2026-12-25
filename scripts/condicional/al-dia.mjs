@@ -233,7 +233,10 @@ for (const { ruta, zip } of [...carpetas].sort((a, b) => Number(b.zip) - Number(
   const deOpta = previo?.momentos === "opta";
   /* ¿Ya dio «sin certeza» con estos mismos ficheros? Entonces no se repite (25/12/2026). */
   const libre = REHACER || SOLO;
-  const firma = firmaDe(zip ? [...csvs, ...catapultJson] : csvs);
+  /* 25/12/2026: el timeline de Hudl entra en la firma (nombre, tamaño, fecha): si llega o cambia, se vuelve a probar. */
+  const timelineHudl = path.join(hudl, "timeline-hudl.json");
+  const firmaAhora = () => firmaDe([...(zip ? [...csvs, ...catapultJson] : csvs), ...(hayTimeline() ? [timelineHudl] : [])]);
+  const firma = firmaAhora();
   const est = (estado[partido] ??= {});
   if (!libre && est.sinCerteza && est.sinCerteza.firma === firma) {
     resumen.push(`${nombre}: SIN CERTEZA el ${String(est.sinCerteza.en).slice(0, 10)} (definitivo hasta que cambien sus ficheros o se pulse «Procesar ahora»)`);
@@ -287,7 +290,8 @@ for (const { ruta, zip } of [...carpetas].sort((a, b) => Number(b.zip) - Number(
   );
   process.stdout.write(r.stdout ?? "");
   const linea = (r.stdout ?? "").match(/RESUMEN: (.*)/)?.[1] ?? `terminó con código ${r.status}`;
-  if (r.status === 3) est.sinCerteza = { firma, en: new Date().toISOString(), motivo: linea.slice(0, 160) };
+  /* Se recalcula: el timeline puede haberse bajado en esta misma pasada. */
+  if (r.status === 3) est.sinCerteza = { firma: firmaAhora(), en: new Date().toISOString(), motivo: linea.slice(0, 160) };
   else if (r.status === 0) delete est.sinCerteza;
   if (r.status === 0 || r.status === 3) guardaEstado();
   resumen.push(`${nombre}: ${r.status === 0 ? (conHudl ? "publicado" : "publicado con momentos de Opta (pendiente de Hudl)") : r.status === 3 ? "SIN CERTEZA, no se publica" : "falló"} · ${linea}`);

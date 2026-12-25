@@ -812,6 +812,13 @@ export type ResumenAmenazas = {
   equipo: string;
   /** Los partidos leídos (ids de Opta), del más reciente al más antiguo. */
   ids: string[];
+  /**
+   * Los partidos que se pidieron (los del índice, tengan o no evento a evento).
+   * Con esto se compara la copia: `ids` sólo lleva los que traían eventos y
+   * nunca casaba con el índice, así que se volvían a bajar los 5 documentos
+   * en cada visita (25/12/2026).
+   */
+  pedidos?: string[];
   partidos: number;
   /** Fecha (AAAA-MM-DD) del último partido leído. */
   hasta: string;

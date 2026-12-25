@@ -311,7 +311,10 @@ function Calculo({
   );
 
   const calculo = useMemo<{
+    /** Los de la lista: las amenazas y, al final, el jugador pedido por la URL si no estaba. */
     grupos: JugadorJQR[];
+    /** Sólo las amenazas de verdad (sin el pedido): de aquí sale el titular. */
+    amenazas: JugadorJQR[];
     base: Jugada[];
     partidos: number;
     pedido: JugadorJQR | null;
@@ -326,22 +329,24 @@ function Calculo({
       if (p) ps.push(p);
     });
     const conEventos = ps.filter((p) => p.eventos.length > 0);
-    if (!conEventos.length) return { grupos: [], base: [], partidos: 0, pedido: null, resumen: null };
+    if (!conEventos.length) return { grupos: [], amenazas: [], base: [], partidos: 0, pedido: null, resumen: null };
     const sel = modo === "rival" ? seleccionRivalCompleta(conEventos) : null;
-    const grupos = sel ? sel.grupos : seleccionNuestra(conEventos[0]);
+    const amenazas = sel ? sel.grupos : seleccionNuestra(conEventos[0]);
     /* El resumen compartido, antes de añadir al jugador pedido: los 3 de siempre. */
-    const resumen = sel ? resumenAmenazas(conEventos, sel) : null;
+    const resumen = sel ? { ...resumenAmenazas(conEventos, sel), pedidos: ids } : null;
     let pedido: JugadorJQR | null = null;
     if (modo === "rival" && jugadorPedido) {
       const suyos = conEventos.flatMap((p) => p.jugadores.filter((j) => j.teamId === p.teamId));
       const quien = casaNombre(jugadorPedido, suyos, (j) => j.nombre);
       if (quien) {
-        pedido = grupos.find((g) => g.jugadorId === quien.id) ?? grupoDelJugador(conEventos, quien.id);
-        if (pedido && !grupos.includes(pedido)) grupos.push(pedido);
+        pedido = amenazas.find((g) => g.jugadorId === quien.id) ?? grupoDelJugador(conEventos, quien.id);
       }
     }
+    /* 25/12/2026: el pedido va sólo a la lista de jugadas (copia nueva: la selección no se toca) y nunca pasa por amenaza. */
+    const grupos = pedido && !amenazas.includes(pedido) ? [...amenazas, pedido] : amenazas;
     return {
       grupos,
+      amenazas,
       pedido,
       resumen,
       /* La base del percentil: todas las jugadas que entran de los dos equipos en esos partidos. */
@@ -450,7 +455,8 @@ function Calculo({
       </p>
     );
 
-  const nJugadores = grupos!.length;
+  const amenazas = calculo!.amenazas;
+  const nJugadores = amenazas.length;
   /* 25/12/2026 (experto de fútbol: «7 m · P10 se lee como malo; lo que vale es la amenaza»): la lista se rotula por la amenaza y su percentil. */
   const xtBase = calculo!.base.map((b) => b.xtSuyo);
   const pXt = (j: Jugada) => percentil(j.xtSuyo, xtBase);
@@ -463,7 +469,7 @@ function Calculo({
   */
   const todasLista = todasJugadas;
   const conRemate = todasLista.filter((j) => j.final.remate).length;
-  const amenaza = modo === "rival" ? (grupos![0] ?? null) : ([...grupos!].sort((a, b) => b.total - a.total || (b.jugadas[0]?.xtSuyo ?? 0) - (a.jugadas[0]?.xtSuyo ?? 0))[0] ?? null);
+  const amenaza = modo === "rival" ? (amenazas[0] ?? null) : ([...amenazas].sort((a, b) => b.total - a.total || (b.jugadas[0]?.xtSuyo ?? 0) - (a.jugadas[0]?.xtSuyo ?? 0))[0] ?? null);
   const huellaAmenaza = amenaza ? huellaDe(amenaza.todas) : null;
   const partidosAmenaza = amenaza ? partidosConJugadas(amenaza) : 0;
   /*

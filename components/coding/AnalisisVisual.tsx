@@ -164,7 +164,32 @@ export function AnalisisVisual({ video, fuente, panel }: { video: HTMLVideoEleme
 
   /* ---------------- encender / apagar ---------------- */
 
+  // La carga en curso se comparte: nunca hay dos cargaMotor a la vez.
+  const cargaRef = useRef<Promise<Motor> | null>(null);
+  const desmontado = useRef(false);
+  const encendidoRef = useRef(false);
+  const apagadoRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Tras ~10 s apagado se suelta la sesión de la GPU (se cancela si se vuelve a encender).
+  const programaLiberar = useCallback(() => {
+    if (apagadoRef.current) clearTimeout(apagadoRef.current);
+    apagadoRef.current = setTimeout(() => {
+      apagadoRef.current = null;
+      const motor = motorRef.current;
+      if (!motor || encendidoRef.current || desmontado.current) return;
+      motorRef.current = null;
+      motor.libera();
+      setFase("apagado");
+      setProveedor(null);
+    }, 10_000);
+  }, []);
+
   const enciende = useCallback(async () => {
+    if (apagadoRef.current) {
+      clearTimeout(apagadoRef.current);
+      apagadoRef.current = null;
+    }
+    encendidoRef.current = true;
     setActivo(true);
     setError(null);
     const g = leeGuardado(fuente);
@@ -174,38 +199,68 @@ export function AnalisisVisual({ video, fuente, panel }: { video: HTMLVideoEleme
       const cal = calibra(g.puntos.filter((p) => p.id), g.medidas, g.huella, g.ancho, g.alto);
       setCalibracion(cal);
     }
-    if (motorRef.current) return;
+    if (motorRef.current) {
+      setFase("listo");
+      return;
+    }
     setFase("cargando");
+    if (!cargaRef.current) {
+      cargaRef.current = cargaMotor((f, x) => {
+        if (!desmontado.current) setProgreso({ fase: f, fraccion: x });
+      });
+    }
+    const carga = cargaRef.current;
     try {
-      const motor = await cargaMotor((f, x) => setProgreso({ fase: f, fraccion: x }));
-      motorRef.current = motor;
+      const motor = await carga;
+      if (desmontado.current) {
+        // Se cerró el Coding mientras cargaba: la sesión no se queda colgada en la GPU.
+        if (cargaRef.current === carga) {
+          cargaRef.current = null;
+          motor.libera();
+        }
+        return;
+      }
+      if (cargaRef.current === carga) {
+        cargaRef.current = null;
+        motorRef.current = motor;
+        // En WASM (sin tarjeta gráfica) un cuadrado cuesta ~1 s: de entrada, una pasada.
+        if (motor.proveedor === "wasm") setFinura("rapida");
+        // Si se apagó mientras cargaba, cuenta también el plazo para soltarla.
+        if (!encendidoRef.current) programaLiberar();
+      }
       setProveedor(motor.proveedor);
-      // En WASM (sin tarjeta gráfica) un cuadrado cuesta ~1 s: de entrada, una pasada.
-      if (motor.proveedor === "wasm") setFinura("rapida");
       setFase("listo");
     } catch (e) {
+      if (cargaRef.current === carga) cargaRef.current = null;
+      if (desmontado.current) return;
       setFase("error");
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setProgreso(null);
+      if (!desmontado.current) setProgreso(null);
     }
-  }, [fuente, video]);
+  }, [fuente, video, programaLiberar]);
 
   const apaga = useCallback(() => {
+    encendidoRef.current = false;
     setActivo(false);
     setCalibrando(false);
     setResultado(null);
     seguimientoRef.current = SEGUIMIENTO_VACIO;
-  }, []);
+    programaLiberar();
+  }, [programaLiberar]);
 
-  // Al desmontar (otro vídeo, salir del Coding) se suelta la sesión de la GPU.
-  useEffect(
-    () => () => {
+  // Al desmontar (otro vídeo, salir del Coding) se suelta la sesión de la GPU;
+  // si aún cargaba, la suelta enciende al terminar (ve desmontado).
+  useEffect(() => {
+    desmontado.current = false;
+    return () => {
+      desmontado.current = true;
+      if (apagadoRef.current) clearTimeout(apagadoRef.current);
+      apagadoRef.current = null;
       motorRef.current?.libera();
       motorRef.current = null;
-    },
-    [],
-  );
+    };
+  }, []);
 
   /* ---------------- bucle de análisis ---------------- */
 

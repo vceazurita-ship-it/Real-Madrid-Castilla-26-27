@@ -23,7 +23,8 @@ function cuando(iso?: string) {
   return new Date(t).toLocaleString("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
-const AVISO: Record<Exclude<Sesion["estado"], "ok">, string> = {
+/** También lo usa el Resumen de Ajustes para la fila de YouTube. */
+export const AVISO: Record<Exclude<Sesion["estado"], "ok">, string> = {
   caducada: "La sesión de YouTube ha caducado: abre «YouTube · iniciar sesión» y entra otra vez.",
   "sin-perfil": "Falta la sesión de YouTube: abre «YouTube · iniciar sesión» y entra una vez con tu cuenta.",
   comprobacion: "YouTube pide comprobar que no es un robot: abre «YouTube · iniciar sesión», haz la comprobación y cierra la ventana.",

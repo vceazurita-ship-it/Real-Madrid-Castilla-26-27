@@ -95,12 +95,18 @@ function motivoDe(error: unknown) {
   return "Gemini no ha contestado";
 }
 
-async function pideAGemini(texto: string, esquema: object, tope = TOPE_GEMINI_MS, intentos = 2): Promise<unknown> {
+/**
+ * `hasta` (epoch ms): tope absoluto para todos los intentos, para que la ruta
+ * no pase de maxDuration (120 s) aunque Gemini vaya lento y haya reintento.
+ */
+async function pideAGemini(texto: string, esquema: object, tope = TOPE_GEMINI_MS, intentos = 2, hasta = Infinity): Promise<unknown> {
   const clave = process.env.GEMINI_API_KEY;
   if (!clave) throw new Error("Sin clave de Gemini");
   const ai = new GoogleGenAI({ apiKey: clave });
-  let ultimo: unknown = null;
+  let ultimo: unknown = new Error("Se agotó el tiempo");
   for (let intento = 0; intento < intentos; intento++) {
+    const queda = Math.min(tope, hasta - Date.now());
+    if (queda < 5_000) break;
     try {
       const respuesta = await Promise.race([
         ai.models.generateContent({
@@ -108,7 +114,7 @@ async function pideAGemini(texto: string, esquema: object, tope = TOPE_GEMINI_MS
           contents: [{ role: "user", parts: [{ text: texto }] }],
           config: { temperature: 0.6, responseMimeType: "application/json", responseJsonSchema: esquema, thinkingConfig: { thinkingBudget: 0 } },
         }),
-        new Promise<never>((_, rechaza) => setTimeout(() => rechaza(new Error("Se agotó el tiempo")), tope)),
+        new Promise<never>((_, rechaza) => setTimeout(() => rechaza(new Error("Se agotó el tiempo")), queda)),
       ]);
       return JSON.parse(respuesta.text ?? "");
     } catch (error) {
@@ -119,6 +125,9 @@ async function pideAGemini(texto: string, esquema: object, tope = TOPE_GEMINI_MS
   }
   throw ultimo;
 }
+
+/** Margen bajo maxDuration (120 s) para validar, rellenar y contestar. */
+const PRESUPUESTO_RUTA_MS = 108_000;
 
 const contextoVacio = (o: ObjetivosPro): ContextoCasa => ({ md: o.md || "MD-3", campo: o.campo || 18, porteros: o.porteros ?? 2, plantilla: [], ejemplos: [], referenciaMd: [], modelo: [] });
 
@@ -132,14 +141,16 @@ async function proponeSinOpus(entrada: Pedido["entrada"], tanda = 0): Promise<{ 
   const contexto = entrada.contexto ?? contextoVacio(objetivos);
   const lineas = objetivosEnTexto(objetivos);
   const sello = Date.now().toString(36);
-  /* El plan, con tope corto: si no llega en 20 s, los huecos de siempre (la ruta tiene 120 s). */
+  /* Todo (plan + tres tareas con su reintento) cabe en PRESUPUESTO_RUTA_MS: la ruta tiene 120 s. */
+  const hasta = Date.now() + PRESUPUESTO_RUTA_MS;
+  /* El plan, con tope corto: si no llega en 20 s, los huecos de siempre. */
   const plan = await pideAGemini(encargoPlan(objetivos, contexto, lineas), PLAN_SCHEMA, 20_000, 1)
     .then(validaPlan)
     .catch(() => null);
   const conPlan = plan ? { plan, diagnostico: plan.diagnostico } : {};
   const salen = await Promise.allSettled(
     HUECOS_PROPUESTA.map(async (hueco, i) => {
-      const crudo = await pideAGemini(encargoPropuesta(objetivos, contexto, lineas, plan ? huecoDeIdea(plan, i) : hueco), TAREA_PRO_SCHEMA);
+      const crudo = await pideAGemini(encargoPropuesta(objetivos, contexto, lineas, plan ? huecoDeIdea(plan, i) : hueco), TAREA_PRO_SCHEMA, plan ? 45_000 : TOPE_GEMINI_MS, 2, hasta);
       const t = validaTareaPro(crudo, "gemini", `gemini-${sello}-${i}`);
       if (!t) throw new Error("Respuesta no válida");
       t.id = `gemini-${sello}-${i}`;
@@ -163,7 +174,7 @@ async function cambiaSinOpus(entrada: Pedido["entrada"]): Promise<{ via: "gemini
   const pedido = String(entrada.pedido ?? "").trim();
   if (!actual || !pedido) throw new Error("Falta la tarea o el cambio.");
   try {
-    const crudo = (await pideAGemini(encargoCambio(actual, pedido, entrada.conversacion ?? [], entrada.contexto ?? null), CAMBIO_PRO_SCHEMA)) as { tarea?: unknown; cambio?: unknown; porque?: unknown };
+    const crudo = (await pideAGemini(encargoCambio(actual, pedido, entrada.conversacion ?? [], entrada.contexto ?? null), CAMBIO_PRO_SCHEMA, TOPE_GEMINI_MS, 2, Date.now() + PRESUPUESTO_RUTA_MS)) as { tarea?: unknown; cambio?: unknown; porque?: unknown };
     const tarea = validaTareaPro(crudo?.tarea, "gemini", actual.id);
     if (!tarea) throw new Error("Respuesta no válida");
     tarea.id = actual.id;

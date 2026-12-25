@@ -25,17 +25,26 @@ export async function correosActivos(): Promise<{ activos: string[]; actualizado
   return { activos, actualizado: typeof data?.actualizado === "string" ? data.actualizado : null };
 }
 
-/** ¿Está encendido el correo automático `tipo`? Ante la duda, no. */
-export async function correoPermitido(tipo: string): Promise<boolean> {
+/**
+ * Igual que `correoPermitido`, pero distingue «apagado» (false) de «no se ha
+ * podido leer la base» (null). Lo usa /api/correos/permitido para contestar
+ * 503 y que el Apps Script reintente en vez de saltarse el envío.
+ */
+export async function correoPermitidoOIncierto(tipo: string): Promise<boolean | null> {
   try {
     if (!memoria || Date.now() >= memoria.hasta) await correosActivos();
 
     return memoria?.activos.includes(tipo) ?? false;
   } catch (error) {
-    console.error(`[correos] no se ha podido leer Ajustes para «${tipo}»; no se envía`, error);
+    console.error(`[correos] no se ha podido leer Ajustes para «${tipo}»`, error);
 
-    return false;
+    return null;
   }
+}
+
+/** ¿Está encendido el correo automático `tipo`? Ante la duda, no. */
+export async function correoPermitido(tipo: string): Promise<boolean> {
+  return (await correoPermitidoOIncierto(tipo)) === true;
 }
 
 export function olvidaCorreosPermitidos() {

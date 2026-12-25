@@ -97,7 +97,13 @@ async function urlDelGol(g) {
   if (v?.sesion) return { sesion: true };
   if (v?.url) return { url: v.url };
 
-  return { error: v?.error ?? "sin vídeo" };
+  /*
+  | 25/12/2026: sólo es «Opta no tiene el vídeo» si /vod-url contesta 500 o un
+  | 200 sin url. Un 0 (red caída), un 502/503/504 o una excepción son de paso:
+  | no cuentan como intento y se vuelve a probar la noche siguiente.
+  */
+  const error = v?.error ?? "sin vídeo";
+  return { error, sinVideo: !v?.error || /^sin vídeo \((200|500)\)/.test(error) };
 }
 
 function baja(hls, salida) {
@@ -212,8 +218,9 @@ for (const g of pendientes) {
 
   if (!v.url) {
     fallos++;
-    apuntaFallo(g, v.error);
-    console.log(`  ${g.fecha} ${g.equipo} (${g.tirador}): ${v.error}`);
+    /* Sólo cuenta como intento si Opta no tiene el vídeo; un fallo de red no acerca el gol a «sinVideo». */
+    if (v.sinVideo) apuntaFallo(g, v.error);
+    console.log(`  ${g.fecha} ${g.equipo} (${g.tirador}): ${v.error}${v.sinVideo ? "" : " (de paso: no cuenta como intento)"}`);
     continue;
   }
 
@@ -221,9 +228,9 @@ for (const g of pendientes) {
   const error = await baja(v.url, fichero);
 
   if (error) {
+    /* El vídeo existe: un fallo bajando el HLS o en ffmpeg no cuenta como intento. */
     fallos++;
-    apuntaFallo(g, error);
-    console.log(`  ${g.fecha} ${g.equipo} (${g.tirador}): ${error}`);
+    console.log(`  ${g.fecha} ${g.equipo} (${g.tirador}): ${error} (no cuenta como intento)`);
     continue;
   }
 
@@ -254,6 +261,6 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 const total = Object.keys(doc.clips).length;
 
-await fin(0, `${hechos} goles nuevos en vídeo${fallos ? ` (${fallos} sin vídeo en Opta)` : ""}; en total ${total} de ${goles.size}`);
+await fin(0, `${hechos} goles nuevos en vídeo${fallos ? ` (${fallos} sin vídeo o con fallo)` : ""}; en total ${total} de ${goles.size}`);
 
 

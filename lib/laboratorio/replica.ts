@@ -712,16 +712,19 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
   const apellido = (k: string) => nombre(k).split(" ").slice(-1)[0];
   const corto = (k: string) => (Object.keys(doc.jugadores).filter((j) => apellido(j) === apellido(k)).length > 1 ? nombre(k) : apellido(k));
   const ataca = g.aFavor ? 1 : 2;
-  const remate = [...ev].reverse().find((e) => e[3] === "Goal" || e[3] === "PenaltyGoal") ?? null;
+  /* 25/12/2026: en propia puerta, el evento que cierra la jugada es OwnGoal (del equipo que la mete en su portería). */
+  const esGol = (t: string) => t === "Goal" || t === "PenaltyGoal" || t === "OwnGoal" || t === "GolPropia";
+  const propia = g.propia || ev.some((e) => (e[3] === "OwnGoal" || e[3] === "GolPropia") && Math.abs(e[0] - tGol) <= 3);
+  const remate = [...ev].reverse().find((e) => esGol(e[3])) ?? null;
   const pases = ev.filter((e) => e[4] === ataca && e[3] === "Pass" && e[0] <= tGol);
   const pase = pases[pases.length - 1] ?? null;
   /* La pérdida: el último evento nuestro (en contra) o suyo (a favor) antes de la jugada del gol. */
-  const delOtro = ev.filter((e) => e[4] !== ataca && e[0] <= tGol);
+  const delOtro = ev.filter((e) => e[4] !== ataca && e[0] <= tGol && e !== remate);
   const perdida = delOtro.length ? delOtro[delOtro.length - 1] : null;
   const frases: { t: number; texto: string; rotulo?: string }[] = [];
   const notas: Nota[] = [];
   /* 25/12/2026 (ronda 2, análisis): la distancia del remate, para el titular («desde 34 m: entra 2 de cada 100»). */
-  const distRemate = remate && remate[1] != null && remate[2] != null && !g.propia ? Math.hypot(((g.aFavor ? 100 : 0) - remate[1]) * L, (50 - remate[2]) * A) : null;
+  const distRemate = remate && remate[1] != null && remate[2] != null && !propia ? Math.hypot(((g.aFavor ? 100 : 0) - remate[1]) * L, (50 - remate[2]) * A) : null;
   let enArea: number | null = null;
   let leccion: string | null = null;
   let detras5: number | null = null;
@@ -737,6 +740,8 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
         })()
       : null;
   const apellidoAutor = (g.autor || "").split(" ").slice(-1)[0] || (g.aFavor ? "nuestro" : "el rival");
+  /* En propia puerta el autor es del otro equipo: nunca «X marca» ni «Gol de X». */
+  const golDe = propia ? `Gol en propia puerta de ${apellidoAutor}` : `Gol de ${apellidoAutor}`;
 
   if (!g.aFavor) {
     /* Sólo puntúan los que pasaron a menos de 25 m del balón en los 15 s previos. */
@@ -782,7 +787,7 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
         if ((linea - ultimo.p[0]) * L > 3 && remate[1]! < linea) suma(ultimo.k, -1, `habilita: ${m1((linea - ultimo.p[0]) * L)} por detrás de su línea`, pase[0]);
       }
     }
-    if (remate) {
+    if (remate && !propia) {
       const br: Punto = [remate[1]!, remate[2]!];
       const cercanos = implicados
         .map((k) => ({ k, p: en(k, remate[0]) }))
@@ -820,7 +825,7 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
     /* El relato, atado al tiempo de la réplica. */
     const primero = ev.find((e) => e[4] === 2 && e[0] >= desde) ?? ev.find((e) => e[4] === 2);
     /* 16/12/2026 (expertos): «goles esperados (xG)» la primera vez; la cifra de los 5 s con su base, la misma que la tarjeta. */
-    frases.push({ t: 0, rotulo: `Minuto ${g.minuto + 1}`, texto: `Minuto ${g.minuto + 1}. Gol de ${g.autor || "el rival"}${g.xG != null ? `, con un remate de ${g.xG.toFixed(2).replace(".", ",")} goles esperados (xG)` : ""}.` });
+    frases.push({ t: 0, rotulo: `Minuto ${g.minuto + 1}`, texto: `Minuto ${g.minuto + 1}. ${propia ? `Gol en propia puerta de ${g.autor || "uno de los nuestros"}` : `Gol de ${g.autor || "el rival"}`}${!propia && g.xG != null ? `, con un remate de ${g.xG.toFixed(2).replace(".", ",")} goles esperados (xG)` : ""}.` });
     if (perdida && perdida[4] === 1 && perdida[5]) {
       const b = bEn(perdida[0] + 5);
       const deCampo = Object.keys(pos).filter((k) => puesto(k) !== "Goalkeeper");
@@ -835,7 +840,9 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
       /* 25/12/2026: la misma cifra que la tarjeta «Pase clave · por detrás del balón» (antes contaba otra cosa: los de atrás y del medio por delante). */
       frases.push({ t: pase[0], rotulo: "Pase clave", texto: `Pase clave de ${pase[9] || "ellos"} ${zona(pase[1]!, pase[2]!)}${detrasPase ? `: ${detrasPase.n} de ${detrasPase.base} de los nuestros por detrás del balón${detrasPase.n < 8 ? " (el analista pide 8)" : ""}` : ""}.` });
     }
-    if (remate) {
+    if (remate && propia) {
+      frases.push({ t: remate[0], rotulo: "En propia puerta", texto: `${remate[9] || g.autor || "Uno de los nuestros"} la mete en su portería.` });
+    } else if (remate) {
       const br: Punto = [remate[1]!, remate[2]!];
       const c = Object.keys(pos)
         .map((k) => ({ k, p: en(k, remate[0]) }))
@@ -859,10 +866,10 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
     const alto = (x: number) => zona(x, 50).split(",")[0];
     titular =
       perdida && perdida[4] === 1 && perdida[5] && detras5 != null
-        ? `Gol de ${apellidoAutor}: pérdida de ${corto(perdida[5])} ${alto(perdida[1]!)} y ${detras5} por detrás del balón a los 5 s`
+        ? `${golDe}: pérdida de ${corto(perdida[5])} ${alto(perdida[1]!)} y ${detras5} por detrás del balón a los 5 s`
         : detrasPase
-          ? `Gol de ${apellidoAutor}: en el pase clave, ${detrasPase.n} de ${detrasPase.base} por detrás del balón${detrasPase.n < 8 ? ` (faltan ${8 - detrasPase.n})` : ""}`
-          : `Gol de ${apellidoAutor} en el ${g.minuto + 1}′`;
+          ? `${golDe}: en el pase clave, ${detrasPase.n} de ${detrasPase.base} por detrás del balón${detrasPase.n < 8 ? ` (faltan ${8 - detrasPase.n})` : ""}`
+          : `${golDe} en el ${g.minuto + 1}′`;
   } else {
     /*
     | A FAVOR (25/12/2026, los tres expertos): el relato como en la charla —dónde
@@ -899,7 +906,8 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
     }
     const autorCorto = remate ? quien(remate) : apellidoAutor;
     const desdeM = distRemate != null ? ` desde ${Math.round(distRemate)} m` : "";
-    const xgTxt = g.xG != null ? ` (${entraDeCada100(g.xG)})` : "";
+    const xgTxt = g.xG != null && !propia ? ` (${entraDeCada100(g.xG)})` : "";
+    const marca = propia ? golDe : `${apellidoAutor} marca`;
     if (primero && remate && primero !== remate) {
       const desde = `${NOMBRE_INICIO[primero[3]] ?? tipoEs(primero[3])} de ${quien(primero)}`;
       cadena = { pases: pasesN, segundos: segs ?? 0, desde };
@@ -908,7 +916,7 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
       const inicio = `${desde.charAt(0).toUpperCase()}${desde.slice(1)}`;
       frases.push({ t: primero[0], rotulo: inicio, texto: `${inicio}${zIni}: ${pasesN} ${pasesN === 1 ? "pase" : "pases"} y ${segs} s hasta el remate${final}.` });
       const altoIni = primero[1] != null ? zona(primero[1], 50).split(",")[0] : "";
-      titular = `${apellidoAutor} marca${desdeM}${xgTxt}: ${desde} ${altoIni}, ${pasesN} ${pasesN === 1 ? "pase" : "pases"} y ${segs} s`.replace(/\s+,/, ",");
+      titular = `${marca}${desdeM}${xgTxt}: ${desde} ${altoIni}, ${pasesN} ${pasesN === 1 ? "pase" : "pases"} y ${segs} s`.replace(/\s+,/, ",");
       /* 25/12/2026 (ronda 2, marketing): «Qué repetir», atada a la cadena. */
       const robo = /^(BallRecovery|Interception|Tackle)$/.test(primero[3]);
       const abp = /^(Corner|FreeKick|ThrowIn)$/.test(primero[3]);
@@ -918,12 +926,16 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
           ? `Qué repetir: ${tipoEs(primero[3])} y remate en ${segs} s.`
           : `Qué repetir: ${pasesN} ${pasesN === 1 ? "pase" : "pases"} y ${segs} s hasta el remate.`;
     } else {
-      titular = `${apellidoAutor} marca${desdeM}${xgTxt} en el ${g.minuto + 1}′`;
+      titular = `${marca}${desdeM}${xgTxt} en el ${g.minuto + 1}′`;
     }
     if (remate) {
       const area = enArea == null ? "" : enArea === 0 ? ", sin nadie de los nuestros en el área" : ` con ${enArea} de los nuestros en el área`;
       const atras = detrasPase ? `; detrás del balón quedaban ${detrasPase.n} de ${detrasPase.base} para la pérdida` : "";
-      frases.push({ t: remate[0], rotulo: `Gol de ${autorCorto}`, texto: `${autorCorto} remata${desdeM}${area}${atras}.` });
+      frases.push(
+        propia
+          ? { t: remate[0], rotulo: golDe, texto: `${autorCorto} la mete en su portería${area}${atras}.` }
+          : { t: remate[0], rotulo: `Gol de ${autorCorto}`, texto: `${autorCorto} remata${desdeM}${area}${atras}.` },
+      );
     }
     /* Protagonistas: cada uno con lo que hizo, en el orden de la jugada; cada acción salta a su segundo. */
     const orden: string[] = [];

@@ -345,7 +345,7 @@ function TarjetaJugador({ f, equipo, equipoCoding, resaltada, onVer, esProximo, 
         </Link>
         {f.enPlantilla && (
           <>
-            <Link href={qs("/scout-rival-individual")} title="Su ficha en Scout individual" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-[12.5px] font-semibold text-white/80 hover:text-white">
+            <Link href={hrefFicha(equipo, f.nombre)} title="Su ficha en Plantillas rivales" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-[12.5px] font-semibold text-white/80 hover:text-white">
               <UserRound size={14} aria-hidden /> Ficha
             </Link>
             {esProximo && rupturas && rupturas.total > 0 && (
@@ -490,7 +490,9 @@ function PlantillaPorLineas({
   titulo: string;
   rupturas: Map<string, RupturasDe>;
 }) {
-  const [verResto, setVerResto] = useState(false);
+  /* Atado al rival (25/12/2026): al cambiar de equipo no se hereda el «ver el resto» del anterior. */
+  const [restoDe, setRestoDe] = useState<string | null>(null);
+  const verResto = restoDe === equipo;
   const conMinutos = fichas.filter((f) => (perfiles.get(f.clave)?.minutos ?? 0) > 0).sort((a, b) => (perfiles.get(b.clave)?.minutos ?? 0) - (perfiles.get(a.clave)?.minutos ?? 0));
   /*
   | Ronda 3 (25/12/2026): los 11 eran sólo por minutos (7 defensas, 1 medio) y
@@ -531,7 +533,7 @@ function PlantillaPorLineas({
       {resto.length > 0 && (
         <div className="mt-3 min-w-0">
           {once.length > 0 ? (
-            <button type="button" onClick={() => setVerResto((v) => !v)} aria-expanded={abierto} className="inline-flex min-h-9 items-center gap-1 text-[12px] font-semibold text-white/70 hover:text-white">
+            <button type="button" onClick={() => setRestoDe(verResto ? null : equipo)} aria-expanded={abierto} className="inline-flex min-h-9 items-center gap-1 text-[12px] font-semibold text-white/70 hover:text-white">
               <ChevronDown className={`h-4 w-4 transition-transform ${abierto ? "rotate-180" : ""}`} aria-hidden /> El resto de la plantilla ({resto.length})
             </button>
           ) : (
@@ -583,7 +585,10 @@ export function MesaJugadoresRival({
   /** `?jugador=` de la dirección: su tarjeta se resalta y se baja a ella. */
   jugadorPedido: string;
 }) {
-  const [viendo, setViendo] = useState<Ficha | null>(null);
+  /* Atado al rival (25/12/2026): el «Ver seguido» abierto no pasa al equipo siguiente. */
+  const [viendoDe, setViendoDe] = useState<{ equipo: string; f: Ficha } | null>(null);
+  const viendo = viendoDe?.equipo === equipo ? viendoDe.f : null;
+  const setViendo = (f: Ficha | null) => setViendoDe(f ? { equipo, f } : null);
   /* El perfil de Wyscout de cada uno (minutos, punto fuerte y débil): la misma lectura que Scout individual, con la copia del aparato. */
   const perfilesRival = useRivalPerfiles(equipo);
   /* Quién amenaza (ronda 3): el mismo resumen que Rompe líneas y Coding; sólo se calcula del próximo rival, del resto vale la copia del aparato. */

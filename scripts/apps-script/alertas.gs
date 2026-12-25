@@ -124,6 +124,12 @@ const LIBRO_ALERTAS_ID = '1FoRyvIy6brqsPVGHh66XaHcjVaOaPKcqRuQXcIHO9B4';
 const URL_APP_POR_DEFECTO = 'https://rmcf-castilla.onrender.com';
 const TIPO_CORREO_ALERTAS = 'alertas-tareas';
 
+/**
+ * true = encendido, false = apagado en Ajustes (la web lo dice expresamente),
+ * null = no se sabe (fallo de red, 503 porque la web no pudo leer la base,
+ * u otro código distinto de 200). Con null el repaso no toca nada y lo
+ * reintenta la siguiente pasada.
+ */
 function correoAutomaticoPermitido_() {
   try {
     const propia = PropertiesService.getScriptProperties().getProperty('URL_APP');
@@ -134,22 +140,30 @@ function correoAutomaticoPermitido_() {
       { muteHttpExceptions: true, followRedirects: false },
     );
 
-    if (respuesta.getResponseCode() !== 200) {
-      console.error('[alertas] la web contesta ' + respuesta.getResponseCode() + ' al preguntar por el correo: no se manda');
-      return false;
+    const codigo = respuesta.getResponseCode();
+
+    if (codigo !== 200) {
+      console.error('[alertas] la web contesta ' + codigo + ' al preguntar por el correo: se reintenta en la siguiente pasada');
+      return null;
     }
 
-    return JSON.parse(respuesta.getContentText()).permitido === true;
+    const permitido = JSON.parse(respuesta.getContentText()).permitido;
+
+    if (permitido === true) return true;
+    if (permitido === false) return false;
+
+    console.error('[alertas] respuesta sin «permitido» claro: se reintenta en la siguiente pasada');
+    return null;
   } catch (error) {
-    console.error('[alertas] no se ha podido preguntar a la web por el correo (' + String((error && error.message) || error) + '): no se manda');
-    return false;
+    console.error('[alertas] no se ha podido preguntar a la web por el correo (' + String((error && error.message) || error) + '): se reintenta en la siguiente pasada');
+    return null;
   }
 }
 
 /** Para el editor: dice si el correo automático de las alertas está encendido (y pide el permiso de UrlFetchApp). */
 function comprobarCorreoAutomatico() {
   const si = correoAutomaticoPermitido_();
-  Logger.log(si ? 'ENCENDIDO: las alertas salen solas.' : 'APAGADO (o la web no contesta): el repaso no manda nada. Se enciende en Ajustes → Correos automáticos.');
+  Logger.log(si === true ? 'ENCENDIDO: las alertas salen solas.' : si === false ? 'APAGADO: el repaso no manda nada. Se enciende en Ajustes → Correos automáticos.' : 'LA WEB NO CONTESTA: el repaso no toca nada y lo reintenta cada 15 minutos.');
   return si;
 }
 
@@ -1264,6 +1278,7 @@ function repasaAlertas_() {
   let enviadas = 0;
 
   /* 25/12/2026: se pregunta una vez por repaso, y sólo si a alguna le toca. */
+  let preguntado = false;
   let permitido = null;
 
   alertas.forEach(function (alerta) {
@@ -1273,9 +1288,15 @@ function repasaAlertas_() {
 
     if (isNaN(toca.getTime()) || toca > ahora) return;
 
-    if (permitido === null) permitido = correoAutomaticoPermitido_();
+    if (!preguntado) {
+      permitido = correoAutomaticoPermitido_();
+      preguntado = true;
+    }
 
-    if (!permitido) {
+    /* La web no contesta (red, 503…): no se toca ninguna fila; se reintenta en la siguiente pasada. */
+    if (permitido === null) return;
+
+    if (permitido === false) {
       /*
       | Apagado en Ajustes: este envío se salta, pero el calendario sigue. Así,
       | al encenderlo, no salen de golpe todos los avisos atrasados, y una alerta

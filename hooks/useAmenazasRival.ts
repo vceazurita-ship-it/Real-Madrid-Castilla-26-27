@@ -85,14 +85,16 @@ export function useAmenazasRival(equipo: string, { baja }: { baja: boolean }): R
       const recientes = recientesDe(partidos, nombre);
       const ids = recientes.map((p) => String(p.partido));
       if (!ids.length) return;
-      if (copia && copia.equipo === nombre && copia.ids.join(",") === ids.join(",")) return;
+      /* Se compara con lo que se pidió (no con los que traían eventos): si no, nunca casa y se baja todo otra vez. */
+      const mismos = (a: string[]) => [...a].sort().join(",") === [...ids].sort().join(",");
+      if (copia && copia.equipo === nombre && mismos(copia.pedidos ?? copia.ids)) return;
       const docs = await Promise.all(ids.map((id) => traeDocOpta<DocDirecto>(DOCS_OPTA.directo(id)).catch(() => null)));
       if (!vivo) return;
       const ps = docs
         .map((d, i) => partidoJQRDe(d, ids[i], String(recientes[i].fecha ?? ""), { equipo: nombre }))
         .filter((p): p is NonNullable<typeof p> => p != null && p.eventos.length > 0);
       if (!ps.length) return;
-      const r = resumenAmenazas(ps);
+      const r = { ...resumenAmenazas(ps), pedidos: ids };
       guardaAmenazas(r);
       setEstado({ equipo, r });
     })();

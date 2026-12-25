@@ -144,6 +144,28 @@ try {
   process.exit(1);
 }
 
+/*
+| 25/12/2026: el pull puede acabar «bien» y dejar choques al devolver lo
+| guardado (autostash): rutas sin fusionar o marcas <<<<<<< en ficheros
+| seguidos. Con eso no se hace ni add ni commit.
+*/
+{
+  const sinFusionar = sh("git diff --name-only --diff-filter=U").split("\n").filter(Boolean);
+  const tocados = [...new Set([...sh("git diff --name-only HEAD").split("\n"), ...sh("git diff --name-only --cached").split("\n")])].filter(Boolean);
+  const conMarcas = tocados.filter((f) => {
+    try {
+      return /^<{7} /m.test(fs.readFileSync(f, "utf8"));
+    } catch {
+      return false;
+    }
+  });
+  if (sinFusionar.length || conMarcas.length) {
+    const lista = [...new Set([...sinFusionar, ...conMarcas])];
+    console.log(`\nNO LISTO: el «git pull --rebase --autostash» ha dejado choques sin resolver en ${lista.length} fichero(s): ${lista.slice(0, 8).join(", ")}. Resuélvelos (y mira «git stash list») antes de publicar.`);
+    process.exit(1);
+  }
+}
+
 const ahora = new Date();
 const marca = ahora.toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
 const sello = `${ahora.toISOString().slice(0, 16)}Z`;

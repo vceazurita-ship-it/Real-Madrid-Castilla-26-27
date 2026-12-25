@@ -16,6 +16,7 @@ import { TAREAS_PANEL } from "@/components/ajustes/PanelEncargos";
 import type { Tono } from "@/components/ajustes/Plegable";
 import { atrasadas, cuentaFrescura, type FechasActualizaciones } from "@/components/ajustes/useFechasActualizaciones";
 import { usosPlataformas, type SaludPlataformas } from "@/components/ui/AvisoBaseDatos";
+import { AVISO as AVISO_YOUTUBE } from "@/components/ajustes/SesionYoutube";
 import { vigiaVivo, type SesionYoutube, type Tarea, type Vigia } from "@/lib/mantenimiento";
 
 export type PestanaAjustes = "resumen" | "datos" | "automatico" | "plataformas" | "acceso";
@@ -136,7 +137,17 @@ export function puntosDeAtencion(d: DatosResumen): Punto[] {
   }
   for (const x of salud?.pendientes ?? []) p.push({ clave: `pend:${x.id}`, color: ESTADO.medio, etiqueta: "Pendiente", corto: x.titulo, texto: `${x.titulo} · cerrarlo en Plataformas`, detalle: x.texto, pestana: "plataformas", ancla: "limites" });
 
-  if (youtube && youtube.estado !== "ok") p.push({ clave: "youtube", color: ESTADO.alto, etiqueta: "YouTube", corto: "YouTube", texto: "La sesión de YouTube se ha cerrado · volver a entrar en el ordenador del club", pestana: "plataformas", ancla: "youtube" });
+  /* El texto, el mismo del bloque de la sesión: «ocupado» o «comprobación» no son una sesión cerrada. */
+  if (youtube && youtube.estado !== "ok")
+    p.push({
+      clave: "youtube",
+      color: youtube.estado === "ocupado" ? ESTADO.medio : ESTADO.alto,
+      etiqueta: "YouTube",
+      corto: "YouTube",
+      texto: AVISO_YOUTUBE[youtube.estado as Exclude<SesionYoutube["estado"], "ok">] ?? "No se ha podido leer YouTube con la sesión del ordenador del club: abre «YouTube · iniciar sesión» y entra otra vez.",
+      pestana: "plataformas",
+      ancla: "youtube",
+    });
 
   return p.map((x, i) => ({ x, i })).sort((a, b) => gravedad(a.x.color) - gravedad(b.x.color) || a.i - b.i).map(({ x }) => x);
 }

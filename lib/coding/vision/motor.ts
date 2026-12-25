@@ -164,11 +164,19 @@ export async function cargaMotor(alProgreso?: (fase: string, fraccion: number) =
   let proveedor: Proveedor = "wasm";
   if (gpu) {
     try {
-      const bytes = await bajaModelo(MODELO_VISION.url, (f) => alProgreso?.("Bajando el modelo (54 MB, una vez)", f));
-      alProgreso?.("Preparando la tarjeta gráfica", 1);
+      const bytes = await bajaModelo(MODELO_VISION.url, (f) => alProgreso?.("Bajando el modelo (108 MB, una vez)", f));
+      alProgreso?.("Preparando la tarjeta gráfica (la primera vez, hasta un minuto)", 1);
       sesion = await ort.InferenceSession.create(bytes, { executionProviders: ["webgpu"], graphOptimizationLevel: "all" });
+      // Calentamiento: la primera pasada compila los sombreadores (~45 s en una
+      // Intel integrada); se hace aquí, con la barra de carga, y no en el primer
+      // fotograma. Si falla, la tarjeta no sirve y se va a WASM.
+      const vacio = new ort.Tensor("float32", new Float32Array(3 * LADO_ENTRADA * LADO_ENTRADA), [1, 3, LADO_ENTRADA, LADO_ENTRADA]);
+      const r = await sesion.run({ pixel_values: vacio });
+      vacio.dispose();
+      for (const v of Object.values(r)) v.dispose();
       proveedor = "webgpu";
     } catch {
+      try { await sesion?.release(); } catch { /* nada */ }
       sesion = null;
     }
   }
@@ -179,9 +187,25 @@ export async function cargaMotor(alProgreso?: (fase: string, fraccion: number) =
     proveedor = "wasm";
   }
   const s = sesion;
-  const entrada = lienzo(LADO_ENTRADA, LADO_ENTRADA);
+  let entrada = lienzo(LADO_ENTRADA, LADO_ENTRADA);
+  // La copia reducida se crea una vez y sólo se redimensiona si cambia el vídeo.
+  let red = lienzo(1, 1);
+  /* Un lienzo en el que se pintó un vídeo sin permiso de lectura queda
+     «manchado» para siempre: al fallar se cambian los dos por unos limpios,
+     para que tras «Volver a abrirlo con permiso» el análisis funcione. */
+  const leeOLimpia = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    try {
+      return lee(ctx, w, h);
+    } catch (e) {
+      if (e instanceof VideoProtegido) {
+        entrada = lienzo(LADO_ENTRADA, LADO_ENTRADA);
+        red = lienzo(1, 1);
+      }
+      throw e;
+    }
+  };
 
-  const analiza = async (video: HTMLVideoElement, finura: Finura): Promise<Fotograma> => {
+  const analizaUna = async (video: HTMLVideoElement, finura: Finura): Promise<Fotograma> => {
     const t0 = performance.now();
     const t = video.currentTime;
     const W = video.videoWidth;
@@ -191,24 +215,31 @@ export async function cargaMotor(alProgreso?: (fase: string, fraccion: number) =
     const escala = Math.min(1, ANCHO_PIX / W);
     const anchoPix = Math.round(W * escala);
     const altoPix = Math.round(H * escala);
-    const red = lienzo(anchoPix, altoPix);
+    if (red.canvas.width !== anchoPix || red.canvas.height !== altoPix) {
+      red.canvas.width = anchoPix;
+      red.canvas.height = altoPix;
+    }
     red.drawImage(video, 0, 0, anchoPix, altoPix);
-    const pix = lee(red, anchoPix, altoPix);
+    const pix = leeOLimpia(red, anchoPix, altoPix);
 
     const regiones = regionesDelFotograma(W, H, finura);
     let dets: Deteccion[] = [];
     for (const r of regiones) {
       entrada.drawImage(video, r.x, r.y, r.w, r.h, 0, 0, LADO_ENTRADA, LADO_ENTRADA);
-      const rgba = lee(entrada, LADO_ENTRADA, LADO_ENTRADA);
+      const rgba = leeOLimpia(entrada, LADO_ENTRADA, LADO_ENTRADA);
       const tensor = new ort.Tensor("float32", preprocesa(rgba, 4, LADO_ENTRADA, LADO_ENTRADA), [1, 3, LADO_ENTRADA, LADO_ENTRADA]);
-      const res = await s.run({ pixel_values: tensor });
-      const logits = res.logits;
-      const cajas = res.pred_boxes;
-      const [, consultas, clases] = logits.dims as number[];
-      dets.push(...decodifica(logits.data as Float32Array, cajas.data as Float32Array, consultas, clases, r));
-      tensor.dispose();
-      logits.dispose();
-      cajas.dispose();
+      let res: Ort.InferenceSession.OnnxValueMapType | null = null;
+      try {
+        res = await s.run({ pixel_values: tensor });
+        const logits = res.logits;
+        const cajas = res.pred_boxes;
+        const [, consultas, clases] = logits.dims as number[];
+        dets.push(...decodifica(logits.data as Float32Array, cajas.data as Float32Array, consultas, clases, r));
+      } finally {
+        // Aunque s.run falle, los tensores se sueltan (en WebGPU ocupan memoria de la tarjeta).
+        tensor.dispose();
+        if (res) for (const v of Object.values(res)) v.dispose();
+      }
     }
     dets = nms(dets);
     const cesped = estimaCesped(pix, anchoPix, altoPix, 4);
@@ -230,11 +261,21 @@ export async function cargaMotor(alProgreso?: (fase: string, fraccion: number) =
     };
   };
 
+  // Una sola pasada a la vez por sesión: s.run no admite llamadas simultáneas
+  // (un cambio de finura o un apagar/encender rápido podían solaparlas).
+  let cola: Promise<unknown> = Promise.resolve();
+  const analiza = (video: HTMLVideoElement, finura: Finura): Promise<Fotograma> => {
+    const turno = cola.then(() => analizaUna(video, finura));
+    cola = turno.catch(() => undefined);
+    return turno;
+  };
+
   return {
     proveedor,
     analiza,
     libera: () => {
-      void s.release();
+      // Se suelta tras la pasada en curso, no en mitad de un s.run.
+      void cola.then(() => s.release()).catch(() => undefined);
     },
   };
 }

@@ -336,7 +336,8 @@ function leeMinutos(crudo: string | null): number[] {
     .filter(Boolean)
     .map((uno) => {
       const hm = /^(\d{1,3}):(\d{1,2})$/.exec(uno);
-      if (hm) return (Number(hm[1]) * 60 + Number(hm[2])) * 1000;
+      /* «12:75» no es un minuto: los segundos van de 0 a 59 (25/12/2026). */
+      if (hm) return Number(hm[2]) < 60 ? (Number(hm[1]) * 60 + Number(hm[2])) * 1000 : NaN;
       const min = Number(uno);
       return Number.isFinite(min) && min >= 0 && min < 200 ? Math.round(min * 60_000) : NaN;
     })

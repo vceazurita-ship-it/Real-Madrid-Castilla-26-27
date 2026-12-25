@@ -108,7 +108,7 @@ const ORO = "#D8B45A";
  * del Castilla, que en el panel oscuro del rival parecía suyo).
  */
 export function ProximoPartido({ videosEnPanel = false, junto = null }: { videosEnPanel?: boolean; junto?: ReactNode } = {}) {
-  const { partidos, cargando: sinCalendario, fallo: calendarioTarda, reintentar: reintentaCalendario, revisando } = useCalendario();
+  const { partidos, cargando: sinCalendario, fallo: calendarioTarda, reintentar: reintentaCalendario } = useCalendario();
   /* Los marcadores de Opta, de respaldo del calendario (25/12/2026): ver `todosAlDia`. */
   const { opta } = useOptaLigero();
   const [informe, setInforme] = useState<RespuestaPortada | null>(null);
@@ -306,8 +306,8 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
   /* Los cinco últimos, del más antiguo al más reciente (la lista los da al revés: el más reciente arriba). */
   const ultimos = useMemo(() => todosAlDia.filter((uno) => uno.jugado).slice(-5), [todosAlDia]);
 
-  /* 25/12/2026: con la copia contradiciéndose (`revisando`, como mucho 6 s) no se pinta ni fecha, ni hora, ni racha. */
-  const cargando = sinCalendario || ahora === 0 || revisando;
+  /* 25/12/2026: con la copia contradiciéndose (`revisando`) se pinta lo que hay; `alRenovar` repinta con lo bueno al llegar. */
+  const cargando = sinCalendario || ahora === 0;
 
   /*
   | El rival, de las dos maneras en que lo piden las pantallas:

@@ -1,0 +1,8 @@
+# Fin de línea fijo sólo para estos tipos (25/12/2026). El resto sigue con
+# core.autocrlf de cada máquina, sin renormalizar nada más.
+#   .cmd y .ps1: Windows los quiere con CRLF (cmd.exe se lía con LF).
+#   .sh y .gs: bash en la nube y el Apps Script, con LF.
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.sh text eol=lf
+*.gs text eol=lf
