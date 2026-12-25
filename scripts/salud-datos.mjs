@@ -357,31 +357,30 @@ function miraRender() {
     const mes = HOY.slice(0, 7).replace("-", "");
     const n = salida.split(/\r?\n/).filter((l) => l.includes(`refs/tags/render-${mes}`)).length;
     const porBuild = Number(process.env.RENDER_MIN_POR_BUILD || 8);
-    /* Noviembre de 2026 ya llevaba más del 70 % (350 min) cuando se empezó a contar (correo de Render del 15/11). */
-    const ANTES = { "202611": 350 };
-    const minutos = n * porBuild + (ANTES[mes] ?? 0);
-    estado.render = { publicacionesMes: n, minutosEstimados: minutos, tope: 500 };
-    notas.push(`Render: ${n} publicaciones este mes, unos ${minutos} de los 500 minutos gratis (con los 350 de antes del 15/11).`);
-    if (minutos > 350) avisos.push(`Render lleva unos ${minutos} de 500 minutos de compilación este mes. «Publicar en Render» se para solo en 50 publicaciones; para algo urgente, se lanza a mano en GitHub.`);
+    /*
+    | 25/12/2026 (el analista: «los límites de Render no están bien»): sólo
+    | las publicaciones de ESTE mes (lo de antes del 15/11 era de noviembre y se
+    | seguía sumando en el texto), y dicho como lo que es: una estimación de
+    | RENDER_MIN_POR_BUILD (8) min por publicación, porque sin clave de la API de Render no se
+    | leen los minutos reales.
+    */
+    const minutos = n * porBuild;
+    estado.render = { publicacionesMes: n, minutosEstimados: minutos, tope: 500, porBuild, estimado: true };
+    notas.push(`Render: ${n} publicaciones este mes; a unos ${porBuild} min cada una, unos ${minutos} de los 500 minutos gratis (estimación).`);
+    if (minutos > 400) avisos.push(`Render: ${n} publicaciones este mes, unos ${minutos} de 500 minutos de compilación (estimación de ${porBuild} min por publicación). Conviene juntar lo pendiente en una sola publicación hasta el día 1.`);
   } catch (e) {
     notas.push(`Render: no se han podido contar las publicaciones (${e.message}).`);
   }
 }
 
 /* Lo que queda por cerrar a mano: sale en el aviso del administrador hasta que se resuelva. */
-const PENDIENTES = [
-  {
-    id: "besoccer-api",
-    titulo: "Alta en la API de BeSoccer",
-    texto:
-      "El registro no funcionó el 15/11. Hace falta la clave (BESOCCER_API_KEY en .env.local) para traer todo el historial de cada jugador rival: las fichas de la web de BeSoccer están bloqueadas desde el 10/11.",
-  },
-];
+/* 25/12/2026: fuera «Alta en la API de BeSoccer»: los datos que daba ya salen de Opta. */
+const PENDIENTES = [];
 
 async function guardaEstado() {
   estado.avisos = avisos;
   estado.notas = notas;
-  estado.pendientes = PENDIENTES.filter((p) => !(p.id === "besoccer-api" && process.env.BESOCCER_API_KEY));
+  estado.pendientes = PENDIENTES;
   if (EN_SECO) return;
   try {
     const { createClient } = require("../lib/datos/cliente.cjs");
@@ -461,9 +460,10 @@ try {
   avisos.push(`La copia de seguridad de la base ha fallado hoy: ${e.message}.`);
 }
 await miraB2();
-await miraSupabase();
-await miraBajada();
-await rescataSupabase();
+/* 25/12/2026: Supabase ya no se usa (la app vive en la base de Render) y su medidor de bajada daba 0: fuera del parte diario. */
+void miraSupabase;
+void miraBajada;
+void rescataSupabase;
 miraRender();
 await avisa();
 await guardaEstado();

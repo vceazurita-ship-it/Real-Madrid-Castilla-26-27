@@ -25,7 +25,7 @@ type Estado = {
   comprobadoEn?: string;
   base?: { bytes: number; caduca?: string; dias?: number };
   b2?: { bytes: number; ficheros: number; tope: number };
-  render?: { publicacionesMes: number; minutosEstimados: number; tope: number };
+  render?: { publicacionesMes: number; minutosEstimados: number; tope: number; porBuild?: number; estimado?: boolean };
   supabase?: string;
   copia?: { dia: string; bytes: number };
   avisos?: string[];
@@ -33,6 +33,13 @@ type Estado = {
 };
 
 const hoy = () => new Date().toLocaleString("sv-SE", { timeZone: "Europe/Madrid" }).slice(0, 10);
+/** «2027-01-08» → «08/01/2027». */
+const fechaCorta = (iso: string) => iso.split("-").reverse().join("/");
+/** Lo de Render tal cual es: publicaciones de este mes por los minutos que se suponen a cada una. */
+const textoRender = (r: NonNullable<Estado["render"]>) =>
+  r.estimado
+    ? `${r.publicacionesMes} publicaciones este mes × unos ${r.porBuild ?? 8} min ≈ ${r.minutosEstimados} de ${r.tope} min (estimación: Render no da la cifra exacta sin clave de su API).`
+    : `Unos ${r.minutosEstimados} de ${r.tope} min este mes.`;
 const mb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1).replace(".", ",")} GB` : `${Math.round(b / 1e6)} MB`);
 
 function Barra({ nombre, uso, detalle }: { nombre: string; uso: number; detalle: string }) {
@@ -92,6 +99,13 @@ export function AvisoBaseDatos() {
   if (!abierto) return null;
 
   const pendientes = estado?.pendientes ?? [];
+  /*
+  | 25/12/2026 (el analista: «avisos de caducidad que ya no tienen sentido»):
+  | el aviso sólo se abre si hay algo que hacer (un aviso del parte o un
+  | pendiente). Todo en orden = no se interrumpe; las barras siguen en
+  | Ajustes → Poner al día (PanelPlataformas).
+  */
+  if (!estado || ((estado.avisos?.length ?? 0) === 0 && pendientes.length === 0)) return null;
 
   return (
     <div className="modal-veil fixed inset-0 z-[90] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="aviso-bd-titulo">
@@ -116,10 +130,10 @@ export function AvisoBaseDatos() {
             </ul>
           )}
 
-          {/* 21/11/2026: de vuelta en Supabase; el párrafo de la base de reserva sale sólo si la reserva sigue activa (salud-datos pone base.caduca). */}
-          {estado?.base?.caduca && (
+          {/* 25/12/2026: la fecha sólo se recuerda cuando de verdad aprieta (10 días o menos); el resto del tiempo va en el panel de Ajustes. */}
+          {estado?.base?.caduca && estado.base.dias != null && estado.base.dias >= 0 && estado.base.dias <= 10 && (
             <p className="font-semibold text-amber-300">
-              La base de reserva de Render caduca el {estado.base.caduca}{estado.base.dias != null ? ` (quedan ${estado.base.dias} días)` : ""}.
+              La base de datos gratis de Render caduca el {fechaCorta(estado.base.caduca)} (quedan {estado.base.dias} días).
             </p>
           )}
 
@@ -129,7 +143,7 @@ export function AvisoBaseDatos() {
                 <Barra
                   nombre="Render · minutos de compilación"
                   uso={estado.render.minutosEstimados / estado.render.tope}
-                  detalle={`Unos ${estado.render.minutosEstimados} de 500 este mes. Sólo se publica cuando lo autorizas, de una vez con todo lo pendiente.`}
+                  detalle={textoRender(estado.render)}
                 />
               )}
               {estado.base && <Barra nombre="Base de datos" uso={estado.base.bytes / 1e9} detalle={`${mb(estado.base.bytes)} de 1 GB.`} />}
@@ -200,9 +214,15 @@ export function PanelPlataformas() {
       {estado ? (
         <ul className="mt-3 grid gap-3 sm:grid-cols-3">
           {estado.render && (
-            <Barra nombre="Render · compilación" uso={estado.render.minutosEstimados / estado.render.tope} detalle={`Unos ${estado.render.minutosEstimados} de ${estado.render.tope} min este mes.`} />
+            <Barra nombre="Render · compilación" uso={estado.render.minutosEstimados / estado.render.tope} detalle={textoRender(estado.render)} />
           )}
-          {estado.base && <Barra nombre="Base de datos" uso={estado.base.bytes / 1e9} detalle={`${mb(estado.base.bytes)} de 1 GB${estado.base.dias != null ? ` · caduca en ${estado.base.dias} días` : ""}.`} />}
+          {estado.base && (
+            <Barra
+              nombre="Base de datos"
+              uso={estado.base.bytes / 1e9}
+              detalle={`${mb(estado.base.bytes)} de 1 GB${estado.base.caduca && estado.base.dias != null && estado.base.dias >= 0 ? ` · la de Render gratis caduca el ${fechaCorta(estado.base.caduca)} (${estado.base.dias} días)` : ""}.`}
+            />
+          )}
           {estado.b2 && <Barra nombre="Vídeos y copias (Backblaze)" uso={estado.b2.bytes / estado.b2.tope} detalle={`${mb(estado.b2.bytes)} de 10 GB · ${estado.b2.ficheros} ficheros.`} />}
         </ul>
       ) : (

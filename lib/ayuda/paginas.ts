@@ -8186,6 +8186,14 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sólo admin, con usuario y contraseña propios. Cada botón deja un encargo que recoge el vigía del ordenador del club en segundos; Opta corre en la nube (GitHub). Las fechas de «Actualizaciones» son las de los documentos de Supabase o las de los ficheros publicados con la web.",
     bloques: [
       {
+        titulo: "Límites gratis y aviso diario (25/12/2026)",
+        filas: [
+          { que: "Base de datos", es: "La de Render gratis (rmcf-datos-2) caduca el 08/01/2027. En el panel «Límites gratis de hoy» sale siempre la fecha y los días que quedan; en el aviso diario sólo cuando quedan 10 días o menos" },
+          { que: "Render · compilación", es: "Publicaciones de este mes (etiquetas render-AAAAMM) × unos 8 minutos cada una, de los 500 gratis. Es una estimación: Render no da la cifra exacta sin clave de su API. Ya no se suman los minutos de noviembre" },
+          { que: "Aviso diario del administrador", es: "Sólo se abre si hay algo que hacer (un aviso o un pendiente); si todo está en orden no interrumpe. Fuera lo que ya no aplica: Supabase (la app vive en Render) y el alta en la API de BeSoccer (sus datos salen de Opta)" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (12/12/2026)",
         filas: [
           { que: "Qué entrenar y microciclo (13/12/2026)", es: "Segundo interruptor junto a «Textos explicativos»: enciende para todos «Qué entrenamos», las tareas MD de cada jugador, «Qué hacemos esta semana» y «Llevar al microciclo» en todos los análisis (Condicional, ABP, banda, faltas, robos y pérdidas, Data análisis, ficha individual, duelos, modelo de juego, identidad posicional, emocional, plan de partido). Por defecto, apagado", cuenta: "Se guarda en ajustes:textos (campo entrenar) por /api/textos (sólo el administrador lo cambia; cada interruptor se guarda por su lado)" },
@@ -8288,7 +8296,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Con el ordenador del club apagado no se pierde nada: el encargo queda apuntado y empieza al encenderlo.",
       "La lista de «Actualizaciones» sale de un catálogo: un proceso nuevo que no se añada allí no aparece.",
     ],
-    revisada: "2026-12-24",
+    revisada: "2026-12-25",
   },
 
   /* ==================== TAREAS Y ALERTAS (12/11/2026) ==================== */

@@ -21,11 +21,11 @@ const DIR = path.join(RAIZ, ".claude", "agents");
 const MODELO = {
   "vigilante-datos": "haiku",
   "lector-cortes": "haiku",
-  "analista-partido": "opus",
-  "analista-rival": "opus",
+  "analista-partido": "fable",
+  "analista-rival": "fable",
   mantenedor: "sonnet",
   "analista-abp": "sonnet",
-  verificador: "sonnet",
+  verificador: "fable",
   "redactor-jugadores": "sonnet",
   "revisor-cambios": "sonnet",
   /* El equipo de expertos (20/10/2026): sólo opinan, con el esquema «critica». */
