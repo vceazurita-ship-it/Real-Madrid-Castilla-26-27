@@ -3,12 +3,13 @@
 /*
 | GOL EXPLICADO (13/12/2026, Laboratorio, sólo admin).
 | Inspirado en el vídeo de Astra (X, @TrungTPhan): la IA coge un gol, dice dónde
-| falló la defensa, pone nota a cada uno y lo cuenta con flechas y voz en off.
+| falló la defensa, pone nota a cada uno y lo cuenta con flechas.
 | Aquí sin adivinar: los nuestros salen del GPS (5 Hz, los 20 s previos), el balón
 | y el rival de los eventos de Opta, y la nota de las reglas del experto de fútbol
 | (lib/laboratorio/replica.ts, explicaGol). La nota es interna: en «vista
-| jugador» sólo se ve clave, correcto o mejorable. La voz es la del navegador:
-| un borrador; la buena es la del entrenador.
+| jugador» sólo se ve clave, correcto o mejorable.
+| 25/12/2026: sin voz (la del navegador quitada a petición del analista); el relato
+| se lee en las frases.
 */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -282,21 +283,15 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
   const tInicio = Math.max(0, g.segundo - g.ini - 15);
   const [juega, setJuega] = useState(false);
   const [lento, setLento] = useState(false);
-  const [voz, setVoz] = useState(true);
   const [vistaJugador, setVistaJugador] = useState(false);
-  const [hablando, setHablando] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
-  const dicha = useRef(new Set<number>());
-  /* La frase que suena ahora: el onend de una cancelada no reanuda el reloj. */
-  const sonando = useRef<SpeechSynthesisUtterance | null>(null);
   const notaDe = useMemo(() => new Map(ex.notas.map((n) => [n.k, n])), [ex]);
   /* 25/12/2026 (ronda 2, fútbol: «en 390 px los dorsales no se leen»): por debajo de 640 px, fichas y rótulos más grandes. */
   const K = useEstrecho(640) ? 1.6 : 1;
 
   /*
   | 15/12/2026 (2.ª vuelta, «a trompicones»): un solo reloj (useRelojSala).
-  | Con vídeo manda el vídeo; sin él, un reloj continuo. La voz PARA el reloj
-  | y el vídeo sin saltar, y al acabar la frase sigue desde el mismo sitio.
+  | Con vídeo manda el vídeo; sin él, un reloj continuo. 
   */
   const fuente = useVideoDeLaParte(doc.partido, g.parte);
   const [vista, setVista] = useState<"ambos" | "video" | "2d">("ambos");
@@ -311,7 +306,7 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
     ajuste,
     ritmo: lento ? 0.4 : 1,
     sonido,
-    marcha: juega && !hablando,
+    marcha: juega,
     onFin: () => setJuega(false),
   });
   const { enganchaVideo } = reloj;
@@ -319,57 +314,15 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
   const frase = [...ex.frases].reverse().find((f) => f.t <= t + 0.01) ?? null;
   const ifrase = frase ? ex.frases.indexOf(frase) : -1;
 
-  useEffect(() => {
-    if (!juega || !voz || !frase || dicha.current.has(frase.t) || typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    dicha.current.add(frase.t);
-    const u = new SpeechSynthesisUtterance(frase.texto);
-    u.lang = "es-ES";
-    u.rate = 1.02;
-    const es = window.speechSynthesis.getVoices().find((v) => v.lang?.startsWith("es"));
-    if (es) u.voice = es;
-    sonando.current = u;
-    u.onend = () => {
-      if (sonando.current === u) setHablando(false);
-    };
-    u.onerror = () => {
-      if (sonando.current === u) setHablando(false);
-    };
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
-    const id = window.setTimeout(() => setHablando(true), 0);
-    /* Si el navegador no avisa del final (sin voz en español), se sigue igual. */
-    const tope = window.setTimeout(() => {
-      if (sonando.current === u) setHablando(false);
-    }, 1500 + frase.texto.length * 85);
-    return () => {
-      window.clearTimeout(id);
-      window.clearTimeout(tope);
-    };
-  }, [juega, voz, frase]);
-
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
-
-  /* Al volver atrás, las frases de después se pueden volver a decir. */
-  useEffect(() => {
-    for (const k of [...dicha.current]) if (k > t + 0.01) dicha.current.delete(k);
-  }, [t]);
-
   const callaYVe = (s: number, arranca = false) => {
-    window.speechSynthesis?.cancel();
-    sonando.current = null;
-    setHablando(false);
     reloj.salta(g.ini + Math.max(0, Math.min(dur, s)));
     setJuega(arranca);
   };
   const reinicia = () => {
-    dicha.current.clear();
     callaYVe(tInicio, true);
   };
   const alterna = () => {
     if (juega) {
-      window.speechSynthesis?.cancel();
-      sonando.current = null;
-      setHablando(false);
       setJuega(false);
     } else if (t >= dur - 0.05) reinicia();
     else setJuega(true);
@@ -383,7 +336,6 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
     },
     r: reinicia,
     l: () => setLento((v) => !v),
-    v: () => setVoz((v) => !v),
     j: () => otroGol(-1),
     k: () => otroGol(1),
   });
@@ -440,7 +392,7 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
   const hayVideo = reloj.conVideo || (vista === "2d" && fuente.listo && Boolean(fuente.url));
   const verVideo = reloj.conVideo && vista !== "2d";
   const ver2d = !reloj.conVideo || vista !== "video";
-  const enCurso = juega && !hablando;
+  const enCurso = juega;
 
   /*
   | 16/12/2026 (expertos): por nota (en contra, el más responsable arriba; a
@@ -655,16 +607,13 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
           {/* Una sola barra de mandos. */}
           <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
             <button type="button" aria-label={juega ? "Pausa" : "Reproducir"} onClick={alterna} className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-bold" style={{ background: AMARILLO, color: "#0B0F14" }}>
-              {juega ? <Pause size={16} /> : <Play size={16} />} {juega ? (hablando ? "Hablando…" : "Pausa") : "Ver"}
+              {juega ? <Pause size={16} /> : <Play size={16} />} {juega ? "Pausa" : "Ver"}
             </button>
             <button type="button" onClick={reinicia} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-sm text-white/85 hover:bg-white/10">
               <RotateCcw size={14} /> Desde el principio
             </button>
             <button type="button" onClick={() => setLento((v) => !v)} className={`rounded-full border px-3 py-1.5 text-sm ${lento ? "border-white/40 bg-white/10 text-white" : "border-white/15 text-white/75"}`}>
               Cámara lenta
-            </button>
-            <button type="button" onClick={() => setVoz((v) => !v)} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-sm text-white/80 hover:bg-white/10" title="La voz del relato: para el vídeo en cada frase">
-              {voz ? <Volume2 size={14} /> : <VolumeX size={14} />} {voz ? "Con voz" : "Sin voz"}
             </button>
             {hayVideo && (
               <span className="inline-flex overflow-hidden rounded-full border border-white/15 text-xs">
@@ -761,7 +710,6 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
               ["J K", "gol anterior / siguiente"],
               ["R", "desde el principio"],
               ["L", "cámara lenta"],
-              ["V", "voz"],
             ]}
           />
         </div>
@@ -816,7 +764,7 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
           <div className="flex items-center gap-2">
             <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">El relato</h3>
-            <InfoTip etiqueta="Cómo se escribe el relato">Sale solo de los eventos de Opta (quién toca, dónde y cuándo) y del GPS de los nuestros, frase a frase con su segundo: se pincha una frase arriba para ir a ella. La voz es la del navegador, de borrador; para el vestuario, mejor la del entrenador.</InfoTip>
+            <InfoTip etiqueta="Cómo se escribe el relato">Sale solo de los eventos de Opta (quién toca, dónde y cuándo) y del GPS de los nuestros, frase a frase con su segundo: se pincha una frase arriba para ir a ella.</InfoTip>
             <button type="button" onClick={copia} className="ml-auto inline-flex items-center gap-1 rounded-full border border-white/15 px-2.5 py-0.5 text-xs text-white/75 hover:bg-white/10">
               <Copy size={12} /> Copiar
             </button>
