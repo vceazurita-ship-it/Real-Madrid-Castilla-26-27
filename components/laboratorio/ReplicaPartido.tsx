@@ -20,8 +20,9 @@ import { Cesped, sx, sy } from "@/components/condicional/Secuencias";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { AvisoTV, ChuletaTeclas, Destello, EstelaVel, FichaDatoTV, LeyendaVel, enMedio, useRelojSala, useSincronia, useTeclasSala, useVideoDeLaParte, type FuenteVideo } from "@/components/laboratorio/sala-tv";
 import { lecturaReplica, type MomentoTV } from "@/lib/laboratorio/gps-sala";
-import { hrefVista } from "@/components/condicional/utiles";
+import { hrefVista, useEstrecho } from "@/components/condicional/utiles";
 import { InfoTip, Pastilla } from "@/components/ui/kit";
+import { useTextosEntrenar } from "@/components/ui/textos-analisis";
 import { aviso } from "@/lib/avisos";
 import { CASTILLA_OPTA, type TablaOpta } from "@/lib/opta";
 import { leeEventos, leeJugadores } from "@/lib/opta-directo-mapas";
@@ -209,7 +210,7 @@ function EstePartido({ p }: { p: PartidoIndice }) {
   const enlaces: { href: string; texto: string; icono: ReactNode }[] = [
     { href: enlaceConPartido("/laboratorio/transiciones", { fecha: String(p.fecha).slice(0, 10), rival: p.rival }), texto: `Robos, pérdidas y faltas${j}`, icono: <Swords size={13} className="text-[#C8A96B]" aria-hidden /> },
     { href: `/rivals?equipo=${rival}`, texto: `Ficha del ${p.rival}`, icono: <Users size={13} className="text-[#C8A96B]" aria-hidden /> },
-    { href: `/scout-rival-abp?equipo=${rival}`, texto: `ABP del ${p.rival}`, icono: <Target size={13} className="text-[#C8A96B]" aria-hidden /> },
+    { href: `/scout-rival-abp?equipo=${rival}`, texto: `Balón parado del ${p.rival}`, icono: <Target size={13} className="text-[#C8A96B]" aria-hidden /> },
     /* 14/12/2026 (2.ª vuelta, marketing y análisis): el coding de la misma jornada, por su día. */
     { href: codingDelPartido(p.fecha), texto: `Coding${j}`, icono: <Clapperboard size={13} className="text-[#C8A96B]" aria-hidden /> },
   ];
@@ -217,7 +218,7 @@ function EstePartido({ p }: { p: PartidoIndice }) {
     /* 15/12/2026 (expertos): los enlaces empujaban el 2D fuera de pantalla; plegados en «Ir a…». */
     <details className="min-w-0">
       <summary className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-white/75 hover:bg-white/[0.06]">
-        Más de este partido: robos, ficha y ABP del rival, coding y sus goles
+        Más de este partido: robos, ficha y balón parado del rival, coding y sus goles
       </summary>
     <nav aria-label="Este partido en el resto de la plataforma" className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
       {enlaces.map((e) => (
@@ -320,7 +321,7 @@ function FrenteAnteriores({ actual, prev, nombres, hayPrevios, ver, pide, cargan
                 <b className="text-white/90">{NOMBRE_FASE[FASES[t.fase]]}:</b>
                 <span className="text-white/85">
                   forma rota el <b>{yo} %</b> de {Math.round(t.segundos / 60)}′, en {episodios} {episodios === 1 ? "episodio" : "episodios"}
-                  {ellos != null ? ` (${nombres}: ${ellos} %)` : ""}
+                  {ellos != null ? ` (${nombres}, ${usados} sumados: ${ellos} %)` : ""}
                 </span>
               </div>
               {/* Una sola escala (%), con la marca de los anteriores encima. */}
@@ -392,7 +393,50 @@ const tituloPatron = (an: Analisis, p: Patron) => {
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 
-function Patrones({ doc, fecha, jornada, an, grupos, prev, nombreCorto, ve }: { doc: DocReplica; fecha: string; jornada?: number | null; an: Analisis; grupos: Patron[]; prev: Previo[]; nombreCorto: (k: string) => string; ve: (r: Rotura) => void }) {
+/*
+| «QUÉ ENTRENAMOS» (25/12/2026, ronda 2, fútbol y marketing): cada patrón acaba
+| en la tarea del martes, lo que se cuenta en ella y el objetivo sacado del dato.
+| Tras perder: las pérdidas con 8 o más por detrás a los 5 s (todas las del
+| partido), con objetivo la referencia de los anteriores sumados si es mejor.
+| El resto: cuántas veces pasa ESTE patrón, con objetivo el mejor de los
+| anteriores (lo que ya se hizo). Sin anteriores, sólo de dónde se parte.
+*/
+const TAREA: Record<Rotura["que"], string> = {
+  detras: "pérdida provocada y repliegue: 8 por detrás del balón antes de 5 s",
+  lineas: "defensa en bloque contra circulación, con las líneas a menos de 15 m",
+  longitud: "bloque corto: menos de 40 m del último al más adelantado (sin delanteros)",
+  basculacion: "basculación juntos hacia el balón: el bloque a menos de 15 m a lo ancho",
+};
+const CUENTA: Record<Rotura["que"], string> = {
+  detras: "pérdidas con menos de 8 por detrás a los 5 s",
+  lineas: "veces que las líneas se separan más de 15 m",
+  longitud: "veces que el bloque pasa de 40 m",
+  basculacion: "veces que el bloque se queda a más de 15 m del balón a lo ancho",
+};
+function queEntrenamos(an: Analisis, g: Patron, prev: Previo[], nombres: string): string {
+  const r0 = g.rs[0];
+  const tarea = `${TAREA[r0.que]}, ${LADO_TXT[r0.lado]}`;
+  if (r0.que === "detras") {
+    const p = an.roto.find((t) => t.fase === 5)?.perdidas;
+    if (!p || !p.n) return `${tarea}.`;
+    const bien = p.n - p.rotas;
+    const hoy = pct(bien, p.n);
+    const ant = prev.map((x) => x.a.roto.find((t) => t.fase === 5)?.perdidas).filter((x): x is { n: number; rotas: number } => Boolean(x && x.n));
+    const nA = ant.reduce((s, x) => s + x.n, 0);
+    const ref = nA ? pct(ant.reduce((s, x) => s + x.n - x.rotas, 0), nA) : null;
+    const objetivo = ref == null ? "" : ref > hoy ? ` → objetivo ${ref} % (${nombres}, ${ant.length} sumados)` : ` → objetivo: no bajar del ${hoy} % (${nombres}: ${ref} %)`;
+    return `${tarea}. Se cuenta: pérdidas con 8 o más por detrás a los 5 s. Partimos de ${bien} de ${p.n} (${hoy} %)${objetivo}.`;
+  }
+  const hoy = g.rs.length;
+  const ant = prev.map((x) => ({ e: x.etiqueta, n: x.a.rots.filter((r) => !x.a.info.get(r)!.riesgo && clavePatron(r, x.a.info.get(r)!) === g.k).length }));
+  const mejor = [...ant].sort((a, b) => a.n - b.n)[0];
+  const objetivo = !mejor ? "" : mejor.n < hoy ? ` → objetivo: ${mejor.n} o menos, lo de ${mejor.e}` : ` → objetivo: no pasar de ${hoy}`;
+  return `${tarea}. Se cuenta: ${CUENTA[r0.que]} en esa situación. Partimos de ${hoy}${objetivo}.`;
+}
+
+function Patrones({ doc, fecha, jornada, an, grupos, prev, nombres, nombreCorto, ve }: { doc: DocReplica; fecha: string; jornada?: number | null; an: Analisis; grupos: Patron[]; prev: Previo[]; nombres: string; nombreCorto: (k: string) => string; ve: (r: Rotura) => void }) {
+  /* «El martes: …» es un consejo de entrenamiento: sólo con «Qué entrenar y microciclo» encendido en Ajustes. */
+  const verEntrenar = useTextosEntrenar();
   if (!grupos.length) return null;
   return (
     <section className="rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.05] p-3 sm:p-4">
@@ -486,6 +530,11 @@ function Patrones({ doc, fecha, jornada, an, grupos, prev, nombreCorto, ve }: { 
                 );
               })()}
               {!bien && <p className="mt-1 text-[11px] text-white/45">Ningún tramo igual con la forma entera en este partido.</p>}
+              {verEntrenar && (
+                <p className="mt-2 border-t border-white/10 pt-2 text-[13px] leading-snug text-white/85">
+                  <b style={{ color: "var(--rmcf-gold-ink, #C8A96B)" }}>El martes:</b> {queEntrenamos(an, g, prev, nombres)}
+                </p>
+              )}
             </li>
           );
         })}
@@ -763,21 +812,22 @@ function Replica({ doc, fecha, partidos, momento }: { doc: DocReplica; fecha: st
     return j ? `${j.dorsal != null ? `${j.dorsal} ` : ""}${j.nombre.split(" ").slice(-1)[0]}` : k;
   };
   const nombreLargo = (k: string) => doc.jugadores[k]?.nombre ?? null;
-  /* El texto del responsable lleva dorsales; se le añaden los apellidos, cada uno a su ficha. */
+  /*
+  | El texto del responsable ya lleva dorsal y apellido juntos («20 Martín salta 22 m»);
+  | 25/12/2026 (ronda 2, análisis): sin repetirlos entre paréntesis, ese mismo trozo enlaza a su ficha.
+  */
   const quien = (x: Responsable) => {
-    if (!doc.jugadores[x.claves[0]]) return <>{x.texto}</>;
-    return (
-      <>
-        {x.texto} (
-        {x.claves.map((c, i) => (
-          <span key={c}>
-            {i ? ", " : ""}
-            <NombreJugador nombre={nombreLargo(c)} texto={nombreCorto(c)} />
-          </span>
-        ))}
-        )
-      </>
-    );
+    const trozos: ReactNode[] = [];
+    let resto = x.texto;
+    for (const c of x.claves) {
+      const nom = nombreCorto(c);
+      const i = resto.indexOf(nom);
+      if (!doc.jugadores[c] || i < 0) continue;
+      trozos.push(resto.slice(0, i), <NombreJugador key={c} nombre={nombreLargo(c)} texto={nom} />);
+      resto = resto.slice(i + nom.length);
+    }
+    trozos.push(resto);
+    return <>{trozos}</>;
   };
   /* 14/12/2026 (experto de análisis): las de riesgo asumido, al final y aparte. */
   const orden = (a: Rotura, b: Rotura) => Number(de(a).riesgo) - Number(de(b).riesgo) || de(b).cas.nivel - de(a).cas.nivel || de(b).grav - de(a).grav;
@@ -837,19 +887,34 @@ function Replica({ doc, fecha, partidos, momento }: { doc: DocReplica; fecha: st
   const gpsPrev = useMemo(() => prevDocs.map(({ d, a }) => lecturaReplica(d, a.prep.pos, a.prep.balon, true)), [prevDocs]);
   const cifraDe = <T extends { clave?: string }>(l: { cifras: T[] }, k: string): T | null => l.cifras.find((c) => c.clave === k) ?? null;
   const medianaRef = (xs: (number | null | undefined)[]) => medianaDe(xs.filter((v): v is number => v != null && Number.isFinite(v)));
-  const refRota = medianaRef(prev.map(({ a }) => {
+  /*
+  | 25/12/2026 (ronda 2, los tres jueces: «39 % arriba y 42 % abajo para lo mismo»): UNA cuenta por medida.
+  | Lo que es un porcentaje de algo que se suma (segundos rotos, roturas, pérdidas) se da con los anteriores
+  | SUMADOS, igual que «Tiempo con la forma rota» de abajo; lo que es una mediana por partido (el repliegue),
+  | como mediana de los anteriores. Cada referencia lo dice en su rótulo.
+  */
+  const sumados = (xs: ({ a: number; b: number } | null)[]) => {
+    const v = xs.filter((x): x is { a: number; b: number } => x != null);
+    const b = v.reduce((n, x) => n + x.b, 0);
+    return v.length && b > 0 ? (100 * v.reduce((n, x) => n + x.a, 0)) / b : null;
+  };
+  const refRota = sumados(prev.map(({ a }) => {
     const t = a.roto.find((x) => x.fase === 4);
-    return t && t.segundos > 0 ? pct(t.rotos, t.segundos) : null;
+    return t && t.segundos > 0 ? { a: t.rotos, b: t.segundos } : null;
   }));
-  const refCast = medianaRef(prev.map(({ a }) => (a.rots.length ? pct(a.rots.filter((r) => a.info.get(r)!.cas.nivel > 0 && !a.info.get(r)!.cas.repetida).length, a.rots.length) : null)));
+  const refCast = sumados(prev.map(({ a }) => (a.rots.length ? { a: a.rots.filter((r) => a.info.get(r)!.cas.nivel > 0 && !a.info.get(r)!.cas.repetida).length, b: a.rots.length } : null)));
   const refRep = medianaRef(gpsPrev.map((l) => cifraDe(l, "repliegue")?.num));
-  const refEnc = medianaRef(gpsPrev.map((l) => cifraDe(l, "encima")?.num));
+  const refEnc = sumados(gpsPrev.map((l) => {
+    const m = /(\d+) de (\d+)/.exec(cifraDe(l, "encima")?.valor ?? "");
+    return m ? { a: Number(m[1]), b: Number(m[2]) } : null;
+  }));
   const cRep = cifraDe(gpsPartido, "repliegue");
   const cEnc = cifraDe(gpsPartido, "encima");
   const cCen = cifraDe(gpsPartido, "centrales");
   const cAlt = cifraDe(gpsPartido, "altura");
-  const refTexto = (v: number | null | undefined, r: number | null, fmt: (x: number) => string, menosEsMejor: boolean) =>
-    v == null || r == null || !prev.length ? undefined : { texto: `${nombres}: ${fmt(r)}`, juicio: Math.abs(v - r) < (menosEsMejor ? 0.05 * Math.max(1, r) : 2) ? null : menosEsMejor ? v < r : v > r };
+  const comoRef = (como: "sumados" | "mediana") => (como === "sumados" ? `${prev.length} sumados` : `mediana de ${prev.length}`);
+  const refTexto = (v: number | null | undefined, r: number | null, fmt: (x: number) => string, menosEsMejor: boolean, como: "sumados" | "mediana" = "sumados") =>
+    v == null || r == null || !prev.length ? undefined : { texto: `${nombres} (${comoRef(como)}): ${fmt(r)}`, juicio: Math.abs(v - r) < (menosEsMejor ? 0.05 * Math.max(1, r) : 2) ? null : menosEsMejor ? v < r : v > r };
   const cabecera: CifraCab[] = [
     ...(t4 && t4.segundos > 0
       ? [{
@@ -863,19 +928,26 @@ function Replica({ doc, fecha, partidos, momento }: { doc: DocReplica; fecha: st
     ...(rots.length > 0
       ? [{
           etiqueta: "Roturas castigadas",
-          valor: `${castTotal} de ${rots.length}`,
-          base: castTotal > 0 ? "el rival llegó, recibió entre líneas, remató o marcó" : "el rival no castigó ninguna",
+          /* 25/12/2026 (ronda 2, análisis): el % junto a la cifra grande, en la misma unidad que la referencia. */
+          valor: `${pct(castTotal, rots.length)} %`,
+          base: castTotal > 0 ? `${castTotal} de ${rots.length}: el rival llegó, recibió entre líneas, remató o marcó` : `ninguna de ${rots.length}: el rival no castigó`,
           ref: refTexto(pct(castTotal, rots.length), refCast, (x) => `${Math.round(x)} %`, true),
-          info: "Roturas de la forma en las que el rival, desde que se rompe hasta 8 s después de cerrarse, recibe entre nuestras líneas, llega a nuestro último tercio, toca en nuestra área, remata o marca (Opta). La misma jugada no se cuenta dos veces. La referencia compara el porcentaje. Menos es mejor.",
+          info: "Roturas de la forma en las que el rival, desde que se rompe hasta 8 s después de cerrarse, recibe entre nuestras líneas, llega a nuestro último tercio, toca en nuestra área, remata o marca (Opta). La misma jugada no se cuenta dos veces. La referencia: los partidos anteriores sumados, en porcentaje. Menos es mejor.",
         }]
       : []),
     ...(cRep
-      ? [{ etiqueta: "Repliegue tras perder", valor: cRep.valor, base: cRep.nota ?? "", ref: refTexto(cRep.num, refRep, (x) => `${x.toFixed(1).replace(".", ",")} s`, true), info: cRep.info ?? "" }]
+      ? [{ etiqueta: "Repliegue tras perder", valor: cRep.valor, base: cRep.nota ?? "", ref: refTexto(cRep.num, refRep, (x) => `${x.toFixed(1).replace(".", ",")} s`, true, "mediana"), info: cRep.info ?? "" }]
       : []),
     ...(cEnc
-      ? [{ etiqueta: "Encima del balón a los 3 s", valor: cEnc.valor, base: `${Math.round(cEnc.num ?? 0)} % de las pérdidas, 2 o más a menos de 5 m`, ref: refTexto(cEnc.num, refEnc, (x) => `${Math.round(x)} %`, false), info: cEnc.info ?? "", mas: true }]
+      ? [{ etiqueta: "Encima del balón a los 3 s", valor: `${Math.round(cEnc.num ?? 0)} %`, base: `${cEnc.valor} pérdidas, 2 o más a menos de 5 m`, ref: refTexto(cEnc.num, refEnc, (x) => `${Math.round(x)} %`, false), info: cEnc.info ?? "", mas: true }]
       : []),
   ];
+  /* 25/12/2026 (ronda 2, fútbol): «¿cuesta caro romperla?» matiza toda la pantalla: sube en una línea junto a la forma rota. */
+  const ctl = useMemo(() => {
+    const todos = [an, ...prev.map((x) => x.a)].map(controlCastigo);
+    const suma = (k: "rota" | "entera") => todos.reduce((s, c) => ({ n: s.n + c[k].n, ultimo: s.ultimo + c[k].ultimo }), { n: 0, ultimo: 0 });
+    return { rota: suma("rota"), entera: suma("entera"), partidos: todos.length };
+  }, [an, prev]);
   const titularPartido =
     rots.length > 0
       ? `El rival castigó ${castTotal} de ${rots.length} roturas${grupos[0] ? `; lo que más se repite: ${nombreRotura(grupos[0].rs[0])} ${faseEnFrase(grupos[0].rs[0].fase)}` : ""}`
@@ -937,21 +1009,41 @@ function Replica({ doc, fecha, partidos, momento }: { doc: DocReplica; fecha: st
   const base4 = r4 ? `mediana · def. organizada, ${Math.round(r4.segundos / 60)}′` : undefined;
 
   return (
-    <div className="space-y-5">
+    /* 25/12/2026 (ronda 2, móvil: «el campo a 1.100 px, detrás de tres tarjetas largas»): por debajo de lg, el campo con su reproductor sube justo tras el titular; luego «Para el vídeo del lunes» y las cifras. En escritorio, el orden de siempre. */
+    <div className="flex min-w-0 flex-col gap-5">
       {/* 25/12/2026 (expertos): el titular de una línea, lo que se repite (lo de la charla del lunes) y 4 cifras; luego el campo. */}
       {titularPartido && (
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <div className="order-1 flex min-w-0 flex-wrap items-center gap-2 lg:order-none">
           <h2 className="min-w-0 text-base font-semibold leading-snug text-white sm:text-lg">{titularPartido}</h2>
           <InfoTip etiqueta="De dónde salen las cifras">
             Este partido · GPS de los nuestros (±4 m) y Opta. Un solo partido: tendencia, no regla. El rival sólo sale donde toca el balón (Opta). La raya de cada cifra es la mediana de {nombres || "los partidos anteriores"}.
           </InfoTip>
         </div>
       )}
-      <Patrones doc={doc} fecha={fecha} jornada={jornadaDoc} an={an} grupos={grupos} prev={prev} nombreCorto={nombreCorto} ve={ve} />
-      {cabecera.length > 0 && <CifrasCabecera cifras={cabecera} />}
+      <div className="order-3 min-w-0 lg:order-none">
+        <Patrones doc={doc} fecha={fecha} jornada={jornadaDoc} an={an} grupos={grupos} prev={prev} nombres={nombres} nombreCorto={nombreCorto} ve={ve} />
+      </div>
+      {cabecera.length > 0 && (
+        <div className="order-4 min-w-0 space-y-2 lg:order-none">
+          <CifrasCabecera cifras={cabecera} />
+          {ctl.rota.n > 0 && ctl.entera.n > 0 && (
+            <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-[13px] leading-snug text-white/85">
+              <span className="min-w-0">
+                <b className="text-white">¿Cuesta caro romperla?</b> Con la forma rota, el rival llegó a nuestro último tercio en el <b className="text-white">{pct(ctl.rota.ultimo, ctl.rota.n)} %</b> de las jugadas; con la forma entera, en el <b className="text-white">{pct(ctl.entera.ultimo, ctl.entera.n)} %</b>
+                {pct(ctl.entera.ultimo, ctl.entera.n) > 0 && pct(ctl.rota.ultimo, ctl.rota.n) > pct(ctl.entera.ultimo, ctl.entera.n)
+                  ? ` → romperla multiplica por ${(pct(ctl.rota.ultimo, ctl.rota.n) / pct(ctl.entera.ultimo, ctl.entera.n)).toFixed(1).replace(".", ",")} la llegada.`
+                  : " → romperla no se ha pagado más: en la charla, lo castigado (los patrones), no el porcentaje roto."}
+              </span>
+              <InfoTip etiqueta="De dónde sale: ¿cuesta caro romperla?">
+                {ctl.partidos === 1 ? "Este partido" : `Este partido y ${nombres}, ${ctl.partidos} partidos sumados`}: {ctl.rota.ultimo} de {ctl.rota.n} jugadas con la forma rota y {ctl.entera.ultimo} de {ctl.entera.n} con la forma entera. Por jugada: cada rotura una vez (sin las que comparten jugada ni las de riesgo asumido) frente a tramos sin ninguna medida rota de la misma duración, en defensa organizada o tras perder; sólo las que empiezan con el balón fuera de nuestro último tercio.{ctl.entera.n < 25 ? " Pocas jugadas con la forma entera: tendencia." : ""} El detalle, al final de la pantalla.
+              </InfoTip>
+            </p>
+          )}
+        </div>
+      )}
 
       {/* 14/12/2026 (2.ª vuelta, móvil a 390 px): una columna y min-w-0, para que el 2D y las tarjetas no se salgan. */}
-      <div className={`grid grid-cols-1 gap-5 ${verVideo && conVideo ? "" : "xl:grid-cols-[minmax(0,1fr)_380px]"}`}>
+      <div className={`order-2 grid grid-cols-1 gap-5 lg:order-none ${verVideo && conVideo ? "" : "xl:grid-cols-[minmax(0,1fr)_380px]"}`}>
         <div className="min-w-0 space-y-3">
           {/* 14/12/2026 (móvil): parte y fase en una sola fila con desplazamiento. */}
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -1115,6 +1207,7 @@ function Replica({ doc, fecha, partidos, momento }: { doc: DocReplica; fecha: st
         </aside>
       </div>
 
+      <div className="order-5 min-w-0 space-y-5 lg:order-none">
       {/* 14/12/2026 (el analista): cuántas acciones hay en cada fase y en qué terminan, con la mediana de los anteriores. */}
       <AccionesPorFase doc={doc} fecha={fecha} previos={docsPrevios} nombres={nombres} irA={irA} />
 
@@ -1268,6 +1361,7 @@ function Replica({ doc, fecha, partidos, momento }: { doc: DocReplica; fecha: st
 
       {/* «¿Cuesta caro romperla?» y el tiempo roto, al final (14/12/2026, experto de fútbol): con pocas jugadas, tendencia. */}
       <FrenteAnteriores actual={an} prev={prev} nombres={nombres} hayPrevios={previos.length > 0} ver={verAnt} pide={() => setVerAnt(true)} cargando={cargandoAnt} />
+      </div>
     </div>
   );
 }
@@ -1334,6 +1428,8 @@ function Pizarra({
   const fases = doc.fase[String(parte)] ?? "";
   const ini = P.ini;
   const fin = P.ini + (P.pasos - 1) / doc.hz;
+  /* 25/12/2026 (ronda 2, marketing: «a 390 px los dorsales no se leen»): por debajo de 640 px, fichas y dorsales al 170 %. */
+  const K = useEstrecho(640) ? 1.7 : 1;
   const rel = useRelojSala({ fuente, usarVideo: verVideo, desde: ini, hasta: fin, inicio: ini + n / doc.hz, ajuste, ritmo: vel, marcha: juega, onFin: () => setJuega(false), arrancaSolo: false });
   useEffect(() => {
     if (rel.fallo) onFallo();
@@ -1454,7 +1550,7 @@ function Pizarra({
         {xDef != null && <line x1={sx(xDef)} x2={sx(xDef)} y1={0} y2={680} stroke="#E8A33D" strokeOpacity={0.55} strokeWidth={2} strokeDasharray="4 6" />}
         {xMed != null && <line x1={sx(xMed)} x2={sx(xMed)} y1={0} y2={680} stroke="#4F8FE8" strokeOpacity={0.55} strokeWidth={2} strokeDasharray="4 6" />}
         {xDef != null && xMed != null && lineasTexto != null && (
-          <text x={(sx(xDef) + sx(xMed)) / 2} y={22} textAnchor="middle" fontSize={20} fontWeight={800} fill={lineasTexto > UMBRAL.lineas ? "#FF8A8A" : "rgba(255,255,255,0.8)"}>
+          <text x={(sx(xDef) + sx(xMed)) / 2} y={22 * K} textAnchor="middle" fontSize={20 * K} fontWeight={800} fill={lineasTexto > UMBRAL.lineas ? "#FF8A8A" : "rgba(255,255,255,0.8)"}>
             {Math.round(lineasTexto)} m entre líneas
           </text>
         )}
@@ -1467,12 +1563,12 @@ function Pizarra({
           const marcado = sel === j.k;
           return (
             <g key={j.k} onClick={() => setSel((v) => (v === j.k ? null : j.k))} style={{ cursor: "pointer" }}>
-              <circle cx={sx(j.p[0])} cy={sy(j.p[1])} r={15} fill={portero ? "#2FBF71" : "#F4F1EA"} stroke={marcado ? "#C8A96B" : "#0B0F14"} strokeWidth={marcado ? 4 : 2.5} />
-              <text x={sx(j.p[0])} y={sy(j.p[1]) + 5.5} textAnchor="middle" fontSize={14} fontWeight={800} fill="#0B0F14">
+              <circle cx={sx(j.p[0])} cy={sy(j.p[1])} r={15 * K} fill={portero ? "#2FBF71" : "#F4F1EA"} stroke={marcado ? "#C8A96B" : "#0B0F14"} strokeWidth={marcado ? 4 : 2.5} />
+              <text x={sx(j.p[0])} y={sy(j.p[1]) + 5.5 * K} textAnchor="middle" fontSize={14 * K} fontWeight={800} fill="#0B0F14">
                 {J?.dorsal ?? ""}
               </text>
               {marcado && J && (
-                <text x={sx(j.p[0])} y={sy(j.p[1]) - 22} textAnchor="middle" fontSize={17} fontWeight={800} fill="#ffffff" stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
+                <text x={sx(j.p[0])} y={sy(j.p[1]) - 22 * K} textAnchor="middle" fontSize={17 * K} fontWeight={800} fill="#ffffff" stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
                   {J.nombre.split(" ").slice(-1)[0]}
                   {(() => {
                     const v = velGps[j.k]?.[String(parte)]?.[paso];
@@ -1487,14 +1583,14 @@ function Pizarra({
         {rivales &&
           rivalesAhora.map((r) => (
             <g key={`r${r.id}`} opacity={r.vida}>
-              <circle cx={sx(r.x)} cy={sy(r.y)} r={14} fill="#E5484D" stroke="#FFFFFF" strokeWidth={2} strokeDasharray="5 4" />
-              <text x={sx(r.x)} y={sy(r.y) + 5} textAnchor="middle" fontSize={13} fontWeight={800} fill="#FFFFFF">
+              <circle cx={sx(r.x)} cy={sy(r.y)} r={14 * K} fill="#E5484D" stroke="#FFFFFF" strokeWidth={2} strokeDasharray="5 4" />
+              <text x={sx(r.x)} y={sy(r.y) + 5 * K} textAnchor="middle" fontSize={13 * K} fontWeight={800} fill="#FFFFFF">
                 {rivales.dorsal.get(r.id) ?? ""}
               </text>
               <title>{`${rivales.nombre.get(r.id) ?? "Rival"} · dónde tocó el balón (Opta), estimado`}</title>
             </g>
           ))}
-        {balon && <circle cx={sx(balon[0])} cy={sy(balon[1])} r={8} fill="#FFD84D" stroke="#0B0F14" strokeWidth={2} />}
+        {balon && <circle cx={sx(balon[0])} cy={sy(balon[1])} r={8 * Math.sqrt(K)} fill="#FFD84D" stroke="#0B0F14" strokeWidth={2} />}
       </Cesped>
       {rotaAhora && !verVideo && <AvisoTV key={`a-${rotaAhora.desde}`} texto={`Forma rota · ${nombreRotura(rotaAhora)}`} color="#FF5A5A" />}
       {rotaAhora && t - rotaAhora.desde < 0.9 && <Destello key={`d-${rotaAhora.desde}`} />}

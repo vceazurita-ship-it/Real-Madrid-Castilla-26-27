@@ -5013,9 +5013,29 @@ export const AYUDAS: AyudaDePagina[] = [
     ruta: "/coding",
     titulo: "Coding",
     resumen: "Marcar las acciones de nuestro partido o de un rival y sacar los cortes en vídeo.",
-    origen: "El vídeo lo pone el usuario (carpeta de partidos, enlace o su ordenador); los cortes, las listas y la configuración se guardan solos en Supabase («coding:…»). Partidos, del calendario de BeSoccer; rivales y plantillas, de la hoja RIVALES.",
+    origen: "El vídeo lo pone el usuario (carpeta de partidos, listas de Hudl del rival, su ordenador o un enlace); los cortes, las listas y la configuración se guardan solos en Supabase («coding:…»). Partidos, del calendario de BeSoccer; rivales y plantillas, de la hoja RIVALES; minutos y perfil de cada jugador rival, de las descargas de Wyscout de la categoría.",
     revisada: "2026-12-25",
     bloques: [
+      {
+        titulo: "Lo nuevo (25/12/2026, ronda 3): los mismos jugadores que Rompe líneas",
+        filas: [
+          { que: "Sus rupturas", es: "El primer encargo de «Qué cortar» es el jugador que Rompe líneas da como su amenaza, con sus cifras: «Sus rupturas: Flavio Ribeiro · 21 rupturas en 4 de sus últimos 5 partidos, 12 por la banda izquierda», con «Elegirle» y, para el administrador y el rival de la semana, «Ver sus rupturas». Sin ese dato, «Su atacante que más juega» con sus minutos y su punto fuerte en palabras (antes se llamaba «desmarques y rupturas» y lo justificaba un dato de pase corto)", cuenta: "hooks/useAmenazasRival.ts: el resumen que deja Rompe líneas en el aparato (sus 3 de más xT en todos sus pases y conducciones de sus últimos 5 partidos con evento a evento de Opta, y de cada uno sus jugadas que entran, en cuántos partidos y el carril donde más arranca; lib/laboratorio/jugada-que-rompe.ts). Si falta y entra el administrador con el rival de la semana, se calcula aquí con los mismos documentos opta:directo; si no, se sigue por minutos. Se casa con la plantilla de la hoja por nombre" },
+          { que: "A quién cortar", es: "Primero sus amenazas de Rompe líneas, cada una con su motivo («21 rupturas en 4 de sus últimos 5 partidos…»); después, los de más minutos con su punto fuerte en palabras («Pisa mucho el área: más que el 99 % de los de su puesto»), hasta 5. El portero va al final", cuenta: "Amenazas: el mismo resumen que «Sus rupturas»; minutos y punto fuerte: Wyscout de la categoría (lib/rivals/rasgo-en-palabras.ts pasa el rasgo a frase)" },
+          { que: "Qué cortar, arriba", es: "Sin vídeo y sin cortes, «Qué cortar de <rival>» va encima de «El vídeo de <rival>», en escritorio y en el móvil (antes quedaba debajo de la carpeta, las listas y el enlace)" },
+          { que: "Sin nombrar lo que falta", es: "Si en la carpeta no hay partidos del rival, ya no sale «no hay ninguno de…»: sólo un enlace discreto «Partidos de otros equipos (8)»", cuenta: "components/coding/SelectorFuente.tsx" },
+        ],
+      },
+      {
+        titulo: "Lo nuevo (25/12/2026, ronda 2): un solo sitio para elegir el vídeo",
+        filas: [
+          { que: "El vídeo, en el sitio del reproductor", es: "Sin vídeo abierto, donde va el reproductor sale el panel «El vídeo de <rival>» con todo: a quién cortas (con su foto), «Reabrir el último vídeo» si la sesión ya tiene cortes, las fuentes y lo ya cortado. Se quitan la franja negra «Elegir vídeo», el paso 1 de «Para empezar» y el panel «El vídeo» de la derecha; los cuatro pasos van al ⓘ del panel. Con un vídeo abierto, «Cambiar vídeo» y «Añadir» abren las fuentes a la derecha. En el móvil, la primera pantalla es rival → el vídeo → lo ya cortado", cuenta: "components/coding/PanelSinVideo.tsx; el <video> sigue montado (oculto) para que el reloj se arme" },
+          { que: "Su último partido, a un toque", es: "Con un rival, sus partidos de la carpeta salen en tarjetas (contrario, jornada y resultado) y el más reciente arriba, «Su último partido en la carpeta · J17», que se abre con un toque", cuenta: "Jornada («J17»), resultado («2-1», nunca una fecha) y contrario se leen del nombre del fichero; orden por jornada y, si no la hay, por fecha del fichero. El resumen de la RFEF de la portada es de YouTube y no se puede cortar" },
+          { que: "Listas de Hudl del rival", es: "Cuarta fuente: «Listas de Hudl de <rival>» abre una lista «RIVAL - JUGADOR» entera como vídeos sueltos, sin bajar el .zip; cada corte nace ya con su jugador por el nombre del clip", cuenta: "Documento hudl:clips-rival (listasDelEquipo de lib/hudl-clips.ts); sólo se lee al desplegarla. El enlace pasa a ser la última fuente" },
+          { que: "Lo ya cortado, por jugador", es: "Sin vídeo, el panel dice cuántos cortes y cuánto tiempo lleva cada jugador del rival; al tocar uno, la lista enseña sólo lo suyo", cuenta: "Cortes de jugador de la sesión (sin vídeos enteros ni comportamientos); tiempo = suma de fin − inicio" },
+          { que: "A quién cortar", es: "Si aún no hay cortes, 5 del rival (desde la ronda 3: primero sus amenazas de Rompe líneas, luego los de más minutos, con foto, puesto, minutos y motivo); al tocarlos quedan elegidos como sujeto, igual que con ?jugador=, y se ve a quién cortas antes de abrir el vídeo. Un dorsal que la hoja da a dos jugadores no se enseña", cuenta: "Minutos de Wyscout (/api/data-analisis?perfiles=, la misma lectura de Scout individual); sólo se pide sin vídeo y con rival" },
+          { que: "Qué cortar del rival", es: "En lugar de «Para empezar», tres encargos con su enlace: sus rupturas (desde la ronda 3, el jugador y las cifras de Rompe líneas; ver arriba), cómo le marcan (sus goles encajados en vídeo) y su balón parado (ABP del rival)", cuenta: "Atacante = delantero o banda con más minutos y perfil (≥ 270′) en Wyscout; ▲ = la métrica que más le separa de su puesto (≥ P70)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (25/12/2026): conectado con Clips del rival",
         filas: [
@@ -7666,6 +7686,16 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-25",
     bloques: [
       {
+        titulo: "Lo nuevo (25/12/2026, 2.ª ronda de los jueces)",
+        filas: [
+          { que: "Contra el rival · órdenes", es: "Las órdenes del bloque del rival («→ qué hacemos») suben al héroe, justo debajo de su tarjeta oscura: en el ordenador llenan el hueco que quedaba bajo ella (la columna entera va pegada al bajar) y en el móvil salen justo después de la tarjeta del rival, antes de la racha, la liga y los goles frente a lo esperado. Cada una: titular con su puesto («Presiona poco y deja salir jugando · 18.º de 20 en PPDA»), la sigla explicada si hace falta, la orden y su enlace; «Frente a frente ↓» baja al gráfico", cuenta: "Opta, media por partido de la temporada y puesto en el grupo; sale si el rival está en el tercio de arriba o de abajo de su grupo (tres como mucho, la tendencia nunca primero). components/portada/OptaPortada.tsx (OrdenesRival)" },
+          { que: "Nuestro balón parado genera poco", es: "Si el Castilla está en el tercio de abajo del grupo en goles esperados a balón parado, una orden más: «Nuestro balón parado genera poco · 0,19 por partido, 20.º de 20», con enlace al informe de ABP (/abp-informe). Tendencia: uno o dos remates por partido", cuenta: "Opta xGSetPly (córner y falta, sin penaltis) por partido; la base (remates a balón parado y córners en N partidos), al ⓘ" },
+          { que: "El rival frente a nosotros", es: "Queda el titular con su cifra y el gráfico frente a frente. Las siglas, escritas: «Goles esperados a favor (xG)», «Goles esperados en contra (xG)», «Goles esperados a balón parado (xG)» y el PPDA con su explicación en la fila («pases que deja dar antes de presionar; menos es más presión»). Los titulares ya no llevan dos «:» (el puesto va tras « · »)" },
+          { que: "El último partido · balón parado", es: "La orden sólo sale si el dato la sostiene: defensa del córner si ellos tuvieron más córners y alguna ocasión a balón parado, o convertir / mantener según nuestras ocasiones a balón parado por córner. Sin ese dato, la ficha no lleva flecha y enseña la base (ocasiones y xG a balón parado de cada uno)", cuenta: "Opta: Corners y ChncSetPl (ocasiones a balón parado) del partido" },
+          { que: "Castilla · últimos 5 partidos", es: "Por debajo de 640 px la fecha va sin el día de la semana («J17 · fuera · 20 dic»), para que no se corte; desde 640 px, con él («dom 20 dic»)" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (25/12/2026, repaso de los jueces)",
         filas: [
           { que: "Calendario al día", es: "La portada ya no se queda con la copia vieja del calendario guardada en el aparato: cuando llega la nueva por detrás, se repinta sola. Si la copia se contradice (un partido jugado hace más de tres horas sin marcador), espera hasta 6 s a la lectura buena antes de pintar fecha, hora, semana y racha", cuenta: "hooks/useCalendario.ts (reparte lo renovado a todos y calendarioDudoso)" },
@@ -8181,14 +8211,25 @@ export const AYUDAS: AyudaDePagina[] = [
   {
     ruta: "/ajustes",
     titulo: "Ajustes",
-    resumen: "Lo que normalmente se pone al día solo, pedido a mano cuando no se quiere esperar, y la lista de cuándo se actualizó cada dato.",
+    resumen: "Cinco pestañas: un resumen de lo que pide atención, los datos y su puesta al día, lo automático y los correos, las plataformas y el almacén, y el acceso y las preferencias.",
     origen:
-      "Sólo admin, con usuario y contraseña propios. Cada botón deja un encargo que recoge el vigía del ordenador del club en segundos; Opta corre en la nube (GitHub). Las fechas de «Actualizaciones» son las de los documentos de Supabase o las de los ficheros publicados con la web.",
+      "Sólo admin, con usuario y contraseña propios. Cada botón deja un encargo que recoge el vigía del ordenador del club en segundos; Opta corre en la nube (GitHub). Las fechas del catálogo son las de los documentos de la base o las de los ficheros publicados con la web; los límites gratis, del parte diario salud:plataformas.",
     bloques: [
+      {
+        titulo: "Cómo está ordenado (25/12/2026)",
+        filas: [
+          { que: "Las pestañas", es: "Resumen · Datos y actualizaciones · Automático y correos · Plataformas y almacén · Acceso y preferencias. Cada bloque tiene un titular de una línea con su cifra; lo que explica está en su ⓘ. La pestaña se queda en la dirección (?pestana=datos, automatico, plataformas o acceso) y un #ancla abre la suya y baja hasta el bloque", cuenta: "Los enlaces de antes siguen valiendo: ?pestana=encargos lleva a Datos y ?pestana=actualizaciones al catálogo. Anclas: #pedir, #catalogo, #encargo-opta (y quiniela, rivales, wyscout, partido), #solo, #correos, #aparato, #limites, #almacen, #youtube, #acceso-plataforma, #textos, #reabrir-quiniela, #ideas-x" },
+          { que: "Resumen", es: "«Cómo va todo» abre con lo primero que hay que mirar («Primero, Render · y 4 cosas más» o «Todo en orden»), si el ordenador del club escucha (sin el nombre de la máquina) y tres cifras que llevan a su sitio: procesos al día (de 5), datos al día (sólo de los que tienen fecha, con «N atrasada(s)» y «N sin dato» aparte) y el límite gratis más lleno con su % real (puede pasar de 100: «pasado el tope»). Debajo, «Lo que pide atención», con su titular por gravedad («1 urgente · 3 con aviso · 1 a vigilar»): el ordenador del club sin señal, procesos que fallaron, se cortaron o están en pausa, datos atrasados, plataformas por encima del 70 %, la base a 10 días o menos de caducar, avisos y pendientes del parte diario y la sesión de YouTube caída. Cada fila es una frase entera «qué pasa · qué hacer» con «Ver»; si el texto viene del registro, el original queda en «Detalle». Render va en una sola fila («Render, pasado el tope: 528 de 500 minutos este mes (estimado) · juntar lo pendiente en una publicación»). El número de la pestaña es cuántas hay", cuenta: "Orden: rojo (85 % o más de un límite, la base a punto de caducar), naranja (procesos con aviso, el ordenador sin señal, YouTube) y amarillo (datos atrasados, límites del 70 al 85 %, avisos y pendientes del parte); a igual color, el orden de siempre. Los fallos conocidos se traducen (jornada nocturna con algún paso fallido, Wyscout sin publicar por cambios de código sin subir, subida a GitHub, Excel a medias); el resto se limpia: sin rutas de disco, con tildes y entero hasta su primera frase (components/ajustes/encargos.tsx, resultadoLlano). No lee nada propio: usa el estado de los encargos (/api/mantenimiento), las fechas del catálogo (/api/actualizaciones) y salud:plataformas, que la página lee una vez para todas las pestañas" },
+          { que: "Datos y actualizaciones", es: "«Pedir a mano»: los cinco procesos (Opta, quiniela, BeSoccer, Wyscout y análisis del partido), plegados si están al día, con lo que hace cada uno en su ⓘ. Debajo, el catálogo de actualizaciones con «N de M al día · N atrasadas»" },
+          { que: "Automático y correos", es: "«Lo que se hace solo»: cuántos procesos corren sin pulsar y dónde (ordenador del club, nube o nube con respaldo en el PC), con una barra del reparto y cada proceso como pastilla por cuándo se hace. Después, Correos automáticos y «Este aparato» (este es el ordenador principal)", cuenta: "Sale del catálogo lib/actualizaciones.ts: es «nube» lo que lo dice en su «cuándo»; las de «Cuando se pide» no cuentan" },
+          { que: "Plataformas y almacén", es: "Límites gratis de hoy (titular con lo más lleno), almacén de ficheros (megas, % y las carpetas que más pesan) y la sesión de YouTube del ordenador del club (antes, dentro del panel de Wyscout)" },
+          { que: "Acceso y preferencias", es: "Quién entra en la plataforma, «Qué se ve en los análisis» (Textos explicativos y Qué entrenar y microciclo), Reabrir la quiniela y las ideas de X (antes, en «Actualizaciones»)" },
+        ],
+      },
       {
         titulo: "Correos automáticos (25/12/2026)",
         filas: [
-          { que: "Qué es", es: "En «Otros ajustes», una fila por cada correo que sale solo, sin que nadie pulse «Enviar»: Mis tareas pendientes, Tareas con alerta, Aviso de la quiniela, Condicional al día, Vídeo del partido, Clips: volver a montar, Partidos pendientes de Wyscout, Red de agentes, Límites de las plataformas, Conexión con Google y Otros avisos. El titular dice cuántos hay activos («0 de 11 activos: no sale ninguno»)", cuenta: "Catálogo en lib/correos-automaticos.ts; se guarda en el documento ajustes:correos (sólo el administrador, por /api/correos)" },
+          { que: "Qué es", es: "En «Automático y correos», una fila por cada correo que sale solo, sin que nadie pulse «Enviar»: Mis tareas pendientes, Tareas con alerta, Aviso de la quiniela, Condicional al día, Vídeo del partido, Clips: volver a montar, Partidos pendientes de Wyscout, Red de agentes, Límites de las plataformas, Conexión con Google y Otros avisos. El titular dice cuántos hay activos («0 de 11 activos: no sale ninguno»)", cuenta: "Catálogo en lib/correos-automaticos.ts; se guarda en el documento ajustes:correos (sólo el administrador, por /api/correos)" },
           { que: "Por defecto, ninguno", es: "Sin tocar nada no sale ningún correo automático. Cada interruptor se guarda al pulsarlo; «Activar todos» y «Ninguno» los cambian de una vez", cuenta: "Sin el documento, con la lista vacía o si la base no contesta, no sale. Los scripts lo miran con scripts/correo-permitido.cjs (scripts/aviso-correo.mjs con --tipo; sin tipo cuenta como «Otros»), la web con lib/correos-permitidos.ts y el Apps Script de las alertas con /api/correos/permitido" },
           { que: "Prueba", es: "Manda un correo de ese tipo a la cuenta del club, aunque esté apagado, para ver que llega" },
           { que: "Lo que sale siempre", es: "Lo que se manda a mano: los informes, la quiniela desde su pantalla, el informe de ABP, la petición de informe, «Enviar ahora» de una alerta y el correo de cada publicación" },
@@ -8197,7 +8238,7 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Límites gratis y aviso diario (25/12/2026)",
         filas: [
-          { que: "Base de datos", es: "La de Render gratis (rmcf-datos-2) caduca el 08/01/2027. En el panel «Límites gratis de hoy» sale siempre la fecha y los días que quedan; en el aviso diario sólo cuando quedan 10 días o menos" },
+          { que: "Base de datos", es: "La de Render gratis (rmcf-datos-2) caduca el 08/01/2027. En el panel «Límites gratis de hoy» (Plataformas y almacén) sale siempre la fecha y los días que quedan; en el aviso diario sólo cuando quedan 10 días o menos" },
           { que: "Render · compilación", es: "Publicaciones de este mes (etiquetas render-AAAAMM) × unos 8 minutos cada una, de los 500 gratis. Es una estimación: Render no da la cifra exacta sin clave de su API. Ya no se suman los minutos de noviembre" },
           { que: "Aviso diario del administrador", es: "Sólo se abre si hay algo que hacer (un aviso o un pendiente); si todo está en orden no interrumpe. Fuera lo que ya no aplica: Supabase (la app vive en Render) y el alta en la API de BeSoccer (sus datos salen de Opta)" },
         ],
@@ -8232,16 +8273,16 @@ export const AYUDAS: AyudaDePagina[] = [
       {
         titulo: "Poner al día",
         filas: [
-          { que: "Límites gratis de hoy (18/11/2026)", es: "Antes de «Otros ajustes»: cuánto llevan Render (minutos de compilación), la base de datos y Backblaze (vídeos y copias) frente a su tope gratis, y lo pendiente de cerrar. Lo mismo que el aviso diario del administrador, pero siempre a la vista", cuenta: "Documento salud:plataformas, que deja cada día el ordenador del club (scripts/salud-datos.mjs)" },
-          { que: "Plegado", es: "Cada proceso es una línea con un punto de color (verde al día, dorado en marcha, ámbar con aviso, gris sin dato), «Hecho hace X» con lo que dejó y su botón. Lo que está al día va plegado: se pulsa la línea para verlo entero. Lo que está en marcha, falló, se cortó o está en pausa sale abierto y arriba. Arriba, el recuento: cuántos al día, en marcha y con aviso. En «Actualizaciones» igual: lo atrasado o sin fecha primero y abierto, lo que está al día en una línea con «Último dato hace X»", cuenta: "Lo que se abre o cierra a mano se recuerda en este aparato, atado al estado: si algo plegado falla, vuelve a abrirse. components/ajustes/Plegable.tsx" },
-          { que: "El ordenador del club", es: "Si el vigía está encendido (y su último aviso) o apagado: lo que se pida espera a que se encienda" },
+          { que: "Límites gratis de hoy (18/11/2026)", es: "En «Plataformas y almacén»: cuánto llevan Render (minutos de compilación), la base de datos y Backblaze (vídeos y copias) frente a su tope gratis, y lo pendiente de cerrar. Lo mismo que el aviso diario del administrador, pero siempre a la vista", cuenta: "Documento salud:plataformas, que deja cada día el ordenador del club (scripts/salud-datos.mjs)" },
+          { que: "Plegado", es: "Cada proceso es una línea con un punto de color (verde al día, dorado en marcha, ámbar con aviso, gris sin dato), «Hecho hace X» con lo que dejó y su botón. Lo que está al día va plegado: se pulsa la línea para verlo entero. Lo que está en marcha, falló, se cortó o está en pausa sale abierto y arriba. El titular del bloque «Pedir a mano» cuenta cuántos al día, en marcha y con aviso. En el catálogo igual: lo atrasado o sin fecha primero y abierto, lo que está al día en una línea con «Último dato hace X»", cuenta: "Lo que se abre o cierra a mano se recuerda en este aparato, atado al estado: si algo plegado falla, vuelve a abrirse. components/ajustes/Plegable.tsx" },
+          { que: "El ordenador del club", es: "Una pastilla (escuchando / sin señal) con su último aviso: si está apagado, lo que se pida espera a que se encienda" },
           { que: "Datos de Opta", es: "Primera RFEF entera de Opta ProVision; corre en GitHub cada lunes y al pulsar. «Seguir en directo» mira los partidos del día" },
           { que: "Resultados de la quiniela", es: "Pone el 1-X-2 de la jornada en curso y la anterior desde BeSoccer; no toca una jornada que no apostó nadie" },
           { que: "Jornada de BeSoccer", es: "Resultados, goleadores, alineaciones, clasificación, fichas, altas, bajas y dorsales: la pasada de cada noche, lanzada ahora. Mientras BeSoccer no deja leer (desde el 02/12), los resultados, goles, alineaciones y la clasificación que falten salen de Opta en la misma pasada (y solos al acabar cada partido)" },
           { que: "Datos de Wyscout", es: "Baja sólo lo cambiado (equipos con un partido jugado que falta y jugadores de quien ha jugado) y lo publica. «Desde cero» lo baja todo" },
           { que: "Hasta qué jornada (Wyscout)", es: "Jornada completa, último partido del Castilla que hay, partidos que faltan y cómo fue la última pasada" },
           { que: "Análisis del partido", es: "El partido elegido (por defecto, el último jugado) en todas las secciones que lo leen, y su vídeo. «Sólo el vídeo» rehace sólo el vídeo" },
-          { que: "Sesión de YouTube", es: "Si el ordenador del club tiene la cuenta abierta: sin ella no se saca el segundo exacto de cada acción a balón parado" },
+          { que: "Sesión de YouTube", es: "En «Plataformas y almacén»: si el ordenador del club tiene la cuenta abierta; sin ella no se saca el segundo exacto de cada acción a balón parado" },
         ],
       },
       {
@@ -8258,9 +8299,9 @@ export const AYUDAS: AyudaDePagina[] = [
         filas: [
           { que: "Reabrir la quiniela", es: "Para quien no apostó antes del cierre del viernes a las 12:00; volver a reabrir sustituye a la anterior. «Cerrar ya» la cierra" },
           { que: "Textos explicativos", es: "Apagados, en ABP, banda, faltas y transiciones sólo se ven las conclusiones; encendidos, también el método. Vale para todos" },
-          { que: "Ordenador principal", es: "Marca este aparato como el del club; se guarda en este navegador" },
+          { que: "Ordenador principal", es: "En «Automático y correos» → Este aparato: marca este aparato como el del club; se guarda en este navegador" },
           { que: "Almacén", es: "Lo que ocupan los ficheros frente a su tope gratis (1 GB en Supabase; mientras la web va con la base de reserva, los ficheros van a Backblaze B2 y el tope es de 10 GB), las carpetas que más pesan y el botón para borrar adjuntos repetidos o caducados" },
-          { que: "Lo que sigue haciéndose solo", es: "El recordatorio de lo que corre sin pedirlo" },
+          { que: "Lo que se hace solo", es: "Sustituye al aviso «Lo que sigue haciéndose solo»: el bloque de «Automático y correos» con todo lo que corre sin pedirlo y dónde" },
         ],
       },
       {
@@ -8278,7 +8319,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Último dato", es: "La fecha del dato de verdad, no la de la última pasada" },
           { que: "Al día / Atrasada / Sin dato", es: "Si va a tiempo", cuenta: "Atrasada = más del doble de lo normal (y un margen) sin ponerse al día. Lo que sólo cambia cuando hay partido (la jornada y la quiniela) se marca atrasado sólo si el Castilla jugó hace más de 36 h y el dato es de antes de ese partido (castilla:calendario): en un parón no sale atrasado" },
           { que: "Lo que daba BeSoccer (24/12/2026)", es: "BeSoccer bloquea con antirrobots desde el 02/12. La jornada, los goles, la quiniela y el calendario salen de Opta (horarios de @Primera_RFEF); las altas y bajas de los rivales, de quien juega según Opta y no está en la hoja; nuestra plantilla en BeSoccer (enlace, foto y nombre) se queda como estaba, porque no cambia: minutos y goles salen de Opta en Valoraciones", cuenta: "La pasada de la noche pregunta si BeSoccer deja leer (scripts/besoccer-abierto.cjs) y, si no, salta sus pasos sin contarlos como fallo y usa los de Opta (scripts/rivals-cotejo-opta.mjs). Si BeSoccer vuelve, todo vuelve solo a su camino" },
-          { que: "El botón de cada uno", es: "Los que se pueden pedir a mano lanzan el mismo encargo de «Poner al día»" },
+          { que: "El botón de cada uno", es: "Los que se pueden pedir a mano lanzan el mismo encargo de «Pedir a mano»" },
           { que: "Clips de Hudl de los jugadores rivales (17/11/2026)", es: "Cada noche con la jornada y al pedirlo (aquí o con «Pedir a Hudl» en Scout individual y Plantillas rivales): baja a 720p los clips nuevos de las listas «RIVAL - JUGADOR» de Hudl para descargarlos desde la app", cuenta: "scripts/hudl-clips-rival.mjs, encargo hudl-clips, documento hudl:clips-rival; usa el Chrome del Wyscout por turnos" },
           { que: "Vídeos editados del Laboratorio (29/11/2026)", es: "Sólo cuando se pulsa «Volver a montar» en el editor de clips de Jugadores rivales en vídeo o de Clips de los nuestros: monta el vídeo con los clips, los segundos y el jugador marcado por el analista. Avisa al acabar y lleva a la sección", cuenta: "scripts/clips-montaje.mjs, encargo clips-video; documentos opta:clips-jugador-edicion y opta:clips-castilla-edicion; usa el Chrome de Opta del club sólo para los clips que hay que volver a pedir, y no a la vez que la descarga de Opta" },
         ],
@@ -8303,7 +8344,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Las ideas de X vienen de internet: a quien las programa sólo le llega la idea resumida, como dato, y no puede tocar secretos, credenciales, workflows, dependencias ni borrar datos.",
       "Mientras trabaja Wyscout o el análisis del partido, en el ordenador del club se mueve solo un Chrome: que nadie lo toque.",
       "Con el ordenador del club apagado no se pierde nada: el encargo queda apuntado y empieza al encenderlo.",
-      "La lista de «Actualizaciones» sale de un catálogo: un proceso nuevo que no se añada allí no aparece.",
+      "El catálogo de actualizaciones (y «Lo que se hace solo») sale de lib/actualizaciones.ts: un proceso nuevo que no se añada allí no aparece.",
     ],
     revisada: "2026-12-25",
   },
@@ -9412,6 +9453,28 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-25",
     bloques: [
       {
+        titulo: "Lo nuevo (25/12/2026, ronda 3): las amenazas de Rompe líneas y frases de vestuario",
+        filas: [
+          { que: "Titular con la orden", es: "«CE Europa: corta primero a F. Ribeiro (7), 21 rupturas en 4 de sus últimos 5 partidos». Nunca dice lo que falta («sin vídeo todavía»); sin ese dato, «CE Europa, próximo rival: elige a quién cortar entre los que más juegan»", cuenta: "La primera amenaza del resumen compartido con Rompe líneas y Coding (hooks/useAmenazasRival.ts; del próximo rival se calcula con los mismos opta:directo de Rompe líneas si el aparato no lo tiene; de otro rival, sólo la copia del aparato)" },
+          { que: "Sus amenazas y los que más juegan", es: "Las tarjetas ya no van por líneas ni sólo por minutos (salían 7 defensas y 1 medio, y Gori quedaba plegado): primero sus 3 amenazas de Rompe líneas con la pastilla «amenaza» y su frase («21 rupturas en 4 de sus últimos 5 partidos, 12 por la banda izquierda»), después los de más minutos hasta 11. El título lo dice tal cual («Sus 3 amenazas y los 8 que más juegan» o «Los 11 que más juegan»); no es su once ni su dibujo. Se quita la pastilla «a cortar»", cuenta: "El once probable guardado no se lee aquí (sería otra lectura); el resto de la plantilla sigue plegado y por líneas" },
+          { que: "Rasgos en palabras", es: "«Pisa mucho el área: más que el 99 % de los de su puesto» o «Apenas juega hacia delante: menos que el 92 % de los de su puesto → apretarle» en vez de «Toques en el área · P99». La base se dice una vez en el título: los % son frente a los de su puesto en la categoría (Wyscout, esta temporada); al pasar por encima, la métrica, su percentil y con cuántos se compara", cuenta: "lib/rivals/rasgo-en-palabras.ts: el percentil ya va «más alto, mejor para él»; en las métricas en que menos es mejor, «menos que»" },
+          { que: "«N jugadas» sólo a quien tiene", es: "El botón de Rompe líneas sale sólo a quien tiene rupturas, con su número («21 jugadas»); al portero y a quien no rompe, no", cuenta: "Las jugadas que entran de cada jugador del rival en el resumen compartido, casadas por nombre con la hoja" },
+          { que: "Una fila de botones", es: "En cada tarjeta, «Cortar», «Ficha» y «N jugadas» en una sola fila; el duelo, como icono en la cabecera. En el móvil, «Abrir Coding con <rival>» a todo el ancho y con su texto (antes, unas tijeras sueltas)" },
+          { que: "Archivo de Hudl", es: "La mesa se llama «Archivo de Hudl» y dice lo que hay («19 listas de otros rivales»), sin «Ninguna lista de CE Europa»", cuenta: "components/laboratorio/MesaHudl.tsx" },
+        ],
+      },
+      {
+        titulo: "Lo nuevo (25/12/2026, ronda 2): a quién cortar, por líneas",
+        filas: [
+          { que: "Sin vídeo, por líneas", es: "Los que aún no tienen vídeo salen por líneas (portería, defensa, medio, ataque): primero los 11 con más minutos, marcados «a cortar», en tarjetas con foto, puesto, minutos y partidos, su punto fuerte (▲) y su punto débil (▼), «Cortar en Coding», «Ficha» (abre al jugador en Plantillas rivales) y, del próximo rival, «Ver jugadas» (sus rupturas en Rompe líneas con el vídeo de Opta) y su duelo. El resto de la plantilla, plegado («El resto de la plantilla (n)»), con ficha y Coding a un toque", cuenta: "Minutos, partidos, puesto y rasgos: descargas de Wyscout de la categoría (/api/data-analisis?perfiles=, lib/rivals/perfil-wyscout.ts), cada uno contra los de su puesto; ▲ ≥ P70, ▼ ≤ P30 (o su cifra más baja); con menos de 270′, sin perfil. La línea sale del puesto de Wyscout o, si no casa, del de la hoja. Sin Wyscout de ese rival, la plantilla sale por líneas sin tarjetas" },
+          { que: "Llegar con un jugador", es: "?jugador= resalta a cualquiera del rival, tenga vídeo o no (si está en lo plegado, se despliega) y baja hasta él" },
+          { que: "Dorsales repetidos", es: "Si la hoja da el mismo dorsal a dos jugadores del mismo equipo (el CE Europa tenía dos 4, tres 5 y dos 29), ese dorsal no se pinta y nada se resuelve por él: los cortes y las listas casan por nombre, y una lista sin nombre con ese dorsal queda como tarjeta suelta", cuenta: "dorsalesRepetidos de lib/coding/plantillas-rivales.ts; el ⓘ dice cuántos casos hay" },
+          { que: "La mesa de Hudl, plegada", es: "En una línea: cuántas listas hay del rival elegido, cuántas montadas y cuántas de otros rivales. Abierta, los cuatro pasos y las listas del rival elegido; las de otros rivales en «Otros rivales (n)» y las quitadas de la app tras jugar con ellas detrás de «Ver». Lo que no entra de Hudl sigue a la vista" },
+          { que: "Un solo «Pedir a Hudl»", es: "El de la mesa de Hudl (antes había tres)" },
+          { que: "Escudo del Atlético Madrileño", es: "Las listas «ATL MADRID» llevan el escudo y el nombre del Atlético Madrileño (antes el buscador de escudos casaba «MADRID» con el Real Madrid)", cuenta: "nombreDeRival de lib/hudl-clips.ts" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (25/12/2026): una mesa por jugador con Hudl y Coding",
         filas: [
           { que: "Siempre el próximo rival", es: "Abre en el próximo rival del calendario aunque todavía no tenga nada (antes salía en blanco). Las pestañas (Segmentos): el próximo primero, con «próximo», el de la dirección (?equipo=) y los que tienen vídeo de Hudl o cortes de Coding, por calendario, cada uno con su cifra", cuenta: "Próximo rival = cargaOrdenRivales().actual (lib/rivals/orden-calendario.ts). Los equipos se juntan por club: «HUESCA» (Hudl), «SD Huesca» (hoja) y «Huesca» (Coding) son uno" },
@@ -9907,6 +9970,19 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "condicional:replica:<partido>, que escribe el motor del Condicional (scripts/condicional/gps-partido.mjs, apartado 10) al procesar cada jornada: posiciones a 2 por segundo de los de GPS fiable, la fase de cada medio segundo y todos los eventos de Opta con x/y. Se lee sólo al abrir la pantalla (~500 KB por partido). Inspirada en «pitch-replay» (X, 13/12/2026)",
     bloques: [
       {
+        titulo: "Lo nuevo (25/12/2026, 2.ª ronda de los jueces): una sola cuenta",
+        filas: [
+          { que: "Referencia de los 3 anteriores", es: "Una sola cuenta por medida y rotulada: forma rota, roturas castigadas y encima del balón comparan con los 3 anteriores SUMADOS («J16-J15-J14 (3 sumados): 42 %»), la misma cuenta que «Tiempo con la forma rota» de abajo (antes, 39 % arriba y 42 % abajo para lo mismo); el repliegue, con la «mediana de 3»", cuenta: "Sumados: segundos rotos / segundos, castigadas / roturas, pérdidas con 2 o más encima / pérdidas, de los tres partidos juntos" },
+          { que: "Misma unidad", es: "Roturas castigadas y encima del balón llevan el % en la cifra grande, como su referencia; el «37 de 79» y el «15 de 63» van debajo, en la base" },
+          { que: "¿Cuesta caro romperla?, arriba", es: "Una línea bajo las 4 cifras: con la forma rota, % de jugadas en que el rival llegó a nuestro último tercio; con la forma entera, el %; y la lectura (romperla multiplica la llegada, o no se ha pagado más y en la charla va lo castigado). La base, al ⓘ; el detalle sigue al final", cuenta: "controlCastigo() de este partido y los anteriores, sumados" },
+          { que: "El martes (con «Qué entrenar» encendido en Ajustes)", es: "Cada patrón acaba en «El martes: tarea, qué se cuenta y de dónde partimos → objetivo». Tras perder: pérdidas con 8 o más por detrás a los 5 s, con objetivo los anteriores sumados si son mejores; el resto: cuántas veces pasa ese patrón, con objetivo el mejor de los 3 anteriores. Sin anteriores, sólo de dónde se parte" },
+          { que: "Acciones por fase: remates y goles que cuadran", es: "Todo remate y todo gol de Opta va a una acción de su equipo aunque el tramo sea corto (entra si lleva remate o gol) o caiga con el balón parado (a la última acción suya); el gol en propia puerta, al equipo que se beneficia. El titular da la base: «7 de 131 acciones acaban en remate (5 %): 14 remates y 3 goles», que cuadra con la portada y el marcador", cuenta: "accionesPorFase() en lib/laboratorio/replica.ts: cada acción guarda sus remates y goles; una acción con dos remates cuenta una vez como «acaba en remate» y dos en los remates" },
+          { que: "Balón parado", es: "«ABP a favor / en contra» pasan a «Balón parado a favor / en contra» en las barras, los desplegables y las tablas" },
+          { que: "Móvil", es: "Por debajo de 1024 px el campo con su reproductor sube justo tras el titular; luego «Para el vídeo del lunes» y las cifras. Por debajo de 640 px, fichas y dorsales del 2D al 170 %" },
+          { que: "Momentos clave", es: "El jugador se nombra una vez, con el dorsal junto al apellido («20 Martín salta 22 m»), y ese trozo lleva a su ficha (antes «20 salta 22 m (20 Martín)»)" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (25/12/2026, expertos): la charla primero",
         filas: [
           { que: "Orden", es: "Arriba, un titular de una línea («El rival castigó 37 de 79 roturas; lo que más se repite: …»); debajo, «Para el vídeo del lunes: lo que se repite»; luego 4 cifras y el campo. Antes, 7 fichas negras con párrafos y un hueco vacío iban primero" },
@@ -9986,6 +10062,17 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "condicional:goles:<partido> (scripts/condicional/gps-partido.mjs, apartado 10): para cada gol de Opta, las posiciones a 5 por segundo y la velocidad de los nuestros con GPS fiable desde 20 s antes hasta 2 después, y los eventos de Opta de ese rato (con el final del pase, el xG y el nombre). Inspirado en el gol explicado de Astra (X, 12/12/2026)",
     bloques: [
       {
+        titulo: "Lo nuevo (25/12/2026, 2.ª ronda de los jueces)",
+        filas: [
+          { que: "Titular", es: "A favor, con la distancia del remate y la lectura del xG: «Aguado marca desde 34 m (entra 2 de cada 100): recuperación de Cestero en campo rival, 2 pases y 9 s». Sin xG o sin distancia, esa parte no sale", cuenta: "Distancia del punto del remate (Opta) al centro de la portería en el campo real; «entra N de cada 100» = xG × 100 redondeado" },
+          { que: "Relato en dos frases", es: "A favor, dos frases de charla: dónde se roba, pases y segundos hasta el remate y quién da el último pase; y desde dónde se remata, con cuántos de los nuestros en el área y cuántos quedaban por detrás del balón. Pases y segundos ya no se repiten en «Quién la hizo»" },
+          { que: "Hitos", es: "Cada botón con su rótulo corto propio («1. Recuperación de Cestero», «2. Gol de Aguado»; en contra «Pérdida de…», «Pase clave», «Remate»), sin cortar a media palabra" },
+          { que: "Cifras", es: "El xG con su lectura («entra 2 de cada 100»). Con nadie de los nuestros en el área, en vez de «En el área al rematar: 0», «Remate desde 34 m · Aguado, sin nadie de los nuestros en el área». Con un número impar de cifras, la última ocupa todo el ancho en el móvil (sin casilla vacía)" },
+          { que: "Qué repetir / Qué corregir (con «Qué entrenar» encendido en Ajustes)", es: "Una línea bajo las cifras atada a una de ellas: a favor, «Qué repetir: robo en campo rival y remate en 9 s con 2 pases»; en contra, el tema a entrenar o los 8 por detrás del balón que faltaron" },
+          { que: "Nombres y botones", es: "El mismo nombre corto en el relato, «Quién la hizo» y el 2D. Ficha y Seguimiento son botones de 36 px en el móvil. En el 2D, el rótulo de un evento cerca de la banda derecha va hacia dentro; por debajo de 640 px, fichas y dorsales más grandes" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (25/12/2026, expertos): cifras que cuadran",
         filas: [
           { que: "Por detrás del balón, una sola cifra", es: "Antes la tarjeta decía «Vigilancias 5» (en el pase) y el relato «0 de los nuestros vigilaban» (a más de 20 m, en el remate). Ahora tarjeta, relato y titular dicen lo mismo: los de campo por detrás del balón en el pase clave («Pase clave · por detrás del balón: 5 de 10»). Es la misma definición que Rompe líneas", cuenta: "detrasPase en explicaGol() (lib/laboratorio/replica.ts); el pase clave es el último pase del equipo que marca antes del gol" },
@@ -10045,6 +10132,30 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "Antes «La jugada que rompe» y luego «Ruptura» (nombre actual desde el 16/12/2026). Quién rompe líneas hacia el área: arriba, la huella del jugador (todas sus jugadas en un campo, por dónde arranca, dónde la deja, cómo le llega y con quién conecta); debajo, la sala con el vídeo de Opta y rótulos de tele (portada de entrada, contadores, aviso y destello en cada hito, campo pequeño con la estela), la curva de amenaza que va sumando con el vídeo y la tarjeta con el percentil de cada cifra. Del próximo rival o de los nuestros en la última jornada. La dirección vieja /laboratorio/jugada-que-rompe lleva aquí.",
     origen: "El evento a evento de Opta: opta:directo:archivo (qué partidos hay, acabados) y opta:directo:<partido> (eventos y jugadores). El próximo rival sale del calendario del Castilla (el mismo corte que la portada). La parte del cuerpo del remate, de opta:remates (se pide sólo al abrir una jugada que acaba en remate). El vídeo, de opta:video-partes: el HLS de cada parte entera que el ordenador del club pide a Opta cada 6 h (scripts/opta-video-partes.mjs), para los partidos del Castilla y los 5 últimos del próximo rival. Se calcula en el navegador (lib/laboratorio/jugada-que-rompe.ts); no se escribe nada",
     bloques: [
+      {
+        titulo: "Lo nuevo (25/12/2026, ronda 3 de los jueces)",
+        filas: [
+          { que: "Una sola base de partidos", es: "El titular, la lista y el pie del vídeo dicen lo mismo: «21 rupturas en 4 de sus últimos 5 partidos» (o «en sus últimos 5 partidos» si sale en todos). Antes el titular decía «en 4 partidos» y la lista «en sus 5 partidos»", cuenta: "basePartidos de lib/laboratorio/jugada-que-rompe.ts: partidos con alguna jugada suya que entra / partidos leídos con evento a evento" },
+          { que: "xT con su población", es: "En la lista, «xT de esas 21» suma sólo sus jugadas que entran (antes se enseñaba el xT de todos sus pases y conducciones como si fuera el de sus rupturas). El ⓘ dice las dos cosas: los 3 se eligen por el xT de todos sus pases y conducciones, y cuánto suman sus rupturas", cuenta: "xtRupturas = Σ xT suyo de sus jugadas que entran; xtPartidos = Σ ΔxT de todos sus pases acertados y conducciones (lib/rivals/amenaza-xt.ts)" },
+          { que: "La orden completa", es: "Bajo el titular, lo que ya se sabe de él con su orden: «12 de 21 acaban en el área y 9 nacen tras robo → vigilarle antes de perderla y no dejarle llegar de cara al área». Sólo sale lo que pesa (un tercio de sus rupturas o más)", cuenta: "Acaban en el área: deja el balón dentro del área. Tras robo: su equipo roba y le llega en 10 s o menos" },
+          { que: "Filtro por jugador en el campo", es: "Encima del campo de conjunto, «Todos · 7 Ribeiro · 8 Gori · 5 Campeny» (Segmentos, con cuántas tiene cada uno); abre en el jugador del titular (o en el del enlace ?jugador=) y «Ver las 40» enseña todas. Al elegir una jugada de otro jugador, el campo pasa a él. La elegida va blanca, gruesa y encima de todas. En el móvil, el dorsal se pinta más grande" },
+          { que: "Selector del móvil", es: "Rotulado «Las 5 mejores de cada uno (15 de 40)», agrupado por jugador y con opciones cortas («Ribeiro · 66′ · Águilas · remate»)" },
+          { que: "Las mismas cifras en Coding y Clips del rival", es: "Al calcular, la pantalla deja en el aparato un resumen pequeño (sus 3 amenazas, sus rupturas, partidos, carril, área, robo) que leen Coding («Sus rupturas», «A quién cortar») y Clips del rival (titular, tarjetas y «N jugadas»)", cuenta: "hooks/useAmenazasRival.ts; unos cientos de bytes en localStorage, sin escribir nada en la base" },
+        ],
+      },
+      {
+        titulo: "Lo nuevo (25/12/2026, ronda 2 de los jueces)",
+        filas: [
+          { que: "Cifras sobre todas las jugadas", es: "«N de M acaban en remate» cuenta TODAS las jugadas que entran de los jugadores de la lista (antes, sólo las 5 mejores de cada uno: «3 de 15» en vez de «N de 40»)", cuenta: "M = suma de las jugadas que entran de cada jugador de la lista; N = las que acaban en remate" },
+          { que: "Titular del rival con orden", es: "«Ribeiro es su amenaza: 21 rupturas en 5 partidos, 12 por la banda izquierda → ayuda fija a nuestro lateral derecho». Usa el total del jugador (jugadas, partidos y carril donde más arranca), no la xT de una jugada suelta; el ⓘ explica la xT (cuánto sube la probabilidad de gol con cada pase o conducción) y da su suma", cuenta: "Amenaza = el de más xT (pases + conducciones) en sus últimos 5 partidos. Carril, desde el que ataca (su izquierda es nuestra derecha): banda izquierda → lateral derecho, banda derecha → lateral izquierdo, pasillos interiores → el mediocentro cierra ese pasillo, centro → el mediocentro le sigue y los centrales no saltan sin cobertura" },
+          { que: "El campo de conjunto, arriba", es: "Justo bajo el titular, a lo ancho y también en el móvil, con todas las jugadas que entran (no sólo las de la lista); se pincha cualquiera para verla" },
+          { que: "Orden de la lista", es: "Dentro de cada jugador, de más a menos amenaza (xT); encima, la leyenda: ⚽ gol, ◎ remate, ▸ pisa el área" },
+          { que: "Sobre el vídeo", es: "Un solo rótulo de cierre, abajo («REMATE · PARADO»), desde el remate hasta que acaba el corte (antes salían dos a la vez y tapaban la jugada). El rótulo con el nombre ya no sale en el móvil (salía cortado): el jugador va en la tarjeta de encima" },
+          { que: "Móvil", es: "La tarjeta del jugador (arranque, dónde la deja, socio) va encima del vídeo" },
+          { que: "Enlaces del rival", es: "«Su ficha» abre al jugador en Plantillas rivales y «Cortarle en Coding» llega con él elegido (&jugador=)" },
+          { que: "Llegar con un jugador", es: "?modo=rival&jugador=NOMBRE (desde «Ver jugadas» de Clips del rival) abre en su mejor jugada; si no está entre los 3 de más xT, se añade a la lista con todas las suyas", cuenta: "Se casa por nombre con los jugadores del rival en el evento a evento" },
+        ],
+      },
       {
         titulo: "Lo nuevo (25/12/2026, expertos)",
         filas: [

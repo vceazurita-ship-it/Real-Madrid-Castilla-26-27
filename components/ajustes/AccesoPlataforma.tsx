@@ -137,10 +137,10 @@ export function AccesoPlataforma() {
       .catch(() => setEstado({ hayCodigoJugadores: false, hayCodigoStaff: false }));
   }, []);
 
-  if (!estado) return <p className="mt-6 text-sm text-white/40">Mirando los códigos…</p>;
+  if (!estado) return <p className="text-sm text-white/55">Mirando los códigos…</p>;
 
   return (
-    <div className="mt-6 grid gap-4">
+    <div id="acceso-plataforma" className="grid min-w-0 gap-4">
       <Panel title="Quién entra en la plataforma" subtitle="Desde el 18/11/2026 hay que entrar: el cuerpo técnico con su cuenta (la de la quiniela) y cada jugador con su usuario." icon={KeyRound}>
         <div className="grid gap-3 lg:grid-cols-2">
           <Jugadores abierto={estado.hayCodigoJugadores} onCambia={setEstado} />

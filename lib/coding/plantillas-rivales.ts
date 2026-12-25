@@ -70,3 +70,18 @@ export function leePlantillasRivales(filas: unknown): PlantillaRival[] {
     .sort((a, b) => a.equipo.localeCompare(b.equipo, "es"));
 }
 
+
+/**
+ * Los dorsales que la hoja da a más de un jugador del mismo equipo (25/12/2026,
+ * jueces: el CE Europa salía con dos 4, tres 5 y dos 29). Con un dorsal
+ * repetido no se pinta el número ni se resuelve nada por él: un corte por
+ * dorsal caería en otro jugador. Se resuelve por nombre.
+ */
+export function dorsalesRepetidos(jugadores: Pick<JugadorCoding, "dorsal">[]): Set<number> {
+  const vistos = new Map<number, number>();
+  for (const j of jugadores) if (typeof j.dorsal === "number") vistos.set(j.dorsal, (vistos.get(j.dorsal) ?? 0) + 1);
+  return new Set([...vistos.entries()].filter(([, n]) => n > 1).map(([d]) => d));
+}
+
+/** El dorsal que se puede enseñar: ninguno si está repetido en su equipo. */
+export const dorsalFiable = (dorsal: number | undefined, repetidos: Set<number>) => (dorsal != null && !repetidos.has(dorsal) ? dorsal : undefined);

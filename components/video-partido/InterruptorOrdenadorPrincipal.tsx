@@ -9,6 +9,7 @@
 import { HardDrive } from "lucide-react";
 import { toast } from "sonner";
 
+import { FilaInterruptor } from "@/components/ajustes/Interruptores";
 import { marcaOrdenadorPrincipal, useOrdenadorPrincipal } from "@/hooks/useOrdenadorPrincipal";
 
 export function InterruptorOrdenadorPrincipal() {
@@ -24,37 +25,16 @@ export function InterruptorOrdenadorPrincipal() {
     );
   };
 
+  /* 25/12/2026: fila del kit dentro del bloque «Este aparato» de Ajustes → Automático y correos. */
   return (
-    <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
-      <div className="min-w-0">
-        <p className="flex items-center gap-2 text-sm font-semibold text-white">
-          <HardDrive size={15} className="text-[#C8A96B]" aria-hidden />
-          Este es el ordenador principal
-        </p>
-        <p className="mt-0.5 text-[12px] leading-relaxed text-white/45">
-          El del club, donde están las grabaciones tácticas de los partidos. Encendido, Vídeo Análisis de Partidos
-          enseña el botón «Grabación táctica», que abre el vídeo en el reproductor de este ordenador. Se recuerda sólo
-          en este navegador.
-        </p>
-      </div>
-
-      <button
-        type="button"
-        role="switch"
-        aria-checked={principal}
-        onClick={cambia}
-        className={`relative h-6 w-11 shrink-0 rounded-full border transition ${
-          principal ? "border-[#C8A96B] bg-[#C8A96B]" : "border-white/15 bg-white/10"
-        }`}
-      >
-        <span className="sr-only">Este es el ordenador principal</span>
-        <span
-          className={`absolute top-0.5 h-[18px] w-[18px] rounded-full bg-white shadow transition-all ${
-            principal ? "left-[22px]" : "left-0.5"
-          }`}
-        />
-      </button>
-    </div>
+    <FilaInterruptor
+      icono={<HardDrive size={15} className="shrink-0 text-[#C8A96B]" aria-hidden />}
+      titulo="Este es el ordenador principal"
+      linea={principal ? "Encendido en este navegador: Vídeo Análisis enseña «Grabación táctica»." : "Apagado en este navegador."}
+      info="El del club, donde están las grabaciones tácticas de los partidos. Encendido, Vídeo Análisis de Partidos enseña el botón «Grabación táctica», que abre el vídeo en el reproductor de este ordenador. Se recuerda sólo en este navegador."
+      encendido={principal}
+      onCambia={cambia}
+    />
   );
 }
 

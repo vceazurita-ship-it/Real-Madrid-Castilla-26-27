@@ -1122,6 +1122,7 @@ function Racha({ ultimos, cargando }: { ultimos: PartidoNuestro[]; cargando: boo
               const id = idPorDia.get(partido.cuando.slice(0, 10));
               const marcador = partido.golesFavor !== null && partido.golesContra !== null ? `${partido.golesFavor}-${partido.golesContra}` : "–";
               const titulo = `J${partido.jornada} · ${partido.lado === "casa" ? "en casa con " : "en "}${partido.rival} · ${marcador}`;
+              const dia = diaDeLaFila(partido.cuando);
 
               const fila = (
                 <>
@@ -1134,7 +1135,14 @@ function Racha({ ultimos, cargando }: { ultimos: PartidoNuestro[]; cargando: boo
                     <span className="truncate text-[13px] font-semibold text-white/90">{nombreCorto(partido.rival)}</span>
                     <span className="truncate text-[11px] text-white/55">
                       J{partido.jornada} · {partido.lado === "casa" ? "en casa" : "fuera"}
-                      {diaDeLaFila(partido.cuando) ? ` · ${diaDeLaFila(partido.cuando)}` : ""}
+                      {/* 25/12/2026 (ronda 2, marketing: «dom 20 …» cortado a 390 px): el día de la semana sólo desde 640 px. */}
+                      {dia ? (
+                        <>
+                          {" · "}
+                          <span className="hidden sm:inline">{dia.semana} </span>
+                          {dia.fecha}
+                        </>
+                      ) : null}
                     </span>
                   </span>
                   <span className="w-10 shrink-0 text-right font-mono text-[15px] font-bold tabular-nums text-white">{marcador}</span>
@@ -1167,14 +1175,14 @@ function Racha({ ultimos, cargando }: { ultimos: PartidoNuestro[]; cargando: boo
   );
 }
 
-/** «dom 20 dic», el día de cada fila de la racha (la fecha de BeSoccer ya es la de Madrid). */
-function diaDeLaFila(cuando: string) {
+/** «dom» + «20 dic», el día de cada fila de la racha (la fecha de BeSoccer ya es la de Madrid). */
+function diaDeLaFila(cuando: string): { semana: string; fecha: string } | null {
   const f = cuando.slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return null;
   const d = new Date(`${f}T12:00:00Z`);
   const semana = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][d.getUTCDay()];
   const mes = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][d.getUTCMonth()];
-  return `${semana} ${d.getUTCDate()} ${mes}`;
+  return { semana, fecha: `${d.getUTCDate()} ${mes}` };
 }
 
 /** Nuestra fila de la tabla, en su tarjeta: el puesto en grande y la base debajo. Lleva al equipo de un vistazo. */

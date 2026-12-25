@@ -79,7 +79,7 @@ import { useDocHudl } from "@/components/rivals/ClipsDeHudl";
 import { ClipsHudlRival } from "@/components/laboratorio/ClipsHudlRival";
 import { VideoConPortada } from "@/components/laboratorio/VideoConPortada";
 import { useParametro } from "@/components/condicional/utiles";
-import { esDelEquipo, videosDelEquipo, type VideoConId } from "@/lib/hudl-clips";
+import { esDelEquipo, nombreDeRival, videosDelEquipo, type VideoConId } from "@/lib/hudl-clips";
 import { desnuda } from "@/lib/rivals/youtube-listas";
 
 const fechaCorta = (iso: string) => (iso ? iso.slice(5, 10).split("-").reverse().join("/") : "");
@@ -214,9 +214,10 @@ export default function JugadoresRivalPage() {
     if (equipoUrl) añade(equipoUrl);
     for (const l of Object.values(docHudl?.listas ?? {})) {
       const n = l.clips.filter((c) => c.url).length;
-      if (n) añade(l.rival, { n });
+      /* Con el alias («ATL MADRID» → Atlético Madrileño): si no, la pestaña salía con el escudo del Real Madrid. */
+      if (n) añade(nombreDeRival(l.rival), { n });
     }
-    for (const v of Object.values(docHudl?.videos ?? {})) if (v.url) añade(v.rival, { n: 1 });
+    for (const v of Object.values(docHudl?.videos ?? {})) if (v.url) añade(nombreDeRival(v.rival), { n: 1 });
     for (const c of cortes ?? []) {
       const p = añade(c.sesionTitulo, { n: 1 });
       /* El nombre con el que el coding guarda al rival, para volver a su sesión. */

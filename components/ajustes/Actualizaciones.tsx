@@ -1,20 +1,22 @@
 "use client";
 
 /**
- * La pestaña «Actualizaciones» de Ajustes (09/11/2026): todo lo que se pone al
+ * El catálogo de actualizaciones de Ajustes (09/11/2026; desde el 25/12/2026,
+ * bloque de la pestaña «Datos y actualizaciones», con las ideas de X aparte
+ * en «Acceso y preferencias»): todo lo que se pone al
  * día solo, agrupado por cuándo se hace, con la fecha del último dato de
  * verdad y si va al día. Los que se pueden pedir a mano llevan su botón (el
  * mismo encargo de siempre). Catálogo en `lib/actualizaciones.ts`.
  */
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { AlertTriangle, ArrowUpRight, CheckCircle2, ChevronDown, CircleDashed, Loader2, RefreshCw } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Loader2, RefreshCw } from "lucide-react";
 import { PUNTO, usePlegado, type Tono } from "@/components/ajustes/Plegable";
+import { Bloque, ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
+import { cuentaFrescura, type FechasActualizaciones } from "@/components/ajustes/useFechasActualizaciones";
 
-import { ACTUALIZACIONES, GRUPOS, frescura, type EstadoFrescura, type FechaActualizacion } from "@/lib/actualizaciones";
-import { IdeasDeX } from "@/components/ajustes/IdeasDeX";
-import { estadoEncargo, type Mantenimiento, type Tarea, type Vigia } from "@/lib/mantenimiento";
+import { ACTUALIZACIONES, GRUPOS, frescura, type EstadoFrescura } from "@/lib/actualizaciones";
+import { estadoEncargo, type Mantenimiento, type Tarea } from "@/lib/mantenimiento";
 
 const SE_PIDE_AQUI: Tarea[] = ["quiniela", "rivales", "wyscout", "opta", "x", "hudl-clips"];
 
@@ -36,131 +38,104 @@ function hace(iso: string, ahora: number) {
 const fechaCorta = (iso: string) =>
   new Date(iso).toLocaleString("es-ES", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" });
 
-const MARCA: Record<EstadoFrescura, { texto: string; clase: string; Icono: typeof CheckCircle2 }> = {
-  "al-dia": { texto: "Al día", clase: "border-emerald-400/30 bg-emerald-400/10 text-emerald-300", Icono: CheckCircle2 },
-  atrasada: { texto: "Atrasada", clase: "border-amber-400/40 bg-amber-400/10 text-amber-300", Icono: AlertTriangle },
-  "sin-dato": { texto: "Sin fecha", clase: "border-white/15 bg-white/[0.04] text-white/50", Icono: CircleDashed },
+/* 25/12/2026: estados con <Pastilla> del kit (punto de color + texto en tinta, legible en modo día). */
+const MARCA: Record<EstadoFrescura, { texto: string; color: string }> = {
+  "al-dia": { texto: "Al día", color: ESTADO.bien },
+  atrasada: { texto: "Atrasada", color: ESTADO.alto },
+  "sin-dato": { texto: "Sin fecha", color: ESTADO.neutro },
 };
 
 export function Actualizaciones({
   estado,
-  vigia = null,
   ahora,
   pide,
+  f,
 }: {
   /** Los encargos de siempre (para «en marcha» y el botón). */
   estado: Mantenimiento;
-  /** El latido del vigía: el progreso de lo que está en marcha. */
-  vigia?: Vigia | null;
   ahora: number;
   pide: (tarea: Tarea) => void;
+  /** Las fechas, leídas una vez en la página (25/12/2026): las comparte con el Resumen. */
+  f: FechasActualizaciones;
 }) {
-  const [fechas, setFechas] = useState<Record<string, string | null> | null>(null);
-  const [ultimoPartido, setUltimoPartido] = useState<string | null>(null);
-  const [error, setError] = useState(false);
-  const [testigo, setTestigo] = useState(0);
+  const { fechas, ultimoPartido, error, recarga } = f;
+  const cuenta = cuentaFrescura(f, ahora);
+  const total = ACTUALIZACIONES.length;
 
-  useEffect(() => {
-    let cancelado = false;
-
-    fetch("/api/actualizaciones", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d: { fechas: FechaActualizacion[]; ultimoPartido?: string | null }) => {
-        if (cancelado) return;
-
-        setUltimoPartido(d.ultimoPartido ?? null);
-        setFechas(Object.fromEntries(d.fechas.map((f) => [f.clave, f.fecha])));
-        setError(false);
-      })
-      .catch(() => {
-        if (!cancelado) setError(true);
-      });
-
-    /* Cada minuto, mientras la pestaña está abierta: lo que termina se ve solo. */
-    const reloj = setTimeout(() => setTestigo((n) => n + 1), 60_000);
-
-    return () => {
-      cancelado = true;
-      clearTimeout(reloj);
-    };
-  }, [testigo]);
-
-  const cuenta = fechas
-    ? ACTUALIZACIONES.reduce(
-        (c, a) => {
-          c[frescura(a, fechas[a.clave] ?? null, ahora, ultimoPartido)] += 1;
-
-          return c;
-        },
-        { "al-dia": 0, atrasada: 0, "sin-dato": 0 } as Record<EstadoFrescura, number>,
-      )
-    : null;
+  const frase = cuenta
+    ? `${cuenta["al-dia"]} de ${total} al día${cuenta.atrasada ? ` · ${cuenta.atrasada} atrasada${cuenta.atrasada === 1 ? "" : "s"}` : ""}${cuenta["sin-dato"] ? ` · ${cuenta["sin-dato"]} sin fecha` : ""}`
+    : error
+      ? "No se han podido leer las fechas"
+      : "Leyendo de cuándo es cada dato…";
 
   return (
-    <div className="mt-6 min-w-0 space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-3xl text-[13px] leading-relaxed text-white/60">
-          Lo que se pone al día solo, cuándo se hace y de cuándo es el último dato. «Atrasada» quiere decir que lleva más del doble de lo normal sin
-          moverse: mira en su pantalla o pídela.
-        </p>
-
-        <div className="flex flex-wrap items-center gap-2 text-[12px]">
-          {cuenta && (
-            <>
-              <span className={`rounded-full border px-2.5 py-1 ${MARCA["al-dia"].clase}`}>{cuenta["al-dia"]} al día</span>
-              {cuenta.atrasada > 0 && <span className={`rounded-full border px-2.5 py-1 ${MARCA.atrasada.clase}`}>{cuenta.atrasada} atrasadas</span>}
-            </>
-          )}
-          <button
-            type="button"
-            onClick={() => setTestigo((n) => n + 1)}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-white/10 px-3 text-white/70 transition hover:border-white/25 hover:text-white"
-          >
-            <RefreshCw size={13} /> Mirar otra vez
-          </button>
-        </div>
-      </div>
-
+    <Bloque
+      id="catalogo"
+      titulo="Catálogo de actualizaciones"
+      frase={frase}
+      info={
+        <>
+          Lo que se pone al día solo, cuándo se hace y de cuándo es el último dato de verdad (no la última pasada). «Atrasada» quiere
+          decir que lleva más del doble de lo normal sin moverse: mira en su pantalla o pídela. Lo que sólo cambia cuando hay partido
+          no sale atrasado en un parón. Lo atrasado o sin fecha va primero y abierto; lo que está al día, en una línea.
+        </>
+      }
+      accion={
+        <button
+          type="button"
+          onClick={recarga}
+          className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-white/10 px-2.5 text-[12px] text-white/75 transition hover:bg-white/5 hover:text-white"
+        >
+          <RefreshCw size={13} aria-hidden /> Mirar otra vez
+        </button>
+      }
+    >
       {error && (
-        <p className="rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-[13px] text-amber-200">
-          No se han podido leer las fechas. Vuelve a intentarlo en un momento.
+        <p className="mb-4 flex flex-wrap items-center gap-2 text-[12px] text-white/70">
+          <Pastilla color={ESTADO.alto}>Sin fechas</Pastilla>
+          No se han podido leer. Vuelve a intentarlo en un momento.
         </p>
       )}
 
-      {/* Las ideas para la app sacadas de X (12/11/2026): lo único de esta pestaña que pide decidir algo. */}
-      <IdeasDeX estado={estado} vigia={vigia} ahora={ahora} pide={pide} />
+      <div className="min-w-0 space-y-6">
+        {GRUPOS.map(({ grupo, titulo, texto }) => {
+          const PESO = { atrasada: 0, "sin-dato": 1, "al-dia": 2 } as const;
+          const lista = ACTUALIZACIONES.filter((a) => a.grupo === grupo).sort((x, y) =>
+            fechas ? PESO[frescura(x, fechas[x.clave] ?? null, ahora, ultimoPartido)] - PESO[frescura(y, fechas[y.clave] ?? null, ahora, ultimoPartido)] : 0,
+          );
 
-      {GRUPOS.map(({ grupo, titulo, texto }) => {
-        const PESO = { atrasada: 0, "sin-dato": 1, "al-dia": 2 } as const;
-        const lista = ACTUALIZACIONES.filter((a) => a.grupo === grupo).sort((x, y) =>
-          fechas ? PESO[frescura(x, fechas[x.clave] ?? null, ahora, ultimoPartido)] - PESO[frescura(y, fechas[y.clave] ?? null, ahora, ultimoPartido)] : 0,
-        );
+          if (!lista.length) return null;
 
-        if (!lista.length) return null;
+          const tarde = fechas ? lista.filter((a) => frescura(a, fechas[a.clave] ?? null, ahora, ultimoPartido) === "atrasada").length : 0;
 
-        return (
-          <section key={grupo} className="min-w-0">
-            <h2 className="text-[12px] font-semibold uppercase tracking-[0.22em] text-[#C8A96B]">{titulo}</h2>
-            <p className="mt-1 text-[12px] text-white/45">{texto}</p>
+          return (
+            <section key={grupo} className="min-w-0" aria-label={titulo}>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h4 className="text-sm font-semibold text-white">{titulo}</h4>
+                <span className="font-mono text-[11px] tabular-nums text-white/50">{lista.length}</span>
+                <InfoTip etiqueta={`Cuándo: ${titulo}`}>{texto}</InfoTip>
+                {tarde > 0 && <Pastilla color={ESTADO.alto}>{tarde} atrasada{tarde === 1 ? "" : "s"}</Pastilla>}
+              </div>
 
-            <ul className="mt-3 grid min-w-0 items-start gap-3 lg:grid-cols-2">
-              {lista.map((a) => {
-                const fecha = fechas ? (fechas[a.clave] ?? null) : undefined;
-                const marca = fecha === undefined ? null : MARCA[frescura(a, fecha, ahora, ultimoPartido)];
-                const encargo = a.encargo ? estadoEncargo(a.encargo, estado[a.encargo], ahora) : "libre";
-                const enMarcha = encargo === "pedido" || encargo === "en-marcha";
-                const sePide = Boolean(a.encargo && SE_PIDE_AQUI.includes(a.encargo));
-                const tono: Tono = enMarcha ? "marcha" : fecha === undefined ? "neutro" : frescura(a, fecha, ahora, ultimoPartido) === "al-dia" ? "ok" : frescura(a, fecha, ahora, ultimoPartido) === "atrasada" ? "aviso" : "neutro";
+              <ul className="mt-2 grid min-w-0 items-start gap-2.5 lg:grid-cols-2">
+                {lista.map((a) => {
+                  const fecha = fechas ? (fechas[a.clave] ?? null) : undefined;
+                  const marca = fecha === undefined ? null : MARCA[frescura(a, fecha, ahora, ultimoPartido)];
+                  const encargo = a.encargo ? estadoEncargo(a.encargo, estado[a.encargo], ahora) : "libre";
+                  const enMarcha = encargo === "pedido" || encargo === "en-marcha";
+                  const sePide = Boolean(a.encargo && SE_PIDE_AQUI.includes(a.encargo));
+                  const tono: Tono = enMarcha ? "marcha" : fecha === undefined ? "neutro" : frescura(a, fecha, ahora, ultimoPartido) === "al-dia" ? "ok" : frescura(a, fecha, ahora, ultimoPartido) === "atrasada" ? "aviso" : "neutro";
 
-                return (
-                  <Fila key={a.clave} id={`act:${a.clave}`} tono={tono} a={a} fecha={fecha} marca={marca} encargo={encargo} enMarcha={enMarcha} sePide={sePide} pide={pide} ahora={ahora} />
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
-    </div>
+                  return (
+                    <Fila key={a.clave} id={`act:${a.clave}`} tono={tono} a={a} fecha={fecha} marca={marca} encargo={encargo} enMarcha={enMarcha} sePide={sePide} pide={pide} ahora={ahora} />
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+    </Bloque>
   );
 }
 
@@ -214,9 +189,7 @@ function Fila({
 
         <span className="flex shrink-0 items-center gap-2">
           {marca ? (
-            <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${marca.clase}`}>
-              <marca.Icono size={12} /> {marca.texto}
-            </span>
+            <Pastilla color={marca.color}>{marca.texto}</Pastilla>
           ) : (
             <span className="h-6 w-16 animate-pulse rounded-full bg-white/10" aria-hidden />
           )}
@@ -254,14 +227,20 @@ function Fila({
               </button>
             )}
 
-            {a.enlace && (
-              <Link
-                href={a.enlace}
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-xl px-2 text-[12px] text-white/65 transition hover:text-white"
-              >
-                Ver dónde se usa <ArrowUpRight size={13} />
-              </Link>
-            )}
+            {a.enlace &&
+              /* Un enlace a otra pestaña de Ajustes va con navegación entera: la página lee ?pestana= al cargar. */
+              (a.enlace.startsWith("/ajustes") ? (
+                <a href={a.enlace} className="inline-flex min-h-[36px] items-center gap-1 rounded-xl px-2 text-[12px] text-white/65 transition hover:text-white">
+                  Ver dónde se usa <ArrowUpRight size={13} />
+                </a>
+              ) : (
+                <Link
+                  href={a.enlace}
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-xl px-2 text-[12px] text-white/65 transition hover:text-white"
+                >
+                  Ver dónde se usa <ArrowUpRight size={13} />
+                </Link>
+              ))}
           </div>
         </>
       )}

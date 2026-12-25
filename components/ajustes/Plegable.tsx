@@ -3,6 +3,8 @@
 import { ChevronDown } from "lucide-react";
 import { useCallback, useId, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 
+import { InfoTip } from "@/components/ui/kit";
+
 /*
 | LO QUE ESTÁ HECHO, PLEGADO (15/11/2026).
 |
@@ -72,6 +74,8 @@ export function Plegable({
   tono,
   resumen,
   accion,
+  info,
+  ancla,
   children,
 }: {
   id: string;
@@ -83,6 +87,10 @@ export function Plegable({
   resumen?: ReactNode;
   /** El botón principal; se ve plegado y desplegado. */
   accion?: ReactNode;
+  /** Qué hace y de dónde sale (25/12/2026): al ⓘ, fuera del cuerpo. */
+  info?: ReactNode;
+  /** id del DOM para llegar con un enlace (#encargo-wyscout). */
+  ancla?: string;
   children: ReactNode;
 }) {
   const { abierto, cambia } = usePlegado(id, tono);
@@ -90,7 +98,8 @@ export function Plegable({
 
   return (
     <section
-      className={`min-w-0 overflow-hidden rounded-2xl border bg-white/[0.03] ${
+      id={ancla}
+      className={`scroll-mt-28 min-w-0 rounded-2xl border bg-white/[0.03] ${
         tono === "aviso" ? "border-amber-400/40" : tono === "marcha" ? "border-[#C8A96B]/40" : "border-white/10"
       }`}
     >
@@ -118,11 +127,13 @@ export function Plegable({
           />
         </button>
 
+        {info && <InfoTip etiqueta={`Qué hace: ${titulo}`}>{info}</InfoTip>}
+
         {accion && <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 max-sm:w-full">{accion}</div>}
       </header>
 
       {abierto && (
-        <div id={cuerpo} className="border-t border-white/10 p-4 sm:p-5">
+        <div id={cuerpo} className="min-w-0 overflow-hidden rounded-b-2xl border-t border-white/10 p-4 sm:p-5">
           {subtitulo && resumen && <p className="mb-3 text-[12px] text-white/50">{subtitulo}</p>}
           {children}
         </div>

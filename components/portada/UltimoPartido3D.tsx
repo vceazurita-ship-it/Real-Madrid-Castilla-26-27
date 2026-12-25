@@ -246,14 +246,15 @@ export function UltimoPartido3D() {
         .filter(Boolean)
         .join(" · "),
       /* 25/12/2026 (análisis: «la orden no cita ningún dato»): atada a sus córners y a lo que dieron. */
+      /* 25/12/2026 (ronda 2, fútbol y análisis): la orden sólo si el dato la sostiene (remates a balón parado de Opta, ChncSetPl); si no, la ficha queda sin flecha. */
       entrenar:
-        n(y.Corners) > n(x.Corners)
-          ? `defensa del córner: marcas y rechace (${n(y.Corners)} suyos${typeof y.ChncSetPl === "number" ? `, ${n(y.ChncSetPl)} ${n(y.ChncSetPl) === 1 ? "ocasión" : "ocasiones"} a balón parado` : ""})`
+        n(y.Corners) > n(x.Corners) && typeof y.ChncSetPl === "number" && n(y.ChncSetPl) > 0
+          ? `defensa del córner: marcas y rechace (${n(y.Corners)} suyos, ${n(y.ChncSetPl)} ${n(y.ChncSetPl) === 1 ? "ocasión" : "ocasiones"} a balón parado)`
           : typeof x.ChncSetPl === "number" && n(x.Corners) > 0
             ? n(x.ChncSetPl) * 3 < n(x.Corners)
               ? `convertir más córners en remate: ${n(x.Corners)} nuestros para ${n(x.ChncSetPl)} ${n(x.ChncSetPl) === 1 ? "ocasión" : "ocasiones"} a balón parado`
               : `mantener lo ensayado: ${n(x.ChncSetPl)} ${n(x.ChncSetPl) === 1 ? "ocasión" : "ocasiones"} a balón parado con ${n(x.Corners)} córners`
-            : "nuestros córners: primer palo y segunda jugada",
+            : "",
       href: hrefMapas,
     },
   ];
@@ -349,8 +350,8 @@ export function UltimoPartido3D() {
               <span className="mt-0.5 text-[15px] font-bold text-white">{c.dato}</span>
               {c.base ? <span className="sr-only">{c.base}</span> : null}
               <span className="mt-auto flex items-start gap-1 pt-1.5 text-[13px] font-semibold text-white/90">
-                <span style={{ color: "var(--rmcf-gold-ink)" }}>→</span>
-                <span className="min-w-0 flex-1">{c.entrenar}</span>
+                {c.entrenar ? <span style={{ color: "var(--rmcf-gold-ink)" }}>→</span> : null}
+                <span className="min-w-0 flex-1">{c.entrenar || (c.base ? <span className="font-normal text-white/65">{c.base}</span> : null)}</span>
                 <ArrowRight size={14} className="mt-0.5 shrink-0 text-white/40 transition-transform group-hover:translate-x-0.5" aria-hidden />
               </span>
             </Link>

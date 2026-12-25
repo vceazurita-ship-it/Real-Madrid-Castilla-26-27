@@ -27,10 +27,10 @@ import { MesaHudl } from "@/components/laboratorio/MesaHudl";
 import { VideoConPortada } from "@/components/laboratorio/VideoConPortada";
 import { equipoCorto } from "@/lib/clips-consigna";
 import { SubirYoutubeRival } from "@/components/laboratorio/SubirYoutubeRival";
-import { aqui, BotonPedir, descargaZip, pesoDe } from "@/components/rivals/ClipsDeHudl";
+import { aqui, descargaZip, pesoDe } from "@/components/rivals/ClipsDeHudl";
 import { aviso } from "@/lib/avisos";
 import { faltaMarcar, listaDeTrabajo, montajePendiente, normalizaDocEdicion, normalizaEdicion, type DocEdicionClips, type EdicionClips, type SubidaYoutube } from "@/lib/clips-edicion";
-import { listasDelEquipo, pesoLegible, type DocHudlClips, type ListaConId } from "@/lib/hudl-clips";
+import { listasDelEquipo, nombreDeRival, pesoLegible, type DocHudlClips, type ListaConId } from "@/lib/hudl-clips";
 import { cortesBaseLista, cortesDelMontaje, nombreDeLista, normalizaDocHudlMontaje, type CorteHudlMontado, type DocHudlMontaje, type MontajeLista } from "@/lib/hudl-montaje";
 
 const duracion = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
@@ -117,7 +117,7 @@ function TarjetaLista({
         <div className="min-w-0">
           <h3 className="truncate text-lg font-black tracking-tight text-white">{nombre}</h3>
           <p className="text-[12px] text-white/55">
-            {lista.rival} · lista de Hudl «{lista.titulo}» · {clips} {clips === 1 ? "clip" : "clips"}
+            {nombreDeRival(lista.rival)} · lista de Hudl «{lista.titulo}» · {clips} {clips === 1 ? "clip" : "clips"}
           </p>
         </div>
         {m?.segundos ? <span className="ml-auto shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[11px] tabular-nums text-white/70">{duracion(m.segundos)}</span> : null}
@@ -304,10 +304,8 @@ export function ClipsHudlRival({
           <Film className="h-3.5 w-3.5" /> {listas.length} {listas.length === 1 ? "lista" : "listas"} de Hudl · {listas.reduce((s, l) => s + l.clips.length, 0)} clips
         </span>
         {doc?.actualizado && <span>Montado el {new Date(doc.actualizado).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>}
-        <span className="ml-auto inline-flex items-center gap-2">
-          <span className="max-sm:hidden">Una lista en Hudl titulada «RIVAL - JUGADOR»</span>
-          <BotonPedir faltan={0} />
-        </span>
+        {/* 25/12/2026 (ronda 2): un solo «Pedir a Hudl», el de la mesa de arriba. */}
+        <span className="ml-auto max-sm:hidden">Una lista en Hudl titulada «RIVAL - JUGADOR»</span>
       </div>
       {error && <p className="mt-4 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-200">{error}</p>}
 

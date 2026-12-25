@@ -18,6 +18,7 @@ import { useEffect, useState } from "react";
 import { Database, X } from "lucide-react";
 
 import { useAdmin } from "@/hooks/useAdmin";
+import { Bloque, ESTADO, Pastilla } from "@/components/ui/kit";
 
 const CLAVE = "rmcf:aviso-base-datos";
 
@@ -43,7 +44,9 @@ const textoRender = (r: NonNullable<Estado["render"]>) =>
 const mb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1).replace(".", ",")} GB` : `${Math.round(b / 1e6)} MB`);
 
 function Barra({ nombre, uso, detalle }: { nombre: string; uso: number; detalle: string }) {
-  const pct = Math.max(0, Math.min(100, Math.round(uso * 100)));
+  /* El % que se lee es el real (puede pasar de 100); la barra se corta en su ancho. */
+  const pct = Math.max(0, Math.round(uso * 100));
+  const ancho = Math.min(100, pct);
   const color = pct >= 85 ? "#ef4444" : pct >= 70 ? "#f59e0b" : "#22c55e";
   return (
     <li>
@@ -52,7 +55,7 @@ function Barra({ nombre, uso, detalle }: { nombre: string; uso: number; detalle:
         <span className="tabular-nums text-white/70">{pct} %</span>
       </div>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
+        <div className="h-full rounded-full" style={{ width: `${ancho}%`, background: color }} />
       </div>
       <p className="mt-1 text-xs text-white/60">{detalle}</p>
     </li>
@@ -182,14 +185,22 @@ export function AvisoBaseDatos() {
 }
 
 /**
- * Lo mismo que el aviso, como panel fijo de Ajustes → Poner al día (18/11/2026):
- * dónde está de verdad cada límite gratis hoy (Render, la base y Backblaze),
- * sin esperar al aviso del día. Mismo documento `salud:plataformas`.
+ * Lo mismo que el aviso, como panel fijo de Ajustes (18/11/2026): dónde está
+ * de verdad cada límite gratis hoy (Render, la base y Backblaze), sin esperar
+ * al aviso del día. Mismo documento `salud:plataformas`.
+ *
+ * 25/12/2026 (Ajustes en pestañas): la lectura va en `useSaludPlataformas`,
+ * que hace la página una sola vez para el Resumen y para la pestaña
+ * «Plataformas y almacén»; el panel pasa al kit (titular con lo más lleno).
  */
-export function PanelPlataformas() {
+export type SaludPlataformas = Estado;
+
+/** undefined = leyendo; null = no ha llegado o no se ha podido leer. */
+export function useSaludPlataformas(activo = true) {
   const [estado, setEstado] = useState<Estado | null | undefined>(undefined);
 
   useEffect(() => {
+    if (!activo) return;
     let vivo = true;
     fetch("/api/docs?key=salud%3Aplataformas", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
@@ -198,41 +209,112 @@ export function PanelPlataformas() {
     return () => {
       vivo = false;
     };
-  }, []);
+  }, [activo]);
 
-  if (estado === undefined) return null;
+  return estado;
+}
+
+/**
+ * Cada plataforma con su % de uso, para el titular y el Resumen. 25/12/2026
+ * (repaso de los expertos): el % es el real, sin tope en 100 (Render con 528
+ * de 500 minutos es un 106 %); la barra sí se corta en su ancho.
+ */
+export type UsoPlataforma = { clave: string; nombre: string; pct: number; detalle: string; usado?: number; tope?: number; estimado?: boolean };
+
+export function usosPlataformas(estado: Estado | null | undefined): UsoPlataforma[] {
+  if (!estado) return [];
+  const pct = (u: number) => Math.max(0, Math.round(u * 100));
+  const lista: UsoPlataforma[] = [];
+  if (estado.render)
+    lista.push({
+      clave: "render",
+      nombre: "Render · compilación",
+      pct: pct(estado.render.minutosEstimados / estado.render.tope),
+      detalle: textoRender(estado.render),
+      usado: estado.render.minutosEstimados,
+      tope: estado.render.tope,
+      estimado: estado.render.estimado,
+    });
+  if (estado.base)
+    lista.push({
+      clave: "base",
+      nombre: "Base de datos",
+      pct: pct(estado.base.bytes / 1e9),
+      detalle: `${mb(estado.base.bytes)} de 1 GB${estado.base.caduca && estado.base.dias != null && estado.base.dias >= 0 ? ` · la de Render gratis caduca el ${fechaCorta(estado.base.caduca)} (${estado.base.dias} días)` : ""}.`,
+    });
+  if (estado.b2) lista.push({ clave: "b2", nombre: "Vídeos y copias (Backblaze)", pct: pct(estado.b2.bytes / estado.b2.tope), detalle: `${mb(estado.b2.bytes)} de 10 GB · ${estado.b2.ficheros} ficheros.` });
+  return lista;
+}
+
+export function PanelPlataformas({ estado }: { estado: Estado | null | undefined }) {
+  const usos = usosPlataformas(estado);
+  const mayor = usos.reduce<(typeof usos)[number] | null>((m, u) => (!m || u.pct > m.pct ? u : m), null);
+  const pendientes = estado?.pendientes ?? [];
+  const comprobado = estado?.comprobadoEn
+    ? new Date(estado.comprobadoEn).toLocaleString("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+    : "";
+  const frase =
+    estado === undefined
+      ? "Leyendo la comprobación de hoy…"
+      : !estado || !mayor
+        ? "Todavía no ha llegado la comprobación de hoy"
+        : mayor.pct >= 100
+          ? `${mayor.nombre} al ${mayor.pct} %: pasado el tope gratis`
+          : mayor.pct >= 70
+          ? `${mayor.nombre} al ${mayor.pct} %: conviene liberar`
+          : `Todo por debajo del 70 % · lo más lleno, ${mayor.nombre.split(" ·")[0].split(" (")[0]} (${mayor.pct} %)`;
+  const caduca = estado?.base?.caduca && estado.base.dias != null && estado.base.dias >= 0 ? estado.base : null;
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4" aria-labelledby="panel-plataformas">
-      <h3 id="panel-plataformas" className="flex items-center gap-2 text-[15px] font-semibold text-white">
-        <Database size={16} className="text-[#C8A96B]" aria-hidden /> Límites gratis de hoy
-      </h3>
-      <p className="mt-0.5 text-[12px] text-white/55">
-        Donde vive todo ahora: la web en Render, los datos en su base y los vídeos y copias en Backblaze.
-        {estado?.comprobadoEn ? ` Comprobado ${new Date(estado.comprobadoEn).toLocaleString("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}.` : ""}
-      </p>
-      {estado ? (
-        <ul className="mt-3 grid gap-3 sm:grid-cols-3">
-          {estado.render && (
-            <Barra nombre="Render · compilación" uso={estado.render.minutosEstimados / estado.render.tope} detalle={textoRender(estado.render)} />
-          )}
-          {estado.base && (
-            <Barra
-              nombre="Base de datos"
-              uso={estado.base.bytes / 1e9}
-              detalle={`${mb(estado.base.bytes)} de 1 GB${estado.base.caduca && estado.base.dias != null && estado.base.dias >= 0 ? ` · la de Render gratis caduca el ${fechaCorta(estado.base.caduca)} (${estado.base.dias} días)` : ""}.`}
-            />
-          )}
-          {estado.b2 && <Barra nombre="Vídeos y copias (Backblaze)" uso={estado.b2.bytes / estado.b2.tope} detalle={`${mb(estado.b2.bytes)} de 10 GB · ${estado.b2.ficheros} ficheros.`} />}
+    <Bloque
+      id="limites"
+      titulo="Límites gratis de hoy"
+      frase={frase}
+      info={
+        <>
+          Donde vive todo ahora: la web en Render, los datos en su base y los vídeos y copias en Backblaze, frente a su tope gratis. Lo
+          deja cada día el ordenador del club (scripts/salud-datos.mjs, documento salud:plataformas). Lo de Render es una estimación:
+          publicaciones de este mes × unos 8 minutos. Por encima del 70 % llega un correo sólo si «Límites de las plataformas» está activo
+          en Correos automáticos.
+        </>
+      }
+      accion={comprobado ? <span className="font-mono text-[11px] tabular-nums text-white/50">Comprobado {comprobado}</span> : undefined}
+    >
+      {estado === undefined ? (
+        <div className="grid gap-3 sm:grid-cols-3" aria-hidden>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-16 animate-pulse rounded-xl bg-white/[0.05]" />
+          ))}
+        </div>
+      ) : usos.length ? (
+        <ul className="grid gap-4 sm:grid-cols-3">
+          {usos.map((u) => (
+            <Barra key={u.clave} nombre={u.nombre} uso={u.pct / 100} detalle={u.detalle} />
+          ))}
         </ul>
       ) : (
-        <p className="mt-3 text-[12px] text-white/55">Todavía no ha llegado la comprobación de hoy del ordenador del club.</p>
+        <p className="text-[12px] text-white/55">El ordenador del club la deja cada día; si está apagado, no llega.</p>
       )}
-      {(estado?.pendientes?.length ?? 0) > 0 && (
-        <p className="mt-3 text-[12px] text-white/65">
-          <b className="text-white/85">Pendiente de cerrar:</b> {estado!.pendientes!.map((p) => p.titulo).join(" · ")}
+      {caduca && (
+        <p className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-white/65">
+          <Pastilla color={caduca.dias! <= 10 ? ESTADO.mal : ESTADO.neutro}>Base: caduca el {fechaCorta(caduca.caduca!)}</Pastilla>
+          <span>Quedan {caduca.dias} días.</span>
         </p>
       )}
-    </section>
+      {estado?.copia && <p className="mt-2 text-[12px] text-white/55">Última copia de la base: {estado.copia.dia} ({mb(estado.copia.bytes)}), en el ordenador del club y en Backblaze.</p>}
+      {pendientes.length > 0 && (
+        <div className="mt-3">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">Pendiente de cerrar</p>
+          <ul className="mt-1.5 space-y-1.5">
+            {pendientes.map((p) => (
+              <li key={p.id} className="flex min-w-0 flex-wrap items-start gap-2 text-[12px] text-white/65">
+                <Pastilla color={ESTADO.medio}>{p.titulo}</Pastilla>
+                <span className="min-w-0">{p.texto}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Bloque>
   );
 }

@@ -247,7 +247,11 @@ export function lecturaGol(doc: DocGoles, g: Gol, ex: Explicacion): LecturaGol {
       const p = en(k, t);
       return p && p[0] * L >= doc.campo.largo - 16.5 && Math.abs(p[1] - 50) * A <= 20.16;
     });
-    cifras.push({ etiqueta: "En el área al rematar", valor: String(enArea.length), nota: enArea.map(apellido).join(", ") || undefined });
+    /* 25/12/2026 (ronda 2, los tres jueces: «En el área al rematar: 0» no lleva a nada): con nadie en el área, la tarjeta dice quién remata y desde dónde. */
+    const quienRemata = remate[5] && J(remate[5]) ? apellido(remate[5]) : (remate[9] || "").split(" ").slice(-1)[0];
+    const desde = ex.distRemate != null ? `${Math.round(ex.distRemate)} m` : null;
+    if (enArea.length) cifras.push({ etiqueta: "En el área al rematar", valor: String(enArea.length), nota: enArea.map(apellido).join(", ") || undefined });
+    else if (desde) cifras.push({ etiqueta: "Remate desde", valor: desde, nota: `${quienRemata ? `${quienRemata}, ` : ""}sin nadie de los nuestros en el área` });
     let lanzado: { k: string; v: number } | null = null;
     for (const k of deCampo) {
       const pk = pico(vel[k], paso(t - 3), paso(t));
@@ -262,7 +266,8 @@ export function lecturaGol(doc: DocGoles, g: Gol, ex: Explicacion): LecturaGol {
       const n = porDetras(pase);
       if (n != null && ex.detrasPase) cifras.push({ etiqueta: "Pase clave · por detrás del balón", valor: `${n} de ${ex.detrasPase.base}`, nota: `${baseCampo(ex.detrasPase.base)}: los que quedan para la pérdida` });
     }
-    momentos.push({ t, dur: 3.5, cifra: String(enArea.length), nombre: "En el área", nota: enArea.length ? enArea.map(apellido).join(" · ") : undefined });
+    if (enArea.length) momentos.push({ t, dur: 3.5, cifra: String(enArea.length), nombre: "En el área", nota: enArea.map(apellido).join(" · ") });
+    else if (desde) momentos.push({ t, dur: 3.5, cifra: desde, nombre: "Remate", nota: "sin nadie de los nuestros en el área" });
   }
   return { cifras: cifras.slice(0, 5), momentos: enCola(momentos), vel, reaccion, tPerdida, marca };
 }

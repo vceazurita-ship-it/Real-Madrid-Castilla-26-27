@@ -99,7 +99,7 @@ export function CorreosAutomaticos({ deshabilitado = false }: { deshabilitado?: 
 
   return (
     <Bloque
-      className="mt-5"
+      id="correos"
       titulo="Correos automáticos"
       frase={activos === null ? (error ? "No se han podido leer" : "Leyendo…") : n === 0 ? `0 de ${total} activos: no sale ninguno` : `${n} de ${total} activos`}
       info={

@@ -15,10 +15,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Clapperboard, ClipboardList, Copy, Film, Gauge, ListVideo, Pause, Play, RotateCcw, Target, Users, Volume2, VolumeX } from "lucide-react";
 
-import { Cesped, aMedioCampo } from "@/components/condicional/Secuencias";
-import { hrefFichaRival, hrefVista } from "@/components/condicional/utiles";
+import { Cesped, H, W, aMedioCampo } from "@/components/condicional/Secuencias";
+import { hrefFichaRival, hrefVista, useEstrecho } from "@/components/condicional/utiles";
 import { SelectorJornada, hrefCodingPartido, hrefReplica, leeDireccion, partidoPedido, type PartidoIndice } from "@/components/laboratorio/ReplicaPartido";
-import { AMARILLO, ChuletaTeclas, CurvaTV, Destello, EstelaVel, FichaDatoTV, FranjaCifras, LeyendaVel, PortadaTV, useRelojSala, useSincronia, useTeclasSala, useVideoDeLaParte } from "@/components/laboratorio/sala-tv";
+import { AMARILLO, ChuletaTeclas, CurvaTV, Destello, EstelaVel, FichaDatoTV, LeyendaVel, PortadaTV, useRelojSala, useSincronia, useTeclasSala, useVideoDeLaParte } from "@/components/laboratorio/sala-tv";
 import { lecturaGol, rotuloEn } from "@/lib/laboratorio/gps-sala";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { InfoTip, Pastilla } from "@/components/ui/kit";
@@ -26,7 +26,7 @@ import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aviso } from "@/lib/avisos";
 import { CASTILLA_OPTA, type TablaOpta } from "@/lib/opta";
 import { leeJugadores } from "@/lib/opta-directo-mapas";
-import { balonEn, decodifica, explicaGol, tipoEs, type DocGoles, type Gol, type Punto } from "@/lib/laboratorio/replica";
+import { balonEn, decodifica, entraDeCada100, explicaGol, tipoEs, type DocGoles, type Gol, type Punto } from "@/lib/laboratorio/replica";
 
 import { useTextosEntrenar } from "@/components/ui/textos-analisis";
 const COLOR_ETQ = { clave: "#C8A96B", correcto: "#F4F1EA", mejorable: "#FF6B6B" } as const;
@@ -110,6 +110,28 @@ function golesDeOpta(d: { eventos?: TablaOpta; jugadores?: TablaOpta } | null): 
     out.push({ parte: Number(f[iP] ?? 1), segundo, minuto: Math.floor(segundo / 60), aFavor: nuestro !== propia, autor: nombres.get(String(f[iJ] ?? "")) ?? "", penalti: tipo === "PenaltyGoal" });
   }
   return out;
+}
+
+/**
+ * Las cifras del gol (25/12/2026, ronda 2, marketing: «la rejilla de 3 deja una casilla vacía»): la
+ * misma franja de la sala, pero con un número impar la última ocupa las dos columnas del móvil.
+ */
+function CifrasGol({ cifras }: { cifras: { etiqueta: string; valor: string; nota?: string; sentido?: string }[] }) {
+  if (!cifras.length) return null;
+  return (
+    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]" style={{ background: "rgba(255,255,255,.08)" }}>
+      {cifras.map((c, k) => (
+        <div key={c.etiqueta} className={`min-w-0 px-3 py-2.5 ${cifras.length % 2 && k === cifras.length - 1 ? "col-span-2 sm:col-span-1" : ""}`} style={{ background: "#0B0F14", color: "#FFFFFF" }}>
+          <p className="line-clamp-2 text-[10px] font-bold uppercase leading-tight tracking-[0.14em]" style={{ color: "rgba(255,255,255,.55)" }}>
+            {c.etiqueta}
+          </p>
+          <p className="fuente-club mt-0.5 text-2xl font-black tabular-nums leading-none sm:text-[28px]">{c.valor}</p>
+          {c.nota && <p className="mt-1 line-clamp-2 text-[11px] leading-snug" style={{ color: "rgba(255,255,255,.62)" }}>{c.nota}</p>}
+          {c.sentido && <p className="mt-1 text-[11px] font-semibold leading-snug" style={{ color: "rgba(255,255,255,.8)" }}>{c.sentido}</p>}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function GolExplicado({ partidos }: { partidos: PartidoIndice[] }) {
@@ -268,6 +290,8 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
   /* La frase que suena ahora: el onend de una cancelada no reanuda el reloj. */
   const sonando = useRef<SpeechSynthesisUtterance | null>(null);
   const notaDe = useMemo(() => new Map(ex.notas.map((n) => [n.k, n])), [ex]);
+  /* 25/12/2026 (ronda 2, fútbol: «en 390 px los dorsales no se leen»): por debajo de 640 px, fichas y rótulos más grandes. */
+  const K = useEstrecho(640) ? 1.6 : 1;
 
   /*
   | 15/12/2026 (2.ª vuelta, «a trompicones»): un solo reloj (useRelojSala).
@@ -434,8 +458,9 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
   const filaNota = (x: (typeof ex.notas)[number]) => (
     <li key={x.k} className={`rounded-xl border p-2.5 ${sel === x.k ? "border-[#C8A96B]/70 bg-[#C8A96B]/10" : "border-white/10"}`}>
       <span className="flex items-center gap-2">
-        <button type="button" onClick={() => setSel((v) => (v === x.k ? null : x.k))} aria-pressed={sel === x.k} title="Resaltarlo en el 2D" className="min-w-0 truncate text-left font-semibold hover:underline">
-          {x.nombre}
+        <button type="button" onClick={() => setSel((v) => (v === x.k ? null : x.k))} aria-pressed={sel === x.k} title={`${x.nombre}: resaltarlo en el 2D`} className="min-w-0 truncate text-left font-semibold hover:underline">
+          {/* 25/12/2026 (ronda 2): el mismo nombre que el relato y el 2D. */}
+          {x.corto ?? x.nombre}
         </button>
         {x.papel ? (
           /* 25/12/2026 (expertos): a favor, lo que hizo, no una nota que sólo contaba toques. */
@@ -448,12 +473,13 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
           </span>
         )}
       </span>
-      <span className="mt-0.5 flex gap-2 text-[11px]">
-        <Link href={fichaDe(x.nombre)} className="text-white/55 underline decoration-white/30 underline-offset-2 hover:text-white" title={`La ficha de ${x.nombre} en Individual`}>
-          ficha
+      {/* 25/12/2026 (ronda 2, análisis): ficha y seguimiento, botones de 36 px en el móvil. */}
+      <span className="mt-1 flex flex-wrap gap-1.5 text-xs">
+        <Link href={fichaDe(x.nombre)} className="inline-flex min-h-9 items-center rounded-full border border-white/15 px-3 text-white/75 hover:bg-white/10 hover:text-white sm:min-h-7 sm:px-2.5" title={`La ficha de ${x.nombre} en Individual`}>
+          Ficha
         </Link>
-        <Link href={`${fichaDe(x.nombre)}&pestana=seguimiento`} className="text-white/55 underline decoration-white/30 underline-offset-2 hover:text-white" title={`El seguimiento de ${x.nombre}`}>
-          seguimiento
+        <Link href={`${fichaDe(x.nombre)}&pestana=seguimiento`} className="inline-flex min-h-9 items-center rounded-full border border-white/15 px-3 text-white/75 hover:bg-white/10 hover:text-white sm:min-h-7 sm:px-2.5" title={`El seguimiento de ${x.nombre}`}>
+          Seguimiento
         </Link>
       </span>
       {x.motivos.length > 0 && (
@@ -505,10 +531,11 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
                   <path d={flecha(x1, y1, x2, y2, tiro ? 5 : 3)} fill={col} />
                 </>
               )}
-              <circle cx={x1} cy={y1} r={6} fill={col} />
+              <circle cx={x1} cy={y1} r={6 * K} fill={col} />
               {/* 25/12/2026 (marketing: «pase · Ruiz» no salía en el relato): el nombre de los dos equipos, el rival marcado como tal. */}
+              {/* 25/12/2026 (ronda 2: «pase · Ruiz (Huesca)» se salía por la derecha): cerca de la banda derecha, el rótulo va hacia dentro. */}
               {reciente && (
-                <text x={x1 + 10} y={y1 - 10} fontSize={18} fontWeight={800} fill={col} stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
+                <text x={x1 > (medio ? H : W) * 0.6 ? x1 - 10 : x1 + 10} y={y1 < 40 * K ? y1 + 28 * K : y1 - 10} textAnchor={x1 > (medio ? H : W) * 0.6 ? "end" : "start"} fontSize={18 * K} fontWeight={800} fill={col} stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
                   {tipoEs(e[3])}
                   {e[4] === 1 ? (e[5] && doc.jugadores[e[5]] ? ` · ${doc.jugadores[e[5]].nombre.split(" ").slice(-1)[0]}` : e[9] ? ` · ${e[9].split(" ").slice(-1)[0]}` : "") : e[9] ? ` · ${e[9].split(" ").slice(-1)[0]} (${doc.rival})` : ` · ${doc.rival}`}
                 </text>
@@ -543,27 +570,27 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
           return (
             <g key={k} opacity={sel && !marcado ? 0.45 : 1} onClick={() => setSel((x) => (x === k ? null : k))} style={{ cursor: "pointer" }}>
               {estela.length > 1 && <EstelaVel pts={estela} vs={vEst} ancho={marcado ? 6 : 4} />}
-              <circle cx={cx0} cy={cy0} r={marcado ? 20 : 16} fill={col} stroke={marcado ? AMARILLO : "#0B0F14"} strokeWidth={marcado ? 4 : 2.5} />
-              <text x={cx0} y={cy0 + 5.5} textAnchor="middle" fontSize={14} fontWeight={800} fill="#0B0F14">
+              <circle cx={cx0} cy={cy0} r={(marcado ? 20 : 16) * K} fill={col} stroke={marcado ? AMARILLO : "#0B0F14"} strokeWidth={marcado ? 4 : 2.5} />
+              <text x={cx0} y={cy0 + 5.5 * K} textAnchor="middle" fontSize={14 * K} fontWeight={800} fill="#0B0F14">
                 {J?.dorsal ?? ""}
               </text>
               {/* Nombre sólo del que importa (elegido, el que marca al que remata, los mejorables): antes se pisaban todos. */}
               {clave && (
-                <text x={cx0} y={cy0 - 24} textAnchor="middle" fontSize={16} fontWeight={800} fill={marcado ? "#FFFFFF" : col} stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
+                <text x={cx0} y={cy0 - 24 * K} textAnchor="middle" fontSize={16 * K} fontWeight={800} fill={marcado ? "#FFFFFF" : col} stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
                   {J?.nombre.split(" ").slice(-1)[0]}
                   {marcado && v != null && v >= 19.8 ? ` · ${Math.round(v)} km/h` : ""}
                 </text>
               )}
               {/* Tras la pérdida: cuánto tarda en correr hacia atrás (rojo si más de 2 s o no corre). */}
               {reac !== undefined && (
-                <text x={cx0} y={cy0 + 36} textAnchor="middle" fontSize={15} fontWeight={800} fill={reac == null || reac > 2 ? "#FF8A8A" : "#FFFFFF"} stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
+                <text x={cx0} y={cy0 + 36 * K} textAnchor="middle" fontSize={15 * K} fontWeight={800} fill={reac == null || reac > 2 ? "#FF8A8A" : "#FFFFFF"} stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
                   {reac == null ? "no corre" : `${reac.toFixed(1).replace(".", ",")} s`}
                 </text>
               )}
             </g>
           );
         })}
-        {b && <circle cx={P(b[0], b[1])[0]} cy={P(b[0], b[1])[1]} r={9} fill="#FFD84D" stroke="#0B0F14" strokeWidth={2} />}
+        {b && <circle cx={P(b[0], b[1])[0]} cy={P(b[0], b[1])[1]} r={9 * Math.sqrt(K)} fill="#FFD84D" stroke="#0B0F14" strokeWidth={2} />}
       </Cesped>
       {frase && !verVideo && (
         <div className="pointer-events-none absolute inset-x-4 bottom-4 rounded-xl bg-black/70 px-4 py-2.5 text-center text-[15px] font-semibold leading-snug text-white backdrop-blur sm:text-lg">{frase.texto}</div>
@@ -715,7 +742,14 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
             invertida
           />
           <div className="px-3 pb-2 pt-1">
-            <FranjaCifras cifras={[{ etiqueta: "Goles esperados (xG) del remate", valor: g.xG != null ? g.xG.toFixed(2).replace(".", ",") : "—", nota: jg ? `${Math.round(jg.segundos)} s · ${jg.pases} pases` : undefined }, ...lec.cifras]} />
+            {/* 25/12/2026 (ronda 2): el xG con su lectura («entra 2 de cada 100»), sin repetir pases y segundos (van en el titular y el relato); sin casilla vacía con un número impar de cifras. */}
+            <CifrasGol cifras={[...(g.xG != null ? [{ etiqueta: "Goles esperados (xG) del remate", valor: g.xG.toFixed(2).replace(".", ","), nota: entraDeCada100(g.xG) }] : []), ...lec.cifras]} />
+            {verEntrenar && ex.leccion && (
+              <p className="mt-2 rounded-lg px-3 py-2 text-[13px] font-semibold leading-snug" style={{ background: "rgba(255,255,255,.06)", color: "#FFFFFF" }}>
+                <span style={{ color: g.aFavor ? "#5DD39E" : "#FF8A8A" }}>{ex.leccion.split(":")[0]}:</span>
+                {ex.leccion.slice(ex.leccion.indexOf(":") + 1)}
+              </p>
+            )}
             <div className="mt-2">
               <LeyendaVel />
             </div>
@@ -735,8 +769,9 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
         <ol className="flex flex-wrap gap-1.5">
           {ex.frases.map((f, k) => (
             <li key={k}>
-              <button type="button" onClick={() => callaYVe(f.t, juega)} className={`rounded-full border px-2.5 py-0.5 text-xs ${frase === f ? "border-[#C8A96B] text-[#C8A96B]" : "border-white/15 text-white/60"}`}>
-                {k + 1}. {f.texto.split(/[.:,]/)[0].slice(0, 38)}
+              {/* 25/12/2026 (ronda 2, los tres jueces: «…en campo r»): cada hito con su rótulo corto propio, sin recortar. */}
+              <button type="button" onClick={() => callaYVe(f.t, juega)} title={f.texto} className={`min-h-9 max-w-full rounded-full border px-3 py-1 text-left text-xs sm:min-h-0 sm:py-0.5 ${frase === f ? "border-[#C8A96B] text-[#C8A96B]" : "border-white/15 text-white/60"}`}>
+                {k + 1}. {f.rotulo ?? f.texto.split(/[.:]/)[0]}
               </button>
             </li>
           ))}
@@ -766,11 +801,7 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
               <Pastilla color="#8A8F98">tendencia · un solo gol</Pastilla>
             </p>
           )}
-          {ex.notas.length > 0 && g.aFavor && ex.cadena && (
-            <p className="mt-2 text-xs leading-snug text-white/65">
-              {ex.cadena.pases} {ex.cadena.pases === 1 ? "pase" : "pases"} y {ex.cadena.segundos} s desde la {ex.cadena.desde}
-            </p>
-          )}
+          {/* 25/12/2026 (ronda 2, análisis): «2 pases y 9 s…» ya va en el titular y en el relato; aquí sólo quién hizo qué. */}
           {!ex.notas.length && <p className="mt-2 text-sm text-white/55">{g.aFavor ? "Ninguno de los que tocan el balón en la jugada lleva GPS." : "Ninguno de los nuestros con GPS pasó a menos de 25 m del balón en los 15 s previos."}</p>}
           <ul className="mt-3 space-y-2">{arriba.map(filaNota)}</ul>
           {correctos.length > 0 && (

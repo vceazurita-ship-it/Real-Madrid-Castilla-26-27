@@ -78,6 +78,13 @@ export function AccionesPorFase({
     .map((f) => ({ f, p: f.porFin.get("pierde") ?? 0 }))
     .sort((a, b) => b.p / b.f.n - a.p / a.f.n)[0];
   const sinRemate = sin.filter(remata).length;
+  /* 25/12/2026 (ronda 2): la base en remates y goles, que cuadra con la portada y con el marcador. */
+  const suma = (xs: Accion[], k: "remates" | "goles") => xs.reduce((n, a) => n + a[k], 0);
+  const remCon = suma(con, "remates");
+  const golCon = suma(con, "goles");
+  const remSin = suma(sin, "remates");
+  const golSin = suma(sin, "goles");
+  const enTotal = (r: number, g: number) => `${r} ${r === 1 ? "remate" : "remates"}${g ? ` y ${g} ${g === 1 ? "gol" : "goles"}` : ""}`;
 
   const medianaDe = (fase: number, f: (x: Fila) => number) => mediana(antes.map((fs) => fs.find((x) => x.fase === fase)).filter((x): x is Fila => Boolean(x)).map(f));
   const lista = sel ? filas.find((f) => f.fase === sel.fase)?.acciones.filter((a) => !sel.fin || a.fin === sel.fin) ?? [] : [];
@@ -90,15 +97,17 @@ export function AccionesPorFase({
           Acciones por fase y en qué terminan
         </h3>
         <InfoTip etiqueta="Cómo se cuentan las acciones por fase">
-          {acciones.length} acciones de este partido ({minutos}′ con la réplica). Acción: un tramo seguido de balón en juego en la misma fase, de 4 s o más (3 s en las transiciones), como las secuencias del Condicional. La barra: a la izquierda, las que acaban en remate o gol; a la derecha, las que acaban en pérdida (con balón) o en robo nuestro (sin balón); en medio, el resto. Las rayas: la mediana de {nombres || "los anteriores"} para el remate y para la pérdida o el robo. Abre una fase para ver cada final y cada acción.
+          {acciones.length} acciones de este partido ({minutos}′ con la réplica). Acción: un tramo seguido de balón en juego en la misma fase, de 4 s o más (3 s en las transiciones), como las secuencias del Condicional; el tramo más corto entra si lleva remate o gol. Todo remate y todo gol de Opta va a una acción de su equipo (la que lo contiene o, con el balón parado, la última suya), así que los remates y goles cuadran con el partido; una acción con dos remates cuenta una vez como «acaba en remate» y dos en los remates. La barra: a la izquierda, las que acaban en remate o gol; a la derecha, las que acaban en pérdida (con balón) o en robo nuestro (sin balón); en medio, el resto. Las rayas: la mediana de {nombres || "los anteriores"} para el remate y para la pérdida o el robo. Abre una fase para ver cada final y cada acción.
         </InfoTip>
       </div>
       <p className="mt-1.5 text-base font-semibold leading-snug text-white sm:text-lg">
-        {con.length > 0 ? `Con balón, ${conRemate} de ${con.length} acaban en remate (${pct(conRemate, con.length)} %)` : ""}
-        {con.length > 0 && peorCon && peorCon.p > 0 ? `; donde más se pierde, ${faseEnFrase(peorCon.f.fase)} (${pct(peorCon.p, peorCon.f.n)} %)` : ""}
+        {con.length > 0 ? `Con balón, ${conRemate} de ${con.length} acciones acaban en remate (${pct(conRemate, con.length)} %): ${enTotal(remCon, golCon)}` : ""}
         {con.length > 0 && sin.length > 0 ? ". " : ""}
-        {sin.length > 0 ? `Sin balón, el rival remata en ${sinRemate} de ${sin.length}.` : ""}
+        {sin.length > 0 ? `Sin balón, el rival remata en ${sinRemate} de ${sin.length}: ${enTotal(remSin, golSin)}.` : ""}
       </p>
+      {con.length > 0 && peorCon && peorCon.p > 0 ? (
+        <p className="mt-0.5 text-[13px] leading-snug text-white/70">Donde más se pierde: {faseEnFrase(peorCon.f.fase)} ({peorCon.p} de {peorCon.f.n}, {pct(peorCon.p, peorCon.f.n)} %).</p>
+      ) : null}
       <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-white/60">
         <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-3 rounded-sm" style={{ background: "#2FBF71" }} aria-hidden />remate o gol (nuestro / suyo, en rojo)</span>
         <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-3 rounded-sm bg-white/25" aria-hidden />sigue o se para</span>
@@ -121,7 +130,7 @@ export function AccionesPorFase({
             const cb = conBalon(f.fase);
             const total = cb ? con.length : sin.length;
             const rem = f.acciones.filter(remata).length;
-            const goles = f.porFin.get("gol") ?? 0;
+            const goles = f.acciones.reduce((n, a) => n + a.goles, 0);
             const cambia = f.porFin.get("pierde") ?? 0;
             const conclusion = cb
               ? `${rem} ${rem === 1 ? "acaba" : "acaban"} en remate (${pct(rem, f.n)} %)${goles ? `, ${goles} en gol` : ""} y ${cambia} en pérdida en juego (${pct(cambia, f.n)} %)`
@@ -211,7 +220,7 @@ export function AccionesPorFase({
 
       <details className="mt-3 text-xs text-white/45">
         <summary className="cursor-pointer text-white/55 hover:text-white/75">Cómo se cuenta</summary>
-        Las fases son las de la réplica (Hudl, décima a décima). El final: remate o gol del que tiene el balón (Opta) dentro de la acción; si la fase siguiente es del otro equipo en juego, pérdida (con balón) o robo (sin balón); si sigue el mismo equipo en otra fase, «sigue»; si el balón se para, quién reanuda y si Opta marca falta o córner en ese momento (el fuera de juego, por el pase en fuera de juego del que atacaba). Banda, puerta y el resto de paradas no se distinguen: van como «se para y saca…». Las acciones más cortas que el mínimo no cuentan.
+        Las fases son las de la réplica (Hudl, décima a décima). El final: remate o gol del que tiene el balón (Opta) dentro de la acción; si la fase siguiente es del otro equipo en juego, pérdida (con balón) o robo (sin balón); si sigue el mismo equipo en otra fase, «sigue»; si el balón se para, quién reanuda y si Opta marca falta o córner en ese momento (el fuera de juego, por el pase en fuera de juego del que atacaba). Banda, puerta y el resto de paradas no se distinguen: van como «se para y saca…». Las acciones más cortas que el mínimo sólo cuentan si llevan remate o gol; el remate que cae con el balón parado va a la última acción de su equipo, y el gol en propia puerta, al equipo que se beneficia.
         {antes.length > 0 ? ` Mediana: de ${nombres} (${antes.length} partido${antes.length === 1 ? "" : "s"}${antes.length < 3 ? ", tendencia" : ""}).` : ""}
       </details>
     </section>

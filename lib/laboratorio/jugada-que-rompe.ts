@@ -45,8 +45,8 @@
 
 import { CONDUCCION_MAX_S, CONDUCCION_MIN_M, amenazaDelPartido, xtEn } from "@/lib/rivals/amenaza-xt";
 import { enArea } from "@/lib/opta-eventos";
-import { num, type TablaOpta } from "@/lib/opta";
-import { esPaseEnJuego, esToque, leeEventos, type EventoDirecto, type JugadorDirecto } from "@/lib/opta-directo-mapas";
+import { CASTILLA_OPTA, aObjetos, num, type TablaOpta } from "@/lib/opta";
+import { esPaseEnJuego, esToque, leeEventos, leeJugadores, type EventoDirecto, type JugadorDirecto } from "@/lib/opta-directo-mapas";
 
 /** El evento del directo con lo que `leeEventos` no lee: si el remate fue bloqueado y la marca de ABP del remate. */
 export type EventoJQR = EventoDirecto & { bloqueado: boolean; jugada: string };
@@ -531,21 +531,30 @@ export type JugadorJQR = {
   jugadas: Jugada[];
   /** Todas las suyas que entran, de mejor a peor: para su huella. */
   todas: Jugada[];
+  /**
+   * xT de TODOS sus pases y conducciones en los partidos leídos: con él se
+   * eligen los 3 (no es el de sus rupturas; 25/12/2026, ronda 3 de los jueces).
+   */
   xtPartidos: number | null;
+  /** xT suyo sumado sólo en las jugadas que entran (sus rupturas). */
+  xtRupturas: number;
   partidos: number;
 };
 
+const sumaXt = (l: Jugada[]) => l.reduce((s, j) => s + j.xtSuyo, 0);
+
 /**
  * Próximo rival: sus `JUGADORES_RIVAL` con más xT (pases y conducciones) en
- * los partidos leídos y, de cada uno, sus mejores jugadas.
+ * los partidos leídos y, de cada uno, sus mejores jugadas. Con `todas`, las
+ * jugadas que entran de TODO su equipo (para contar las de cualquiera).
  */
-export function seleccionRival(partidos: PartidoJQR[]): JugadorJQR[] {
+export function seleccionRivalCompleta(partidos: PartidoJQR[]): { grupos: JugadorJQR[]; todas: Jugada[] } {
   const xt = new Map<string, number>();
   for (const p of partidos)
     for (const [id, a] of amenazaDelPartido({ partido: p.partido, eventos: p.eventos, jugadores: p.jugadores }, p.teamId)) xt.set(id, (xt.get(id) ?? 0) + a.pases + a.conducciones);
   const top = [...xt.entries()].sort((a, b) => b[1] - a[1]).slice(0, JUGADORES_RIVAL);
   const todas = partidos.flatMap(jugadasDelPartido);
-  return top.map(([id, v]) => {
+  const grupos = top.map(([id, v]) => {
     const suyas = todas.filter((j) => j.jugadorId === id).sort(ordenJugadas);
     const ficha = partidos.flatMap((p) => p.jugadores).find((j) => j.id === id);
     return {
@@ -557,9 +566,43 @@ export function seleccionRival(partidos: PartidoJQR[]): JugadorJQR[] {
       jugadas: suyas.slice(0, JUGADAS_POR_JUGADOR),
       todas: suyas,
       xtPartidos: v,
+      xtRupturas: sumaXt(suyas),
       partidos: partidos.length,
     };
   });
+  return { grupos, todas };
+}
+
+export function seleccionRival(partidos: PartidoJQR[]): JugadorJQR[] {
+  return seleccionRivalCompleta(partidos).grupos;
+}
+
+/**
+ * Un jugador concreto del rival aunque no esté entre los 3 de más xT
+ * (25/12/2026, Clips del rival enlaza «Ver jugadas» de cualquiera del once):
+ * el grupo con todas las suyas. null si no sale en esos partidos.
+ */
+export function grupoDelJugador(partidos: PartidoJQR[], jugadorId: string): JugadorJQR | null {
+  const ficha = partidos.flatMap((p) => p.jugadores).find((j) => j.id === jugadorId);
+  if (!ficha) return null;
+  let xt = 0;
+  for (const p of partidos) {
+    const a = amenazaDelPartido({ partido: p.partido, eventos: p.eventos, jugadores: p.jugadores }, p.teamId).get(jugadorId);
+    if (a) xt += a.pases + a.conducciones;
+  }
+  const suyas = partidos.flatMap(jugadasDelPartido).filter((j) => j.jugadorId === jugadorId).sort(ordenJugadas);
+  return {
+    jugadorId,
+    jugador: ficha.nombre || suyas[0]?.jugador || "—",
+    dorsal: ficha.dorsal ?? "",
+    equipo: partidos[0]?.equipo ?? "",
+    total: suyas.length,
+    jugadas: suyas.slice(0, JUGADAS_POR_JUGADOR),
+    todas: suyas,
+    xtPartidos: xt,
+    xtRupturas: sumaXt(suyas),
+    partidos: partidos.length,
+  };
 }
 
 /** Nosotros: la mejor jugada de cada jugador en el partido. */
@@ -573,7 +616,7 @@ export function seleccionNuestra(p: PartidoJQR): JugadorJQR[] {
   return [...porJugador.entries()]
     .map(([id, l]) => {
       l.sort(ordenJugadas);
-      return { jugadorId: id, jugador: l[0].jugador, dorsal: l[0].dorsal, equipo: p.equipo, total: l.length, jugadas: [l[0]], todas: l, xtPartidos: null, partidos: 1 };
+      return { jugadorId: id, jugador: l[0].jugador, dorsal: l[0].dorsal, equipo: p.equipo, total: l.length, jugadas: [l[0]], todas: l, xtPartidos: null, xtRupturas: sumaXt(l), partidos: 1 };
     })
     /* Entre jugadores, por su xT (el desempate por metros es para elegir la de cada uno). */
     .sort((a, b) => b.jugadas[0].xtSuyo - a.jugadas[0].xtSuyo);
@@ -652,4 +695,204 @@ export function huellaDe(jugadas: Jugada[]): HuellaJQR {
     metrosMediana: mediana(jugadas.map((j) => j.metros)),
     ritmoMediana: mediana(ritmos),
   };
+}
+
+/* ---------------- QUIÉN AMENAZA DEL RIVAL: UNA SOLA FUENTE (25/12/2026) ---------------- */
+/*
+| Ronda 3 de los jueces: Rompe líneas decía Ribeiro (21 rupturas), Coding
+| mandaba cortar a Mascaró por minutos y Clips del rival dejaba a Gori sin
+| tarjeta. Desde aquí salen los mismos jugadores, las mismas cifras y la misma
+| base de partidos para las tres pantallas. El resumen pesa unos cientos de
+| bytes: Rompe líneas lo guarda en el aparato al calcularlo y Coding y Clips
+| del rival lo leen de ahí (hooks/useAmenazasRival.ts).
+*/
+
+/** El índice del evento a evento (`opta:directo:archivo`), lo que se usa. */
+export type PartidoArchivoJQR = { partido?: string; fecha?: string; equipos?: string[]; estado?: string };
+/** Cómo sale el Castilla en el índice del directo. */
+export const NOMBRE_CASTILLA_DIRECTO = "Real Madrid II";
+export const terminadoJQR = (p: PartidoArchivoJQR) => /played|full/i.test(String(p.estado ?? ""));
+
+/** Los partidos acabados del índice con dos equipos. */
+export const partidosDelArchivo = (archivo: { partidos?: PartidoArchivoJQR[] } | null | undefined) =>
+  (archivo?.partidos ?? []).filter((p) => p?.partido && (p.equipos ?? []).length >= 2 && terminadoJQR(p));
+
+/** Los últimos de un equipo (por su nombre en el índice), del más reciente al más antiguo. */
+export const recientesDe = (partidos: PartidoArchivoJQR[], nombre: string, n = PARTIDOS_RIVAL) =>
+  partidos
+    .filter((p) => (p.equipos ?? []).includes(nombre))
+    .sort((a, b) => String(b.fecha ?? "").localeCompare(String(a.fecha ?? "")))
+    .slice(0, n);
+
+/** Un documento `opta:directo:<partido>` como partido de Rompe líneas (del Castilla o del equipo nombrado). */
+export function partidoJQRDe(
+  d: { fecha?: string; equipos?: TablaOpta; eventos?: TablaOpta; jugadores?: TablaOpta } | null | undefined,
+  partido: string,
+  fecha: string,
+  quien: { castilla: true } | { equipo: string },
+): PartidoJQR | null {
+  if (!d) return null;
+  const eqs = aObjetos(d.equipos ?? null).map((f) => ({ teamId: String(f.teamId ?? ""), equipo: String(f.equipo ?? "") }));
+  const suyo = "castilla" in quien ? eqs.find((e) => e.teamId === CASTILLA_OPTA) : eqs.find((e) => e.equipo === quien.equipo);
+  const otro = eqs.find((e) => e.teamId && e.teamId !== suyo?.teamId);
+  if (!suyo || !otro) return null;
+  return {
+    partido,
+    fecha: String(fecha || d.fecha || "").slice(0, 10),
+    teamId: suyo.teamId,
+    equipo: suyo.equipo,
+    rivalId: otro.teamId,
+    rival: otro.equipo,
+    eventos: leeEventosJQR(d.eventos),
+    jugadores: leeJugadores(d.jugadores),
+  };
+}
+
+/** En cuántos partidos distintos tiene jugadas que entran. */
+export const partidosConJugadas = (g: Pick<JugadorJQR, "todas">) => new Set(g.todas.map((j) => j.partido)).size;
+
+/**
+ * LA base de partidos, una sola fórmula para el titular, la lista y el pie
+ * del vídeo: «en 4 de sus últimos 5 partidos» (o «en sus últimos 5» si sale
+ * en todos).
+ */
+export function basePartidos(con: number, leidos: number): string {
+  if (leidos <= 1) return "en su último partido";
+  if (con >= leidos) return `en sus últimos ${leidos} partidos`;
+  return `en ${con} de sus últimos ${leidos} partidos`;
+}
+
+/** «21 rupturas» / «1 ruptura». */
+export const rupturasTexto = (n: number) => `${n} ${n === 1 ? "ruptura" : "rupturas"}`;
+
+/**
+ * La orden para los nuestros según el carril por el que arranca el jugador
+ * rival (carriles desde el que ataca: su izquierda es nuestra derecha).
+ */
+export function ordenContra(c: string) {
+  switch (c) {
+    case "banda izquierda":
+      return "ayuda fija a nuestro lateral derecho";
+    case "banda derecha":
+      return "ayuda fija a nuestro lateral izquierdo";
+    case "carril interior izquierdo":
+      return "el mediocentro cierra nuestro pasillo interior derecho";
+    case "carril interior derecho":
+      return "el mediocentro cierra nuestro pasillo interior izquierdo";
+    default:
+      return "el mediocentro le sigue y los centrales no saltan sin cobertura";
+  }
+}
+/** «la banda izquierda», «el carril central». */
+export const carrilTexto = (c: string) => c.replace(/^banda/, "la banda").replace(/^carril/, "el carril");
+
+/** Lo que se sabe de una amenaza del rival, en pequeño (lo que se guarda en el aparato). */
+export type AmenazaRival = {
+  jugadorId: string;
+  jugador: string;
+  dorsal: string;
+  /** Jugadas que entran (sus rupturas) en los partidos leídos. */
+  rupturas: number;
+  /** En cuántos de los partidos leídos tiene alguna. */
+  partidosCon: number;
+  /** El carril donde más arranca. */
+  arranque: { carril: Carril; veces: number } | null;
+  /** Cuántas acaban con el balón en el área, cuántas nacen tras robo y cuántas acaban en remate. */
+  enArea: number;
+  trasRobo: number;
+  conRemate: number;
+  /** xT suyo de sus rupturas y xT de todos sus pases y conducciones (con el que se le elige). */
+  xtRupturas: number;
+  xtTodo: number | null;
+};
+
+export type ResumenAmenazas = {
+  v: 1;
+  /** El nombre del rival en el índice del evento a evento. */
+  equipo: string;
+  /** Los partidos leídos (ids de Opta), del más reciente al más antiguo. */
+  ids: string[];
+  partidos: number;
+  /** Fecha (AAAA-MM-DD) del último partido leído. */
+  hasta: string;
+  /** Los 3 de Rompe líneas, en su orden. */
+  amenazas: AmenazaRival[];
+  /** Las rupturas de cada jugador del rival que tiene alguna (para «Ver jugadas · N»). */
+  jugadas: { id: string; nombre: string; dorsal: string; total: number }[];
+};
+
+export function amenazaDe(g: JugadorJQR): AmenazaRival {
+  const h = huellaDe(g.todas);
+  return {
+    jugadorId: g.jugadorId,
+    jugador: g.jugador,
+    dorsal: g.dorsal,
+    rupturas: g.total,
+    partidosCon: partidosConJugadas(g),
+    arranque: h.arranque,
+    enArea: g.todas.filter((j) => j.finEnArea).length,
+    trasRobo: h.gatillo.robo,
+    conRemate: g.todas.filter((j) => j.final.remate).length,
+    xtRupturas: g.xtRupturas,
+    xtTodo: g.xtPartidos,
+  };
+}
+
+/** El resumen que comparten Rompe líneas, Coding y Clips del rival. */
+export function resumenAmenazas(partidos: PartidoJQR[], sel?: { grupos: JugadorJQR[]; todas: Jugada[] }): ResumenAmenazas {
+  const s = sel ?? seleccionRivalCompleta(partidos);
+  const ordenados = [...partidos].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const porJugador = new Map<string, { id: string; nombre: string; dorsal: string; total: number }>();
+  for (const j of s.todas) {
+    const uno = porJugador.get(j.jugadorId) ?? { id: j.jugadorId, nombre: j.jugador, dorsal: j.dorsal, total: 0 };
+    uno.total++;
+    porJugador.set(j.jugadorId, uno);
+  }
+  return {
+    v: 1,
+    equipo: partidos[0]?.equipo ?? "",
+    ids: ordenados.map((p) => p.partido),
+    partidos: partidos.length,
+    hasta: ordenados[0]?.fecha ?? "",
+    amenazas: s.grupos.slice(0, JUGADORES_RIVAL).map(amenazaDe),
+    jugadas: [...porJugador.values()].sort((a, b) => b.total - a.total),
+  };
+}
+
+/** El apellido (lo que se dice en el vestuario). */
+export const apellido = (n: string) => n.split(/\s+/).slice(-1)[0] || n;
+/** «F. Ribeiro»: inicial y apellido. */
+export const nombreCorto = (n: string) => {
+  const p = n.trim().split(/\s+/);
+  return p.length > 1 ? `${p[0][0]}. ${p[p.length - 1]}` : n;
+};
+
+/**
+ * La frase de la amenaza (titular de Rompe líneas, encargo de Coding): «21
+ * rupturas en 4 de sus últimos 5 partidos, 12 por la banda izquierda».
+ */
+export function fraseAmenaza(a: AmenazaRival, partidos: number): string {
+  return `${rupturasTexto(a.rupturas)} ${basePartidos(a.partidosCon, partidos)}${a.arranque ? `, ${a.arranque.veces} por ${carrilTexto(a.arranque.carril)}` : ""}`;
+}
+
+/**
+ * La orden completa con lo que se sabe (ronda 3, experto de fútbol): «12 de
+ * 21 acaban en el área y 9 nacen tras robo → vigilarle antes de perderla».
+ * Sólo lo que pesa (un tercio o más); null si nada pesa.
+ */
+export function ordenCompleta(a: AmenazaRival): { hechos: string; orden: string } | null {
+  if (a.rupturas < 3) return null;
+  const pesa = (n: number) => n > 0 && n / a.rupturas >= 1 / 3;
+  const hechos: string[] = [];
+  const ordenes: string[] = [];
+  if (pesa(a.enArea)) {
+    hechos.push(`${a.enArea} de ${a.rupturas} acaban en el área`);
+    ordenes.push("no dejarle llegar de cara al área");
+  }
+  if (pesa(a.trasRobo)) {
+    hechos.push(`${a.trasRobo} nacen tras robo`);
+    ordenes.push("vigilarle antes de perderla");
+  }
+  if (!hechos.length) return null;
+  return { hechos: hechos.join(" y "), orden: ordenes.reverse().join(" y ") };
 }

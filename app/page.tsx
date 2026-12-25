@@ -21,7 +21,7 @@ import { MisTareas } from "@/components/portada/MisTareas"
 import { PanelHoy } from "@/components/portada/PanelHoy"
 import { SemanaDeLaCasa } from "@/components/portada/SemanaDeLaCasa"
 import { DirectoPortada } from "@/components/portada/DirectoPortada"
-import { OptaPortada } from "@/components/portada/OptaPortada"
+import { OptaPortada, OrdenesRival } from "@/components/portada/OptaPortada"
 import { UltimoPartido3D } from "@/components/portada/UltimoPartido3D"
 import { CabeceraBloque } from "@/components/portada/CabeceraBloque"
 import { VideosDelRival } from "@/components/portada/VideosDelRival"
@@ -1204,11 +1204,14 @@ export default function Home() {
                   parado); la tarjeta entera sigue abriendo Análisis de datos
                   con un enlace que la cubre por debajo del contenido.
                 */}
+                {/* 25/12/2026 (ronda 2, los tres jueces: «hueco bajo la tarjeta oscura» en escritorio y, en el móvil, las órdenes del rival tras lo nuestro):
+                    la columna del rival lleva debajo de su tarjeta las órdenes contra él (OrdenesRival). La columna entera es la que va pegada al bajar y la que toma order-2 en el móvil. */}
+                <div className="order-2 flex min-w-0 flex-col gap-4 xl:order-none xl:sticky xl:top-20 xl:self-start">
                 <div
                   /* 18/11/2026 (tarde, el analista: «se ve fea»): todo al pie, también en la semana del rival; arriba, la foto del estadio a la vista (centrado dejaba un hueco negro arriba y abajo). */
                   /* 05/12/2026 (fútbol): en escritorio, a la altura de su contenido (xl:self-start); estirada dejaba ~300 px de fondo vacío bajo «Sus cifras». */
                   /* 14/12/2026 (los tres jueces: «hueco bajo la tarjeta del rival»): en escritorio, pegada arriba al bajar (sticky). */
-                  className={`siempre-oscuro portada-viva group relative order-2 flex min-h-[240px] flex-col justify-start overflow-hidden xl:order-none xl:sticky xl:top-20 xl:self-start [&>div]:pointer-events-none [&>p]:pointer-events-none [&>span]:pointer-events-none`}
+                  className={`siempre-oscuro portada-viva group relative flex min-h-[240px] flex-col justify-start overflow-hidden [&>div]:pointer-events-none [&>p]:pointer-events-none [&>span]:pointer-events-none`}
                   style={{
                     borderRadius: 20,
                     background:
@@ -1324,6 +1327,8 @@ export default function Home() {
                       <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                     </span>
                   )}
+                </div>
+                <OrdenesRival />
                 </div>
               </div>
             </div>

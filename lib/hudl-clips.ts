@@ -183,6 +183,16 @@ export function videosDelEquipo(doc: DocHudlClips | null | undefined, equipo: st
 /* Cómo lo escribe el analista en Hudl y cómo se llama en la hoja. */
 const ALIAS_RIVAL: [RegExp, string][] = [[/^atl(etico|\.)? madrid$/, "Atlético Madrileño"]];
 
+/**
+ * El nombre del rival con el alias aplicado («ATL MADRID» → «Atlético
+ * Madrileño»). Para el escudo y las pestañas (25/12/2026, jueces: con el
+ * nombre crudo el buscador de escudos casaba «MADRID» con el Real Madrid).
+ */
+export function nombreDeRival(rival: string) {
+  const d = desnuda(rival ?? "");
+  return ALIAS_RIVAL.find(([re]) => re.test(d))?.[1] ?? rival;
+}
+
 /** ¿El rival de la lista es este equipo? «UD IBIZA» = «UD Ibiza», «MURCIA» = «Real Murcia». */
 export function esDelEquipo(lista: Pick<ListaHudl, "rival">, equipo: string) {
   if (!lista?.rival || !equipo) return false;

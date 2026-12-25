@@ -79,10 +79,11 @@ export const FASES = ["", "ataqueOrg", "transOf", "abpOf", "defensaOrg", "transD
 export const NOMBRE_FASE: Record<string, string> = {
   ataqueOrg: "Ataque organizado",
   transOf: "Tras robar",
-  abpOf: "ABP a favor",
+  /* 25/12/2026 (ronda 2, análisis): «Balón parado», no la sigla, también en las barras por fase. */
+  abpOf: "Balón parado a favor",
   defensaOrg: "Defensa organizada",
   transDef: "Tras perder",
-  abpDef: "ABP en contra",
+  abpDef: "Balón parado en contra",
 };
 /** El nombre de la fase dentro de una frase: en minúscula, salvo la sigla («balón parado a favor», no «abp a favor»; 25/12/2026, expertos). */
 export const faseEnFrase = (fase: number) => {
@@ -377,7 +378,13 @@ export function responsable(doc: DocReplica, r: Rotura, instante: (parte: number
   const A = doc.campo.ancho / 100;
   const it = instante(r.parte, r.nPeor);
   const { campo, def, med } = lineasDe(doc, it);
-  const dors = (k: string) => String(doc.jugadores[k]?.dorsal ?? doc.jugadores[k]?.nombre ?? k);
+  /* 25/12/2026 (ronda 2, análisis): el dorsal y el apellido juntos, una sola vez («20 Martín salta 22 m»); la pantalla enlaza ese trozo a su ficha. */
+  const dors = (k: string) => {
+    const j = doc.jugadores[k];
+    if (!j) return k;
+    const apellido = j.nombre.split(" ").slice(-1)[0];
+    return j.dorsal != null ? `${j.dorsal} ${apellido}` : apellido;
+  };
   /* Contra la media de los OTROS de su línea (2.ª ronda: con él dentro, su desvío salía menor). */
   const contraOtros = (linea: typeof def, k: string) => media(linea.filter((j) => j.k !== k).map((j) => j.p[0]));
   if (r.que === "lineas") {
@@ -634,10 +641,11 @@ export function controlCastigo(a: Analisis) {
  * `papel` (25/12/2026, goles a favor): lo que hizo en la jugada («recupera y da el pase»), en lugar de una nota
  * que sólo contaba toques.
  */
-export type Nota = { k: string; nombre: string; nota: number; etiqueta: "clave" | "correcto" | "mejorable"; motivos: { t: string; d: number; s?: number }[]; papel?: string };
+export type Nota = { k: string; nombre: string; /** El nombre corto, el mismo del relato (25/12/2026). */ corto?: string; nota: number; etiqueta: "clave" | "correcto" | "mejorable"; motivos: { t: string; d: number; s?: number }[]; papel?: string };
 export type Explicacion = {
   notas: Nota[];
-  frases: { t: number; texto: string }[];
+  /** `rotulo`: el nombre corto del hito para su botón («Recuperación de Cestero», «Gol de Aguado»), sin recortar el texto (25/12/2026). */
+  frases: { t: number; texto: string; rotulo?: string }[];
   claves: { pase: EventoGol | null; remate: EventoGol | null; perdida: EventoGol | null };
   /** Los de campo por detrás del balón a los 5 s de nuestra pérdida (la cifra del relato); null sin pérdida nuestra. */
   detras5: number | null;
@@ -651,6 +659,18 @@ export type Explicacion = {
   titular: string;
   /** La jugada del que marca (a favor): pases y segundos desde el primer evento de la cadena. */
   cadena: { pases: number; segundos: number; desde: string } | null;
+  /** Metros del remate a la portería (centro), si se sabe. */
+  distRemate: number | null;
+  /** Los nuestros en el área en el remate (a favor; la misma cuenta que la tarjeta del GPS). */
+  enArea: number | null;
+  /** «Qué repetir: …» (a favor) o «Qué corregir: …» (en contra), atada a una cifra; null si el dato no da para ella. */
+  leccion: string | null;
+};
+
+/** «entra 2 de cada 100», la lectura del xG de un remate. */
+export const entraDeCada100 = (xg: number) => {
+  const n = Math.round(xg * 100);
+  return n < 1 ? "entra menos de 1 de cada 100" : `entra ${n} de cada 100`;
 };
 
 const TIPO_ES: Record<string, string> = { Pass: "pase", TakeOn: "regate", Goal: "gol", PenaltyGoal: "gol de penalti", AttemptSaved: "remate parado", Miss: "remate fuera", Post: "al palo", Tackle: "entrada", Interception: "intercepción", BallRecovery: "recuperación", Clearance: "despeje", Foul: "falta", Aerial: "duelo aéreo", Dispossessed: "le roban", BallTouch: "toque", Corner: "córner", Save: "parada", Cross: "centro", FreeKick: "falta", ThrowIn: "saque de banda" };
@@ -698,8 +718,12 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
   /* La pérdida: el último evento nuestro (en contra) o suyo (a favor) antes de la jugada del gol. */
   const delOtro = ev.filter((e) => e[4] !== ataca && e[0] <= tGol);
   const perdida = delOtro.length ? delOtro[delOtro.length - 1] : null;
-  const frases: { t: number; texto: string }[] = [];
+  const frases: { t: number; texto: string; rotulo?: string }[] = [];
   const notas: Nota[] = [];
+  /* 25/12/2026 (ronda 2, análisis): la distancia del remate, para el titular («desde 34 m: entra 2 de cada 100»). */
+  const distRemate = remate && remate[1] != null && remate[2] != null && !g.propia ? Math.hypot(((g.aFavor ? 100 : 0) - remate[1]) * L, (50 - remate[2]) * A) : null;
+  let enArea: number | null = null;
+  let leccion: string | null = null;
   let detras5: number | null = null;
   let titular = `Gol ${g.aFavor ? "nuestro" : "en contra"} del ${g.minuto + 1}′`;
   let cadena: Explicacion["cadena"] = null;
@@ -789,27 +813,27 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
     for (const k of implicados) {
       const ms = motivos.get(k) ?? [];
       const nota = Math.max(0, Math.min(10, 6 + ms.reduce((a, m) => a + m.d, 0)));
-      notas.push({ k, nombre: nombre(k), nota, etiqueta: nota >= 7 ? "clave" : nota >= 6 ? "correcto" : "mejorable", motivos: ms });
+      notas.push({ k, nombre: nombre(k), corto: corto(k), nota, etiqueta: nota >= 7 ? "clave" : nota >= 6 ? "correcto" : "mejorable", motivos: ms });
     }
     notas.sort((a, b) => a.nota - b.nota);
 
     /* El relato, atado al tiempo de la réplica. */
     const primero = ev.find((e) => e[4] === 2 && e[0] >= desde) ?? ev.find((e) => e[4] === 2);
     /* 16/12/2026 (expertos): «goles esperados (xG)» la primera vez; la cifra de los 5 s con su base, la misma que la tarjeta. */
-    frases.push({ t: 0, texto: `Minuto ${g.minuto + 1}. Gol de ${g.autor || "el rival"}${g.xG != null ? `, con un remate de ${g.xG.toFixed(2).replace(".", ",")} goles esperados (xG)` : ""}.` });
+    frases.push({ t: 0, rotulo: `Minuto ${g.minuto + 1}`, texto: `Minuto ${g.minuto + 1}. Gol de ${g.autor || "el rival"}${g.xG != null ? `, con un remate de ${g.xG.toFixed(2).replace(".", ",")} goles esperados (xG)` : ""}.` });
     if (perdida && perdida[4] === 1 && perdida[5]) {
       const b = bEn(perdida[0] + 5);
       const deCampo = Object.keys(pos).filter((k) => puesto(k) !== "Goalkeeper");
       const detras = b ? deCampo.filter((k) => (en(k, perdida[0] + 5)?.[0] ?? 999) < b[0]).length : null;
       detras5 = detras;
       const base = deCampo.length >= 10 ? "de los 10 de campo" : `de los ${deCampo.length} de campo con GPS`;
-      frases.push({ t: perdida[0], texto: `Empieza con una pérdida nuestra: ${tipoEs(perdida[3])} de ${corto(perdida[5])} ${zona(perdida[1]!, perdida[2]!)}.${detras != null ? ` A los cinco segundos, ${detras} ${base} estaban por detrás del balón${detras < 8 ? " (el analista pide 8 como mínimo)" : ""}.` : ""}` });
+      frases.push({ t: perdida[0], rotulo: `Pérdida de ${corto(perdida[5])}`, texto: `Empieza con una pérdida nuestra: ${tipoEs(perdida[3])} de ${corto(perdida[5])} ${zona(perdida[1]!, perdida[2]!)}.${detras != null ? ` A los cinco segundos, ${detras} ${base} estaban por detrás del balón${detras < 8 ? " (el analista pide 8 como mínimo)" : ""}.` : ""}` });
     } else if (primero) {
-      frases.push({ t: primero[0], texto: `Empieza con un ${tipoEs(primero[3])} de ${primero[9] || "ellos"} ${zona(primero[1]!, primero[2]!)}.` });
+      frases.push({ t: primero[0], rotulo: "Así empieza", texto: `Empieza con un ${tipoEs(primero[3])} de ${primero[9] || "ellos"} ${zona(primero[1]!, primero[2]!)}.` });
     }
     if (pase) {
       /* 25/12/2026: la misma cifra que la tarjeta «Pase clave · por detrás del balón» (antes contaba otra cosa: los de atrás y del medio por delante). */
-      frases.push({ t: pase[0], texto: `Pase clave de ${pase[9] || "ellos"} ${zona(pase[1]!, pase[2]!)}${detrasPase ? `: ${detrasPase.n} de ${detrasPase.base} de los nuestros por detrás del balón${detrasPase.n < 8 ? " (el analista pide 8)" : ""}` : ""}.` });
+      frases.push({ t: pase[0], rotulo: "Pase clave", texto: `Pase clave de ${pase[9] || "ellos"} ${zona(pase[1]!, pase[2]!)}${detrasPase ? `: ${detrasPase.n} de ${detrasPase.base} de los nuestros por detrás del balón${detrasPase.n < 8 ? " (el analista pide 8)" : ""}` : ""}.` });
     }
     if (remate) {
       const br: Punto = [remate[1]!, remate[2]!];
@@ -818,11 +842,19 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
         .filter((x): x is { k: string; p: Punto } => Boolean(x.p) && puesto(x.k) !== "Goalkeeper")
         .map((x) => ({ k: x.k, d: dist(x.p, br) }))
         .sort((a, b) => a.d - b.d)[0];
-      frases.push({ t: remate[0], texto: `Remata ${remate[9] || g.autor || "el rival"}${c ? `, y el nuestro más cercano, ${corto(c.k)}, está a ${m1(c.d)}` : ""}.` });
+      frases.push({ t: remate[0], rotulo: "Remate", texto: `Remata ${remate[9] || g.autor || "el rival"}${c ? `, y el nuestro más cercano, ${corto(c.k)}, está a ${m1(c.d)}` : ""}.` });
     }
     const peor = notas.flatMap((n) => n.motivos.filter((m) => m.d < 0).map((m) => ({ ...m, k: n.k })));
     const tema = peor.some((m) => /repliegue|recorta/.test(m.t)) ? "la reacción tras perder: los cinco primeros segundos, dos al balón y el resto por detrás" : peor.some((m) => /línea de pase/.test(m.t)) ? "cerrar la línea de pase al hombre libre antes del último pase" : peor.some((m) => /rematador/.test(m.t)) ? "el marcaje dentro del área: llegar al rematador antes que el balón" : peor.some((m) => /delante del balón/.test(m.t)) ? "el repliegue por dentro, por detrás de la línea del balón" : "";
-    if (tema) frases.push({ t: tGol + 0.5, texto: `Para entrenar: ${tema}.` });
+    if (tema) frases.push({ t: tGol + 0.5, rotulo: "Para entrenar", texto: `Para entrenar: ${tema}.` });
+    /* 25/12/2026 (ronda 2, marketing): una sola línea «Qué corregir», atada a una cifra. */
+    leccion = tema
+      ? `Qué corregir: ${tema}.`
+      : detras5 != null && detras5 < 8
+        ? `Qué corregir: 8 por detrás del balón a los 5 s de perderla (hubo ${detras5}).`
+        : detrasPase && detrasPase.n < 8
+          ? `Qué corregir: en el pase clave, 8 por detrás del balón (hubo ${detrasPase.n}).`
+          : null;
     /* El titular: de dónde nace y la cifra que se corrige. */
     const alto = (x: number) => zona(x, 50).split(",")[0];
     titular =
@@ -850,27 +882,48 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
     const VERBO: Record<string, string> = { BallRecovery: "recupera", Interception: "intercepta", Tackle: "roba", Pass: "da el pase", TakeOn: "regatea", Cross: "centra", Goal: "marca", PenaltyGoal: "marca de penalti", BallTouch: "controla", Aerial: "gana el duelo aéreo", Corner: "saca el córner", FreeKick: "saca la falta", ThrowIn: "saca de banda", Clearance: "despeja", Save: "para" };
     const verbo = (e: EventoGol) => (e === ultimoPase ? "da el pase del gol" : (VERBO[e[3]] ?? tipoEs(e[3])));
     const NOMBRE_INICIO: Record<string, string> = { BallRecovery: "recuperación", Interception: "intercepción", Tackle: "robo", Corner: "córner", FreeKick: "falta", ThrowIn: "saque de banda", Pass: "pase", TakeOn: "regate" };
-    frases.push({ t: 0, texto: `Minuto ${g.minuto + 1}. Gol nuestro de ${g.autor}${g.xG != null ? `, un remate de ${g.xG.toFixed(2).replace(".", ",")} goles esperados (xG)` : ""}.` });
-    let zonaAntes = "";
-    for (const e of cad) {
-      const z = e[1] != null && e[2] != null ? zona(e[1], e[2]) : "";
-      /* La zona sólo cuando cambia (antes: «en campo rival, por la derecha» en cada frase). */
-      const dondeTxt = z && z !== zonaAntes ? ` ${z}` : "";
-      zonaAntes = z || zonaAntes;
-      frases.push({ t: e[0], texto: `${quien(e)} ${verbo(e)}${dondeTxt}.` });
-    }
+    /*
+    | 25/12/2026 (ronda 2, fútbol: «una lista de acciones repetida en el titular, las pastillas,
+    | “Quién la hizo” y el relato»): el relato, en DOS frases de charla —dónde se roba, pases y
+    | segundos, y desde dónde se remata con cuántos quedan por detrás del balón—. El titular lleva
+    | la distancia y el xG; «Quién la hizo», sólo quién hizo qué.
+    */
     const primero = cad[0] ?? null;
     const pasesN = cad.filter((e) => e[3] === "Pass").length;
     const segs = primero && remate ? Math.max(0, Math.round(remate[0] - primero[0])) : null;
+    if (remate) {
+      enArea = deCampoGps.filter((k) => {
+        const p = en(k, remate[0]);
+        return p && p[0] * L >= doc.campo.largo - 16.5 && Math.abs(p[1] - 50) * A <= 20.16;
+      }).length;
+    }
+    const autorCorto = remate ? quien(remate) : apellidoAutor;
+    const desdeM = distRemate != null ? ` desde ${Math.round(distRemate)} m` : "";
+    const xgTxt = g.xG != null ? ` (${entraDeCada100(g.xG)})` : "";
     if (primero && remate && primero !== remate) {
       const desde = `${NOMBRE_INICIO[primero[3]] ?? tipoEs(primero[3])} de ${quien(primero)}`;
       cadena = { pases: pasesN, segundos: segs ?? 0, desde };
-      frases.push({ t: remate[0] + 0.3, texto: `${pasesN} ${pasesN === 1 ? "pase" : "pases"} y ${segs} s desde la ${desde}.${detrasPase ? ` En el pase clave teníamos ${detrasPase.n} de ${detrasPase.base} por detrás del balón.` : ""}` });
+      const zIni = primero[1] != null && primero[2] != null ? ` ${zona(primero[1], primero[2])}` : "";
+      const final = ultimoPase && quien(ultimoPase) !== quien(primero) ? `, con el último pase de ${quien(ultimoPase)}` : "";
+      const inicio = `${desde.charAt(0).toUpperCase()}${desde.slice(1)}`;
+      frases.push({ t: primero[0], rotulo: inicio, texto: `${inicio}${zIni}: ${pasesN} ${pasesN === 1 ? "pase" : "pases"} y ${segs} s hasta el remate${final}.` });
       const altoIni = primero[1] != null ? zona(primero[1], 50).split(",")[0] : "";
-      titular = `Gol de ${apellidoAutor}: ${desde} ${altoIni}, ${pasesN} ${pasesN === 1 ? "pase" : "pases"} y ${segs} s`.replace(/\s+,/, ",");
+      titular = `${apellidoAutor} marca${desdeM}${xgTxt}: ${desde} ${altoIni}, ${pasesN} ${pasesN === 1 ? "pase" : "pases"} y ${segs} s`.replace(/\s+,/, ",");
+      /* 25/12/2026 (ronda 2, marketing): «Qué repetir», atada a la cadena. */
+      const robo = /^(BallRecovery|Interception|Tackle)$/.test(primero[3]);
+      const abp = /^(Corner|FreeKick|ThrowIn)$/.test(primero[3]);
+      leccion = robo
+        ? `Qué repetir: robo ${altoIni} y remate en ${segs} s con ${pasesN} ${pasesN === 1 ? "pase" : "pases"}.`
+        : abp
+          ? `Qué repetir: ${tipoEs(primero[3])} y remate en ${segs} s.`
+          : `Qué repetir: ${pasesN} ${pasesN === 1 ? "pase" : "pases"} y ${segs} s hasta el remate.`;
     } else {
-      if (detrasPase && remate) frases.push({ t: remate[0] + 0.3, texto: `En el pase clave teníamos ${detrasPase.n} de ${detrasPase.base} por detrás del balón.` });
-      titular = `Gol de ${apellidoAutor} en el ${g.minuto + 1}′${g.xG != null ? ` · ${g.xG.toFixed(2).replace(".", ",")} xG` : ""}`;
+      titular = `${apellidoAutor} marca${desdeM}${xgTxt} en el ${g.minuto + 1}′`;
+    }
+    if (remate) {
+      const area = enArea == null ? "" : enArea === 0 ? ", sin nadie de los nuestros en el área" : ` con ${enArea} de los nuestros en el área`;
+      const atras = detrasPase ? `; detrás del balón quedaban ${detrasPase.n} de ${detrasPase.base} para la pérdida` : "";
+      frases.push({ t: remate[0], rotulo: `Gol de ${autorCorto}`, texto: `${autorCorto} remata${desdeM}${area}${atras}.` });
     }
     /* Protagonistas: cada uno con lo que hizo, en el orden de la jugada; cada acción salta a su segundo. */
     const orden: string[] = [];
@@ -887,14 +940,16 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
       notas.push({
         k,
         nombre: nombre(k),
+        corto: corto(k),
         nota: 6 + Math.min(3, es.length),
         etiqueta: "clave",
         papel,
-        motivos: es.map((e) => ({ t: `${verbo(e)}${e[1] != null && e[2] != null ? ` ${zona(e[1], e[2])}` : ""}`, d: 0, s: e[0] })),
+        /* 25/12/2026 (ronda 2): sin la zona (ya va en el relato); cada acción, a su segundo. */
+        motivos: es.length > 1 ? es.map((e) => ({ t: verbo(e), d: 0, s: e[0] })) : [{ t: "ver su acción", d: 0, s: es[0][0] }],
       });
     }
   }
-  return { notas, frases: frases.sort((a, b) => a.t - b.t), claves: { pase, remate, perdida }, detras5, detrasPase, titular, cadena };
+  return { notas, frases: frases.sort((a, b) => a.t - b.t), claves: { pase, remate, perdida }, detras5, detrasPase, titular, cadena, distRemate, enArea, leccion };
 }
 
 /* ------------------- acciones por fase y en qué terminan (14/12/2026) ------------------- */
@@ -943,54 +998,106 @@ export const NOMBRE_FIN_SIN: Record<FinAccion, string> = {
   fin: "Final de la parte",
 };
 
-export type Accion = { parte: number; desde: number; hasta: number; fase: number; fin: FinAccion };
+export type Accion = {
+  parte: number;
+  desde: number;
+  hasta: number;
+  fase: number;
+  fin: FinAccion;
+  /** Remates (gol incluido) del que tiene el balón asignados a esta acción. */
+  remates: number;
+  /** Goles del que tiene el balón asignados a esta acción. */
+  goles: number;
+};
 export const durMinAccion = (f: number) => (f === 2 || f === 5 ? 3 : 4);
+
+/*
+| 25/12/2026 (ronda 2, fútbol y análisis: «7 de 131 acaban en remate y la
+| portada da 14 remates; sólo 2 goles nuestros en un 3-1»): TODO remate y todo
+| gol va a una acción de su equipo, aunque el tramo sea más corto que el mínimo
+| o caiga con el balón parado:
+|   · el tramo (de cualquier largo) de su equipo que lo contiene, con el margen
+|     de 1,5 s si lo que sigue es del otro;
+|   · si no lo hay (balón parado, fase del otro), la última acción de su equipo
+|     en esa parte; y si no hubo ninguna antes, la primera después.
+| El tramo corto entra en la cuenta sólo si lleva remate o gol. Cada acción
+| guarda cuántos remates y goles lleva, para escribir la base («7 acciones con
+| remate · 14 remates»). El gol en propia puerta (tipo OwnGoal/GolPropia,
+| como en gps-partido.mjs) cuenta para el otro equipo.
+*/
+const REMATES_OPTA = new Set(["AttemptSaved", "Miss", "Post", "SavedShot", "Goal", "PenaltyGoal", "OwnGoal"]);
 
 /** Las acciones del partido, en orden, con su final. */
 export function accionesPorFase(doc: DocReplica): Accion[] {
   const out: Accion[] = [];
-  const REMATE = new Set(["AttemptSaved", "Miss", "Post", "SavedShot"]);
   for (const parte of [1, 2]) {
     const P = doc.partes[String(parte)];
     if (!P) continue;
     const fz = doc.fase[String(parte)] ?? "";
     const evs = doc.balon.filter((e) => e[0] === parte);
     const N = Math.min(P.pasos, fz.length);
+
+    /* 1) Todos los tramos seguidos de una fase, sin mínimo. */
+    type Tramo = { k: number; e: number; f: number; desde: number; hasta: number; dueno: 1 | 2; sig: number; mismoSig: boolean; tope: number; remates: number; goles: number };
+    const tramos: Tramo[] = [];
     let k = 0;
     while (k < N) {
       const f = Number(fz[k] ?? 0);
       let e = k;
       while (e + 1 < N && Number(fz[e + 1] ?? 0) === f) e++;
-      if (f && (e - k + 1) / doc.hz >= durMinAccion(f)) {
+      if (f) {
         const desde = P.ini + k / doc.hz;
         const hasta = P.ini + (e + 1) / doc.hz;
-        const dueno = f <= 3 ? 1 : 2;
+        const dueno: 1 | 2 = f <= 3 ? 1 : 2;
         const sig = e + 1 < N ? Number(fz[e + 1] ?? 0) : -1;
         const mismoSig = sig > 0 && (sig <= 3) === (dueno === 1);
-        const tope = hasta + (mismoSig ? 0 : 1.5);
-        const suyos = evs.filter((x) => x[1] >= desde && x[1] <= tope && x[5] === dueno);
-        let fin: FinAccion;
-        if (suyos.some((x) => x[4] === "Goal")) fin = "gol";
-        else if (suyos.some((x) => REMATE.has(x[4]))) fin = "tiro";
-        else if (sig < 0) fin = "fin";
-        else if (sig > 0) fin = mismoSig ? "sigue" : "pierde";
-        else {
-          let n2 = e + 1;
-          while (n2 < N && !Number(fz[n2] ?? 0)) n2++;
-          if (n2 >= N) fin = "fin";
-          else {
-            const s2 = P.ini + n2 / doc.hz;
-            const mismo = (Number(fz[n2]) <= 3) === (dueno === 1);
-            const parada = evs.filter((x) => x[1] >= hasta - 1 && x[1] <= s2 + 2);
-            const falta = parada.some((x) => x[4] === "FreeKick");
-            const corner = parada.some((x) => x[4] === "Corner");
-            const offside = suyos.some((x) => x[4] === "OffsidePass");
-            fin = mismo ? (falta ? "falta" : corner ? "corner" : "saca") : falta || offside ? "faltaOtro" : "fuera";
-          }
-        }
-        out.push({ parte, desde, hasta, fase: f, fin });
+        tramos.push({ k, e, f, desde, hasta, dueno, sig, mismoSig, tope: hasta + (mismoSig ? 0 : 1.5), remates: 0, goles: 0 });
       }
       k = e + 1;
+    }
+
+    /* 2) Cada remate y cada gol, a un solo tramo de su equipo. */
+    for (const x of evs) {
+      if (!REMATES_OPTA.has(x[4])) continue;
+      const gol = x[4] === "Goal" || x[4] === "PenaltyGoal" || x[4] === "OwnGoal";
+      const propia = x[4] === "OwnGoal" || x[4] === "GolPropia"; /* sólo por tipo: las x del balón son del campo, no del equipo (x < 50 no es propia) */
+      const equipo = (propia ? (x[5] === 1 ? 2 : 1) : x[5]) as 1 | 2;
+      const s = x[1];
+      const suyos = tramos.filter((t) => t.dueno === equipo);
+      const t =
+        suyos.find((t) => s >= t.desde && s <= t.tope) ??
+        [...suyos].reverse().find((t) => t.desde <= s) ??
+        suyos.find((t) => t.desde > s);
+      if (!t) continue;
+      t.remates++;
+      if (gol) t.goles++;
+    }
+
+    /* 3) Las acciones: las de su mínimo y las cortas con remate o gol. */
+    for (const t of tramos) {
+      if ((t.hasta - t.desde) < durMinAccion(t.f) && !t.remates) continue;
+      const { e, dueno, sig, mismoSig, desde, hasta, tope } = t;
+      const suyos = evs.filter((x) => x[1] >= desde && x[1] <= tope && x[5] === dueno);
+      let fin: FinAccion;
+      if (t.goles) fin = "gol";
+      else if (t.remates) fin = "tiro";
+      else if (sig < 0) fin = "fin";
+      else if (sig > 0) fin = mismoSig ? "sigue" : "pierde";
+      else {
+        let n2 = e + 1;
+        while (n2 < N && !Number(fz[n2] ?? 0)) n2++;
+        if (n2 >= N) fin = "fin";
+        else {
+          const s2 = P.ini + n2 / doc.hz;
+          const mismo = (Number(fz[n2]) <= 3) === (dueno === 1);
+          const parada = evs.filter((x) => x[1] >= hasta - 1 && x[1] <= s2 + 2);
+          const falta = parada.some((x) => x[4] === "FreeKick");
+          const corner = parada.some((x) => x[4] === "Corner");
+          const offside = suyos.some((x) => x[4] === "OffsidePass");
+          fin = mismo ? (falta ? "falta" : corner ? "corner" : "saca") : falta || offside ? "faltaOtro" : "fuera";
+        }
+      }
+      out.push({ parte, desde, hasta, fase: t.f, fin, remates: t.remates, goles: t.goles });
     }
   }
   return out;

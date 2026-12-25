@@ -55,22 +55,35 @@ import {
 } from "@/lib/laboratorio/replica";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { hrefCodingPartido, hrefReplica, type PartidoIndice } from "@/components/laboratorio/ReplicaPartido";
-import { Pastilla } from "@/components/ui/kit";
+import { InfoTip, Pastilla, Segmentos } from "@/components/ui/kit";
+import { guardaAmenazas } from "@/hooks/useAmenazasRival";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aviso } from "@/lib/avisos";
 import { lecturaRuptura, rotuloEn, type LecturaRuptura } from "@/lib/laboratorio/gps-sala";
-import { CASTILLA_OPTA, DOCS_OPTA, aObjetos, type TablaOpta } from "@/lib/opta";
+import { DOCS_OPTA, type TablaOpta } from "@/lib/opta";
 import { CUERPO, casaEquipo, minutoTexto, rematesDe } from "@/lib/opta-eventos";
-import { leeJugadores } from "@/lib/opta-directo-mapas";
+import { casaNombre } from "@/lib/data-analisis/once";
+import { useParametro } from "@/components/condicional/utiles";
 import {
   EMPATE_XT,
+  JUGADAS_POR_JUGADOR,
   MIN_EVENTOS_PROPIOS,
   MIN_METROS,
   PARTIDOS_RIVAL,
-  leeEventosJQR,
+  amenazaDe,
+  basePartidos,
+  carrilTexto,
+  fraseAmenaza,
+  ordenCompleta,
+  ordenContra,
+  partidoJQRDe,
+  partidosConJugadas,
+  resumenAmenazas,
+  rupturasTexto,
   seleccionNuestra,
-  seleccionRival,
+  seleccionRivalCompleta,
   baseDeJugadas,
+  grupoDelJugador,
   huellaDe,
   percentil,
   type HitoJQR,
@@ -104,14 +117,21 @@ const dec = (v: number, d = 2) =>
     minimumFractionDigits: d,
     maximumFractionDigits: d,
   });
+/* Lo que redondea a cero se escribe «0,00», sin signo (nada de «−0,00»). */
 const conSigno = (v: number, d = 2) =>
-  `${v >= 0 ? "+" : "−"}${dec(Math.abs(v), d)}`;
+  Math.abs(v) < 0.5 * 10 ** -d ? dec(0, d) : `${v >= 0 ? "+" : "−"}${dec(Math.abs(v), d)}`;
 const CLAVE_CHARLA = "ruptura:charla";
 const corto = (n: string) => n.split(/\s+/).slice(-1)[0] || n;
 /** 2026-12-12 → 12/12/2026 (16/12/2026, expertos: como el resto de la app). */
 const fechaEs = (f: string) => String(f ?? "").slice(0, 10).split("-").reverse().join("/");
 /** Con 5 jugadas o menos de un jugador, lo suyo es tendencia (16/12/2026, expertos). */
 const TENDENCIA_JUGADAS = 5;
+/** La opción del selector del móvil, corta (ronda 3): «Ribeiro · 66′ · Águilas · remate». */
+function opcionCorta(j: Jugada, modo: Modo) {
+  const fin = j.final.remate ? (j.final.gol ? "gol" : "remate") : j.finEnArea || j.entraArea ? "área" : "";
+  return [corto(j.jugador), minutoTexto(j.minuto, j.parte), modo === "rival" ? corto(j.rival) : "", fin].filter(Boolean).join(" · ");
+}
+/* La orden según el carril (ordenContra) vive en lib/laboratorio/jugada-que-rompe.ts: la comparten Coding y Clips del rival. */
 /** La ficha en Individual (resuelve por nombre, apellido + inicial). */
 const fichaDe = (nombre: string) => `/individual?nombre=${encodeURIComponent(nombre)}`;
 /** Índice del Condicional: jornada y rival de cada partido del Castilla (por el id de Opta). */
@@ -179,7 +199,10 @@ export function JugadaQueRompe() {
     const dias = (Date.parse(hoy) - Date.parse(ultimo)) / 86400000;
     return dias > 2 ? "rival" : "nosotros";
   })();
-  const modo: Modo = elegido ?? sugerido;
+  /* ?modo=rival&jugador=NOMBRE (25/12/2026): desde Clips del rival, «Ver jugadas» de un jugador. */
+  const modoUrl = useParametro("modo");
+  const jugadorUrl = useParametro("jugador");
+  const modo: Modo = elegido ?? (modoUrl === "rival" || modoUrl === "nosotros" ? modoUrl : sugerido);
   const elegidos = useMemo(
     () =>
       modo === "rival" ? plan.rivalIds : plan.nuestro ? [plan.nuestro] : [],
@@ -230,6 +253,7 @@ export function JugadaQueRompe() {
           equipo={equipo}
           partidos={elegidos}
           indice={indice}
+          jugadorPedido={modo === "rival" ? jugadorUrl : ""}
         />
       )}
       {/* 16/12/2026 (expertos): el pie decía «no hay tracking» encima del bloque con GPS. */}
@@ -253,7 +277,7 @@ function Criterio({ modo }: { modo: Modo }) {
         probabilidad de que el equipo marque con cada pase o conducción, según
         desde dónde y hacia dónde va el balón. «xT suyo» suma sólo los suyos.{" "}
         {modo === "rival"
-          ? `Del próximo rival, sus 3 jugadores con más xT en sus últimos ${PARTIDOS_RIVAL} partidos con evento a evento y, de cada uno, hasta 5 jugadas.`
+          ? `Del próximo rival, sus 3 jugadores con más xT en todos sus pases y conducciones de sus últimos ${PARTIDOS_RIVAL} partidos con evento a evento y, de cada uno, sus 5 mejores jugadas. El xT que se enseña junto a sus rupturas suma sólo las jugadas que entran.`
           : "De los nuestros, la mejor jugada de cada jugador en la última jornada."}{" "}
         Juego abierto (sin córner, falta ni saque de banda), en una posesión de
         su equipo en la que el jugador tiene {MIN_EVENTOS_PROPIOS} o más
@@ -272,11 +296,14 @@ function Calculo({
   equipo,
   partidos,
   indice,
+  jugadorPedido,
 }: {
   modo: Modo;
   equipo: string;
   partidos: PartidoArchivo[];
   indice: Indice;
+  /** `?jugador=` (sólo rival): se añade su grupo aunque no esté entre los 3 de más xT y abre en su mejor jugada. */
+  jugadorPedido: string;
 }) {
   const ids = useMemo(() => partidos.map((p) => String(p.partido)), [partidos]);
   const { docs, cargando } = useDocsOpta<DocDirecto[]>(
@@ -287,60 +314,70 @@ function Calculo({
     grupos: JugadorJQR[];
     base: Jugada[];
     partidos: number;
+    pedido: JugadorJQR | null;
+    resumen: ReturnType<typeof resumenAmenazas> | null;
   } | null>(() => {
     /* Mientras llegan, nada; si alguno no existe, se sigue con los que hay. */
     if (cargando && docs.some((d) => d == null)) return null;
+    /* La misma conversión que usa hooks/useAmenazasRival.ts (Coding y Clips del rival). */
     const ps: PartidoJQR[] = [];
     docs.forEach((d, i) => {
-      if (!d) return;
-      const eqs = aObjetos(d.equipos ?? null).map((f) => ({
-        teamId: String(f.teamId ?? ""),
-        equipo: String(f.equipo ?? ""),
-      }));
-      const suyo =
-        modo === "nosotros"
-          ? eqs.find((e) => e.teamId === CASTILLA_OPTA)
-          : eqs.find((e) => e.equipo === equipo);
-      const otro = eqs.find((e) => e.teamId && e.teamId !== suyo?.teamId);
-      if (!suyo || !otro) return;
-      ps.push({
-        partido: ids[i],
-        fecha: String(partidos[i].fecha ?? d.fecha ?? "").slice(0, 10),
-        teamId: suyo.teamId,
-        equipo: suyo.equipo,
-        rivalId: otro.teamId,
-        rival: otro.equipo,
-        eventos: leeEventosJQR(d.eventos),
-        jugadores: leeJugadores(d.jugadores),
-      });
+      const p = partidoJQRDe(d, ids[i], String(partidos[i].fecha ?? ""), modo === "nosotros" ? { castilla: true } : { equipo });
+      if (p) ps.push(p);
     });
     const conEventos = ps.filter((p) => p.eventos.length > 0);
-    if (!conEventos.length) return { grupos: [], base: [], partidos: 0 };
+    if (!conEventos.length) return { grupos: [], base: [], partidos: 0, pedido: null, resumen: null };
+    const sel = modo === "rival" ? seleccionRivalCompleta(conEventos) : null;
+    const grupos = sel ? sel.grupos : seleccionNuestra(conEventos[0]);
+    /* El resumen compartido, antes de añadir al jugador pedido: los 3 de siempre. */
+    const resumen = sel ? resumenAmenazas(conEventos, sel) : null;
+    let pedido: JugadorJQR | null = null;
+    if (modo === "rival" && jugadorPedido) {
+      const suyos = conEventos.flatMap((p) => p.jugadores.filter((j) => j.teamId === p.teamId));
+      const quien = casaNombre(jugadorPedido, suyos, (j) => j.nombre);
+      if (quien) {
+        pedido = grupos.find((g) => g.jugadorId === quien.id) ?? grupoDelJugador(conEventos, quien.id);
+        if (pedido && !grupos.includes(pedido)) grupos.push(pedido);
+      }
+    }
     return {
-      grupos:
-        modo === "rival"
-          ? seleccionRival(conEventos)
-          : seleccionNuestra(conEventos[0]),
+      grupos,
+      pedido,
+      resumen,
       /* La base del percentil: todas las jugadas que entran de los dos equipos en esos partidos. */
       base: baseDeJugadas(conEventos),
       partidos: conEventos.length,
     };
-  }, [docs, cargando, ids, partidos, modo, equipo]);
+  }, [docs, cargando, ids, partidos, modo, equipo, jugadorPedido]);
   const grupos = calculo?.grupos ?? null;
+  /* Coding y Clips del rival leen de aquí quién amenaza (unos cientos de bytes en el aparato). */
+  const resumenCompartido = calculo?.resumen ?? null;
+  useEffect(() => {
+    if (resumenCompartido) guardaAmenazas(resumenCompartido);
+  }, [resumenCompartido]);
 
+  /* En el orden de la lista: por jugador y, dentro, por amenaza (xT suyo). */
   const lista = useMemo(
-    () => (grupos ?? []).flatMap((g) => g.jugadas),
+    () => (grupos ?? []).flatMap((g) => [...g.jugadas].sort((a, b) => b.xtSuyo - a.xtSuyo)),
     [grupos],
   );
+  /* Todas las que entran (el campo de conjunto deja elegir cualquiera, no sólo las de la lista). */
+  const todasJugadas = useMemo(() => (grupos ?? []).flatMap((g) => g.todas), [grupos]);
   const [elegida, setElegida] = useState("");
+  /* El filtro del campo de conjunto (ronda 3): null = el jugador del titular; "todos" = las de todos. */
+  const [filtroCampo, setFiltroCampo] = useState<string | null>(null);
   const salaRef = useRef<HTMLDivElement>(null);
   const elige = (id: string) => {
     setElegida(id);
+    /* Si la elegida es de otro jugador, el campo pasa a ese jugador (si no, no se vería). */
+    const de = todasJugadas.find((j) => j.id === id)?.jugadorId;
+    if (de && filtroCampo !== "todos") setFiltroCampo(de);
     /* En el móvil la sala va encima de la lista: se sube a ella. */
     if (window.innerWidth < 1024)
       salaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
-  const jugada = lista.find((j) => j.id === elegida) ?? lista[0] ?? null;
+  const delPedido = calculo?.pedido ? ([...calculo.pedido.jugadas].sort((a, b) => b.xtSuyo - a.xtSuyo)[0] ?? null) : null;
+  const jugada = lista.find((j) => j.id === elegida) ?? todasJugadas.find((j) => j.id === elegida) ?? delPedido ?? lista[0] ?? null;
   /* 15/12/2026 (expertos): J/K y la cuenta atrás pasan de jugada; «para la charla» se guarda en este aparato. */
   const navega = (d: number) => {
     if (!jugada || !lista.length) return;
@@ -417,50 +454,115 @@ function Calculo({
   /* 25/12/2026 (experto de fútbol: «7 m · P10 se lee como malo; lo que vale es la amenaza»): la lista se rotula por la amenaza y su percentil. */
   const xtBase = calculo!.base.map((b) => b.xtSuyo);
   const pXt = (j: Jugada) => percentil(j.xtSuyo, xtBase);
-  /* La conclusión de arriba: quién rompe más, por qué carril y cuántas acaban en remate. */
-  const porJugador = new Map<string, Jugada[]>();
-  for (const j of lista) porJugador.set(j.jugador, [...(porJugador.get(j.jugador) ?? []), j]);
-  const masRompe = [...porJugador.entries()].sort((a, b) => b[1].length - a[1].length || Math.max(...b[1].map((x) => x.xtSuyo)) - Math.max(...a[1].map((x) => x.xtSuyo)))[0] ?? null;
-  const mejor = [...lista].sort((a, b) => b.xtSuyo - a.xtSuyo)[0] ?? null;
-  const conRemate = lista.filter((j) => j.final.remate).length;
-  const carrilMas = (() => {
-    if (!masRompe) return null;
-    const c = new Map<string, number>();
-    for (const j of masRompe[1]) c.set(j.carrilInicio, (c.get(j.carrilInicio) ?? 0) + 1);
-    const top = [...c.entries()].sort((a, b) => b[1] - a[1])[0];
-    return top ? { carril: top[0].replace(/^banda/, "la banda").replace(/^carril/, "el carril"), veces: top[1] } : null;
-  })();
-  const conclusion =
-    masRompe && mejor
-      ? modo === "rival"
-        ? `${corto(mejor.jugador)} es su amenaza: ${conSigno(mejor.xtSuyo)} de xT (P${pXt(mejor) ?? "—"}); ${conRemate} de ${lista.length} jugadas acaban en remate`
-        : `${corto(masRompe[0])} rompe más (${masRompe[1].length} de ${lista.length}${carrilMas ? `, por ${carrilMas.carril}` : ""}); ${conRemate} de ${lista.length} acaban en remate`
-      : null;
+  /*
+  | La conclusión de arriba (25/12/2026, ronda 2 de los jueces: «3 de 15»
+  | contaba sólo las 5 mejores de cada uno y «+0,08 de xT» era una jugada
+  | suelta). Ahora todo sale de TODAS las jugadas que entran (`todas` de cada
+  | jugador) y el titular del rival usa el total del jugador —jugadas,
+  | partidos, carril— y acaba en una orden para los nuestros.
+  */
+  const todasLista = todasJugadas;
+  const conRemate = todasLista.filter((j) => j.final.remate).length;
+  const amenaza = modo === "rival" ? (grupos![0] ?? null) : ([...grupos!].sort((a, b) => b.total - a.total || (b.jugadas[0]?.xtSuyo ?? 0) - (a.jugadas[0]?.xtSuyo ?? 0))[0] ?? null);
+  const huellaAmenaza = amenaza ? huellaDe(amenaza.todas) : null;
+  const partidosAmenaza = amenaza ? partidosConJugadas(amenaza) : 0;
+  /*
+  | Ronda 3 (25/12/2026): UNA base de partidos para titular, lista y pie del
+  | vídeo («en 4 de sus últimos 5 partidos», lib: basePartidos), el titular y
+  | la orden salen del mismo resumen que leen Coding y Clips del rival, y la
+  | orden se completa con lo que ya se sabe («12 de 21 acaban en el área…»).
+  */
+  const fichaAmenaza = modo === "rival" && amenaza ? amenazaDe(amenaza) : null;
+  const ordenMas = fichaAmenaza ? ordenCompleta(fichaAmenaza) : null;
+  const conclusion = amenaza && huellaAmenaza && amenaza.total > 0
+    ? modo === "rival" && fichaAmenaza
+      ? `${corto(amenaza.jugador)} es su amenaza: ${fraseAmenaza(fichaAmenaza, amenaza.partidos)}${fichaAmenaza.arranque ? ` → ${ordenContra(fichaAmenaza.arranque.carril)}` : ""}`
+      : `${corto(amenaza.jugador)} rompe más (${amenaza.total} de ${todasLista.length}${huellaAmenaza.arranque ? `, ${huellaAmenaza.arranque.veces} por ${carrilTexto(huellaAmenaza.arranque.carril)}` : ""}); ${conRemate} de ${todasLista.length} acaban en remate`
+    : null;
+  /* El orden de la lista, a la vista: por amenaza (xT suyo), de más a menos. */
+  const gruposOrd = grupos!.map((g) => ({ ...g, jugadas: [...g.jugadas].sort((a, b) => b.xtSuyo - a.xtSuyo) }));
+  /* El campo de conjunto: abre en el jugador del titular (rival); «Todos» enseña las de todos. */
+  const filtroActivo = modo === "rival" ? (filtroCampo ?? (calculo?.pedido && calculo.pedido.total > 0 ? calculo.pedido.jugadorId : null) ?? amenaza?.jugadorId ?? "todos") : "todos";
+  const enCampo = filtroActivo === "todos" ? todasLista : todasLista.filter((j) => j.jugadorId === filtroActivo);
   return (
     <div className="space-y-4">
       {conclusion && (
+        <div className="space-y-1">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h2 className="min-w-0 text-base font-semibold leading-snug text-white sm:text-lg">{conclusion}</h2>
-          {lista.length <= TENDENCIA_JUGADAS * 2 && <Pastilla color="#8A8F98">tendencia · {lista.length} jugadas</Pastilla>}
+          <InfoTip etiqueta="Cómo se cuenta">
+            {modo === "rival" && amenaza ? (
+              <>
+                {amenaza.jugador}: {rupturasTexto(amenaza.total)} (jugadas que entran) {basePartidos(partidosAmenaza, amenaza.partidos)} con evento a evento.
+                Los {nJugadores} de la lista se eligen por su amenaza esperada (xT) en todos sus pases y conducciones ({amenaza.jugador}: {conSigno(amenaza.xtPartidos ?? 0)}); el xT de sus {rupturasTexto(amenaza.total)} suma {conSigno(amenaza.xtRupturas)}. xT es cuánto sube la probabilidad de gol con cada pase o conducción, según desde dónde y hacia dónde va el balón.
+                El carril es desde el que ataca (su izquierda es nuestra derecha). «Acaban en el área»: deja el balón dentro del área. «Tras robo»: su equipo roba y le llega en 10 s o menos. De las {todasLista.length} jugadas de los {nJugadores} jugadores de la lista, {conRemate} acaban en remate. Coding y Clips del rival usan estos mismos jugadores y cifras.
+              </>
+            ) : (
+              <>
+                Todas las jugadas que entran en la jornada ({todasLista.length}, de {nJugadores} jugadores); la lista enseña la mejor de cada uno. xT (amenaza esperada): cuánto sube la probabilidad de gol con cada pase o conducción.
+              </>
+            )}
+          </InfoTip>
+          {modo === "rival" && <span className="text-xs text-white/60">{conRemate} de las {todasLista.length} de sus {nJugadores} amenazas acaban en remate</span>}
+          {todasLista.length <= TENDENCIA_JUGADAS * 2 && <Pastilla color="#8A8F98">tendencia · {todasLista.length} jugadas</Pastilla>}
+        </div>
+        {ordenMas && (
+          <p className="text-sm leading-snug text-white/80">
+            {ordenMas.hechos} <b className="text-white">→ {ordenMas.orden}</b>
+          </p>
+        )}
         </div>
       )}
+      {calculo?.pedido && calculo.pedido.total === 0 && (
+        <p className="text-sm text-white/65">{calculo.pedido.jugador}: ninguna jugada suya entra en estos {calculo.partidos} partidos (juego abierto, {MIN_METROS} m o más o entra en el área).</p>
+      )}
+      {/* 25/12/2026 (ronda 2: «el campo existe pero no se ve»): todas las jugadas, a lo ancho, bajo el titular; también a 390 px. */}
+      {/* Ronda 3: filtro por jugador (abre en el del titular) y la elegida, blanca y gruesa, encima. */}
+      {modo === "rival" && grupos!.length > 1 && todasLista.length > 1 && (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Segmentos
+            etiqueta="Jugadas del campo"
+            valor={filtroActivo}
+            onCambia={setFiltroCampo}
+            opciones={[
+              { k: "todos", t: modo === "rival" ? `Los ${nJugadores}` : "Todos", n: todasLista.length },
+              ...grupos!.filter((g) => g.total > 0).map((g) => ({ k: g.jugadorId, t: `${g.dorsal ? `${g.dorsal} ` : ""}${corto(g.jugador)}`, n: g.total })),
+            ]}
+          />
+          {filtroActivo !== "todos" && (
+            <button type="button" onClick={() => setFiltroCampo("todos")} className="min-h-[34px] rounded-lg px-2 text-xs font-semibold text-white/70 underline decoration-white/25 underline-offset-2 hover:text-white">
+              Ver las {todasLista.length}{modo === "rival" ? ` de los ${nJugadores}` : ""}
+            </button>
+          )}
+        </div>
+      )}
+      <Conjunto lista={enCampo} total={todasLista.length} elegida={jugada} elige={elige} />
     <div className="grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
-      {/* 16/12/2026 (expertos): en el móvil, la lista quedaba al final; arriba, un selector. */}
+      {/* 16/12/2026 (expertos): en el móvil, la lista quedaba al final; arriba, un selector. Ronda 3: opciones cortas y agrupadas por jugador. */}
       <label className="order-0 flex min-w-0 flex-col gap-1 text-xs text-white/60 lg:hidden">
         {modo === "nosotros" && jugada ? `${rotuloPartido(jugada, indice, modo)} · ` : ""}
-        {lista.length} jugadas: elige una
+        {modo === "rival" ? `Las ${JUGADAS_POR_JUGADOR} mejores de cada uno (${lista.length} de ${todasLista.length})` : `La mejor de cada uno (${lista.length})`}
         <select
           aria-label="Jugada"
           value={jugada?.id ?? ""}
           onChange={(e) => elige(e.target.value)}
           className="min-h-[40px] w-full min-w-0 rounded-lg border border-white/10 bg-[#0B0F14] px-2 text-sm text-white"
         >
-          {lista.map((j) => (
-            <option key={j.id} value={j.id}>
-              {j.jugador} · {minutoTexto(j.minuto, j.parte)}
-              {modo === "rival" ? ` · vs ${j.rival}` : ""} · xT {conSigno(j.xtSuyo)}{pXt(j) != null ? ` (P${pXt(j)})` : ""} · {Math.round(j.metros)} m
-            </option>
-          ))}
+          {modo === "rival"
+            ? gruposOrd.filter((g) => g.jugadas.length).map((g) => (
+                <optgroup key={g.jugadorId} label={`${g.dorsal ? `${g.dorsal} · ` : ""}${g.jugador} (${g.total})`}>
+                  {g.jugadas.map((j) => (
+                    <option key={j.id} value={j.id}>
+                      {opcionCorta(j, modo)}
+                    </option>
+                  ))}
+                </optgroup>
+              ))
+            : lista.map((j) => (
+                <option key={j.id} value={j.id}>
+                  {opcionCorta(j, modo)}
+                </option>
+              ))}
         </select>
       </label>
       {/* Con altura propia y la barra a la vista (expertos: el último se cortaba sin aviso). */}
@@ -472,10 +574,11 @@ function Calculo({
         )}
         <p className="text-[11px] text-white/50">
           {nJugadores} {nJugadores === 1 ? "jugador" : "jugadores"}
-          {nJugadores > 5 ? " · desliza para ver todos" : ""} · xT = amenaza
-          esperada (lo que la jugada sube la probabilidad de gol)
+          {nJugadores > 5 ? " · desliza para ver todos" : ""} · ordenadas por
+          amenaza (xT, lo que la jugada sube la probabilidad de gol)
         </p>
-        {grupos!.map((g) => (
+        <p className="text-[11px] text-white/55">⚽ gol · ◎ remate · ▸ pisa el área · · sin remate</p>
+        {gruposOrd.map((g) => (
           <div
             key={g.jugadorId}
             className="rounded-2xl border border-white/10 bg-white/[0.03] p-2.5"
@@ -491,10 +594,8 @@ function Calculo({
                   {g.jugador}
                 </p>
                 <p className="text-[11px] text-white/55">
-                  amenaza esperada (xT) {conSigno(g.xtPartidos ?? 0)} en sus {g.partidos} partidos
-                  ·{" "}
                   {g.total
-                    ? `mejores ${g.jugadas.length} de ${g.total} jugadas${g.total <= TENDENCIA_JUGADAS ? " (tendencia)" : ""}`
+                    ? `${rupturasTexto(g.total)} ${basePartidos(partidosConJugadas(g), g.partidos)} · xT de esas ${g.total} ${conSigno(g.xtRupturas)} · las ${g.jugadas.length} mejores${g.total <= TENDENCIA_JUGADAS ? " (tendencia)" : ""}`
                     : "ninguna jugada entra"}
                 </p>
               </div>
@@ -564,8 +665,6 @@ function Calculo({
             </ul>
           </div>
         ))}
-        {/* 25/12/2026 (expertos): un gráfico de conjunto —todas las jugadas, de dónde a dónde y si acaban en remate—; pinchable. */}
-        <Conjunto lista={lista} elegida={jugada} elige={elige} />
       </aside>
       {/* En el móvil, primero la sala y debajo la lista. */}
       {jugada && (
@@ -578,9 +677,9 @@ function Calculo({
               grupos!.find((x) => x.jugadorId === jugada.jugadorId) ?? null;
             return (
               <>
-                {/* En el móvil, primero el vídeo y debajo la huella. */}
+                {/* 25/12/2026 (ronda 2, marketing): la tarjeta del jugador, encima del vídeo también en el móvil. */}
                 {g && (
-                  <div className="order-2 min-w-0 md:order-1">
+                  <div className="min-w-0">
                     <Huella
                       grupo={g}
                       elegida={jugada}
@@ -589,7 +688,7 @@ function Calculo({
                     />
                   </div>
                 )}
-                <div className="order-1 min-w-0 md:order-2">
+                <div className="min-w-0">
                   <Detalle
                     key={jugada.id}
                     jugada={jugada}
@@ -1038,7 +1137,7 @@ function Detalle({
             ? "Sin vídeo vigente de este partido (el ordenador del club lo renueva cada 6 h): la jugada se reproduce sobre el campo con el reloj de Opta."
             : ""}
         {grupo &&
-          ` ${puesto > 0 ? `La ${puesto + 1}.ª` : "La mejor"} de ${grupo.total} jugadas de ${jugada.jugador}${grupo.partidos > 1 ? ` en ${grupo.partidos} partidos` : ""}${grupo.total <= TENDENCIA_JUGADAS ? " (pocas: tendencia)" : ""}.`}
+          ` ${puesto > 0 ? `La ${puesto + 1}.ª` : "La mejor"} de ${grupo.total} jugadas de ${jugada.jugador}${grupo.partidos > 1 ? ` ${basePartidos(partidosConJugadas(grupo), grupo.partidos)}` : ""}${grupo.total <= TENDENCIA_JUGADAS ? " (pocas: tendencia)" : ""}.`}
       </p>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <button
@@ -1154,14 +1253,16 @@ function Rotulo({
   /* El GPS sobre el vídeo (sólo las nuestras): un dato a la vez a la derecha y el velocímetro mientras corre. */
   const dato = gps?.lectura && !hito ? rotuloEn(gps.lectura.momentos, t) : null;
   const corriendo = gps?.lectura && t >= jugada.t0 - 4 && t <= jugada.tSuyo + 1;
+  /* Un solo rótulo de cierre, abajo: desde el remate (o el final) hasta que acaba el corte. */
+  const cierre = l.acabada || hito?.tipo === "remate" || hito?.tipo === "final";
 
   return (
     <div
       className="pointer-events-none absolute inset-0 select-none"
       style={{ color: "#FFFFFF" }}
     >
-      {/* El hito del momento, en grande y de paso. */}
-      {hito && (
+      {/* El hito del momento, en grande y de paso. El remate y el final no: van en el único rótulo de cierre, abajo (ronda 2: salían dos a la vez). */}
+      {hito && !cierre && (
         <div
           key={`${hito.tipo}-${hito.t}`}
           className="jqr-hito absolute left-1/2 top-[17%] -translate-x-1/2 whitespace-nowrap rounded-md px-3 py-1.5 sm:px-5 sm:py-2.5"
@@ -1193,7 +1294,8 @@ function Rotulo({
       {/* Subido del borde (editor de vídeo): margen de seguridad del 5 % y dos cifras como mucho.
           El velocímetro va en el mismo bloque, encima del nombre (16/12/2026): suelto a la
           derecha se apilaba con la ficha del GPS y el campo pequeño. */}
-      <div className="absolute bottom-[5%] left-[3%] max-w-[62%] space-y-1 sm:max-w-[64%] sm:space-y-1.5">
+      {/* 25/12/2026 (ronda 2, marketing): en el móvil el nombre salía cortado («65:…»); va en la tarjeta de encima. Al acabar, deja sitio al rótulo de cierre. */}
+      <div className={`absolute bottom-[5%] left-[3%] max-w-[64%] space-y-1.5 ${cierre ? "hidden" : "hidden sm:block"}`}>
         {corriendo && conVideo && (
           <div className="hidden w-[min(340px,100%)] sm:block">
             <VelocimetroTV enLinea v={gps!.velEn(t)} punta={gps!.punta} dorsal={jugada.dorsal} nombre={jugada.jugador.split(" ").slice(-1)[0]} />
@@ -1211,12 +1313,12 @@ function Rotulo({
           </div>
           <div className="min-w-0 px-2.5 py-0.5 sm:px-3.5 sm:py-1.5">
             <p
-              className="truncate text-[8px] font-bold uppercase tracking-[0.2em] sm:text-[10px]"
+              className="whitespace-nowrap text-[10px] font-bold uppercase tracking-[0.2em]"
               style={{ color: AMARILLO }}
             >
               {nombreJugada(jugada)}{" "}
               <span style={{ color: "rgba(255,255,255,.6)" }}>
-                · {relojPartido(Math.max(0, t))} · vs {jugada.rival}
+                · {relojPartido(Math.max(0, t))}
               </span>
             </p>
             <p className="fuente-club truncate text-xs font-bold uppercase leading-tight sm:text-xl">
@@ -1263,16 +1365,16 @@ function Rotulo({
       )}
 
       {/* Al acabar: el remate o el final, y el xT, como cierre del rótulo. */}
-      {l.acabada && (
+      {cierre && (
         <div
-          className="jqr-hito absolute inset-x-0 bottom-[30%] mx-auto w-fit max-w-[92%] rounded-md px-3 py-2 text-center sm:px-6 sm:py-3"
+          className="jqr-hito absolute inset-x-0 bottom-[5%] mx-auto w-fit max-w-[92%] rounded-md px-3 py-1.5 text-center sm:max-w-[48%] sm:px-5 sm:py-2"
           style={{
             background: "rgba(5,8,11,.9)",
             borderTop: `3px solid ${AMARILLO}`,
           }}
         >
           <p
-            className="fuente-club text-base font-bold uppercase sm:text-3xl"
+            className="fuente-club text-base font-bold uppercase sm:text-2xl"
             style={{ color: AMARILLO }}
           >
             {f.remate
@@ -1922,7 +2024,7 @@ function Huella({
             </button>
             Su huella · {n} jugadas
             {modo === "rival"
-              ? ` en ${grupo.partidos} partidos`
+              ? ` ${basePartidos(partidosConJugadas(grupo), grupo.partidos)}`
               : " en la jornada"}
           </p>
           <p className="fuente-club text-2xl font-bold uppercase leading-tight">
@@ -1981,28 +2083,35 @@ function Huella({
 | al aro donde la deja; oro si acaba en remate, verde si pisa el área. Se pincha
 | para verla.
 */
-function Conjunto({ lista, elegida, elige }: { lista: Jugada[]; elegida: Jugada | null; elige: (id: string) => void }) {
-  if (lista.length < 2) return null;
-  const visibles = lista.slice(0, 24);
+function Conjunto({ lista, total, elegida, elige }: { lista: Jugada[]; total: number; elegida: Jugada | null; elige: (id: string) => void }) {
+  if (!lista.length || total < 2) return null;
+  /* La elegida se pinta la última: blanca, gruesa y encima de todas (ronda 3: «la elegida es la que menos se ve»). */
+  const visibles = lista.slice(0, 60);
+  const activa = elegida ? visibles.find((j) => j.id === elegida.id) ?? null : null;
+  const orden = activa ? [...visibles.filter((j) => j.id !== activa.id), activa] : visibles;
   const remates = lista.filter((j) => j.final.remate).length;
+  const delMismo = new Set(lista.map((j) => j.jugadorId)).size === 1;
   return (
     <div className="siempre-oscuro overflow-hidden rounded-2xl" style={{ background: "#0B0F14", border: "1px solid rgba(255,255,255,.1)", color: "#FFFFFF" }}>
       <p className="px-3 pt-2.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em]" style={{ color: AMARILLO }}>
-        Las {lista.length} jugadas · {remates} con remate
+        {delMismo && lista.length < total ? `Las ${lista.length} de ${corto(lista[0].jugador)} (de ${total})` : `Las ${lista.length} jugadas`} · {remates} con remate
       </p>
-      <Cesped etiqueta={`Las ${lista.length} jugadas, de dónde arrancan a dónde dejan el balón`} compacto>
-        {visibles.map((j) => {
-          const activa = elegida?.id === j.id;
-          const col = activa ? "#FFFFFF" : j.final.remate ? AMARILLO : j.finEnArea || j.entraArea ? "#7CF0B2" : "rgba(255,255,255,.55)";
+      <Cesped etiqueta={`${lista.length} jugadas, de dónde arrancan a dónde dejan el balón`} compacto>
+        {orden.map((j) => {
+          const esLa = activa?.id === j.id;
+          /* «#FFFFFE» y no «#FFFFFF»: el modo día pinta de oscuro los trazos #FFFFFF (globals.css) y la elegida debe verse blanca sobre el césped. */
+          const col = esLa ? "#FFFFFE" : j.final.remate ? AMARILLO : j.finEnArea || j.entraArea ? "#7CF0B2" : "rgba(255,255,255,.55)";
           return (
-            <g key={j.id} onClick={() => elige(j.id)} style={{ cursor: "pointer" }} opacity={elegida && !activa ? 0.7 : 1}>
+            <g key={j.id} onClick={() => elige(j.id)} style={{ cursor: "pointer" }} opacity={activa && !esLa ? 0.6 : 1}>
               <title>{`${j.jugador} · ${minutoTexto(j.minuto, j.parte)} · xT ${conSigno(j.xtSuyo)}${j.final.remate ? ` · ${j.final.resultado.toLowerCase()}` : ""}`}</title>
               <line x1={sx(j.inicio.x)} y1={sy(j.inicio.y)} x2={sx(j.fin.x)} y2={sy(j.fin.y)} stroke="transparent" strokeWidth={36} />
-              <line x1={sx(j.inicio.x)} y1={sy(j.inicio.y)} x2={sx(j.fin.x)} y2={sy(j.fin.y)} stroke={col} strokeWidth={activa ? 9 : 6} strokeLinecap="round" />
-              <circle cx={sx(j.inicio.x)} cy={sy(j.inicio.y)} r={9} fill={col} />
-              <circle cx={sx(j.fin.x)} cy={sy(j.fin.y)} r={13} fill="none" stroke={col} strokeWidth={4} />
-              {j.dorsal && (
-                <text x={sx(j.inicio.x)} y={sy(j.inicio.y) - 15} textAnchor="middle" fontSize={18} fontWeight={800} fill={col} stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
+              {esLa && <line x1={sx(j.inicio.x)} y1={sy(j.inicio.y)} x2={sx(j.fin.x)} y2={sy(j.fin.y)} stroke="#0B0F14" strokeWidth={20} strokeLinecap="round" />}
+              <line x1={sx(j.inicio.x)} y1={sy(j.inicio.y)} x2={sx(j.fin.x)} y2={sy(j.fin.y)} stroke={col} strokeWidth={esLa ? 13 : 6} strokeLinecap="round" />
+              <circle cx={sx(j.inicio.x)} cy={sy(j.inicio.y)} r={esLa ? 13 : 9} fill={col} />
+              <circle cx={sx(j.fin.x)} cy={sy(j.fin.y)} r={esLa ? 17 : 13} fill="none" stroke={col} strokeWidth={esLa ? 6 : 4} />
+              {j.dorsal && (!delMismo || esLa) && (
+                /* Por debajo de 640 px, el dorsal más grande (se lee en el móvil). */
+                <text x={sx(j.inicio.x)} y={sy(j.inicio.y) - 18} textAnchor="middle" fontWeight={800} fill={col} stroke="#0B0F14" strokeWidth={5} paintOrder="stroke" className="[font-size:20px] max-sm:[font-size:34px]">
                   {j.dorsal}
                 </text>
               )}
@@ -2011,7 +2120,7 @@ function Conjunto({ lista, elegida, elige }: { lista: Jugada[]; elegida: Jugada 
         })}
       </Cesped>
       <p className="px-3 pb-2.5 pt-1 text-[10px]" style={{ color: "rgba(255,255,255,.6)" }}>
-        Atacan hacia la derecha · punto: arranca (con su dorsal) · aro: la deja · <span style={{ color: AMARILLO }}>oro: remate</span> · <span style={{ color: "#7CF0B2" }}>verde: pisa el área</span>
+        Atacan hacia la derecha · punto: arranca (con su dorsal) · aro: la deja · <span style={{ color: AMARILLO }}>oro: remate</span> · <span style={{ color: "#7CF0B2" }}>verde: pisa el área</span> · blanca y gruesa: la que se ve
       </p>
     </div>
   );
@@ -2149,11 +2258,12 @@ function Tarjeta({
                 <Link href={`/laboratorio/jugadores-rival?equipo=${encodeURIComponent(jugada.equipo)}&jugador=${encodeURIComponent(jugada.jugador)}`} className="rounded-full px-2 py-0.5" style={ENLACE_TV} title={`Los clips de ${jugada.jugador}`}>
                   Sus clips ›
                 </Link>
-                <Link href={`/rivals?equipo=${encodeURIComponent(jugada.equipo)}`} className="rounded-full px-2 py-0.5" style={ENLACE_TV} title={`La ficha del ${jugada.equipo} en Plantillas rivales`}>
-                  Ficha del {jugada.equipo} ›
+                {/* 25/12/2026 (ronda 2): la ficha abre al jugador (Plantillas rivales lo busca por nombre) y Coding llega con él elegido. */}
+                <Link href={`/rivals?equipo=${encodeURIComponent(jugada.equipo)}&jugador=${encodeURIComponent(jugada.jugador)}`} className="rounded-full px-2 py-0.5" style={ENLACE_TV} title={`La ficha de ${jugada.jugador} en Plantillas rivales`}>
+                  Su ficha ›
                 </Link>
-                <Link href={`/coding?equipo=${encodeURIComponent(jugada.equipo)}`} className="rounded-full px-2 py-0.5" style={ENLACE_TV} title={`El coding del ${jugada.equipo}`}>
-                  Coding del {jugada.equipo} ›
+                <Link href={`/coding?ambito=rival&equipo=${encodeURIComponent(jugada.equipo)}&jugador=${encodeURIComponent(jugada.jugador)}`} className="rounded-full px-2 py-0.5" style={ENLACE_TV} title={`Cortar a ${jugada.jugador} en Coding, con él ya elegido`}>
+                  Cortarle en Coding ›
                 </Link>
               </>
             )}

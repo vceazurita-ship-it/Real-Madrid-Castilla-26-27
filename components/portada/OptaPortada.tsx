@@ -20,6 +20,11 @@
  * 17/11/2026: fuera «El último partido» (lo cuenta ya «El último partido en
  * 3D» con las mismas cifras).
  *
+ * 25/12/2026 (ronda 2): las órdenes («→ qué hacemos») suben al héroe, bajo la
+ * tarjeta oscura del rival (`OrdenesRival`), con la nuestra de balón parado si
+ * estamos en el tercio de abajo; aquí quedan el titular y el gráfico, con las
+ * siglas escritas («Goles esperados (xG)», el PPDA explicado en su fila).
+ *
  * Sólo documentos ligeros al abrir la portada (`opta:meta`, `opta:equipos`,
  * `opta:partidos`, ≈0,5 MB, compartidos con «Análisis de datos»). Mientras
  * carga, la tarjeta ya tiene su alto: no empuja la portada.
@@ -95,10 +100,11 @@ const ES_TENDENCIA = new Set(["xGSetPly"]);
 
 /** Las cuatro de la tarjeta, todas por partido. */
 const CLAVE: MetricaLab[] = [
-  { a: "ExpG", nombre: "xG a favor", comoLeer: "Goles esperados de sus remates, por partido." },
-  { a: "ExpGAg", nombre: "xG en contra", comoLeer: "Goles esperados de los remates que le hacen, por partido." },
+  /* 25/12/2026 (ronda 2, fútbol y análisis): la sigla explicada a la vista, no sólo al ⓘ. */
+  { a: "ExpG", nombre: "Goles esperados a favor (xG)", comoLeer: "Goles esperados de sus remates, por partido." },
+  { a: "ExpGAg", nombre: "Goles esperados en contra (xG)", comoLeer: "Goles esperados de los remates que le hacen, por partido." },
   { a: "PPDA", nombre: "PPDA", comoLeer: "Pases que deja dar al rival por cada acción defensiva: cuanto más bajo, más presiona." },
-  { a: "xGSetPly", nombre: "xG a balón parado", comoLeer: "Goles esperados de sus remates a balón parado (sin penaltis), por partido." },
+  { a: "xGSetPly", nombre: "Goles esperados a balón parado (xG)", comoLeer: "Goles esperados de sus remates a balón parado (sin penaltis), por partido." },
 ];
 
 const coma = (v: number, d: number) => v.toFixed(d).replace(".", ",");
@@ -107,7 +113,13 @@ const coma = (v: number, d: number) => v.toFixed(d).replace(".", ",");
 const decimalesDe = (a: string) => (a === "xGSetPly" ? 2 : 1);
 const valorTexto = (x: FilaLab) => (x.pos.valor == null ? "" : coma(x.pos.valor, decimalesDe(x.a)));
 
-export function OptaPortada() {
+/**
+ * 25/12/2026 (ronda 2, los tres jueces): las cuentas, en un hook que comparten
+ * el bloque del gráfico (`OptaPortada`) y las órdenes que van en el héroe, bajo
+ * la tarjeta oscura del rival (`OrdenesRival`). Los documentos son los mismos
+ * (`useOptaLigero` los guarda una vez).
+ */
+function useLecturasOpta() {
   const { opta, cargando } = useOptaLigero();
   const proximo = useProximoRival();
 
@@ -128,6 +140,14 @@ export function OptaPortada() {
   const filaSuya = rival ? opta?.equipos.find((e) => e.teamId === idRival) : undefined;
   /* Los partidos de cada uno, para la base del balón parado. */
   const jugadosSuyos = useMemo(() => (opta && idRival ? partidosDe(opta.partidos, idRival).length : 0), [opta, idRival]);
+  const jugados = opta ? partidosDe(opta.partidos, CASTILLA_OPTA).length : 0;
+  const conclusiones = opta && rival ? lecturas(nuestro, suyo, rival, baseAbp(filaSuya, jugadosSuyos).texto) : [];
+  const propia = opta ? flojoNuestroAbp(nuestro, baseAbp(filaNuestra, jugados).texto) : null;
+  return { opta, cargando, nuestro, suyo, rival, filaNuestra, filaSuya, jugadosSuyos, jugados, conclusiones, propia };
+}
+
+export function OptaPortada() {
+  const { opta, cargando, nuestro, suyo, rival, filaNuestra, filaSuya, jugadosSuyos, jugados, conclusiones } = useLecturasOpta();
 
   if (cargando) {
     /* El alto de la tarjeta de verdad (cabecera y cuerpo): que la portada no salte al llegar. */
@@ -142,8 +162,6 @@ export function OptaPortada() {
 
   const hasta = hastaElPartido(opta.meta, opta.partidos);
   const deCuantos = nuestro[0]?.pos.deCuantos ?? 0;
-  const jugados = partidosDe(opta.partidos, CASTILLA_OPTA).length;
-  const conclusiones = rival ? lecturas(nuestro, suyo, rival, baseAbp(filaSuya, jugadosSuyos).texto) : [];
   const poblacion = grupoDe(deCuantos);
 
   /*
@@ -167,10 +185,11 @@ export function OptaPortada() {
    * «Frente a frente» (puesto en el grupo de cada uno, a la derecha mejor,
    * con la mediana) y debajo, a lo ancho, las dos lecturas con su toque.
    */
-  const [principal, ...resto] = conclusiones;
+  /* 25/12/2026 (ronda 2): las órdenes suben al héroe, bajo la tarjeta del rival (`OrdenesRival`); aquí queda el titular con su cifra y el gráfico. */
+  const [principal] = conclusiones;
 
   return (
-    <section className="portada-tarjeta min-w-0 p-4 sm:p-6" aria-label="Opta de un vistazo">
+    <section id="opta-portada" className="portada-tarjeta min-w-0 scroll-mt-24 p-4 sm:p-6" aria-label="Opta de un vistazo">
       {/* 16/11/2026 (marketing): la fuente y su base, una sola vez, en la cabecera del bloque. */}
       <CabeceraBloque
         icono={Database}
@@ -192,10 +211,7 @@ export function OptaPortada() {
               <span className="fuente-club text-[22px] font-bold uppercase leading-tight text-white sm:text-[26px]">{principal.titular}</span>
               <InfoTip etiqueta="De dónde sale">{principal.base}</InfoTip>
             </p>
-            <p className="mt-1.5 text-[14px] font-semibold leading-snug text-white">
-              <span style={{ color: "var(--rmcf-gold-ink)" }}>→</span> {principal.orden}
-            </p>
-            <EnlaceLectura lectura={principal} rival={rival} hrefFila={hrefFila} abreFila={abreFila} />
+            {principal.explica ? <p className="mt-1 text-[12.5px] leading-snug text-white/65">{principal.explica}</p> : null}
           </div>
         </div>
       ) : null}
@@ -261,6 +277,8 @@ export function OptaPortada() {
                       <span className="text-[14px] font-semibold leading-tight text-white/90">{x.nombre}</span>
                       {tendencia ? <Pastilla color={ESTADO.neutro} titulo="Pocos remates: léase como tendencia">tendencia</Pastilla> : null}
                     </span>
+                    {/* 25/12/2026 (ronda 2, fútbol y análisis): el PPDA explicado en su fila, a la vista. */}
+                    {x.a === "PPDA" ? <span className="mt-0.5 block text-[12px] leading-snug text-white/60">pases que deja dar antes de presionar; menos es más presión</span> : null}
                   </span>
 
                   <span className="block min-w-0">
@@ -292,24 +310,6 @@ export function OptaPortada() {
         </Link>
       </div>
 
-      {/* Las lecturas, a lo ancho y con su toque (sin hueco debajo en escritorio). */}
-      {resto.length ? (
-        <div className={`mt-3 grid min-w-0 gap-3 ${resto.length > 1 ? "md:grid-cols-2" : ""}`}>
-          {/* 18/11/2026 (ronda 22, fútbol y marketing): cada lectura acaba en la orden del dato («→ qué hacemos»), no en un enlace que ya está en la botonera del rival; cada fila del gráfico abre su análisis. */}
-          {resto.map((c) => (
-            <div key={c.a} className="portada-celda min-w-0 p-3.5" style={{ boxShadow: `inset 3px 0 0 ${c.color}` }}>
-              <p className="flex flex-wrap items-center gap-x-1.5">
-                <span className="text-[15px] font-semibold leading-snug text-white">{c.titular}</span>
-                <InfoTip etiqueta="De dónde sale">{c.base}</InfoTip>
-              </p>
-              <p className="mt-1.5 text-[13.5px] font-semibold leading-snug text-white/90">
-                <span style={{ color: "var(--rmcf-gold-ink)" }}>→</span> {c.orden}
-              </p>
-              <EnlaceLectura lectura={c} rival={rival} hrefFila={hrefFila} abreFila={abreFila} />
-            </div>
-          ))}
-        </div>
-      ) : null}
     </section>
   );
 }
@@ -382,7 +382,22 @@ function Valor({ x, color }: { x: FilaLab; color: string }) {
 /*  La lectura: una conclusión por fila (17/11/2026)                   */
 /* ------------------------------------------------------------------ */
 
-type Lectura = { a: string; titular: string; base: string; orden: string; color: string; peso: number; tendencia: boolean };
+type Lectura = { a: string; titular: string; base: string; orden: string; color: string; peso: number; tendencia: boolean; explica?: string; propia?: boolean };
+
+/** En qué se mide cada titular («18.º de 20 en PPDA»). */
+const EN_QUE: Record<string, string> = {
+  ExpG: "en goles esperados (xG)",
+  ExpGAg: "en goles esperados en contra (xG)",
+  PPDA: "en PPDA",
+  xGSetPly: "en xG a balón parado",
+};
+/** La sigla explicada bajo el titular, cuando la lleva. */
+const EXPLICA: Record<string, string> = {
+  PPDA: "PPDA: pases que deja dar antes de presionar; menos es más presión.",
+  ExpG: "xG: goles esperados de sus remates, por partido.",
+  ExpGAg: "xG en contra: goles esperados de los remates que le hacen, por partido.",
+  xGSetPly: "xG a balón parado: goles esperados de córners y faltas, sin penaltis.",
+};
 
 /**
  * A un toque, la pantalla de cada lectura (20/11/2026, ronda 4, marketing):
@@ -391,13 +406,14 @@ type Lectura = { a: string; titular: string; base: string; orden: string; color:
  */
 function EnlaceLectura({ lectura, rival, hrefFila, abreFila }: { lectura: Lectura; rival: string; hrefFila: string; abreFila: () => void }) {
   const abp = lectura.a === "xGSetPly";
-  const href = abp ? `/scout-rival-abp?equipo=${encodeURIComponent(rival)}` : hrefFila;
-  const texto = abp ? `El ABP de ${rival}` : lectura.a === "PPDA" ? `Cómo presiona ${rival}` : `${rival}, en Análisis de datos`;
+  /* 25/12/2026 (ronda 2, análisis): nuestro balón parado flojo lleva al informe de ABP ofensivo. */
+  const href = lectura.propia ? "/abp-informe" : abp ? `/scout-rival-abp?equipo=${encodeURIComponent(rival)}` : hrefFila;
+  const texto = lectura.propia ? "Nuestro informe de ABP" : abp ? `El ABP de ${rival}` : lectura.a === "PPDA" ? `Cómo presiona ${rival}` : `${rival}, en Análisis de datos`;
 
   return (
     <Link
       href={href}
-      onClick={() => (abp ? trackModuleVisit("/scout-rival-abp") : abreFila())}
+      onClick={() => (lectura.propia ? trackModuleVisit("/abp-informe") : abp ? trackModuleVisit("/scout-rival-abp") : abreFila())}
       className="group mt-1.5 inline-flex min-h-9 items-center gap-1 text-[13px] font-semibold"
       style={{ color: "var(--rmcf-gold-ink)" }}
     >
@@ -418,7 +434,7 @@ const FRASES: Record<string, { fuerte: string; flojo: string; ordenFuerte: strin
   },
   PPDA: {
     fuerte: "Presiona de los que más",
-    flojo: "Presiona poco: deja salir jugando",
+    flojo: "Presiona poco y deja salir jugando",
     ordenFuerte: "salida en corto con apoyos por dentro o balón al espacio a la espalda de su presión",
     ordenFlojo: "salir jugando con pausa: atraerle y progresar por dentro",
   },
@@ -429,8 +445,8 @@ const FRASES: Record<string, { fuerte: string; flojo: string; ordenFuerte: strin
     ordenFlojo: "bloque más alto y asumir riesgo arriba: le cuesta llegar",
   },
   ExpGAg: {
-    fuerte: "Concede poco: cuesta hacerle ocasiones",
-    flojo: "Concede mucho: por ahí se le hace daño",
+    fuerte: "Concede poco y cuesta hacerle ocasiones",
+    flojo: "Concede mucho y por ahí se le hace daño",
     ordenFuerte: "paciencia con balón: circular para abrirle y llegar al área con segunda línea",
     ordenFlojo: "atacar el área con gente: llegadas desde segunda línea y remate",
   },
@@ -466,7 +482,9 @@ function lecturas(nuestro: FilaLab[], suyo: FilaLab[], rival: string, baseTenden
     salen.push({
       a: r.a,
       /* 17/11/2026 (ronda 21, análisis): la población con la misma fórmula que el subtítulo y la leyenda. */
-      titular: `${fuerte ? frase.fuerte : frase.flojo}: ${puesto}.º de ${deCuantos}`,
+      /* 25/12/2026 (ronda 2, marketing): sin dos «:»; el puesto, con « · » y en qué se mide. */
+      titular: `${fuerte ? frase.fuerte : frase.flojo} · ${puesto}.º de ${deCuantos} ${EN_QUE[r.a] ?? ""}`.trim(),
+      explica: EXPLICA[r.a],
       base: `${rival}, ${coma(valor, decimales)} ${unidad}${nuestra}${ES_TENDENCIA.has(r.a) && baseTendencia ? ` · tendencia: ${baseTendencia}` : ""}`,
       orden: fuerte ? frase.ordenFuerte : frase.ordenFlojo,
       tendencia: ES_TENDENCIA.has(r.a),
@@ -480,3 +498,82 @@ function lecturas(nuestro: FilaLab[], suyo: FilaLab[], rival: string, baseTenden
   return salen.sort((x, y) => Number(x.tendencia) - Number(y.tendencia) || x.peso - y.peso).slice(0, 3);
 }
 
+
+/**
+ * Nuestro balón parado, cuando genera poco (25/12/2026, ronda 2, análisis:
+ * «somos 20.º de 20 en xG a balón parado y ninguna conclusión lo dice»):
+ * sólo si estamos en el tercio de abajo del grupo. Es tendencia (uno o dos
+ * remates por partido), y lo dice su base.
+ */
+function flojoNuestroAbp(nuestro: FilaLab[], baseTendencia: string): Lectura | null {
+  const n = nuestro.find((x) => x.a === "xGSetPly");
+  if (!n) return null;
+  const { puesto, deCuantos, valor } = n.pos;
+  if (!puesto || !deCuantos || valor == null) return null;
+  if (puesto <= Math.floor((2 * deCuantos) / 3)) return null;
+  const v = coma(valor, decimalesDe("xGSetPly"));
+  return {
+    a: "xGSetPly-propio",
+    titular: `Nuestro balón parado genera poco · ${v} por partido, ${puesto}.º de ${deCuantos}`,
+    explica: EXPLICA.xGSetPly,
+    base: `Castilla, ${v} xG a balón parado por partido${baseTendencia ? ` · tendencia: ${baseTendencia}` : ""}`,
+    orden: "más remate en córners y faltas a favor: repasar el ABP ofensivo en la semana",
+    color: "#F97316",
+    peso: deCuantos + 1 - puesto,
+    tendencia: true,
+    propia: true,
+  };
+}
+
+/**
+ * LAS ÓRDENES CONTRA EL RIVAL, EN EL HÉROE (25/12/2026, ronda 2, los tres
+ * jueces): en escritorio llenan el hueco bajo la tarjeta oscura del rival y en
+ * el móvil van justo debajo de ella (antes quedaban tras los últimos 5, la
+ * liga y los goles frente a lo esperado). Las del rival primero y, si nuestro
+ * balón parado está en el tercio de abajo, su tarjeta al final. El gráfico
+ * «frente a frente» sigue en su bloque, más abajo.
+ */
+export function OrdenesRival() {
+  const { opta, cargando, rival, conclusiones, propia, nuestro } = useLecturasOpta();
+
+  if (cargando) return <div aria-hidden className="portada-celda h-[180px] min-w-0 animate-pulse" />;
+  if (!opta || !nuestro.length) return null;
+
+  const todas = [...conclusiones, ...(propia ? [propia] : [])];
+  if (!todas.length) return null;
+
+  const equipoFila = rival || "Real Madrid Castilla";
+  const hrefFila = `/data-analisis?area=equipo&equipo=${encodeURIComponent(equipoFila)}`;
+  const abreFila = () => {
+    ponEquipoElegido(equipoFila);
+    trackModuleVisit("/data-analisis");
+  };
+
+  return (
+    <section className="portada-celda min-w-0 p-4" aria-label={rival ? `Qué hacemos contra ${rival}` : "Qué dicen las cifras"}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-white/65">
+          {rival ? `Contra ${rival} · ${todas.length} ${todas.length === 1 ? "orden" : "órdenes"}` : "Lo que dicen las cifras"}
+        </p>
+        <a href="#opta-portada" className="inline-flex min-h-9 items-center gap-1 text-[12px] font-semibold text-white/60 hover:text-white">
+          Frente a frente ↓
+        </a>
+      </div>
+      <ul className="mt-2 grid gap-2.5">
+        {todas.map((c) => (
+          <li key={c.a} className="min-w-0 pl-3" style={{ boxShadow: `inset 3px 0 0 ${c.color}` }}>
+            <p className="flex flex-wrap items-center gap-x-1.5">
+              <span className="text-[14px] font-semibold leading-snug text-white">{c.titular}</span>
+              <InfoTip etiqueta="De dónde sale">{c.base}</InfoTip>
+            </p>
+            {c.explica && (c.a === "PPDA" || c.propia) ? <p className="mt-0.5 text-[12px] leading-snug text-white/60">{c.explica}</p> : null}
+            <p className="mt-1 text-[13px] font-semibold leading-snug text-white/90">
+              <span style={{ color: "var(--rmcf-gold-ink)" }}>→</span> {c.orden}
+            </p>
+            <EnlaceLectura lectura={c} rival={rival} hrefFila={hrefFila} abreFila={abreFila} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
