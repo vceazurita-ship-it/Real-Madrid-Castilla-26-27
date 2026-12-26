@@ -99,6 +99,7 @@ import { PresionSalida } from "@/components/rivals/PresionSalida";
 import { AmplitudBanda } from "@/components/rivals/AmplitudBanda";
 import { ProgresionRival } from "@/components/rivals/ProgresionRival";
 import { BalonEspalda } from "@/components/rivals/BalonEspalda";
+import { TrasDespeje } from "@/components/rivals/TrasDespeje";
 import { PorArriba } from "@/components/rivals/PorArriba";
 import { PorteroConBalon } from "@/components/rivals/PorteroConBalon";
 import { LineaDefensa } from "@/components/rivals/LineaDefensa";
@@ -2425,10 +2426,11 @@ export default function ScoutRivalCollective() {
           )}
 
           {!modoEdicion && rivalActivo?.EQUIPO && (
-            <Capitulo id="rival-sin-balon" numero="6" titulo="Sin balón" pregunta="Su bloque y sus líneas, primera parte contra segunda, y por dónde se le hace daño: a la espalda y por arriba">
+            <Capitulo id="rival-sin-balon" numero="6" titulo="Sin balón" pregunta="Su bloque y sus líneas, primera parte contra segunda, y por dónde se le hace daño: a la espalda, tras sus despejes y por arriba">
                 <LineasRival equipo={rivalActivo.EQUIPO} />
                 <RepliegueParte equipo={rivalActivo.EQUIPO} />
                 <BalonEspalda equipo={rivalActivo.EQUIPO} />
+                <TrasDespeje equipo={rivalActivo.EQUIPO} />
                 <PorArriba equipo={rivalActivo.EQUIPO} nombres={nombresRival} />
             </Capitulo>
           )}
