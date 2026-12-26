@@ -78,6 +78,7 @@ import { toast } from "sonner";
 
 import { useHistorial } from "@/hooks/useHistorial";
 import { TableroSemana } from "@/components/microciclo/TableroSemana";
+import { RejillaSemana } from "@/components/microciclo/RejillaSemana";
 import { CopiarDia, type CopiaElegida } from "@/components/microciclo/CopiarDia";
 import { PegarSemana } from "@/components/microciclo/PegarSemana";
 import { BuscaEjercicio } from "@/components/microciclo/BuscaEjercicio";
@@ -1672,6 +1673,16 @@ export default function EditorMicrocicloPage() {
   /* El día que se quiere añadir a mano. */
   const [diaNuevo, setDiaNuevo] = useState("");
 
+  /*
+  | 26/12/2026 (el analista: «mucho más fácil de rellenar»): la semana se
+  | escribe en una rejilla como la hoja semanal; el tablero de tarjetas sigue
+  | a un toque para arrastrar.
+  */
+  const [vistaSemana, setVistaSemana] = useState<"rejilla" | "tablero">("rejilla");
+
+  /* Lo que hay en la hoja de este micro (al abrirlo o al escribirlo), para decir si quedan cambios sin escribir. */
+  const [firmaHoja, setFirmaHoja] = useState<{ micro: number; firma: string } | null>(null);
+
   /* Para no guardar el borrador antes de haberlo leído. */
   const leido = useRef(false);
 
@@ -2285,6 +2296,7 @@ export default function EditorMicrocicloPage() {
       });
 
       reiniciaMicro(abierto);
+      setFirmaHoja({ micro: numero, firma: JSON.stringify(filasDelMicro(abierto)) });
 
       setEditando(numero);
       setReemplazar(true);
@@ -2416,6 +2428,9 @@ export default function EditorMicrocicloPage() {
   }, [calendario, editando, micro, proximo]);
 
   const filas = useMemo(() => (micro ? filasDelMicro(micro) : []), [micro]);
+
+  /* Para decir si lo de la pantalla ya está en la hoja (26/12/2026). */
+  const firmaActual = useMemo(() => JSON.stringify(filas), [filas]);
 
   const problemas = useMemo(
     () => {
@@ -2598,6 +2613,80 @@ export default function EditorMicrocicloPage() {
         origen: `el ${etiquetaDia(ultimo.dia.fecha)} (${ultimo.dia.md}) del micro ${ultimo.micro.micro}${ultimo.micro.rival ? ` · ${ultimo.micro.rival}` : ""}`,
       });
     }
+  };
+
+  /*
+  | TODA LA SEMANA DE UNA VEZ (26/12/2026). Los días de entreno vacíos se
+  | rellenan con la sesión tipo de su MD o con el último día con ese MD, en un
+  | solo cambio (un solo Ctrl+Z). Un bucle de `rellenaDia` no vale: cada
+  | llamada parte del micro de antes y se quedaría sólo con el último día.
+  */
+  const diasVacios = (micro?.sesiones ?? [])
+    .map((sesion, indice) => ({ sesion, indice }))
+    .filter(
+      ({ sesion }) =>
+        !sesion.libre &&
+        Boolean(sesion.md.trim()) &&
+        !/^MD$/i.test(sesion.md.trim()) &&
+        !sesion.tareas.some(esCompeticion) &&
+        sesion.tareas.every(tareaEnBlanco),
+    );
+
+  const origenDelVacio = (sesion: SesionNueva, como: "tipo" | "ultimo") =>
+    como === "tipo" ? sesionTipo(microsParaCopiar, sesion.md)?.tareas : ultimosDelMd(microsParaCopiar, sesion.md, 1)[0]?.dia.tareas;
+
+  const vaciosConTipo = diasVacios.filter(({ sesion }) => origenDelVacio(sesion, "tipo")?.length).length;
+  const vaciosConUltimo = diasVacios.filter(({ sesion }) => origenDelVacio(sesion, "ultimo")?.length).length;
+
+  const rellenaVacios = (como: "tipo" | "ultimo") => {
+    if (!micro) return;
+
+    let nuevo = micro;
+    let dias = 0;
+    let puestas = 0;
+
+    for (const { sesion, indice } of diasVacios) {
+      const origen = origenDelVacio(sesion, como);
+
+      if (!origen?.length) continue;
+
+      nuevo = pegaEnDia(nuevo, indice, origen.map((tarea, i) => tareaDeLaHoja(tarea, sesion.dia, i + 1, false)), "anadir");
+      dias += 1;
+      puestas += origen.length;
+    }
+
+    if (!dias) return;
+
+    cambiaMicro(nuevo);
+
+    toast.success(`${plural(dias, "día rellenado", "días rellenados")} · ${plural(puestas, "tarea", "tareas")}`, {
+      description: `${como === "tipo" ? "Con la sesión tipo de su MD" : "Como el último día con su MD"}, sin tiempo ni intensidad. Cambia lo que toque en la rejilla.`,
+      action: { label: "Deshacer", onClick: deshaz },
+    });
+  };
+
+  /* La semana anterior en la hoja (el micro con tareas justo antes de éste), para copiarla de un toque. */
+  const microAnterior = micro
+    ? [...(registro?.micros ?? [])].filter((uno) => uno.tareas > 0 && uno.micro < micro.micro).sort((a, b) => b.micro - a.micro)[0] ?? null
+    : null;
+
+  const copiaSemanaAnterior = async () => {
+    if (!micro || !microAnterior) return;
+
+    const conAlgo = micro.sesiones.some((sesion) => sesion.tareas.some((tarea) => !tareaEnBlanco(tarea) && !esCompeticion(tarea)));
+
+    if (
+      conAlgo &&
+      !(await confirmar({
+        titulo: `¿Copiar la semana del micro ${microAnterior.micro}?`,
+        texto: "Sustituye las tareas de los días que encuentran su MD; los demás se quedan como están. Se deshace con Ctrl+Z.",
+        aceptar: "Copiar",
+      }))
+    ) {
+      return;
+    }
+
+    copiaDe(microAnterior.micro);
   };
 
   /** Pone los minutos habituales en las tareas del día que no los tienen. */
@@ -3165,6 +3254,7 @@ export default function EditorMicrocicloPage() {
          duplica. El CSV tarda minutos en enterarse, así que no se espera. */
       setEditando(micro.micro);
       setReemplazar(true);
+      setFirmaHoja({ micro: micro.micro, firma: JSON.stringify(filas) });
 
       toast.success(`${plural(datos.escritas ?? filas.length, "fila escrita", "filas escritas")}`, {
         id: aviso,
@@ -3907,34 +3997,111 @@ export default function EditorMicrocicloPage() {
                     />
                   </div>
 
-                  {/* 29/11/2026 (el analista): pegar la hoja semanal del cuerpo técnico y que se rellenen fase y contenidos. */}
-                  <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <PegarSemana
+                  {/*
+                  | 26/12/2026 (el analista: «mucho más fácil de rellenar»). Arriba,
+                  | lo que llena la semana de un toque (semana anterior, sesión tipo de
+                  | cada día vacío, pegar la hoja) y si queda algo por escribir en la
+                  | hoja; debajo, la rejilla de la hoja semanal o el tablero.
+                  */}
+                  {(() => {
+                    const igualQueLaHoja = firmaHoja?.micro === micro.micro && firmaHoja.firma === firmaActual;
+
+                    return (
+                      <div className="mb-3 flex min-w-0 flex-wrap items-center gap-2">
+                        <Segmentos
+                          etiqueta="Cómo ver la semana"
+                          valor={vistaSemana}
+                          onCambia={setVistaSemana}
+                          opciones={[
+                            { k: "rejilla", t: "Rejilla" },
+                            { k: "tablero", t: "Tablero" },
+                          ]}
+                        />
+
+                        {microAnterior ? (
+                          <Button icon={Copy} onClick={() => void copiaSemanaAnterior()} title={`Trae las tareas del micro ${microAnterior.micro}${microAnterior.rival ? ` (${microAnterior.rival})` : ""} atadas por MD${conTiempos ? ", con tiempo e intensidad" : ", sin tiempo ni intensidad"}`}>
+                            {`Semana anterior · M${microAnterior.micro}`}
+                          </Button>
+                        ) : null}
+
+                        {vaciosConTipo > 0 ? (
+                          <Button icon={Sparkles} onClick={() => rellenaVacios("tipo")} title="Cada día de entreno vacío, con lo más repetido en su MD esta temporada">
+                            {`Sesión tipo en ${plural(vaciosConTipo, "día vacío", "días vacíos")}`}
+                          </Button>
+                        ) : null}
+
+                        {vaciosConUltimo > 0 ? (
+                          <Button icon={ClipboardCopy} onClick={() => rellenaVacios("ultimo")} title="Cada día de entreno vacío, como el último día con su MD">
+                            {`Como el último de su MD (${vaciosConUltimo})`}
+                          </Button>
+                        ) : null}
+
+                        {/* 29/11/2026 (el analista): pegar la hoja semanal del cuerpo técnico y que se rellenen fase y contenidos. */}
+                        <PegarSemana
+                          micro={micro}
+                          onAplica={(nuevo, cuantos) => {
+                            cambiaMicro(nuevo);
+                            toast.success(`Hoja de la semana aplicada a ${cuantos} ${cuantos === 1 ? "tarea" : "tareas"}`, { description: "Revisa y pulsa «Escribir» para llevarlo a la hoja. Ctrl+Z lo deshace." });
+                          }}
+                        />
+
+                        <span className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
+                          {igualQueLaHoja ? (
+                            <Pastilla color={ESTADO.bien} titulo="Lo de la pantalla es lo que hay escrito en la hoja">
+                              Igual que en la hoja
+                            </Pastilla>
+                          ) : (
+                            <>
+                              <Pastilla color={ESTADO.medio} titulo="Guardado como borrador en este aparato: no se pierde al cerrar. Pasa a la hoja con «Escribir en la hoja».">
+                                Borrador · sin escribir en la hoja
+                              </Pastilla>
+                              <a href="#escribir-en-la-hoja" className="text-[12px] font-semibold text-[var(--rmcf-gold-ink)] underline-offset-2 hover:underline">
+                                Escribir ↓
+                              </a>
+                            </>
+                          )}
+                        </span>
+                      </div>
+                    );
+                  })()}
+
+                  {vistaSemana === "rejilla" ? (
+                    <RejillaSemana
                       micro={micro}
-                      onAplica={(nuevo, cuantos) => {
-                        cambiaMicro(nuevo);
-                        toast.success(`Hoja de la semana aplicada a ${cuantos} ${cuantos === 1 ? "tarea" : "tareas"}`, { description: "Revisa y pulsa «Escribir» para llevarlo a la hoja. Ctrl+Z lo deshace." });
+                      sugerencias={sugerencias}
+                      catalogo={catalogo}
+                      historico={registro?.tareas ?? []}
+                      onCambia={(actualiza, agrupa) => cambiaMicro((actual) => (actual ? actualiza(actual) : actual), { agrupa })}
+                      onLibre={cambiaLibre}
+                      onCopiaDia={alCopiarDia}
+                      tipoDelDia={(indice) => {
+                        const sesion = micro.sesiones[indice];
+                        const tipo = sesion && !/^MD$/i.test(sesion.md.trim()) ? sesionTipo(microsParaCopiar, sesion.md) : null;
+
+                        return tipo ? `Sesión tipo del ${tipo.md}: ${plural(tipo.tareas.length, "tarea", "tareas")} (lo más repetido en ${plural(tipo.sesiones, "sesión", "sesiones")})` : null;
                       }}
+                      onRellenaDia={(indice) => rellenaDia(indice, "tipo")}
                     />
-                  </div>
+                  ) : (
+                    <TableroSemana
+                      micro={micro}
+                      referencia={referencia}
+                      onMueve={alMover}
+                      onCopiaDia={alCopiarDia}
+                      onLibre={cambiaLibre}
+                      onAnade={(indice) => {
+                        const sesion = micro.sesiones[indice];
 
-                  <TableroSemana
-                    micro={micro}
-                    referencia={referencia}
-                    onMueve={alMover}
-                    onCopiaDia={alCopiarDia}
-                    onLibre={cambiaLibre}
-                    onAnade={(indice) => {
-                      const sesion = micro.sesiones[indice];
-
-                      cambiaSesion(indice, { tareas: [...sesion.tareas, tareaVacia(sesion.dia, sesion.tareas.length + 1)] });
-                      alAbrir(indice, sesion.tareas.length);
-                    }}
-                    onAbre={alAbrir}
-                  />
+                        cambiaSesion(indice, { tareas: [...sesion.tareas, tareaVacia(sesion.dia, sesion.tareas.length + 1)] });
+                        alAbrir(indice, sesion.tareas.length);
+                      }}
+                      onAbre={alAbrir}
+                    />
+                  )}
 
                   <p className="mt-3 hidden text-[11px] leading-relaxed text-white/40 md:block">
                     <span className="font-semibold uppercase tracking-[0.16em] text-white/45">Atajos</span> · Ctrl+Z deshacer · Ctrl+Y rehacer ·
+                    en la rejilla: Tab al día siguiente, Intro a la fila de abajo (Mayús+Intro, arriba) ·
                     con el foco en un día: Alt+N tarea nueva, Alt+C copiar un día de otro microciclo · en el buscador de
                     ejercicios: flechas e Intro
                   </p>

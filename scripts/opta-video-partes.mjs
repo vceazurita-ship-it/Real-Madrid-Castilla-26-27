@@ -44,7 +44,7 @@ function fin(codigo, texto) {
   process.exit(codigo);
 }
 
-const docs = await leeDocs(["opta:partidos", "castilla:calendario", CLAVE]);
+const docs = await leeDocs(["opta:partidos", "castilla:calendario", "opta:directo:archivo", CLAVE]);
 const t = docs["opta:partidos"];
 if (!t?.cols) fin(1, "falta opta:partidos");
 const c = (n) => t.cols.indexOf(n);
@@ -62,8 +62,23 @@ const delRival = proximo
       .sort((a, b) => b[1].localeCompare(a[1]))
       .slice(0, PARTIDOS_RIVAL)
   : [];
-const partidos = [...new Map([...nuestros, ...delRival]).entries()];
-console.log(`${nuestros.length} partidos nuestros y ${delRival.length} del próximo rival${proximo ? ` (${proximo})` : ""}`);
+/*
+ * 26/12/2026 (el analista: «en Rompe líneas hay acciones que no se ve el
+ * vídeo y sólo sale en 2D»): Rompe líneas elige los 5 últimos del rival en
+ * `opta:directo:archivo`, y aquí salían de `opta:partidos`, que no siempre trae
+ * los mismos (al Europa le faltaba el del 28/11 con el Villarreal II). Se
+ * suman los de las dos listas, para que toda jugada que salga tenga vídeo.
+ */
+const archivo = (docs["opta:directo:archivo"]?.partidos ?? []).filter((p) => p?.partido && (p.equipos ?? []).length >= 2 && String(p.fecha ?? "").slice(0, 10) <= hoy);
+const delRivalArchivo = proximo
+  ? archivo
+      .filter((p) => (p.equipos ?? []).some((e) => mismoEquipo(String(e), proximo)))
+      .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))
+      .slice(0, PARTIDOS_RIVAL)
+      .map((p) => [String(p.partido), String(p.fecha).slice(0, 10)])
+  : [];
+const partidos = [...new Map([...nuestros, ...delRival, ...delRivalArchivo]).entries()];
+console.log(`${nuestros.length} partidos nuestros y ${new Set([...delRival, ...delRivalArchivo].map(([id]) => id)).size} del próximo rival${proximo ? ` (${proximo})` : ""}`);
 
 const doc = docs[CLAVE] ?? { partidos: {} };
 doc.partidos ??= {};
@@ -93,6 +108,10 @@ for (const [id, fecha] of pendientes) {
     if (r.url) partes[parte] = { url: r.url, desde: ARRANQUE[parte], duracion: DURACION, caduca: caduca(r.url) };
     else fallos.push(`${fecha} ${parte}.ª: ${r.error ?? "sin vídeo"}`);
   }
+  /* Opta no tiene vídeo de ese partido (500 en las dos partes): se apunta para que la pantalla lo diga. */
+  doc.sinVideo ??= {};
+  if (!Object.keys(partes).length) doc.sinVideo[id] = fecha;
+  else delete doc.sinVideo[id];
   if (Object.keys(partes).length) {
     doc.partidos[id] = { fecha, partes: { ...(doc.partidos[id]?.partes ?? {}), ...partes } };
     hechos++;
@@ -102,6 +121,7 @@ opta.cierra();
 /* Sólo los partidos que siguen en la lista (la temporada). */
 const vivos = new Set(partidos.map(([id]) => id));
 for (const id of Object.keys(doc.partidos)) if (!vivos.has(id)) delete doc.partidos[id];
+for (const id of Object.keys(doc.sinVideo ?? {})) if (!vivos.has(id)) delete doc.sinVideo[id];
 doc.actualizado = new Date().toISOString();
 await guardaDoc(CLAVE, "opta", doc);
 fin(fallos.length && !hechos ? 1 : 0, `${hechos} partidos con su vídeo renovado (vale 24 h)${fallos.length ? `; sin vídeo: ${fallos.join(", ")}` : ""}`);

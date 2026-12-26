@@ -34,7 +34,8 @@ import { SeguimientoRapido } from "@/components/seguimiento/SeguimientoRapido";
 import { usePlayers } from "@/hooks/usePlayers";
 import { esDeSeguimiento } from "@/lib/seguimiento";
 import { filasPublicadasDelMicro, loadRegistro } from "@/lib/abp/registro";
-import { fechaIsoDeHoja, filasDelMicro, microDeFilas, revisaMicro, type MicroNuevo, type TareaNueva } from "@/lib/registro/hoja";
+import { fechaIsoDeHoja, filasDelMicro, microDeFilas, revisaMicro, tareaEnBlanco, type MicroNuevo, type TareaNueva } from "@/lib/registro/hoja";
+import { catalogoDeEjercicios, minutosHabituales } from "@/lib/registro/rellenar";
 
 type Pestana = "sesion" | "seguimiento";
 
@@ -133,6 +134,27 @@ export function DiaRapido({ fecha, titulo, rotulo, onClose }: { fecha: string; t
     [rasgos, historico],
   );
 
+  /*
+  | LO HABITUAL A UN TOQUE (26/12/2026, el analista: «sesión de hoy debería
+  | ser mucho más fácil de rellenar»). Lo que suele durar cada ejercicio (la
+  | última vez que se hizo, o la mediana de su tipo) y su intensidad: sale de
+  | pista en cada casilla vacía y un botón lo pone en todas las que falten. Lo
+  | escrito a mano no se toca; después sólo queda confirmar o retocar.
+  */
+  const catalogo = useMemo(() => catalogoDeEjercicios(historico), [historico]);
+  const habituales = (sesion?.tareas ?? []).map((t) => (/-COMP$/i.test(t.tarea) || tareaEnBlanco(t) ? null : minutosHabituales(t, catalogo)));
+  const huecos = (sesion?.tareas ?? [])
+    .map((t, i) => {
+      const h = habituales[i];
+      const cambio: Partial<TareaNueva> = {};
+
+      if (h && !(t.tiempo > 0) && h.tiempo > 0) cambio.tiempo = h.tiempo;
+      if (h && !(t.intensidad > 0) && h.intensidad > 0) cambio.intensidad = Math.min(10, h.intensidad);
+
+      return { i, cambio };
+    })
+    .filter(({ cambio }) => Object.keys(cambio).length > 0);
+
   const cambiaTarea = (indice: number, cambio: Partial<TareaNueva>) => {
     tocado.current = true;
     if (estado.fase !== "lista") return;
@@ -150,6 +172,14 @@ export function DiaRapido({ fecha, titulo, rotulo, onClose }: { fecha: string; t
             },
           },
     );
+  };
+
+  const ponHabituales = () => {
+    for (const { i, cambio } of huecos) cambiaTarea(i, cambio);
+
+    toast.success(`Lo habitual en ${huecos.length} ${huecos.length === 1 ? "tarea" : "tareas"}`, {
+      description: "Minutos e intensidad de la última vez que se hizo cada ejercicio (o de su tipo). Retoca lo que no vaya y guarda.",
+    });
   };
 
   const guarda = async () => {
@@ -263,8 +293,19 @@ export function DiaRapido({ fecha, titulo, rotulo, onClose }: { fecha: string; t
         </div>
       ) : (
         <div className="space-y-2.5">
-          {propuestas.some(Boolean) && (
-            <div className="flex justify-end">
+          {(propuestas.some(Boolean) || huecos.length > 0) && (
+            <div className="flex flex-wrap justify-end gap-2">
+              {huecos.length > 0 && (
+                <button
+                  type="button"
+                  onClick={ponHabituales}
+                  className="rounded-full border border-[#C8A96B]/60 bg-[#C8A96B]/10 px-3 py-1 text-[11px] font-semibold text-[var(--rmcf-gold-ink)] transition hover:bg-[#C8A96B]/20"
+                  title="Pone en las casillas vacías los minutos e intensidad de la última vez que se hizo cada ejercicio (o los de su tipo)"
+                >
+                  {`Poner lo habitual (${huecos.length} ${huecos.length === 1 ? "tarea" : "tareas"})`}
+                </button>
+              )}
+              {propuestas.some(Boolean) && (
               <button
                 type="button"
                 onClick={() => sesion.tareas.forEach((t, i) => propuestas[i] && !/-COMP$/i.test(t.tarea) && cambiaTarea(i, aplicaPropuesta(t, propuestas[i]!)))}
@@ -273,6 +314,7 @@ export function DiaRapido({ fecha, titulo, rotulo, onClose }: { fecha: string; t
               >
                 Usar la propuesta en todas
               </button>
+              )}
             </div>
           )}
           {sesion.tareas.map((t, i) =>
@@ -286,7 +328,7 @@ export function DiaRapido({ fecha, titulo, rotulo, onClose }: { fecha: string; t
                   </span>
                   <label className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.12em] text-white/60">
                     Minutos
-                    <input type="number" inputMode="numeric" min={0} value={t.tiempo || ""} onChange={(e) => cambiaTarea(i, { tiempo: Math.max(0, Math.round(Number(e.target.value) || 0)) })} className={CAMPO_NUM} />
+                    <input type="number" inputMode="numeric" min={0} value={t.tiempo || ""} placeholder={habituales[i]?.tiempo ? String(habituales[i]?.tiempo) : undefined} onChange={(e) => cambiaTarea(i, { tiempo: Math.max(0, Math.round(Number(e.target.value) || 0)) })} className={CAMPO_NUM} />
                   </label>
                   {/* Con el nombre entero y su escala. La columna de la hoja
                       se llama «Intensidad (1-5)», pero lo que de verdad se
@@ -295,7 +337,7 @@ export function DiaRapido({ fecha, titulo, rotulo, onClose }: { fecha: string; t
                       lo que antes no hacía. */}
                   <label className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.12em] text-white/60" title="Intensidad de la tarea, del 1 al 10">
                     Intensidad 1-10
-                    <input type="number" inputMode="numeric" min={0} max={10} value={t.intensidad || ""} onChange={(e) => cambiaTarea(i, { intensidad: Math.min(10, Math.max(0, Math.round(Number(e.target.value) || 0))) })} className={CAMPO_NUM} />
+                    <input type="number" inputMode="numeric" min={0} max={10} value={t.intensidad || ""} placeholder={habituales[i]?.intensidad ? String(habituales[i]?.intensidad) : undefined} onChange={(e) => cambiaTarea(i, { intensidad: Math.min(10, Math.max(0, Math.round(Number(e.target.value) || 0))) })} className={CAMPO_NUM} />
                   </label>
                 </div>
                 {/* Contenidos y fase, editables (06/11/2026), con lo ya usado en la hoja como sugerencia. */}

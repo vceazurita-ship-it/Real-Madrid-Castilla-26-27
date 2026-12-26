@@ -21,7 +21,7 @@ const BASE = "http://127.0.0.1:3124";
 const GRUPOS = {
   /* 25/12/2026: lo que pidió el analista mejorar con los expertos. */
   navidad: ["/", "/laboratorio/replica", "/laboratorio/gol-explicado", "/laboratorio/ruptura", "/laboratorio/jugadores-rival", "/coding", "/ajustes"],
-  revision: ["/laboratorio/tareas-ia", "/ajustes?pestana=automatico", "/ajustes?pestana=datos", "/ajustes?pestana=plataformas", "/ajustes?pestana=acceso", "/rivals", "/laboratorio/gol-explicado", "/coding", "/laboratorio/jugadores-rival", "/laboratorio/ruptura"],
+  revision: ["/laboratorio/microciclo", "/jugadores-sesion", "/", "/laboratorio/ruptura", "/abp-goles", "/ajustes?pestana=plataformas"],
   portada: ["/", "/alertas", "/general"],
   /* 14/12/2026: la Réplica del partido (Partido jugado), en la vuelta de toda la app. */
   replica: ["/laboratorio/replica"],

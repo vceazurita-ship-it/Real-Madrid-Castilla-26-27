@@ -1139,7 +1139,9 @@ function Detalle({
       <p className="text-xs text-white/55">
         {conVideo
           ? ""
-          : fuente.listo
+          : fuente.sinVideoOpta
+            ? "Opta no tiene el vídeo de este partido: la jugada se ve sobre el campo con el reloj de Opta."
+            : fuente.listo
             ? "Sin vídeo vigente de este partido (el ordenador del club lo renueva cada 6 h): la jugada se reproduce sobre el campo con el reloj de Opta."
             : ""}
         {grupo &&

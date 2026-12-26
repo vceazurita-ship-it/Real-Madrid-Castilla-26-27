@@ -1520,6 +1520,39 @@ function fechaCortaTitular(iso: string) {
   return `${["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"][d.getUTCDay()]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 }
 
+/*
+| LA LISTA DE OTRO DÍA, CON LA FECHA DE HOY (26/12/2026). El analista:
+| «sesión de hoy debería ser mucho más fácil de rellenar». Casi todos los
+| días la lista es la del anterior: en vez de ir a WhatsApp, copiar y pegar,
+| se parte de la última guardada. En su título se cambia la fecha (y el día
+| de la semana, si lo trae) por la del día que toca, así la sesión nace con
+| su fecha y su texto dice el día bueno.
+*/
+const DIAS_LISTA = ["DOMINGO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO"];
+
+function listaConOtraFecha(texto: string, iso: string) {
+  const d = new Date(`${iso}T12:00:00Z`);
+
+  if (Number.isNaN(d.getTime())) return texto;
+
+  const lineas = texto.split("\n");
+  const primera = lineas.findIndex((l) => /[A-Za-zÁÉÍÓÚÑáéíóúñ]/.test(l));
+
+  if (primera < 0) return texto;
+
+  lineas[primera] = lineas[primera]
+    .replace(/(\d{1,2})([/.-])(\d{1,2})\2(\d{2,4})/, (_m, _d, sep: string, _mes, anio: string) =>
+      [iso.slice(8, 10), iso.slice(5, 7), anio.length === 2 ? iso.slice(2, 4) : iso.slice(0, 4)].join(sep),
+    )
+    .replace(/\b(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\b/i, (dia: string) => {
+      const nuevo = DIAS_LISTA[d.getUTCDay()];
+
+      return dia === dia.toUpperCase() ? nuevo : nuevo.charAt(0) + nuevo.slice(1).toLowerCase();
+    });
+
+  return lineas.join("\n");
+}
+
 /** «ANALÍTICA» → «Analítica»: el nombre de la tarea sin gritar en el titular. */
 function tituloTarea(nombre: string) {
   const limpio = nombre.trim();
@@ -2600,8 +2633,8 @@ export default function JugadoresSesionPage() {
     }
   };
 
-  const creaSesion = () => {
-    const leida = sinPorterosDeLista(nuevaSesion(texto));
+  const creaSesion = (otroTexto?: string, origen?: string) => {
+    const leida = sinPorterosDeLista(nuevaSesion(otroTexto ?? texto));
 
     if (!leida.jugadores.length) {
       toast.error("No he encontrado jugadores", {
@@ -2630,8 +2663,23 @@ export default function JugadoresSesionPage() {
     const bajas = nueva.jugadores.filter((j) => j.baja).length;
 
     toast.success(nueva.titulo, {
-      description: `${nueva.jugadores.length - bajas} jugadores${bajas ? ` y ${bajas} de baja` : ""}.${delPlan.length ? ` ${delPlan.length} ${delPlan.length === 1 ? "tarea" : "tareas"} del microciclo.` : ""}${nueva.porteros?.length ? ` Porteros aparte: ${nueva.porteros.join(", ")}.` : ""}`,
+      description: `${origen ? `${origen}: ` : ""}${nueva.jugadores.length - bajas} jugadores${bajas ? ` y ${bajas} de baja` : ""}.${delPlan.length ? ` ${delPlan.length} ${delPlan.length === 1 ? "tarea" : "tareas"} del microciclo.` : ""}${nueva.porteros?.length ? ` Porteros aparte: ${nueva.porteros.join(", ")}.` : ""}`,
     });
+  };
+
+  /* Con la lista de la última sesión guardada, para el día que toca: un toque en vez de copiar y pegar. */
+  const fechaParaCrear = fechaPedida ?? hoy ?? null;
+  const listaReutilizable =
+    !sesion && ultimaGuardada?.texto?.trim() && fechaParaCrear && ultimaGuardada.fecha !== fechaParaCrear ? ultimaGuardada : null;
+  const disponiblesReutilizables = listaReutilizable ? listaReutilizable.jugadores.filter((j) => !j.baja).length : 0;
+
+  const creaConLaUltima = () => {
+    if (!listaReutilizable || !fechaParaCrear) return;
+
+    creaSesion(
+      listaConOtraFecha(listaReutilizable.texto, fechaParaCrear),
+      `Con la lista del ${listaReutilizable.fecha ? fechaCortaTitular(listaReutilizable.fecha) : "último día"} (si alguien cambia, «Cambiar la lista»)`,
+    );
   };
 
   /* «Traer del microciclo»: ata, añade lo que falta, pone los nombres y el orden del plan. Se puede deshacer. */
@@ -4226,6 +4274,15 @@ export default function JugadoresSesionPage() {
                         >
                           {sesion ? "Crear la sesión" : "Pegar la lista"}
                         </Button>
+                        {listaReutilizable ? (
+                          <Button
+                            icon={Repeat2}
+                            onClick={creaConLaUltima}
+                            title={`Crea la sesión de este día con los mismos jugadores (y las mismas bajas) que la del ${listaReutilizable.fecha ? fechaCortaTitular(listaReutilizable.fecha) : "último día"}, y las tareas del microciclo. Si alguien cambia, se arregla con «Cambiar la lista».`}
+                          >
+                            {`Con la lista del ${listaReutilizable.fecha ? fechaCortaTitular(listaReutilizable.fecha) : "último día"} (${disponiblesReutilizables})`}
+                          </Button>
+                        ) : null}
                         {!sesion && ultimaGuardada ? (
                           <Button icon={History} onClick={() => setSesionId(ultimaGuardada.id)}>
                             {`Ver la última guardada${ultimaGuardada.fecha ? ` (${fechaCortaTitular(ultimaGuardada.fecha)})` : ""}`}
@@ -4371,7 +4428,12 @@ export default function JugadoresSesionPage() {
                     <Button icon={ClipboardPaste} onClick={() => void pegaPortapapeles()} title="Pega lo que hayas copiado del grupo">
                       Pegar del portapapeles
                     </Button>
-                    <Button tone="primary" icon={Wand2} disabled={!texto.trim()} onClick={creaSesion}>
+                    {listaReutilizable && !texto.trim() && !faltaLaPedida ? (
+                      <Button icon={Repeat2} onClick={creaConLaUltima} title="Crea la sesión con los mismos jugadores y bajas que la última guardada">
+                        {`Con la lista del ${listaReutilizable.fecha ? fechaCortaTitular(listaReutilizable.fecha) : "último día"} (${disponiblesReutilizables})`}
+                      </Button>
+                    ) : null}
+                    <Button tone="primary" icon={Wand2} disabled={!texto.trim()} onClick={() => creaSesion()}>
                       Crear la sesión
                     </Button>
                   </div>
@@ -6128,7 +6190,7 @@ export default function JugadoresSesionPage() {
               <span className="flex-1" />
               {/* Como la X y Escape: si hay lista pegada sin usar, pregunta antes de tirarla. */}
               <Button onClick={() => void sePuedeDescartar(listaSinUsar).then((si) => si && setDialogo(null))}>Cancelar</Button>
-              <Button tone="primary" icon={Wand2} disabled={!texto.trim()} onClick={dialogo === "nueva" ? creaSesion : cambiaLista}>
+              <Button tone="primary" icon={Wand2} disabled={!texto.trim()} onClick={dialogo === "nueva" ? () => creaSesion() : cambiaLista}>
                 {dialogo === "nueva" ? "Crear la sesión" : "Actualizar"}
               </Button>
             </div>

@@ -39,8 +39,8 @@ const fechaCorta = (iso: string) => iso.split("-").reverse().join("/");
 /** Lo de Render tal cual es: publicaciones de este mes por los minutos que se suponen a cada una. */
 const textoRender = (r: NonNullable<Estado["render"]>) =>
   r.estimado
-    ? `${r.publicacionesMes} publicaciones este mes × unos ${r.porBuild ?? 8} min ≈ ${r.minutosEstimados} de ${r.tope} min (estimación: Render no da la cifra exacta sin clave de su API).`
-    : `Unos ${r.minutosEstimados} de ${r.tope} min este mes.`;
+    ? `${r.publicacionesMes} publicaciones este mes × unos ${r.porBuild ?? 4} min ≈ ${r.minutosEstimados} de ${r.tope} min. Es una estimación: la cifra exacta llega con la clave de la API de Render; Render además avisa por correo al 70 %.`
+    : `${r.minutosEstimados} de ${r.tope} min este mes, en ${r.publicacionesMes} compilaciones (dato de la API de Render).`;
 const mb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1).replace(".", ",")} GB` : `${Math.round(b / 1e6)} MB`);
 
 function Barra({ nombre, uso, detalle }: { nombre: string; uso: number; detalle: string }) {

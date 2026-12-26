@@ -352,24 +352,73 @@ async function miraBajada() {
 */
 const estado = { comprobadoEn: new Date().toISOString(), pendientes: [] };
 
-function miraRender() {
+/*
+| 26/12/2026 (el analista: «el alert del consumo de Render sale mal, el dato
+| es falso»): 69 publicaciones × 8 min = 552 de 500, y Render no había mandado
+| su correo del 70 % (sí lo mandó en noviembre), así que eran muchos menos.
+| - Con RENDER_API_KEY (Render → Account settings → API keys), los minutos
+|   REALES: la duración de cada compilación del mes de su API (deploys del
+|   servicio rmcf-castilla, o RENDER_SERVICE_ID), sin estimar nada.
+| - Sin clave, la estimación con RENDER_MIN_POR_BUILD (4: ~2 min de next build
+|   + npm ci, medido aquí) y dicho como estimación; no avisa por una cuenta.
+*/
+async function minutosRealesRender() {
+  const clave = process.env.RENDER_API_KEY;
+  if (!clave) return null;
+  const pide = async (ruta) => {
+    const r = await fetch(`https://api.render.com/v1${ruta}`, { headers: { Authorization: `Bearer ${clave}`, Accept: "application/json" }, signal: AbortSignal.timeout(20_000) });
+    if (!r.ok) throw new Error(`API de Render ${r.status}`);
+    return r.json();
+  };
+  let id = process.env.RENDER_SERVICE_ID;
+  if (!id) {
+    const servicios = await pide("/services?limit=50");
+    id = servicios.map((x) => x.service).find((x) => x?.name === "rmcf-castilla")?.id;
+    if (!id) throw new Error("no encuentro el servicio rmcf-castilla");
+  }
+  const desde = `${HOY.slice(0, 7)}-01T00:00:00Z`;
+  let ms = 0;
+  let n = 0;
+  let cursor = "";
+  for (let vuelta = 0; vuelta < 10; vuelta++) {
+    const lista = await pide(`/services/${id}/deploys?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+    if (!lista.length) break;
+    let viejo = false;
+    for (const { deploy: d, cursor: c } of lista) {
+      cursor = c;
+      if (!d?.createdAt || d.createdAt < desde) {
+        viejo = true;
+        continue;
+      }
+      if (!d.finishedAt) continue;
+      ms += Date.parse(d.finishedAt) - Date.parse(d.createdAt);
+      n++;
+    }
+    if (viejo || lista.length < 100) break;
+  }
+  return { publicaciones: n, minutos: Math.round(ms / 60_000) };
+}
+
+async function miraRender() {
   try {
+    const reales = await minutosRealesRender().catch((e) => {
+      notas.push(`Render: la API no ha contestado (${e.message}); va la estimación.`);
+      return null;
+    });
+    if (reales) {
+      estado.render = { publicacionesMes: reales.publicaciones, minutosEstimados: reales.minutos, tope: 500, estimado: false };
+      notas.push(`Render: ${reales.publicaciones} compilaciones este mes, ${reales.minutos} de los 500 minutos gratis (dato de su API).`);
+      if (reales.minutos > 400) avisos.push(`Render: ${reales.minutos} de 500 minutos de compilación este mes (dato de su API). Conviene juntar lo pendiente en una sola publicación hasta el día 1.`);
+      return;
+    }
     const { execFileSync } = require("node:child_process");
     const salida = execFileSync("git", ["ls-remote", "--tags", "origin", "render-*"], { cwd: RAIZ, encoding: "utf8", timeout: 30_000 });
     const mes = HOY.slice(0, 7).replace("-", "");
     const n = salida.split(/\r?\n/).filter((l) => l.includes(`refs/tags/render-${mes}`)).length;
-    const porBuild = Number(process.env.RENDER_MIN_POR_BUILD || 8);
-    /*
-    | 25/12/2026 (el analista: «los límites de Render no están bien»): sólo
-    | las publicaciones de ESTE mes (lo de antes del 15/11 era de noviembre y se
-    | seguía sumando en el texto), y dicho como lo que es: una estimación de
-    | RENDER_MIN_POR_BUILD (8) min por publicación, porque sin clave de la API de Render no se
-    | leen los minutos reales.
-    */
+    const porBuild = Number(process.env.RENDER_MIN_POR_BUILD || 4);
     const minutos = n * porBuild;
     estado.render = { publicacionesMes: n, minutosEstimados: minutos, tope: 500, porBuild, estimado: true };
-    notas.push(`Render: ${n} publicaciones este mes; a unos ${porBuild} min cada una, unos ${minutos} de los 500 minutos gratis (estimación).`);
-    if (minutos > 400) avisos.push(`Render: ${n} publicaciones este mes, unos ${minutos} de 500 minutos de compilación (estimación de ${porBuild} min por publicación). Conviene juntar lo pendiente en una sola publicación hasta el día 1.`);
+    notas.push(`Render: ${n} publicaciones este mes; a unos ${porBuild} min cada una, unos ${minutos} de los 500 minutos (estimación: la cifra exacta pide RENDER_API_KEY; Render avisa por correo al 70 %).`);
   } catch (e) {
     notas.push(`Render: no se han podido contar las publicaciones (${e.message}).`);
   }
@@ -474,7 +523,7 @@ await miraB2();
 void miraSupabase;
 void miraBajada;
 void rescataSupabase;
-miraRender();
+await miraRender();
 await avisa();
 await guardaEstado();
 

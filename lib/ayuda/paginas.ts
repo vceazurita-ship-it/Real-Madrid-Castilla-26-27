@@ -7748,8 +7748,14 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "El próximo partido, lo que toca hoy, el rival y el equipo en cifras de un vistazo, y la puerta a todas las áreas.",
     origen:
       "El calendario de BeSoccer y la clasificación (BeSoccer; desde la J15, recalculada con los resultados de Opta al acabar cada partido), la hoja RIVALES (para abrir cada pantalla con el rival puesto), la hoja de registro del microciclo, Opta (xG, PPDA, balón parado y momentum), los informes de Wyscout (Data Análisis), la hoja de seguimiento y el calendario oficial de realmadrid.com (primer equipo, Real Madrid C y Juvenil A; las horas del RM C, de los horarios de la RFEF). Ninguna cifra se escribe aquí.",
-    revisada: "2026-12-25",
+    revisada: "2026-12-26",
     bloques: [
+      {
+        titulo: "Lo nuevo (26/12/2026): la sesión del día, más rápida",
+        filas: [
+          { que: "Poner lo habitual", es: "Al pinchar un día, en la pestaña Sesión, el botón «Poner lo habitual (N tareas)» rellena los minutos y la intensidad que falten con lo de la última vez que se hizo cada ejercicio; cada casilla vacía lo enseña en gris antes de pulsar. Lo escrito a mano no se toca: queda confirmar, retocar y «Guardar la sesión»", cuenta: "Hoja de registro de tareas: el mismo ejercicio (tipo, contenidos y formato) la última vez con minutos; si no, la mediana de su tipo de tarea (lib/registro/rellenar.ts, minutosHabituales). Se guarda igual que antes, reescribiendo el microciclo en la hoja" },
+        ],
+      },
       {
         titulo: "Lo nuevo (25/12/2026, 2.ª ronda de los jueces)",
         filas: [
@@ -8034,8 +8040,14 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "Los equipos de cada tarea del día, a partir de la lista del delegado, listos para proyectar o mandar.",
     origen:
       "La lista que se pega (título, listado y apartados de bajas) y las tareas del microciclo de ese día (hoja de registro, por la fuente común de las pantallas de planificación). Los puestos salen de la plantilla y de dónde coloca el cuerpo técnico a cada uno; el once, de la pizarra táctica; sinergias y perfiles, de Wyscout. Se guarda en el documento «jugadores-sesion» de Supabase.",
-    revisada: "2026-12-19",
+    revisada: "2026-12-26",
     bloques: [
+      {
+        titulo: "Lo nuevo (26/12/2026): crear la sesión de un toque",
+        filas: [
+          { que: "Con la lista del último día", es: "Si el día que toca aún no tiene sesión, «Con la lista del Vie 18/12 (20)» la crea con los mismos jugadores y bajas que la última guardada y con las tareas del microciclo de ese día, sin ir a WhatsApp a copiar la lista. La cifra entre paréntesis son los disponibles de aquella lista. Si alguien cambia, «⋯ Sesión → Cambiar la lista»", cuenta: "El texto de la última sesión guardada con la fecha (y el día de la semana) de su título cambiados por los del día que toca; se lee igual que una lista pegada. Pegar la lista del delegado sigue igual" },
+        ],
+      },
       {
         titulo: "Menús «⋯» (19/12/2026)",
         filas: [
@@ -8304,7 +8316,7 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Límites gratis y aviso diario (25/12/2026)",
         filas: [
           { que: "Base de datos", es: "La de Render gratis (rmcf-datos-2) caduca el 08/01/2027. En el panel «Límites gratis de hoy» (Plataformas y almacén) sale siempre la fecha y los días que quedan; en el aviso diario sólo cuando quedan 10 días o menos" },
-          { que: "Render · compilación", es: "Publicaciones de este mes (etiquetas render-AAAAMM) × unos 8 minutos cada una, de los 500 gratis. Es una estimación: Render no da la cifra exacta sin clave de su API. Ya no se suman los minutos de noviembre" },
+          { que: "Render · compilación", es: "Con la clave de la API de Render (RENDER_API_KEY), los minutos reales: la duración de cada compilación del mes. Sin ella, publicaciones de este mes (etiquetas render-AAAAMM) × unos 4 minutos (antes 8, que daba más de 500 sin que Render avisara del 70 %), dicho como estimación" },
           { que: "Aviso diario del administrador", es: "Sólo se abre si hay algo que hacer (un aviso o un pendiente); si todo está en orden no interrumpe. Fuera lo que ya no aplica: Supabase (la app vive en Render) y el alta en la API de BeSoccer (sus datos salen de Opta)" },
         ],
       },
@@ -8411,7 +8423,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Con el ordenador del club apagado no se pierde nada: el encargo queda apuntado y empieza al encenderlo.",
       "El catálogo de actualizaciones (y «Lo que se hace solo») sale de lib/actualizaciones.ts: un proceso nuevo que no se añada allí no aparece.",
     ],
-    revisada: "2026-12-25",
+    revisada: "2026-12-26",
   },
 
   /* ==================== TAREAS Y ALERTAS (12/11/2026) ==================== */
@@ -10234,6 +10246,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Orden de la lista", es: "Dentro de cada jugador, de más a menos amenaza (xT); encima, la leyenda: ⚽ gol, ◎ remate, ▸ pisa el área" },
           { que: "Sobre el vídeo", es: "Un solo rótulo de cierre, abajo («REMATE · PARADO»), desde el remate hasta que acaba el corte (antes salían dos a la vez y tapaban la jugada). El rótulo con el nombre ya no sale en el móvil (salía cortado): el jugador va en la tarjeta de encima" },
           { que: "Móvil", es: "La tarjeta del jugador (arranque, dónde la deja, socio) va encima del vídeo" },
+          { que: "Jugadas sin vídeo", es: "El vídeo de cada parte se pide a Opta para los partidos que usa esta pantalla (desde el 26/12, los 5 últimos del rival de la misma lista que la pantalla; antes salían de otra y alguno se quedaba fuera). Si Opta no tiene el vídeo de un partido (le pasa al Europa-Villarreal II del 28/11), la jugada se ve sobre el campo y lo dice: «Opta no tiene el vídeo de este partido»" },
           { que: "Enlaces del rival", es: "«Su ficha» abre al jugador en Plantillas rivales y «Cortarle en Coding» llega con él elegido (&jugador=)" },
           { que: "Llegar con un jugador", es: "?modo=rival&jugador=NOMBRE (desde «Ver jugadas» de Clips del rival) abre en su mejor jugada; si no está entre los 3 de más xT, se añade a la lista con todas las suyas", cuenta: "Se casa por nombre con los jugadores del rival en el evento a evento" },
         ],
@@ -10325,7 +10338,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Estimado con eventos de Opta: la trayectoria entre eventos es aproximada (no hay tracking) y las líneas del rival son una altura media del partido, no su posición en esa jugada.",
       "Un partido que aún no tiene evento a evento no entra; si el próximo rival no sale en el calendario o en el directo de Opta, se dice.",
     ],
-    revisada: "2026-12-25",
+    revisada: "2026-12-26",
   },
 
   /* ==================== ROBOS Y TRANSICIONES (12/11/2026) ==================== */
@@ -10607,8 +10620,19 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Editar microciclo",
     resumen: "Preparar la semana que viene, o retocar una ya escrita, y escribirla en la hoja de registro de tareas.",
     origen: "La hoja de registro de tareas (la misma que leen Microciclos, el microciclo de ABP y Data análisis) y el calendario del Castilla que baja de BeSoccer el ordenador del club. Los equipos del día salen de Jugadores sesión y del análisis de entrenamiento.",
-    revisada: "2026-12-17",
+    revisada: "2026-12-26",
     bloques: [
+      {
+        titulo: "Lo nuevo (26/12/2026): rellenar la semana como en la hoja semanal",
+        filas: [
+          { que: "Rejilla de la semana", es: "En «La semana», la vista «Rejilla» (la de partida) es la hoja semanal del cuerpo técnico: una columna por día y, por cada bloque T1, T2…, las filas Comportamiento / conducta, Contenido, Tarea, Tiempo y Fase. Se escribe en la celda, sin abrir fichas. «Tablero» vuelve a las tarjetas para arrastrar", cuenta: "Comportamiento = contenido secundario, Contenido = contenido principal, Tarea = tipo de tarea, como en «Pegar la hoja de la semana». Las fichas de cada día, debajo, siguen con todos los campos" },
+          { que: "Teclado como en el Excel", es: "Tab pasa al día siguiente; Intro baja a la fila de abajo y Mayús+Intro sube; Esc suelta la celda. La tarea nace al escribir en el primer bloque libre del día; los de más abajo esperan apagados para que no queden huecos en la numeración" },
+          { que: "Fichas con lo más usado", es: "Al entrar en una celda salen debajo hasta ocho fichas: lo más escrito en ese MD y después en la temporada, filtrado por lo tecleado. Pulsar una la pone y baja a la fila siguiente. En Tiempo, los minutos más usados con ese tipo de tarea; la casilla vacía enseña en gris lo que suele durar", cuenta: "Hoja de registro de tareas, sin la fila del partido (lib/registro/rejilla.ts)" },
+          { que: "Fase y tipo, solos", es: "Con la fase vacía, se propone al escribir el contenido (presión tras pérdida → Tr Defensiva, córner → ABP…) o, si no se sabe, la más usada con ese tipo de tarea. El tipo se escribe como en la hoja al salir de la celda («J. de posesión» → «Juego de Posesión»), para que siga agrupándose", cuenta: "La misma regla de fases que «Pegar la hoja de la semana» (lib/registro/pegar-semana.ts)" },
+          { que: "Semana entera de un toque", es: "«Semana anterior · M29» copia el micro anterior atado por MD (pide confirmación si ya hay tareas); «Sesión tipo en N días vacíos» y «Como el último de su MD» rellenan a la vez todos los días de entreno vacíos. Cada columna vacía lleva su «Sesión tipo» y cada día con tareas «Duplicar en…» otro día. Todo se deshace con Ctrl+Z" },
+          { que: "¿Está en la hoja?", es: "A la derecha de la barra: «Igual que en la hoja» si lo de la pantalla es lo que hay escrito, o «Borrador · sin escribir en la hoja» con el salto a «Escribir». El borrador se guarda solo en este aparato; a la hoja sólo pasa con «Escribir en la hoja», como siempre", cuenta: "Se comparan las filas que se escribirían con las que tenía el micro al abrirlo de la hoja o al escribirlo" },
+        ],
+      },
       {
         titulo: "Estilo visual común (17/12/2026)",
         filas: [

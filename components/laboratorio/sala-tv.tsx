@@ -37,9 +37,12 @@ export type Partes = {
       >;
     }
   >;
+  /** Partidos de los que Opta no tiene vídeo (500 en las dos partes): id → fecha. */
+  sinVideo?: Record<string, string>;
 };
 
-export type FuenteVideo = { listo: boolean; url: string | null; desde: number };
+/** `sinVideoOpta`: Opta no tiene vídeo de ese partido (no es que esté caducado). */
+export type FuenteVideo = { listo: boolean; url: string | null; desde: number; sinVideoOpta?: boolean };
 
 /** El HLS de esa parte, leído una vez con la forma de useRemoteDoc (efecto con bandera). */
 const SIN_FUENTE: FuenteVideo = { listo: false, url: null, desde: 0 };
@@ -66,6 +69,7 @@ export function useVideoDeLaParte(partido: string, parte: number): FuenteVideo {
             listo: true,
             url: vigente ? v!.url : null,
             desde: v?.desde ?? (parte === 2 ? 45 * 60 : 0),
+            sinVideoOpta: !vigente && Boolean(d?.sinVideo?.[partido]),
           });
       })
       .catch(() => {
@@ -82,7 +86,7 @@ export function useVideoDeLaParte(partido: string, parte: number): FuenteVideo {
     };
   }, [partido, parte]);
   return estado.clave === clave
-    ? { listo: estado.listo, url: estado.url, desde: estado.desde }
+    ? { listo: estado.listo, url: estado.url, desde: estado.desde, sinVideoOpta: estado.sinVideoOpta }
     : SIN_FUENTE;
 }
 
