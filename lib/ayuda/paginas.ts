@@ -3703,9 +3703,20 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Equipos de la liga",
     resumen: "Los comportamientos colectivos que destacan en los dos grupos de Primera RFEF —presión, posesión, juego directo, progresión, centros, transiciones, llegada, solidez, balón parado a favor y en contra, duelos— con Wyscout y Opta, el percentil frente a su grupo, la huella de cada equipo, el mapa de estilos y la ficha con su radar. Su pareja, «Jugadores», está en /scout-liga.",
     origen: "Wyscout: los «Team Stats» de esta temporada en la competición principal (public/data/analisis.json, por /api/data-analisis?scout=1; sólo están bajados los del grupo del Castilla). Opta: opta:equipos (temporada entera de los 40) y opta:partidos (para los grupos). Sólo lectura. Cuentas en lib/scout-liga/equipos.ts.",
-    revisada: "2026-12-24",
+    revisada: "2026-12-26",
     bloques: [
       RELACIONISTA,
+      {
+        titulo: "Mapa de estilos · Qué da puntos (26/12/2026)",
+        filas: [
+          { que: "Dónde está", es: "En «Mapa de estilos», el mando «Familias · Qué da puntos» (con ?mapa=puntos se abre directamente). Salen siempre los equipos de los dos grupos, sea cual sea el filtro de grupo de arriba" },
+          { que: "El plano", es: "% de pases largos en horizontal y, en vertical, puntos, xG a favor o pases al área por partido. El Castilla en oro, el próximo rival (calendario) en azul y la raya de tendencia; al pasar, las cifras; al pulsar, la ficha del equipo", cuenta: "Opta, opta:equipos: LongBall%; P, ExpG y PsIntoPen ÷ partidos jugados (GM), con 5 partidos o más. Si faltaran los puntos, salen de los marcadores de opta:partidos. Raya: mínimos cuadrados con todos los equipos del plano" },
+          { que: "Pases al área", es: "Hace de «entradas al área»: Opta no da ese recuento de los 40 equipos y Wyscout sólo está bajado para nuestro grupo. Incluye centros y no cuenta las conducciones" },
+          { que: "Directos a los que sí les renta", es: "Los equipos directos que sacan claramente más de lo que marca la raya, con lo que sacan de más. Cambia con lo que se mida en vertical", cuenta: "% de largos por encima de la mediana, una desviación típica o más sobre la raya y no por debajo de la media de los equipos" },
+          { que: "Qué rasgo va con los puntos", es: "Pases largos, presión (PPDA), posesión, centros y pases progresivos, ordenados por su correlación con los puntos por partido, con los dos grupos juntos y cada uno por separado. Verde, van con más puntos; naranja, con menos; gris y «≈», no se distingue del azar", cuenta: "r de Pearson (8 equipos o más); en PPDA con el signo cambiado, para que a la derecha sea presionar más. Azar: |r| < 1,96 ÷ √n (0,44 con 20 equipos, 0,31 con 40)" },
+          { que: "Ojo", es: "Correlación no es causa: los equipos con mejores jugadores pueden tener más balón y también más puntos" },
+        ],
+      },
       {
         titulo: "Estilo visual común (17/12/2026)",
         filas: [

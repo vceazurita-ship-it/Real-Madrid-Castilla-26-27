@@ -14,6 +14,7 @@ import { gruposDeOpta, cruzaJugadores, equiposDeLaLiga, type EquipoLiga, type Ju
 import { fichasDe, poblacionDe, type FichaJugador, type Poblacion } from "./jugadores";
 import { fichasEquipos, partidosDeLaTemporada, type FichaEquipo } from "./equipos";
 import type { PartidoCastilla } from "./familias";
+import { equiposConFruto, type EquipoFruto } from "./que-da-puntos";
 import { METRICA_POR_KEY, valorEnGrupo } from "@/lib/data-analisis/metricas";
 
 export type CrudoScout = {
@@ -37,6 +38,8 @@ export type Scout = {
   wyHasta: string;
   /** Los partidos del Castilla de esta temporada (Team Stats de Wyscout), para el balance contra cada familia de estilo. */
   partidosCastilla: PartidoCastilla[];
+  /** Estilo y lo que saca cada equipo de los dos grupos (Opta), para «Qué da puntos». */
+  frutos: EquipoFruto[];
 };
 
 export function montaScout(c: CrudoScout): Scout {
@@ -79,5 +82,6 @@ export function montaScout(c: CrudoScout): Scout {
     optaHasta: opPar.reduce((m, f) => (String(f.fecha ?? "") > m ? String(f.fecha ?? "") : m), "").slice(0, 10),
     wyHasta: wyPar.reduce((m, p) => (p.fecha > m ? p.fecha : m), ""),
     partidosCastilla,
+    frutos: equiposConFruto(equipos, opEq, opPar),
   };
 }

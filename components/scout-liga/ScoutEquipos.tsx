@@ -14,6 +14,7 @@
 |   2. Huella colectiva: equipo × comportamiento, ordenable.
 |   3. Mapa de estilos: dos comportamientos en los ejes, con las familias de
 |      estilo (k-means) y cómo le va al Castilla contra cada una (05/12/2026).
+|      Su otra vista, «Qué da puntos» (`?mapa=puntos`), en ./QueDaPuntos.tsx.
 |   4. La ficha de cada equipo con su radar.
 |
 | Las cuentas en lib/scout-liga/equipos.ts; lo común con la de jugadores en
@@ -21,7 +22,7 @@
 */
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { BellRing, ChevronDown, ExternalLink, Grid3x3, Map as MapaIcono, MoreHorizontal, Shield, Zap } from "lucide-react";
 
 import { AbpHeader, Dialog, Segmented, Select } from "@/components/abp/ui";
@@ -47,12 +48,16 @@ import { useProximoRival } from "@/hooks/useAbpLigas";
 import { mismoEquipo } from "@/lib/data-analisis/nombres";
 import { Relacionista } from "@/components/data/Relacionista";
 
+import { QueDaPuntos } from "./QueDaPuntos";
 import { BarraNota, ChipP, Escudo, Marco, MenosEsMejor, Radar, SelloFuente, fechaCorta, useAncho, useScout } from "./comun";
 
 /** ¿Es el próximo rival del Castilla? (calendario de BeSoccer; nombre cruzado palabra a palabra). */
-const esProximo = (f: FichaEquipo, proximo: string) => Boolean(proximo) && !f.equipo.esCastilla && [f.equipo.nombre, f.equipo.nombreWy, f.equipo.nombreOpta].some((n) => n && mismoEquipo(n, proximo));
+const esProximo = (f: Pick<FichaEquipo, "equipo">, proximo: string) => Boolean(proximo) && !f.equipo.esCastilla && [f.equipo.nombre, f.equipo.nombreWy, f.equipo.nombreOpta].some((n) => n && mismoEquipo(n, proximo));
 
 const pedidoEnUrl = () => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("equipo"));
+
+type VistaMapa = "familias" | "puntos";
+const vistaEnUrl = (): VistaMapa => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("mapa") === "puntos" ? "puntos" : "familias");
 
 const mezcla = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
 
@@ -68,6 +73,7 @@ export function ScoutEquipos() {
   const [ejeY, setEjeY] = useState("presion");
   const [abierto, setAbierto] = useState<string | null>(pedidoEnUrl);
   const [verTodas, setVerTodas] = useState(false);
+  const [vistaMapa, setVistaMapa] = useState<VistaMapa>(vistaEnUrl);
   const proximo = useProximoRival();
 
   if (fallo)
@@ -88,6 +94,17 @@ export function ScoutEquipos() {
   const mostradas = verTodas ? alertas : alertas.slice(0, 9);
   const ficha = abierto ? (scout.fichasEquipo.find((f) => f.equipo.clave === abierto) ?? null) : null;
   const conWy = scout.fichasEquipo.filter((f) => f.partidosWy >= 3).length;
+  const selectorMapa = (
+    <Segmentos<VistaMapa>
+      etiqueta="Vista del mapa de estilos"
+      valor={vistaMapa}
+      onCambia={setVistaMapa}
+      opciones={[
+        { k: "familias", t: "Familias" },
+        { k: "puntos", t: "Qué da puntos" },
+      ]}
+    />
+  );
 
   return (
     <Marco>
@@ -177,7 +194,12 @@ export function ScoutEquipos() {
 
       <Huella fichas={visibles} orden={orden} onOrden={setOrden} onAbre={setAbierto} proximo={proximo} />
 
-      <MapaEstilos fichas={visibles} ejeX={ejeX} ejeY={ejeY} onX={setEjeX} onY={setEjeY} onAbre={setAbierto} dosGrupos={grupo === "ambos"} proximo={proximo} partidosCastilla={scout.partidosCastilla} />
+      {/* 26/12/2026 (idea de X): segunda vista del mapa, «Qué da puntos» (juego directo contra puntos, los 40 equipos). */}
+      {vistaMapa === "puntos" ? (
+        <QueDaPuntos equipos={scout.frutos} claveProximo={scout.equipos.find((equipo) => esProximo({ equipo }, proximo))?.clave ?? null} onAbre={setAbierto} selector={selectorMapa} />
+      ) : (
+        <MapaEstilos fichas={visibles} ejeX={ejeX} ejeY={ejeY} onX={setEjeX} onY={setEjeY} onAbre={setAbierto} dosGrupos={grupo === "ambos"} proximo={proximo} partidosCastilla={scout.partidosCastilla} selector={selectorMapa} />
+      )}
 
       {/* 24/12/2026 (idea de X, @AlexDeLlano): ¿equipo relacionista? Tres filtros de pase con umbral; el próximo rival enfocado. */}
       <Relacionista foco={proximo} id="x-idea-relacionista" />
@@ -517,6 +539,7 @@ function MapaEstilos({
   dosGrupos,
   proximo,
   partidosCastilla,
+  selector,
 }: {
   fichas: FichaEquipo[];
   ejeX: string;
@@ -527,6 +550,8 @@ function MapaEstilos({
   dosGrupos: boolean;
   proximo: string;
   partidosCastilla: PartidoCastilla[];
+  /** El mando «Familias · Qué da puntos». */
+  selector: ReactNode;
 }) {
   /* 30/11/2026: salía vacío (sólo cabecera y selectores). El ancho llegaba sólo
      por un ResizeObserver montado en un efecto y, sin aviso, se quedaba en 0 y no
@@ -633,6 +658,7 @@ function MapaEstilos({
           <h2 id="titulo-mapa-eq" className="mt-0.5 flex items-center gap-2 text-base font-bold text-white">
             <MapaIcono size={15} className="text-[#C8A96B]" aria-hidden /> Mapa de estilos
           </h2>
+          <div className="mt-2">{selector}</div>
         </div>
         <div className="grid w-full min-w-0 flex-1 grid-cols-1 gap-3 min-[480px]:grid-cols-2 sm:max-w-md">
           <Select label="Eje horizontal" value={ejeX} onChange={onX} options={opciones} />
