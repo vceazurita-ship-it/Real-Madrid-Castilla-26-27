@@ -50,6 +50,7 @@ import { planoDeExtremos, regateDelDuelo, type RegateDelDuelo } from "@/lib/duel
 import { PlanoRegate, ROJO_ALERTA } from "@/components/duelos/plano-regate";
 import { CarrilExtremo } from "@/components/duelos/carril-extremo";
 import { NueveQueBaja } from "@/components/duelos/nueve-que-baja";
+import { PaseProfundidad } from "@/components/duelos/pase-profundidad";
 import { SegundaJugada } from "@/components/duelos/segunda-jugada";
 import { ConSinSociedad } from "@/components/duelos/con-sin-sociedad";
 import { PlanoCentrales } from "@/components/duelos/plano-centrales";
@@ -1069,6 +1070,11 @@ export default function DuelosPage() {
                     {modo !== "nuestro" && <Claves titulo="Dónde nos pueden hacer daño · con balón suyo" equipo={equipoVisto} huecoDe={huecoDe} lista={vigilar} pocos={vigilarTodos.filter((d) => !fiable(d))} contraria={atacar} sentido="sin" color={PEOR} vacio="Sin balón, ningún duelo con minutos suficientes claramente en contra." onElige={eligeYMuestra} />}
                   </div>
                 </div>
+
+                {/* Su pase en profundidad (26/12/2026, idea de X): Opta, evento a evento; con el balón suyo. */}
+                {equipoVisto && modo !== "nuestro" && (
+                  <PaseProfundidad equipo={equipoVisto} onceNuestro={onceNuestro} onceSuyo={onceSuyo} cortosSuyos={suyos.map(apellidoDe)} nombreDe={apellidoDe} />
+                )}
 
                 <Alineaciones
                   nuestros={nuestros}

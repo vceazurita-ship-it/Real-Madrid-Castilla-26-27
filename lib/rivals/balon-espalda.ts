@@ -70,7 +70,7 @@ export function esBalonALaEspalda(e: EventoDirecto): boolean {
 }
 
 /** Cómo acaba el pase `ev[i]`, que hace `ataca` contra el equipo que defiende. */
-function desenlaceDe(ev: EventoDirecto[], i: number): { desenlace: Desenlace; xg: number } {
+export function desenlaceDe(ev: EventoDirecto[], i: number): { desenlace: Desenlace; xg: number } {
   const p = ev[i];
   for (let k = i + 1; k < ev.length; k++) {
     const o = ev[k];
