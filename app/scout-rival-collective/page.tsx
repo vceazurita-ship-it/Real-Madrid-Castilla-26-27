@@ -100,6 +100,7 @@ import { AmplitudBanda } from "@/components/rivals/AmplitudBanda";
 import { ProgresionRival } from "@/components/rivals/ProgresionRival";
 import { BalonEspalda } from "@/components/rivals/BalonEspalda";
 import { TrasDespeje } from "@/components/rivals/TrasDespeje";
+import { PasePrevio } from "@/components/rivals/PasePrevio";
 import { PorArriba } from "@/components/rivals/PorArriba";
 import { PorteroConBalon } from "@/components/rivals/PorteroConBalon";
 import { LineaDefensa } from "@/components/rivals/LineaDefensa";
@@ -2397,7 +2398,7 @@ export default function ScoutRivalCollective() {
           )}
 
           {!modoEdicion && rivalActivo?.EQUIPO && (
-            <Capitulo id="rival-finalizacion" numero="4" titulo="Con balón · el ataque final" pregunta="Cuánto llega al área y al remate, qué cambia con el marcador y de quién depende su gol">
+            <Capitulo id="rival-finalizacion" numero="4" titulo="Con balón · el ataque final" pregunta="Cuánto llega al área y al remate, qué cambia con el marcador, de qué pase nacen las ocasiones y de quién depende su gol">
                 <details className="group mb-6 rounded-2xl border border-white/10 bg-white/[0.02]">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 [&::-webkit-details-marker]:hidden">
                     <span className="min-w-0">
@@ -2414,6 +2415,7 @@ export default function ScoutRivalCollective() {
                     <SegunMarcador equipo={rivalActivo.EQUIPO} />
                   </div>
                 </details>
+                <PasePrevio equipo={rivalActivo.EQUIPO} nombres={nombresRival} />
                 <RepartoXg equipo={rivalActivo.EQUIPO} nombres={nombresRival} />
             </Capitulo>
           )}
