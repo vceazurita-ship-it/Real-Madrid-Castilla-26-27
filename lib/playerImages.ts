@@ -198,6 +198,12 @@ const NAME_ALIASES: Record<string, PlayerImageSlug> = {
 /** Minúsculas, sin acentos ni puntuación: "Diego Martínez \"Beto\"" -> "diego martinez beto". */
 export function normalizePlayerName(value: string): string {
   return value
+    /* Letras que NFD no descompone (26/12/2026): «Bakış» de Wyscout quedaba «bak s» y no casaba con «BAKIŞ» de la hoja. */
+    .replace(/[ıİ]/g, "i")
+    .replace(/[łŁ]/g, "l")
+    .replace(/[øØ]/g, "o")
+    .replace(/[đĐ]/g, "d")
+    .replace(/ß/g, "ss")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^A-Za-z0-9ñÑ ]/g, " ")

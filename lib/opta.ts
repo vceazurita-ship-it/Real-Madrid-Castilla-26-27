@@ -77,6 +77,13 @@ export const DOCS_OPTA = {
   abpTransiciones: "opta:abp-transiciones",
   /** Cada equipo en cada partido por tramos de 5 minutos (tramo = minuto ÷ 5): xG, remates, toques en área, posesión… */
   momento: "opta:momento",
+  /**
+   * Dónde toca el balón cada jugador de la categoría (26/12/2026): toques en
+   * una rejilla 12 × 8 (x hacia la portería rival, fila 0 = banda derecha).
+   * Columnas: playerId, toques, c0…c95 (celda = fila × 12 + columna). Lo baja
+   * scripts/opta-mapas-jugador.mjs (y opta-liga.mjs en cada descarga).
+   */
+  mapasJugador: "opta:mapas-jugador",
   /** Directo: `opta:directo:<partido>`, lo escribe el proceso de GitHub. */
   directo: (partido: string) => `opta:directo:${partido}`,
 } as const;

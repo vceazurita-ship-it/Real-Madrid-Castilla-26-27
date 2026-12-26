@@ -1918,8 +1918,8 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Goles a balón parado",
     resumen: "Cada gol a balón parado de la temporada —nuestra categoría, Segunda, las cinco grandes ligas y la Champions— con minuto, goleador, lanzador, tipo de saque y el resumen en vídeo; liga a liga y equipo a equipo.",
     origen:
-      "Eventos de Wyscout que baja cada día la tarea «RMCF Castilla - ABP de cada jornada» (scripts/wyscout-abp-acciones.mjs); scripts/abp-acciones.cjs los deja en public/data/abp-goles.json. El vídeo es el resumen oficial del partido en YouTube (scripts/abp-videos-youtube.mjs). Lo que ofrecía setpiecegoals.com, con nuestras fuentes.",
-    revisada: "2026-12-19",
+      "Eventos de Wyscout que baja cada día la tarea «RMCF Castilla - ABP de cada jornada» (scripts/wyscout-abp-acciones.mjs); scripts/abp-acciones.cjs los deja en public/data/abp-goles.json. El vídeo es el gol en Opta: scripts/abp-goles-opta.mjs casa cada gol con su partido y su segundo en Opta (documento opta:abp-goles; 1.090 de 1.092 el 26/12) y se abre el corte guardado o el Event Log de ProVision; sólo si no casa, el resumen oficial de YouTube (scripts/abp-videos-youtube.mjs). Lo que ofrecía setpiecegoals.com, con nuestras fuentes.",
+    revisada: "2026-12-26",
     bloques: [
       {
         titulo: "Lo que hay",
@@ -1930,7 +1930,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "El saque que más marca · De cabeza", es: "El tipo de saque con más goles y el porcentaje rematado de cabeza" },
           { que: "Liga a liga", es: "Una barra por competición con el % de sus goles que es ABP, partida por tipo; a la derecha, goles ABP por partido. «5G» = una de las cinco grandes. Pinchar elige la competición" },
           { que: "Equipo a equipo", es: "Goles ABP a favor o en contra de cada equipo por tipo, con el xG de todos sus remates a balón parado. Pinchar filtra la lista", cuenta: "En contra = goles a balón parado en los que el equipo es el rival del que remata" },
-          { que: "Los goles", es: "Del más reciente al más antiguo, por jornada: minuto, goleador, quién sacó (si consta), cabeza, partido con marcador, xG del remate y el vídeo. «Resumen» abre el resumen oficial del partido; «Buscar», una búsqueda del gol en YouTube cuando no lo hay" },
+          { que: "Los goles", es: "Del más reciente al más antiguo, por jornada: minuto, goleador, quién sacó (si consta), cabeza, partido con marcador, xG del remate y el vídeo. «▶ Opta» abre el gol en Opta: el corte aquí mismo si ya está guardado; si no, el Event Log de ProVision en ese segundo (con la sesión de Opta abierta). Sólo los pocos goles que no casan con Opta llevan aún «Resumen» (YouTube) o «Buscar»" },
         ],
       },
     ],
@@ -5253,7 +5253,7 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Ficha del rival",
     resumen: "El rival en una frase, su once probable en el campo (con el sistema que más usa según Wyscout), la plantilla por puesto y la ficha de cada jugador.",
     origen: "Hoja RIVALES (plantillas, fichas y análisis); BeSoccer (tabla, resultados, alineaciones, minutos y tarjetas, en Supabase; desde la J15, que BeSoccer no deja leer, resultados, goles, alineaciones y tabla de Opta); Wyscout de toda la categoría; Opta (quién crea la amenaza, contra nosotros, revulsivos y goles en vídeo, con los cortes de opta:goles-video); resúmenes del canal de la RFEF. El once probable y los recursos, en Supabase.",
-    revisada: "2026-12-25",
+    revisada: "2026-12-26",
     bloques: [
       RELACIONISTA,
       {
@@ -5692,7 +5692,7 @@ export const AYUDAS: AyudaDePagina[] = [
         ],
       },
       {
-        titulo: "La ficha del jugador en el PDF del once y del portero (25/12/2026)",
+        titulo: "La ficha del jugador en el PDF del once y del portero (25/12/2026, al día 26/12)",
         filas: [
           { que: "Cabecera", es: "Foto, dorsal, puesto, nombre y la banda de datos: edad, altura, peso, pie, procedencia y el estado sólo si no es «activo». Nacimiento e incorporación ya no van en el PDF (siguen en la ficha de la app). «Ver vídeo», «Informe» y «BeSoccer» van al lado de la foto, debajo de los datos", cuenta: "Hoja RIVALES" },
           { que: "Cómo juega · Wyscout", es: "Hasta 3 puntos fuertes (verde) y 2 flojos (rojo) entre las métricas de su puesto, cada uno con su cifra, de cuántas acciones sale («36 de 51», «24 en total») y una barra con su percentil (la raya es la mediana). Debajo, la base: contra cuántos de su puesto, minutos y partidos", cuenta: "El mismo perfil que «Cómo juega» de la ficha (/api/data-analisis?perfiles=, métricas de METRICAS_DEL_PUESTO, ≥ 90′ los iguales). Fuerte = P60 o más; flojo = P40 o menos; sin porcentajes de menos de 15 intentos ni penaltis. Con menos de 270′ no sale; con menos de 450′ lleva «tendencia». lib/rivals/once-pdf-datos.ts → juegoDe" },
@@ -5700,7 +5700,9 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Esta temporada · Opta", es: "Hasta 4 cifras según su puesto: sus últimos 5 partidos de su equipo (de titular, jugados y minutos); delantero o mediapunta, goles frente a xG y % de remates desde fuera; portero, goles evitados y cuántos le marcan desde fuera; medios, bandas y laterales, ocasiones creadas y xA", cuenta: "opta:jugadores, opta:jugadores-partidos y opta:remates (sin penaltis), las mismas cuentas que «Cómo define», «Portero» y «¿Ha cambiado de papel?» de la ficha (definicion-delantero.ts, portero-tiros-evitados.ts, cambio-de-papel.ts). Últimos 5 = los 5 partidos más recientes de su equipo en Opta" },
           { que: "Balón parado · Opta", es: "Sólo si lo hace: córners sacados (cuántos acaban en remate y asistencias), faltas centradas y a puerta, penaltis (marcados de tirados y el lado que más repite, visto desde el lanzador) y remates a balón parado (de cabeza y goles)", cuenta: "opta:jugadores (Corners, KeyPsCrn, AstCrnr, CrossFK, ShotDirFK, GoalDirFK), opta:penaltis y opta:remates de córner, falta y banda. Mínimos: 5 córners, 3 faltas centradas o 2 directas, 3 remates" },
           { que: "Lo que más destaca", es: "Desde el 25/12/2026 sustituye a «Cómo pararle» y va en la misma franja de «Esta temporada · Opta»: hasta tres cifras en las que destaca frente a los de su puesto en la categoría (P80 o más). Sólo el dato y su percentil («87,6 % P96»), sin frase. El percentil no se cae nunca: si no cabe, la cifra se encoge", cuenta: "opta:jugadores de la categoría, los de su puesto con minutos suficientes (10 como mínimo). Los porcentajes (pase, duelos) se pasan de fracción a % sólo si toda la tabla viene en fracción (el mayor ≤ 1); antes se miraba valor a valor. lib/rivals/once-pdf-datos.ts → destacadosOpta" },
-          { que: "Lo que ya no está", es: "El mapa «zona estimada por posición»: no era un dato medido. Lo que no tiene dato no sale; si Opta o Wyscout no contestan en 20 s el PDF sale sin ellos" },
+          { que: "Dónde toca el balón · Opta (26/12/2026)", es: "En la cabecera, a la derecha y debajo de «Volver al once», un campo pequeño en horizontal con su portería a la izquierda y la flecha hacia donde ataca: dónde ha tocado el balón esta temporada, del césped (poco) al ámbar y al rojo (lo que más). La escala es la de cada jugador: dice dónde juega él, no cuánto frente a otros. Con menos de 100 toques no sale. No alarga la ficha", cuenta: "opta:mapas-jugador: toques (eventos con jugador que toca: pases, controles, regates, entradas, despejes, remates; su suma es «Touches» de Opta) de cada jugador de Primera RFEF en una rejilla 12 × 8, suavizada al pintarla. Lo baja scripts/opta-mapas-jugador.mjs y opta-liga.mjs en cada descarga. lib/rivals/once-pdf.ts → dibujaMapaToques" },
+          { que: "Jugadores que salían sin datos (26/12/2026)", es: "Gori (CE Europa) salía vacío teniendo 1.333′ en Wyscout y 1.215′ en Opta: la hoja dice «GORI GRACIA» y las dos fuentes sólo «Gori». Ahora el cruce también casa el apodo de una palabra («Gori», «Koke», «Héctor»), el nombre de pila usado como apellido («Y. Yuya» = Yuya Yoshimura), la inicial con tilde («Á. García» es Álvaro y «A. García» Albert) y letras como la ı turca («Bakış»); y lo que casa una fuente ayuda a la otra («K. NOUREDDINE» → «Khalid Noureddine» en Opta → «Khalid» en Wyscout). Sólo si no hay otro candidato: mejor sin datos que con los de un compañero. En la categoría, 12 fichas más con Wyscout y 5 más con Opta. Y una cifra de «Lo que más destaca» ya no repite otra de la franja (Gori llevaba «Ocasiones creadas» dos veces)", cuenta: "asignaPerfiles (lib/rivals/perfil-wyscout.ts), paso 3, y el alias entre fuentes de extrasDeFichas (lib/rivals/once-pdf-datos.ts); también lo usan la ficha de la pantalla y las piezas que casan Opta con la plantilla. normalizePlayerName (lib/playerImages.ts) para ı, ł, ø, đ y ß" },
+          { que: "Lo que ya no está", es: "El mapa «zona estimada por posición»: no era un dato medido (lo sustituye el de toques de Opta, que sí lo es). Lo que no tiene dato no sale; si Opta o Wyscout no contestan en 20 s el PDF sale sin ellos" },
         ],
       },
       {

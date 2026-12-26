@@ -21,6 +21,7 @@ import { Topbar } from "@/components/ui/topbar";
 import { Antetitulo } from "@/components/ui/Migas";
 import { Bloque, Heroe, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
 import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
+import { VideoOpta } from "@/components/opta/VideoOpta";
 import { COLOR_TIPO_ABP, CSS_TIPOS_ABP } from "@/components/data/AbpDefensivoEquipos";
 import type { TipoAccion } from "@/lib/abp-lab/acciones";
 import {
@@ -50,6 +51,29 @@ const trae = () => {
     });
   return enVuelo;
 };
+
+/*
+| El gol en Opta (26/12/2026, «que lleve al gol en Opta, no al resumen de
+| YouTube»): scripts/abp-goles-opta.mjs casa cada gol de la lista con su
+| partido y su segundo en Opta y lo deja en `opta:abp-goles`. Con eso,
+| VideoOpta abre el corte de B2 si lo hay o el Event Log de ProVision.
+*/
+type GolesOpta = Record<string, [string, string, number, number]>;
+
+let optaEnVuelo: Promise<GolesOpta> | null = null;
+
+const traeOpta = () => {
+  optaEnVuelo ??= fetch("/api/docs?key=opta%3Aabp-goles")
+    .then((r) => (r.ok ? (r.json() as Promise<{ data?: { goles?: GolesOpta } }>) : null))
+    .then((j) => j?.data?.goles ?? {})
+    .catch(() => {
+      optaEnVuelo = null;
+      return {} as GolesOpta;
+    });
+  return optaEnVuelo;
+};
+
+const claveOpta = (g: GolAbp) => `${g.id}|${g.min}|${g.parte ?? ""}`;
 
 type FiltroTipo = "todos" | TipoAccion;
 type Lado = "favor" | "contra";
@@ -98,6 +122,15 @@ export function GolesBalonParado() {
   const [lado, setLado] = useState<Lado>("favor");
   const [conPenaltis, setConPenaltis] = useState<"con" | "sin">("con");
   const [cuantos, setCuantos] = useState(40);
+  const [golesOpta, setGolesOpta] = useState<GolesOpta | null>(null);
+
+  useEffect(() => {
+    let vivo = true;
+    void traeOpta().then((m) => vivo && setGolesOpta(m));
+    return () => {
+      vivo = false;
+    };
+  }, []);
 
   useEffect(() => {
     let vivo = true;
@@ -387,7 +420,7 @@ export function GolesBalonParado() {
               {tipo !== "todos" ? ` de ${textoTipo(tipo).toLowerCase()}` : ""}.
             </>
           }
-          info="Del más reciente al más antiguo. Minuto, goleador (y quién sacó, si consta), el partido con su marcador, el tipo de saque, cabeza y el xG del remate. «Resumen» abre el resumen oficial del partido en YouTube; «Buscar», una búsqueda del gol cuando no hay resumen oficial."
+          info="Del más reciente al más antiguo. Minuto, goleador (y quién sacó, si consta), el partido con su marcador, el tipo de saque, cabeza y el xG del remate. «▶ Opta» abre el gol en Opta: el corte guardado aquí mismo si lo hay, si no el Event Log de ProVision en ese segundo (hace falta la sesión de Opta). Sólo si el gol no está casado con Opta queda el resumen de YouTube."
         >
           {filtrados.length === 0 ? (
             <p className="text-sm text-white/60">Ningún gol a balón parado con estos filtros.</p>
@@ -397,6 +430,7 @@ export function GolesBalonParado() {
                 const anterior = filtrados[i - 1];
                 const cabeceraJ = !anterior || anterior.j !== g.j;
                 const v = videoDelGol(comp, g);
+                const o = golesOpta?.[claveOpta(g)];
                 const partido = comp.tabla[g.id]?.p ?? `${g.eq} - ${g.rival}`;
                 const propio = equipo && g.rival === equipo;
                 return (
@@ -418,15 +452,24 @@ export function GolesBalonParado() {
                       <span className="hidden sm:block">
                         <Pastilla color={COLOR_TIPO_ABP[g.t]}>{textoTipo(g.t)}</Pastilla>
                       </span>
-                      <a
-                        href={v.href}
-                        target="_blank"
-                        rel="noreferrer"
-                        title={v.titulo}
-                        className="inline-flex min-h-[30px] items-center rounded-lg border border-white/10 px-2 text-[11px] text-white/80 hover:border-[#C8A96B]/60 hover:text-white"
-                      >
-                        ▶ {v.texto}
-                      </a>
+                      {o ? (
+                        <VideoOpta
+                          evento={{ partido: o[0], fecha: o[1], parte: o[2], segundo: o[3] }}
+                          tipo="shots"
+                          etiqueta="▶ Opta"
+                          descripcion={`Gol de ${g.rm ?? g.eq}, ${g.min}′ (${partido})`}
+                        />
+                      ) : (
+                        <a
+                          href={v.href}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={`${v.titulo} (este gol no está casado con Opta)`}
+                          className="inline-flex min-h-[30px] items-center rounded-lg border border-white/10 px-2 text-[11px] text-white/80 hover:border-[#C8A96B]/60 hover:text-white"
+                        >
+                          ▶ {v.texto}
+                        </a>
+                      )}
                     </div>
                     <span className="mt-1 block sm:hidden">
                       <Pastilla color={COLOR_TIPO_ABP[g.t]}>{textoTipo(g.t)}</Pastilla>

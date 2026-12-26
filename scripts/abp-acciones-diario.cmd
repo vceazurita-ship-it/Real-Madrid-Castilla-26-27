@@ -147,6 +147,11 @@ rem      resumen de la RFEF) para Video Analisis de Partidos (31/10/2026).
 echo. >> "%LOG%"
 call node scripts\video-partido-enlaces.mjs >> "%LOG%" 2>&1
 
+rem  26/12/2026: cada gol de /abp-goles casado con su gol en Opta (opta:abp-goles,
+rem  Supabase, no el repo). Si Opta no esta, se sigue: la pantalla usa el ultimo.
+echo --- Goles en Opta --- >> "%LOG%"
+call node scripts\abp-goles-opta.mjs >> "%LOG%" 2>&1
+
 rem ------------------------------------------------------------------
 rem  3. Publicar SOLO el JSON
 rem ------------------------------------------------------------------

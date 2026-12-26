@@ -818,6 +818,15 @@ async function principal() {
   }
   docs["opta:abp-transiciones"] = await transicionesAbp(ev, abp, docs["opta:remates"], tablasJug);
 
+  /* Dónde toca el balón cada jugador de la categoría, en rejilla 12 × 8 (26/12/2026, PDF del once rival). Si falla, lo demás sigue. */
+  console.log("Mapas de toques de cada jugador…");
+  try {
+    const { mapasJugador } = await import("./opta-mapas-jugador.mjs");
+    docs["opta:mapas-jugador"] = await mapasJugador((sql, f, tabla) => consulta(evalua, sql, f, tabla, 150_000), rfef[0]);
+  } catch (e) {
+    console.log(`AVISO: mapas de toques sin bajar: ${String(e?.message ?? e).slice(0, 160)}`);
+  }
+
   /* Momentum: cada equipo en cada partido por tramos de 5 minutos (tramo = minuto ÷ 5). */
   console.log("Momentum de cada partido (tramos de 5 minutos)…");
   docs["opta:momento"] = await consulta(
@@ -842,7 +851,7 @@ async function principal() {
   console.log(`Copia local en ${CACHE}`);
 
   if (EN_SECO) { console.log("En seco: no se sube nada."); return; }
-  if (SOLO_EVENTOS) for (const k of Object.keys(docs)) if (!/remates|penaltis|eventos|centros|transiciones|momento/.test(k)) delete docs[k];
+  if (SOLO_EVENTOS) for (const k of Object.keys(docs)) if (!/remates|penaltis|eventos|centros|transiciones|momento|mapas/.test(k)) delete docs[k];
   await subeDocs(docs);
 }
 

@@ -259,7 +259,7 @@ const texto = (v: unknown) => String(v ?? "").trim();
 const comoNombre = (t: string) =>
   t === t.toUpperCase() ? t.toLowerCase().replace(/(^|[\s\-'.])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase()) : t;
 
-const nombresDe = (jugador: FilaHoja) =>
+const nombresHoja = (jugador: FilaHoja) =>
   [comoNombre(texto(jugador["NOMBRE DEPORTIVO"])), comoNombre(texto(jugador.JUGADOR))].filter(
     (nombre, i, todos) => nombre && todos.indexOf(nombre) === i,
   );
@@ -293,12 +293,24 @@ export function asignaPerfiles<T extends FilaHoja, P extends { jugador: string }
   fichas: T[],
   perfiles: P[],
   clave: (ficha: T) => string,
+  alias?: (ficha: T) => string[],
 ): Map<string, P> {
   const asignados = new Map<string, P>();
 
   if (!perfiles.length) return asignados;
 
   const usados = new Set<string>();
+
+  /*
+  | Los nombres de la ficha y, si se dan, los que otra fuente ya le casó
+  | (26/12/2026): Opta escribe «Khalid Noureddine» y Wyscout sólo «Khalid»;
+  | con el nombre de Opta como alias, «K. NOUREDDINE» de la hoja llega a
+  | Wyscout por el apodo.
+  */
+  const nombresDe = (ficha: T) =>
+    [...nombresHoja(ficha), ...(alias?.(ficha) ?? []).map((n) => texto(n))].filter(
+      (nombre, i, todos) => nombre && todos.indexOf(nombre) === i,
+    );
 
   /* 1. Idénticos, con el nombre deportivo o con el completo. */
   for (const ficha of fichas) {
@@ -333,7 +345,80 @@ export function asignaPerfiles<T extends FilaHoja, P extends { jugador: string }
   }
 
   for (const lista of reclamos.values()) {
-    if (lista.length === 1) asignados.set(clave(lista[0].ficha), lista[0].perfil);
+    if (lista.length === 1) {
+      asignados.set(clave(lista[0].ficha), lista[0].perfil);
+      usados.add(lista[0].perfil.jugador);
+    }
+  }
+
+  /*
+  | 3. Por apodo o por el nombre que Wyscout usa de apellido (26/12/2026).
+  | Wyscout y Opta escriben a muchos con el apodo a secas —«Gori»,
+  | «Khalid»— o con el nombre de pila como apellido —«Y. Yuya» es Yuya
+  | Yoshimura—, y la hoja con nombre y apellido («GORI GRACIA»): el paso 2
+  | no prueba el primer trozo (casaría a un Alejandro con otro) y el PDF del
+  | once sacaba a Gori vacío teniendo 1.333' en Wyscout y 1.215' en Opta.
+  | Aquí sí, pero sólo si todos los trozos de la entrada (de tres letras o
+  | más) son trozos enteros de un nombre de la ficha, su inicial —si la
+  | trae— es la de alguno de ellos, y ni la entrada ni la ficha tienen otro
+  | candidato. Con la inicial acentuada se desempata «Á. García» (Álvaro)
+  | de «A. García» (Albert).
+  */
+  const libres3 = perfiles.filter((p) => !usados.has(p.jugador));
+  const trozosDe = (nombre: string) => normalizePlayerName(nombre).split(" ").filter(Boolean);
+  const inicialCruda = (nombre: string) => texto(nombre).charAt(0).toLocaleLowerCase("es");
+
+  const casaPorTrozos = (ficha: T, p: P) => {
+    const nombres = nombresDe(ficha);
+    const suyos = new Set(nombres.flatMap(trozosDe));
+    const largos = trozosDe(p.jugador).filter((t) => t.length >= 3);
+    const iniciales = trozosDe(p.jugador).filter((t) => t.length === 1);
+
+    if (!largos.length || !largos.every((t) => suyos.has(t))) return 0;
+    if (iniciales.length && !iniciales.every((i) => [...suyos].some((t) => t !== largos[0] && t.startsWith(i)))) return 0;
+
+    /* 2 si además la inicial acentuada coincide con la de algún nombre de la ficha. */
+    const ini = iniciales.length ? inicialCruda(p.jugador) : "";
+    const exacta = ini && nombres.some((n) => texto(n).split(/\s+/).some((t) => t.charAt(0).toLocaleLowerCase("es") === ini));
+
+    return exacta ? 2 : 1;
+  };
+
+  if (libres3.length) {
+    const porEntrada = new Map<string, { ficha: T; nota: number }[]>();
+    const porFicha = new Map<string, { p: P; nota: number }[]>();
+
+    for (const ficha of fichas) {
+      if (asignados.has(clave(ficha))) continue;
+
+      for (const p of libres3) {
+        const nota = casaPorTrozos(ficha, p);
+
+        if (!nota) continue;
+        porEntrada.set(p.jugador, [...(porEntrada.get(p.jugador) ?? []), { ficha, nota }]);
+        porFicha.set(clave(ficha), [...(porFicha.get(clave(ficha)) ?? []), { p, nota }]);
+      }
+    }
+
+    /* El mejor de cada lado, y sólo si es el único con esa nota. */
+    const mejor = <X extends { nota: number }>(lista: X[]) => {
+      const tope = Math.max(...lista.map((x) => x.nota));
+      const arriba = lista.filter((x) => x.nota === tope);
+      return arriba.length === 1 ? arriba[0] : null;
+    };
+
+    for (const [jugador, lista] of porEntrada) {
+      const elegida = mejor(lista);
+
+      if (!elegida) continue;
+
+      const suya = mejor(porFicha.get(clave(elegida.ficha)) ?? []);
+
+      if (suya?.p.jugador !== jugador || asignados.has(clave(elegida.ficha))) continue;
+
+      asignados.set(clave(elegida.ficha), suya.p);
+      usados.add(jugador);
+    }
   }
 
   return asignados;

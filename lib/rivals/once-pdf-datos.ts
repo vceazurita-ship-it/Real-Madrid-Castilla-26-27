@@ -21,6 +21,9 @@
  *   bandas y laterales: ocasiones creadas y xA.
  * - **Balón parado** (Opta): córners sacados, faltas centradas y directas,
  *   penaltis (de cuántos, a qué lado) y remates a balón parado.
+ * - **Dónde toca el balón** (Opta, 26/12/2026): sus toques de la temporada
+ *   en la rejilla 12 × 8 de `opta:mapas-jugador`; con menos de 100 toques no
+ *   sale.
  * - **Lo que más destaca** (25/12/2026, sustituye a «Cómo pararle»): en la
  *   franja de Opta, las cifras en las que está en P80 o más frente a los de su
  *   puesto en toda la categoría (450' o más); sólo el dato y su percentil.
@@ -60,6 +63,9 @@ const MINIMO_FALTAS = 3;
 const MINIMO_REMATES_ABP = 3;
 
 const PARTIDOS_FORMA = 5;
+
+/** Con menos toques, el mapa es ruido: no sale. */
+const MINIMO_TOQUES_MAPA = 100;
 
 const coma = (v: number, d = 1) => v.toFixed(d).replace(".", ",").replace(/^-/, "-");
 const signo = (v: number, d = 1) => `${v >= 0 ? "+" : "-"}${coma(Math.abs(v), d)}`;
@@ -211,7 +217,6 @@ function destacadosOpta(fila: Fila, todos: Fila[]): OncePdfCifra[] {
 
   return salida
     .sort((a, b) => b.p - a.p)
-    .slice(0, 3)
     .map((d) => ({ label: d.label, valor: d.valor, detalle: `P${d.p}`, destaca: true }));
 }
 
@@ -229,7 +234,35 @@ export type DocsOptaPdf = {
   remates: TablaOpta | null;
   jugadoresPartidos: TablaOpta | null;
   penaltis: TablaOpta | null;
+  /** `opta:mapas-jugador`: { cols: playerId, toques, c0…; filas; rejilla: [12, 8] }. */
+  mapas?: (TablaOpta & { rejilla?: number[] }) | null;
 };
+
+/** Los toques de cada jugador por celda, por su playerId. */
+function mapasPorJugador(doc: DocsOptaPdf["mapas"]) {
+  const salida = new Map<string, NonNullable<OncePdfExtras["mapa"]>>();
+
+  if (!doc?.cols || !Array.isArray(doc.filas)) return salida;
+
+  const [columnas, filas] = doc.rejilla?.length === 2 ? doc.rejilla : [12, 8];
+  const iId = doc.cols.indexOf("playerId");
+  const iToques = doc.cols.indexOf("toques");
+  const iPrimera = doc.cols.indexOf("c0");
+
+  if (iId < 0 || iToques < 0 || iPrimera < 0) return salida;
+
+  for (const fila of doc.filas) {
+    const toques = num(fila[iToques]) ?? 0;
+
+    if (toques < MINIMO_TOQUES_MAPA) continue;
+
+    const celdas = fila.slice(iPrimera, iPrimera + columnas * filas).map((v) => num(v) ?? 0);
+
+    salida.set(String(fila[iId] ?? ""), { celdas, columnas, filas, toques });
+  }
+
+  return salida;
+}
 
 /** Lo que se calcula una vez para toda la plantilla. */
 type Contexto = {
@@ -463,14 +496,11 @@ export function extrasDeFichas<T extends FichaHoja>(
 ): Map<string, OncePdfExtras> {
   const salida = new Map<string, OncePdfExtras>();
 
-  const porFicha = perfiles?.length
-    ? asignaPerfiles(plantilla, perfiles, claveDe)
-    : new Map<string, PerfilWyscout>();
-
   /* ---- Opta de la plantilla ---- */
 
   let optaPorFicha = new Map<string, { jugador: string; fila: Fila }>();
   let ctx: Contexto | null = null;
+  let delEquipoOpta: { jugador: string; fila: Fila }[] = [];
 
   if (docs?.jugadores && docs.equipos) {
     const jugadores = aObjetos(docs.jugadores);
@@ -486,6 +516,7 @@ export function extrasDeFichas<T extends FichaHoja>(
         .map((f) => ({ jugador: String(f.jugador ?? ""), fila: f }));
 
       optaPorFicha = asignaPerfiles(plantilla, delEquipo, claveDe);
+      delEquipoOpta = delEquipo;
 
       const pista = pistaDe(jugadores);
       const remates = docs.remates ? rematesDe(docs.remates, pista) : [];
@@ -518,6 +549,32 @@ export function extrasDeFichas<T extends FichaHoja>(
     }
   }
 
+  /*
+  | Wyscout con el nombre que Opta ya le casó como alias, y Opta otra vez con
+  | el de Wyscout para los que quedaron sueltos (26/12/2026): cada fuente
+  | escribe a su manera («K. NOUREDDINE» en la hoja, «Khalid Noureddine» en
+  | Opta, «Khalid» en Wyscout) y lo que una casa ayuda a la otra.
+  */
+  const porFicha = perfiles?.length
+    ? asignaPerfiles(plantilla, perfiles, claveDe, (f) => {
+        const o = optaPorFicha.get(claveDe(f));
+        return o ? [o.jugador] : [];
+      })
+    : new Map<string, PerfilWyscout>();
+
+  if (delEquipoOpta.length && porFicha.size) {
+    const sueltas = plantilla.filter((f) => !optaPorFicha.has(claveDe(f)));
+    const libres = delEquipoOpta.filter((o) => ![...optaPorFicha.values()].includes(o));
+    const segunda = asignaPerfiles(sueltas, libres, claveDe, (f) => {
+      const w = porFicha.get(claveDe(f));
+      return w ? [w.jugador] : [];
+    });
+
+    segunda.forEach((o, clave) => optaPorFicha.set(clave, o));
+  }
+
+  const mapas = mapasPorJugador(docs?.mapas);
+
   for (const ficha of plantilla) {
     const clave = claveDe(ficha);
     const perfil = porFicha.get(clave);
@@ -527,7 +584,14 @@ export function extrasDeFichas<T extends FichaHoja>(
     const deOpta = opta && ctx ? optaDe(opta.fila, ctx) : null;
 
     /* 25/12/2026: lo que más destaca (Opta frente a su puesto en la categoría) va en la misma franja de Opta, sin alto extra. */
-    const destacados = opta && ctx ? destacadosOpta(opta.fila, ctx.jugadores) : [];
+    /*
+    | Sin repetir lo que ya dicen sus cifras (26/12/2026): Gori salía con
+    | «Ocasiones creadas 38» y, al lado, «Ocasiones creadas 2,81/90' P97».
+    | Se queda la de su puesto, que lleva el total y el /90'.
+    */
+    const raiz = (label: string) => label.split(" ")[0].toLowerCase();
+    const yaDichas = new Set((deOpta?.cifras ?? []).map((c) => raiz(c.label)));
+    const destacados = opta && ctx ? destacadosOpta(opta.fila, ctx.jugadores).filter((d) => !yaDichas.has(raiz(d.label))).slice(0, 3) : [];
 
     const extras: OncePdfExtras = {};
 
@@ -546,6 +610,10 @@ export function extrasDeFichas<T extends FichaHoja>(
     }
 
     if (deOpta?.abp.length) extras.abp = deOpta.abp.slice(0, 3);
+
+    const mapa = opta ? mapas.get(String(opta.fila.playerId ?? "")) : undefined;
+
+    if (mapa) extras.mapa = mapa;
 
     if (Object.keys(extras).length) salida.set(clave, extras);
   }
@@ -592,13 +660,14 @@ export async function cargaExtrasPdf<T extends FichaHoja>(
   const doc = (clave: string) =>
     conPlazo(traeDocOpta<TablaOpta>(clave).catch(() => null), PLAZO_MS, null);
 
-  const [p, equipos, jugadores, remates, jugadoresPartidos, penaltis] = await Promise.all([
+  const [p, equipos, jugadores, remates, jugadoresPartidos, penaltis, mapas] = await Promise.all([
     perfiles,
     doc(DOCS_OPTA.equipos),
     doc(DOCS_OPTA.jugadores),
     doc(DOCS_OPTA.remates),
     doc(DOCS_OPTA.jugadoresPartidos),
     doc(DOCS_OPTA.penaltis),
+    conPlazo(traeDocOpta<DocsOptaPdf["mapas"]>(DOCS_OPTA.mapasJugador).catch(() => null), PLAZO_MS, null),
   ]);
 
   try {
@@ -608,6 +677,7 @@ export async function cargaExtrasPdf<T extends FichaHoja>(
       remates,
       jugadoresPartidos,
       penaltis,
+      mapas,
     });
   } catch (error) {
     console.error("[rivals] datos extra del PDF", error);

@@ -134,6 +134,13 @@ export type OncePdfExtras = {
   opta?: { cifras: OncePdfCifra[]; base: string };
   /** Líneas de balón parado ya escritas («Saca córners: 23 · 6 acaban en remate»). */
   abp?: string[];
+  /**
+   * Dónde toca el balón esta temporada (Opta, 26/12/2026): toques por celda de
+   * una rejilla `columnas × filas`, celda = fila × columnas + columna. La
+   * columna 0 es su portería y la última la rival; la fila 0, la banda
+   * DERECHA del que ataca (la y de Opta). Sólo con 100 toques o más.
+   */
+  mapa?: { celdas: number[]; columnas: number; filas: number; toques: number };
 };
 
 export type OncePdfPlayer = OncePdfExtras & {
@@ -510,6 +517,19 @@ const CAB_W = CONTENT_W - CAB_X - PAD;
 | no era un dato medido y se comía el sitio de lo que sí lo es. En su hueco
 | va «Cómo juega» (Wyscout), y debajo la franja de Opta y la de balón parado.
 */
+
+/*
+| El mapa de toques (26/12/2026, el analista: «su mapita de calor de por dónde
+| ha jugado más»). Va en la cabecera, a la derecha, debajo de la chapa de
+| estado y de «Volver al once»: ese hueco estaba vacío y así la ficha no
+| crece. Campo en horizontal (105 × 68) con su portería a la izquierda y la
+| flecha de ataque hacia la derecha.
+*/
+const MAPA_W = 92;
+const MAPA_H = 60;
+/** Dónde empieza el campo, desde el borde superior de la tarjeta (el rótulo va encima). */
+const MAPA_TOP = 39;
+const ROTULO_MAPA = "Dónde toca el balón · Opta";
 
 /*
 | Temporadas en el PDF: las tres últimas (la pantalla enseña cinco). Lo que
@@ -2442,7 +2462,8 @@ function medidasFicha(doc: Doc, jugador: OncePdfPlayer): MedidasFicha {
 
   const yNombreCompleto = mostrarCompleto ? 58 : null;
 
-  const filasDatos = distribuyeDatos(doc, jugador.datos, CAB_W);
+  /* Con mapa de toques, la banda de datos deja libre su columna. */
+  const filasDatos = distribuyeDatos(doc, jugador.datos, CAB_W - (jugador.mapa ? MAPA_W + 12 : 0));
 
   const yDatos = filasDatos.length ? (mostrarCompleto ? 64 : 55) : null;
 
@@ -2471,6 +2492,7 @@ function medidasFicha(doc: Doc, jugador: OncePdfPlayer): MedidasFicha {
   const finCabecera = Math.max(
     PAD + FOTO + PAD,
     (yBotones !== null ? yBotones + 17 : finDerecha) + 12,
+    jugador.mapa ? MAPA_TOP + MAPA_H + 8 : 0,
   );
 
   let cursor = finCabecera;
@@ -2645,6 +2667,104 @@ function pintaFoto(
   doc.text(jugador.dorsal, bx + w / 2 - ancho(doc, jugador.dorsal) / 2, by + 11);
 }
 
+/*
+| El mapa de toques: la rejilla de Opta (12 × 8) se suaviza (un desenfoque
+| 1-2-1 y, al pintar, interpolación entre centros de celda a ×4) para que se
+| lea como zonas y no como un tablero. Color de menos a más: del césped al ámbar y del ámbar al rojo,
+| con la escala de CADA jugador (dónde juega él, no cuánto frente a otros).
+*/
+function dibujaMapaToques(doc: Doc, x: number, y: number, mapa: NonNullable<OncePdfExtras["mapa"]>) {
+  const { columnas, filas } = mapa;
+  const bruto = (c: number, f: number) =>
+    mapa.celdas[Math.min(filas - 1, Math.max(0, f)) * columnas + Math.min(columnas - 1, Math.max(0, c))] ?? 0;
+  const PESOS = [1, 2, 1];
+  const celdas: number[] = [];
+
+  for (let f = 0; f < filas; f++) {
+    for (let c = 0; c < columnas; c++) {
+      let suma = 0;
+
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) suma += bruto(c + i, f + j) * PESOS[i + 1] * PESOS[j + 1];
+      celdas.push(suma / 16);
+    }
+  }
+
+  /* Rótulo y flecha de ataque, encima del campo. */
+  fuente(doc, 4.6, "bold");
+  ink(doc, C.tintaTenue);
+  rotulo(doc, ROTULO_MAPA, x, y - 3.2, 0.35);
+
+  const ay = y - 4.8;
+  const ax = x + MAPA_W;
+
+  stroke(doc, C.tintaMedia, 0.6);
+  doc.line(ax - 10, ay, ax - 2.6, ay);
+  fill(doc, C.tintaMedia);
+  doc.triangle(ax - 3.2, ay - 1.7, ax, ay, ax - 3.2, ay + 1.7, "F");
+
+  fill(doc, C.cesped);
+  doc.rect(x, y, MAPA_W, MAPA_H, "F");
+
+  /* Valor en un punto (columna, fila de Opta, en unidades de celda) por interpolación entre centros. */
+  const valor = (cx: number, cy: number) => {
+    const fx = Math.min(columnas - 1, Math.max(0, cx - 0.5));
+    const fy = Math.min(filas - 1, Math.max(0, cy - 0.5));
+    const x0 = Math.floor(fx);
+    const y0 = Math.floor(fy);
+    const x1 = Math.min(columnas - 1, x0 + 1);
+    const y1 = Math.min(filas - 1, y0 + 1);
+    const tx = fx - x0;
+    const ty = fy - y0;
+    const v = (c: number, f: number) => celdas[f * columnas + c] ?? 0;
+
+    return (v(x0, y0) * (1 - tx) + v(x1, y0) * tx) * (1 - ty) + (v(x0, y1) * (1 - tx) + v(x1, y1) * tx) * ty;
+  };
+
+  const SUB = 4;
+  const nx = columnas * SUB;
+  const ny = filas * SUB;
+  const valores: number[] = [];
+
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) valores.push(valor((i + 0.5) / SUB, (j + 0.5) / SUB));
+  }
+
+  const tope = Math.max(...valores);
+
+  if (tope > 0) {
+    const dx = MAPA_W / nx;
+    const dy = MAPA_H / ny;
+    const medio = mezcla(C.ambar, C.cesped, 0.55);
+
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        const a = Math.pow(valores[j * nx + i] / tope, 0.8);
+
+        if (a < 0.03) continue;
+
+        fill(doc, a < 0.55 ? mezcla(C.ambar, C.cesped, a) : mezcla(C.rojo, medio, (a - 0.55) / 0.45));
+
+        /* La fila 0 de Opta es la banda derecha del que ataca: abajo, mirando hacia la derecha. */
+        doc.rect(x + i * dx, y + MAPA_H - (j + 1) * dy, Math.min(dx + 0.15, x + MAPA_W - (x + i * dx)), dy + (j === ny - 1 ? 0 : 0.15), "F");
+      }
+    }
+  }
+
+  /* Las líneas, por encima del color. */
+  const largo = (m: number) => (m / 105) * MAPA_W;
+  const ancho68 = (m: number) => (m / 68) * MAPA_H;
+  const cy = y + MAPA_H / 2;
+
+  stroke(doc, C.lineaCampo, 0.45);
+  doc.rect(x, y, MAPA_W, MAPA_H, "S");
+  doc.line(x + MAPA_W / 2, y, x + MAPA_W / 2, y + MAPA_H);
+  doc.circle(x + MAPA_W / 2, cy, ancho68(9.15), "S");
+  doc.rect(x, cy - ancho68(20.15), largo(16.5), ancho68(40.3), "S");
+  doc.rect(x + MAPA_W - largo(16.5), cy - ancho68(20.15), largo(16.5), ancho68(40.3), "S");
+  doc.rect(x, cy - ancho68(9.16), largo(5.5), ancho68(18.32), "S");
+  doc.rect(x + MAPA_W - largo(5.5), cy - ancho68(9.16), largo(5.5), ancho68(18.32), "S");
+}
+
 function pintaFicha(
   doc: Doc,
   jugador: OncePdfPlayer,
@@ -2753,7 +2873,9 @@ function pintaFicha(
   fuente(doc, 14, "bold");
   ink(doc, C.tinta);
 
-  const nombre = recorta(doc, jugador.nombre, x + w - PAD - px);
+  /* Con mapa, el nombre llega hasta él y no por encima. */
+  const finTexto = jugador.mapa ? x + w - PAD - MAPA_W - 10 : x + w - PAD;
+  const nombre = recorta(doc, jugador.nombre, finTexto - px);
 
   doc.text(nombre, px, y + 46);
 
@@ -2762,11 +2884,15 @@ function pintaFicha(
     ink(doc, C.tintaTenue);
 
     doc.text(
-      recorta(doc, jugador.nombreCompleto, x + w - PAD - px),
+      recorta(doc, jugador.nombreCompleto, finTexto - px),
       px,
       y + medidas.yNombreCompleto,
     );
   }
+
+  /* ---------------- MAPA DE TOQUES ---------------- */
+
+  if (jugador.mapa) dibujaMapaToques(doc, x + w - PAD - MAPA_W, y + MAPA_TOP, jugador.mapa);
 
   /* ---------------- BANDA DE DATOS ---------------- */
 
@@ -2803,7 +2929,7 @@ function pintaFicha(
      dejarle el hueco reservado abría un palmo de blanco. */
   if (medidas.yBotones !== null) {
     const by = y + medidas.yBotones;
-    const topeBotones = x + w - PAD;
+    const topeBotones = finTexto;
 
     let bx = px;
 
