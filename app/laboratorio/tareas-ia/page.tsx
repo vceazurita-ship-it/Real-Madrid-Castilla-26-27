@@ -70,6 +70,7 @@ import { ComoLaDel, DelRegistro, PanelHoy, PastillasEncaje } from "@/components/
 import { FichaTarea, HOJA_PDF, HOJA_UNICA, HojaUnicaTarea, HojasPdfTarea } from "@/components/laboratorio/tareas/FichaTarea";
 import { AJUSTES_RAPIDOS, BotonDictado, PEDIDOS_RAPIDOS, TarjetaCamino, TarjetaPropuesta } from "@/components/laboratorio/tareas/Propuestas";
 import { VisorTarea } from "@/components/laboratorio/tareas/VisorTarea";
+import { MisPedidos, type PedidoRemoto } from "@/components/laboratorio/tareas/MisPedidos";
 import { Bloque, Desplegable, ESTADO, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
@@ -175,6 +176,8 @@ export default function CreadorTareasPage() {
   const [campoElegido, setCampo] = useState<number | null>(null);
   const campo = campoElegido ?? (casa.disponibles?.campo ? Math.max(4, Math.min(26, casa.disponibles.campo)) : 18);
   const [porterosElegidos, setPorteros] = useState<"0" | "1" | "2" | null>(null);
+  /* 26/12/2026 («tarda demasiado»): rápido = Fable piensa los caminos y Sonnet redacta (~1,5 min); elaborada = todo Fable (~3 min). */
+  const [calidad, setCalidad] = useState<"rapida" | "elaborada">("rapida");
   const porteros: "0" | "1" | "2" = porterosElegidos ?? (casa.disponibles ? (String(Math.min(2, casa.disponibles.porteros)) as "0" | "1" | "2") : "2");
   /* Contra el próximo rival: solo en su semana (≤ 5 días) si no se toca. */
   const [usarRivalElegido, setUsarRival] = useState<boolean | null>(null);
@@ -189,6 +192,9 @@ export default function CreadorTareasPage() {
   /* Lo propuesto y lo elegido */
   const [propuestas, setPropuestas] = useState<TareaPro[]>([]);
   const [viaPropuestas, setViaPropuestas] = useState<ViaRespuesta | null>(null);
+  /* Tus pedidos desde cualquier aparato (26/12/2026). */
+  const [pedidoAbierto, setPedidoAbierto] = useState<string | null>(null);
+  const [refrescoPedidos, setRefrescoPedidos] = useState(0);
   const [aviso, setAviso] = useState("");
   const [tarea, setTarea] = useState<TareaPro | null>(null);
   const [version, setVersion] = useState(0);
@@ -272,7 +278,7 @@ export default function CreadorTareasPage() {
     setAviso("");
     setAhora(Date.now());
     try {
-      const { via, resultado, aviso: nota } = await pide({ tipo: "proponer", objetivos, contexto, tanda: siguiente });
+      const { via, resultado, aviso: nota } = await pide({ tipo: "proponer", objetivos, contexto, tanda: siguiente, calidad });
       const tareas = (resultado.tareas ?? []).map((t, i) => validaTareaPro(t, via === "opus" ? "opus" : via, `t${siguiente}-${i}`)).filter((t): t is TareaPro => t !== null);
       if (!tareas.length) throw new Error(nota || "No ha llegado ninguna tarea válida");
       const sello = Date.now().toString(36);
@@ -291,11 +297,39 @@ export default function CreadorTareasPage() {
       /* Se apuntan en «Propuestas anteriores» (sin esperar). */
       const pedidoCorto = pedidoTexto.slice(0, 200);
       void post({ accion: "historial", tareas: conId, pedido: pedidoCorto });
+      setPedidoAbierto(null);
+      setRefrescoPedidos((n) => n + 1);
       setAnteriores((a) => (a ? [...conId.map((t) => ({ ...t, propuestaEn: new Date().toISOString(), pedido: pedidoCorto })), ...a].slice(0, 36) : a));
     } catch (error) {
       setAviso(`No se han podido proponer tareas: ${(error as Error).message}`);
       avisaTareas(false, "No han salido las tareas", (error as Error).message);
     }
+  };
+
+  /* Abrir un pedido hecho (quizá en otro aparato): sus tres tareas o la tarea cambiada. */
+  const abrePedido = (p: PedidoRemoto) => {
+    if (trabajando) {
+      toast("Espera a que termine", { description: "Cuando acabe lo que está en marcha podrás abrir otro pedido." });
+      return;
+    }
+    if (p.accion === "cambiar") {
+      const t = validaTareaPro(p.resultado?.tarea, "opus", `pedido-${p.id}`);
+      if (!t) return void toast.error("Ese cambio no trae una tarea válida");
+      setTarea(t);
+    } else {
+      const tareas = (p.resultado?.tareas ?? []).map((t, i) => validaTareaPro(t, "opus", `${p.id}-${i}`)).filter((t): t is TareaPro => t !== null);
+      if (!tareas.length) return void toast.error("Ese pedido no trae tareas válidas");
+      setPropuestas(tareas);
+      setPlan((p.resultado?.plan as PlanPropuesta | undefined) ?? null);
+      setViaPropuestas("opus");
+      setTarea(tareas[0]);
+    }
+    setPedidoAbierto(p.id);
+    setVersion((v) => v + 1);
+    setHistorial([]);
+    setConversacion([]);
+    setFaseVisor(0);
+    setAviso("");
   };
 
   const elige = (t: TareaPro) => {
@@ -328,6 +362,7 @@ export default function CreadorTareasPage() {
         pedido: texto,
         conversacion: conversacion.map((m) => ({ quien: m.quien, texto: m.texto })),
         contexto: { ...contexto, ejemplos: contexto.ejemplos.slice(0, 6) },
+        calidad,
       });
       const nueva = validaTareaPro((resultado as Resultado).tarea, via === "opus" ? "opus" : via, antes.id);
       const cambiada = nueva && JSON.stringify({ ...nueva, motor: "" }) !== JSON.stringify({ ...antes, motor: "" });
@@ -564,7 +599,7 @@ export default function CreadorTareasPage() {
                     {casa.proximo ? ` · ${casa.proximo.rival} en ${casa.proximo.dias} día${casa.proximo.dias === 1 ? "" : "s"}` : ""}
                   </span>
                   <InfoTip etiqueta="Cómo funciona">
-                    Las diseña Claude Fable 5.2, el modelo más capaz de Anthropic (Opus 5.6 de respaldo), en el PC del club con la suscripción (0 €), leyendo antes lo de la casa: las tareas reales del registro (sobre todo las del mismo MD y las mejor valoradas), la plantilla con dorsales, puestos y focos individuales, los principios del modelo de juego y el próximo partido. Tarda un par de minutos: se ve el avance real y avisa al acabar. Si el PC no lo recoge en 20 s contesta Gemini 2.5 Flash, y si tampoco, el generador propio; la pastilla dice siempre quién ha hecho lo que se ve. La carga es una estimación por formato, espacio y duración, no un dato de GPS.
+                    Las diseña Claude Fable 5.2, el modelo más capaz de Anthropic (Opus 5.6 de respaldo), en el PC del club con la suscripción (0 €), leyendo antes lo de la casa: las tareas reales del registro (sobre todo las del mismo MD y las mejor valoradas), la plantilla con dorsales, puestos y focos individuales, los principios del modelo de juego y el próximo partido. En «Rápida» (por defecto) Fable piensa los tres caminos y Claude Sonnet 5.6 redacta las fichas: ~1,5 min; «Más elaborada» lo hace todo con Fable, con fichas algo más ricas: ~3 min. Se ve el avance real y cada tarea aparece en cuanto está; avisa al acabar. Si el PC no lo recoge en 20 s contesta Gemini 2.5 Flash, y si tampoco, el generador propio; la pastilla dice siempre quién ha hecho lo que se ve. La carga es una estimación por formato, espacio y duración, no un dato de GPS.
                   </InfoTip>
                 </span>
               }
@@ -708,6 +743,16 @@ export default function CreadorTareasPage() {
               )}
 
               <div className="mt-4 flex flex-wrap items-center gap-2">
+                <Segmentos<"rapida" | "elaborada">
+                  etiqueta="Velocidad"
+                  pequeño
+                  valor={calidad}
+                  onCambia={setCalidad}
+                  opciones={[
+                    { k: "rapida", t: "Rápida · ~1,5 min" },
+                    { k: "elaborada", t: "Más elaborada · ~3 min" },
+                  ]}
+                />
                 <Button tone="primary" icon={Sparkles} onClick={() => void proponer(false)} disabled={trabajando || casa.cargando}>
                   {casa.cargando ? "Leyendo la casa…" : "Diseñar 3 tareas"}
                 </Button>
@@ -728,6 +773,8 @@ export default function CreadorTareasPage() {
             {aviso && !progreso && <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[13px] text-white/70">{aviso}</p>}
 
             {/* 2a. Mientras Claude diseña: los tres caminos ya decididos y las tareas según salen */}
+            <MisPedidos abiertoId={pedidoAbierto} onAbrir={abrePedido} refresco={refrescoPedidos + (trabajando ? 1000 : 0)} />
+
             {progreso?.tipo === "proponer" && (progreso.plan || progreso.parciales.some(Boolean)) && (
               <Bloque titulo="Tres propuestas" frase={progreso.plan ? progreso.plan.ideas.map((x) => x.titulo).join(" · ") : "Saliendo…"} info="Claude decide primero tres caminos distintos para lo que pides y luego dibuja cada tarea sabiendo cuáles son las otras dos. Cada tarjeta se completa cuando su tarea está lista.">
                 {progreso.plan?.diagnostico && <p className="mb-3 max-w-4xl text-[14px] leading-relaxed text-white/80">{progreso.plan.diagnostico}</p>}

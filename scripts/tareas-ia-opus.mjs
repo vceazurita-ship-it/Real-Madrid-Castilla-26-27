@@ -67,6 +67,18 @@ const MODELOS = (process.env.TAREAS_IA_MODELO || "fable,opus").split(",").map((m
 const ESFUERZO = process.env.TAREAS_IA_ESFUERZO || "medium";
 /** El plan de tres caminos es corto: con esfuerzo bajo sale en ~15-30 s. */
 const ESFUERZO_PLAN = process.env.TAREAS_IA_ESFUERZO_PLAN || "low";
+/**
+ * RÁPIDO (26/12/2026, «tarda demasiado»): medido con la misma petición, Fable
+ * entero con esfuerzo medio 218 s, con esfuerzo bajo 166 s, y Fable para el plan
+ * + Sonnet para las fichas con esfuerzo bajo 86 s. El tiempo es la propia ficha
+ * (~13.000 caracteres a ~100 tokens/s), no el pensar. Por defecto va «rápido»:
+ * Fable sigue pensando los tres caminos (lo creativo) y Sonnet redacta; con
+ * `calidad: "elaborada"` en el pedido, todo con Fable como antes.
+ */
+const MODELOS_RAPIDO = (process.env.TAREAS_IA_MODELO_RAPIDO || "sonnet,fable").split(",").map((m) => m.trim()).filter(Boolean);
+const ESFUERZO_RAPIDO = process.env.TAREAS_IA_ESFUERZO_RAPIDO || "low";
+let MODELOS_TAREA = MODELOS;
+let ESFUERZO_TAREA = ESFUERZO;
 const PLAZO_MS = 7 * 60_000;
 /** El plan: un solo intento, con el primer modelo y plazo corto; si no llega, los huecos de siempre. */
 const PLAZO_PLAN_MS = 70_000;
@@ -156,7 +168,7 @@ async function limpiaViejos() {
  */
 async function opus(encargo, opciones) {
   let r = null;
-  for (const m of MODELOS) {
+  for (const m of MODELOS_TAREA) {
     r = await llamaClaude(encargo, opciones, m);
     if (r.ok) return r;
     if (ABORTA.test(r.error)) {
@@ -168,7 +180,7 @@ async function opus(encargo, opciones) {
   return r;
 }
 
-function llamaClaude(encargo, { alTexto, etiqueta, esfuerzo = ESFUERZO, plazo = PLAZO_MS }, MODELO) {
+function llamaClaude(encargo, { alTexto, etiqueta, esfuerzo = ESFUERZO_TAREA, plazo = PLAZO_MS }, MODELO) {
   if (!CLAUDE) return Promise.resolve({ ok: false, texto: "", error: "no está Claude Code en este ordenador (~/.local/bin/claude.exe)" });
   const esCmd = CLAUDE.endsWith(".cmd");
   const args = [
@@ -464,6 +476,11 @@ async function principal() {
 
   const inicio = Date.now();
   try {
+    if (entrada.calidad !== "elaborada") {
+      MODELOS_TAREA = MODELOS_RAPIDO;
+      ESFUERZO_TAREA = ESFUERZO_RAPIDO;
+    }
+    console.log(`Modo ${entrada.calidad === "elaborada" ? "elaborado" : "rápido"}: fichas con ${MODELOS_TAREA[0]} (esfuerzo ${ESFUERZO_TAREA}).`);
     const resultado = entrada.accion === "cambiar" ? await cambiar(entrada) : await proponer(entrada);
     const segundos = Math.round((Date.now() - inicio) / 1000);
     if (PRUEBA) {

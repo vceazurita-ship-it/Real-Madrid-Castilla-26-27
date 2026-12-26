@@ -55,6 +55,15 @@ const LATIDO = "tareas-ia:vigia";
 const PAGINA = "tareas-ia:pagina";
 const BIBLIOTECA = "tareas-ia:biblioteca";
 const HISTORIAL = "tareas-ia:historial";
+/**
+ * 26/12/2026 («si me logo en otro dispositivo que pueda ver las tareas
+ * solicitadas»): los últimos pedidos al PC del club, con su texto, para que
+ * cualquier aparato con la sesión de administrador los vea y abra su resultado.
+ * Los pedidos viven 3 días (limpiaViejos de tareas-ia-opus.mjs).
+ */
+const MIS_PEDIDOS = "tareas-ia:mis-pedidos";
+const TOPE_MIS_PEDIDOS = 12;
+type MiPedido = { id: string; pedidoEn: string; accion: "proponer" | "cambiar"; texto: string; md?: string; calidad?: string };
 const TOPE_HISTORIAL = 36;
 /** Etiquetas: cortas, sin repetir, como mucho 8. */
 const limpiaEtiquetas = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).map((x) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, 40)).filter(Boolean))].slice(0, 8);
@@ -72,7 +81,8 @@ type Pedido = {
   accion: "proponer" | "cambiar";
   pedidoEn: string;
   estado: "pedido" | "en-marcha" | "hecho" | "fallido" | "anulado";
-  entrada: { objetivos?: ObjetivosPro; contexto?: ContextoCasa | null; tarea?: unknown; pedido?: string; conversacion?: { quien: string; texto: string }[] };
+  /* calidad «elaborada»: todo con Fable (~3 min); sin ella, Sonnet redacta las fichas (~1,5 min). */
+  entrada: { objetivos?: ObjetivosPro; contexto?: ContextoCasa | null; tarea?: unknown; pedido?: string; conversacion?: { quien: string; texto: string }[]; calidad?: "elaborada" };
   empezadoEn?: string;
   hechoEn?: string;
   etapa?: number;
@@ -236,6 +246,18 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ tareas }, { headers: { "Cache-Control": "no-store" } });
   }
 
+  /* 26/12/2026: los pedidos de cualquier aparato, con su estado y, si están hechos, su resultado. */
+  if (p.get("pedidos")) {
+    const lista = ((await readDoc<{ pedidos?: MiPedido[] }>(MIS_PEDIDOS)).data?.pedidos ?? []).filter((x) => Date.now() - Date.parse(x?.pedidoEn ?? "") < 3 * 86_400_000);
+    const docs = await Promise.all(lista.map((x) => readDoc<Pedido>(clavePedido(x.id)).then((r) => r.data).catch(() => null)));
+    const pedidos = lista.flatMap((x, i) => {
+      const d = docs[i];
+      if (!d) return [];
+      return [{ ...x, estado: d.estado, pct: d.pct ?? 0, detalle: d.detalle ?? "", hechoEn: d.hechoEn ?? null, error: d.error ?? null, modelo: d.modelo ?? d.resultado?.motor ?? null, resultado: d.estado === "hecho" ? (d.resultado ?? null) : null }];
+    });
+    return NextResponse.json({ pedidos }, { headers: { "Cache-Control": "no-store" } });
+  }
+
   /* 25/12/2026: la pantalla pregunta esto al abrir y cada minuto; de paso deja
      la señal `tareas-ia:pagina` para que el vigía mire la cola cada 3 s sólo
      mientras alguien la tiene abierta (si no, cada 30 s). */
@@ -258,6 +280,7 @@ type Cuerpo = {
   tanda?: number;
   forzar?: "gemini";
   id?: string;
+  calidad?: string;
 };
 
 function entradaDe(c: Cuerpo): Pedido["entrada"] {
@@ -266,6 +289,7 @@ function entradaDe(c: Cuerpo): Pedido["entrada"] {
   return {
     objetivos,
     contexto: typeof c.contexto === "object" && c.contexto ? c.contexto : null,
+    ...(c.calidad === "elaborada" ? { calidad: "elaborada" as const } : {}),
     ...(c.tipo === "cambiar"
       ? {
           tarea: c.tarea,
@@ -312,6 +336,9 @@ export async function POST(req: NextRequest) {
       const recientes = previos.filter((p) => Date.now() - Date.parse(p?.pedidoEn ?? "") < 15 * 60_000).slice(-20);
       return { pedidos: [...recientes, { id, pedidoEn, accion: tipo }] };
     });
+    const texto = (tipo === "cambiar" ? String(entrada.pedido ?? "") : [entrada.objetivos?.texto, ...Object.entries(entrada.objetivos ?? {}).filter(([k, v]) => typeof v === "string" && !["texto", "md"].includes(k)).map(([, v]) => v)].filter(Boolean).join(" · ")).slice(0, 200);
+    const mio: MiPedido = { id, pedidoEn, accion: tipo, texto: texto || (tipo === "cambiar" ? "Cambio de una tarea" : "Tres tareas"), ...(entrada.objetivos?.md ? { md: String(entrada.objetivos.md) } : {}), ...(entrada.calidad ? { calidad: entrada.calidad } : {}) };
+    await cambiaDoc(MIS_PEDIDOS, "tareas-ia", (actual) => ({ pedidos: [mio, ...((actual as { pedidos?: MiPedido[] } | null)?.pedidos ?? [])].slice(0, TOPE_MIS_PEDIDOS) })).catch(() => undefined);
     return NextResponse.json({ via: "opus", id });
   }
 

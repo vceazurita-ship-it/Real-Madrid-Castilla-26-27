@@ -25,6 +25,8 @@
 
 import { Equipacion, FIGURA_PELO, FIGURA_PIEL } from "@/lib/tactics/figuras";
 
+import { FiguraRealista, FiguraRealistaDefs } from "./FiguraRealista";
+
 /*
 |--------------------------------------------------------------------------
 | LETRA
@@ -149,6 +151,9 @@ export function FigurasDefs({ prefijo }: { prefijo: string }) {
         <stop offset="1" stopColor="#000" stopOpacity={0.38} />
       </radialGradient>
 
+      {/* Los de la figura realista (`variante="realista"`): seis degradados más. */}
+      <FiguraRealistaDefs prefijo={prefijo} />
+
       {(Object.keys(HALO) as Bando[]).map((bando) => (
         <radialGradient key={bando} id={id.halo(bando)}>
           <stop offset="0.35" stopColor={HALO[bando]} stopOpacity={0} />
@@ -184,6 +189,11 @@ interface SueloProps {
   anclada?: boolean;
   /** Se está arrastrando: la figura sube y la sombra se abre y se aclara. */
   elevada?: boolean;
+  /**
+   * Para la figura realista: aro más fino y sombra de contacto ceñida a las
+   * botas, como en un render, en vez del disco oscuro de la figura clásica.
+   */
+  fino?: boolean;
 }
 
 /** Medio ancho de la figura en el suelo, el mismo que usa el área de agarre. */
@@ -201,10 +211,14 @@ export function SueloFigura({
   elegida,
   anclada,
   elevada,
+  fino,
 }: SueloProps) {
   const id = ids(prefijo);
   const medio = medioFigura(alto, ancho);
   const k = achatado;
+  /* Grosor del aro y tamaño de la sombra de contacto. */
+  const g = fino ? 0.62 : 1;
+  const contacto = fino ? 0.78 : 1.15;
 
   /* El aro, algo más ancho que la figura para que se vea por los dos lados. */
   const rx = medio * 1.32;
@@ -240,7 +254,7 @@ export function SueloFigura({
         ry={ry}
         fill="none"
         stroke="rgba(0,0,0,.45)"
-        strokeWidth={elegida ? 0.66 : 0.46}
+        strokeWidth={(elegida ? 0.66 : 0.46) * g}
       />
       <ellipse
         cx={0}
@@ -249,7 +263,7 @@ export function SueloFigura({
         ry={ry}
         fill="none"
         stroke={elegida ? "#E9C46A" : kit.aro}
-        strokeWidth={elegida ? 0.38 : 0.24}
+        strokeWidth={(elegida ? 0.38 : 0.24) * g}
         strokeOpacity={elegida ? 1 : 0.92}
       />
 
@@ -300,8 +314,8 @@ export function SueloFigura({
       <ellipse
         cx={0}
         cy={0}
-        rx={medio * (elevada ? 1.4 : 1.15)}
-        ry={medio * (elevada ? 1.4 : 1.15) * k}
+        rx={medio * (elevada ? 1.4 : contacto)}
+        ry={medio * (elevada ? 1.4 : contacto) * k}
         fill={`url(#${id.contacto})`}
         opacity={elevada ? 0.55 : 1}
       />
@@ -331,9 +345,32 @@ interface Props {
   foto?: string;
   /** Se está arrastrando: el jugador se levanta del césped. */
   elevada?: boolean;
+  /**
+   * «clasica» (por defecto): cabeza de medallón con la foto, para la pizarra.
+   * «realista»: cuerpo de atleta con piel, pelo y equipación con volumen, de
+   * pie o corriendo (ver `FiguraRealista`). No usa la foto.
+   */
+  variante?: "clasica" | "realista";
+  /** Realista: mismo nombre, misma piel y mismo pelo. */
+  semilla?: string;
+  /** Realista: corriendo, con su intensidad (0-1), zancada (0-1) y hacia dónde mira. */
+  carrera?: number;
+  zancada?: number;
+  mira?: 1 | -1;
+  /** Realista: manga larga y guantes. */
+  portero?: boolean;
 }
 
-export default function PlayerFigure({
+export default function PlayerFigure(props: Props) {
+  if (props.variante === "realista") {
+    const { prefijo, alto, ancho, kit, label, elevada, semilla, carrera, zancada, mira, portero, uid } = props;
+    return <FiguraRealista prefijo={prefijo} alto={alto} ancho={ancho} kit={kit} label={label} elevada={elevada} semilla={semilla ?? uid} carrera={carrera} zancada={zancada} mira={mira} portero={portero} />;
+  }
+
+  return <FiguraClasica {...props} />;
+}
+
+function FiguraClasica({
   prefijo,
   uid,
   alto,

@@ -15,6 +15,11 @@
  *   estela.
  * - «pizarra»: la fase como en una pizarra de papel, todos donde empiezan y
  *   todas sus flechas.
+ *
+ * Figuras realistas (26/12/2026): cuerpo de atleta con su equipación, de pie
+ * o corriendo. Quien se mueve corre de verdad —zancada, braceo e inclinado
+ * hacia donde va—, mirando a su lado de la pantalla aunque la cámara gire. La
+ * velocidad sale de comparar el instante con el de 60 ms después.
  */
 
 import { useId, useMemo } from "react";
@@ -22,7 +27,7 @@ import { useId, useMemo } from "react";
 import { BalonOficial } from "@/components/tactics/BalonOficial";
 import PitchMarkings from "@/components/tactics/PitchMarkings";
 import PlayerFigure, { FigurasDefs, PlacaJugador, SueloFigura, medioFigura } from "@/components/tactics/PlayerFigure";
-import { EQUIPACIONES, fotoFigura, medidasFigura, type Equipacion } from "@/lib/tactics/figuras";
+import { EQUIPACIONES, medidasFigura, type Equipacion } from "@/lib/tactics/figuras";
 import {
   ES_ENVIO,
   KX,
@@ -254,7 +259,7 @@ export type CampoTareaProps = {
   modo: "animado" | "pizarra";
   figuras?: boolean;
   nombres?: boolean;
-  /** Fotos de la plantilla por nombre (minúsculas sin tildes). */
+  /** Fotos de la plantilla por nombre (minúsculas sin tildes). Las figuras realistas no las usan (26/12/2026). */
   fotos?: Record<string, string>;
   /** Cámara: estirado y giro de las fichas, y orden de pintado. */
   levanta?: number;
@@ -264,14 +269,58 @@ export type CampoTareaProps = {
   className?: string;
 };
 
-const claveNombre = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+/** Lo que se mueve cada uno: corre o no, con qué intensidad, zancada y hacia dónde mira en pantalla. */
+type Marcha = { carrera?: number; zancada: number; mira: 1 | -1 };
 
-export function CampoTarea({ tarea, calc, fase, t, modo, figuras = false, nombres = true, fotos = {}, levanta = 1, gira = 0, profundidad, encuadre, className }: CampoTareaProps) {
+/** Paso de la comparación, en segundos de juego. */
+const PASO_MARCHA = 0.06;
+
+export function CampoTarea({ tarea, calc, fase, t, modo, figuras = false, nombres = true, levanta = 1, gira = 0, profundidad, encuadre, className }: CampoTareaProps) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const c = calc[Math.min(fase, calc.length - 1)];
   const k = encuadre.k;
   const instante = useMemo(() => (c ? estadoEn(tarea, c, modo === "pizarra" ? 0 : t) : null), [c, modo, t, tarea]);
   const porId = useMemo(() => new Map(tarea.jugadores.map((j) => [j.id, j])), [tarea.jugadores]);
+
+  /*
+  | La marcha de cada uno: dónde estará 60 ms después dice si corre, a qué
+  | velocidad y hacia qué lado de la pantalla (deshaciendo el giro de la
+  | cámara). La zancada avanza con el tiempo de juego y se redondea a 16
+  | posturas para que la figura memorizada no se redibuje por nada.
+  */
+  const marcha = useMemo(() => {
+    const m: Record<string, Marcha> = {};
+    if (!figuras || !c || !instante) return m;
+    const dur = Math.max(1, c.fase.duracion || 5);
+    const sig = modo === "animado" && t < 1 ? estadoEn(tarea, c, Math.min(1, t + PASO_MARCHA / dur)) : null;
+    const cos = Math.cos((-gira * Math.PI) / 180);
+    const sin = Math.sin((-gira * Math.PI) / 180);
+    const segundos = t * dur;
+    for (const j of tarea.jugadores) {
+      const a = instante.pos[j.id];
+      const b = sig?.pos[j.id];
+      const porDefecto: 1 | -1 = j.equipo === "B" ? -1 : 1;
+      if (!a || !b) {
+        m[j.id] = { zancada: 0, mira: porDefecto };
+        continue;
+      }
+      const dx = (b.x - a.x) * KX;
+      const dy = b.y - a.y;
+      const v = Math.hypot(b.x - a.x, dy) / PASO_MARCHA;
+      if (v < 1.1) {
+        m[j.id] = { zancada: 0, mira: porDefecto };
+        continue;
+      }
+      const intensidad = Math.round(Math.min(1, Math.max(0.3, (v - 1.1) / 5)) * 10) / 10;
+      const enPantalla = dx * cos - dy * sin;
+      const cadencia = 1.15 + 0.55 * intensidad;
+      /* Cada dorsal con su desfase: que no corran todos a la vez con la misma pierna. */
+      const desfase = (Number(j.dorsal) || 0) * 0.13;
+      const zancada = (Math.floor((segundos * cadencia + desfase) * 16) % 16) / 16;
+      m[j.id] = { carrera: intensidad, zancada, mira: Math.abs(enPantalla) < 0.02 ? porDefecto : enPantalla > 0 ? 1 : -1 };
+    }
+    return m;
+  }, [c, figuras, gira, instante, modo, t, tarea]);
 
   /* Juego de rectas: dentro de la fase, el tiempo de juego (tras recolocar). */
   const tj = !c ? 0 : modo === "pizarra" ? 0 : c.recoloca ? Math.max(0, (t - 0.15) / 0.85) : t;
@@ -374,7 +423,6 @@ export function CampoTarea({ tarea, calc, fase, t, modo, figuras = false, nombre
           const ficha = fichaDe(j);
           const conBalon = instante.poseedor === j.id;
           const nombre = nombres ? (j.nombre ?? "").split(/\s+/).slice(-1)[0] : "";
-          const foto = j.nombre ? fotos[claveNombre(j.nombre)] : undefined;
           const medidas = figuras ? medidasFigura(undefined, undefined) : null;
           const medio = medidas ? medioFigura(medidas.alto, medidas.ancho) : 2.4;
           const anclaY = figuras ? 0 : 2.4 * 0.55;
@@ -382,7 +430,7 @@ export function CampoTarea({ tarea, calc, fase, t, modo, figuras = false, nombre
             <g key={j.id} transform={`translate(${P.x.toFixed(2)} ${P.y.toFixed(2)}) scale(${k.toFixed(3)})`} style={{ pointerEvents: "none" }}>
               <title>{[j.dorsal, j.nombre, j.rol].filter(Boolean).join(" · ")}</title>
               {medidas ? (
-                <SueloFigura prefijo={uid} alto={medidas.alto} ancho={medidas.ancho} kit={kit} bando={j.equipo === "B" ? "away" : "home"} achatado={Math.min(1, 0.45 * levanta)} elegida={conBalon} />
+                <SueloFigura prefijo={uid} alto={medidas.alto} ancho={medidas.ancho} kit={kit} bando={j.equipo === "B" ? "away" : "home"} achatado={Math.min(1, 0.45 * levanta)} elegida={conBalon} fino />
               ) : (
                 <>
                   <ellipse cx={0} cy={anclaY} rx={medio * 0.95} ry={medio * 0.42} fill="rgba(0,0,0,.38)" />
@@ -392,7 +440,20 @@ export function CampoTarea({ tarea, calc, fase, t, modo, figuras = false, nombre
               <g transform={`rotate(${gira.toFixed(2)}) translate(0 ${anclaY}) scale(1 ${levanta.toFixed(3)}) translate(0 ${-anclaY})`}>
                 {medidas ? (
                   <>
-                    <PlayerFigure prefijo={uid} uid={`${uid}-${j.id}`} alto={medidas.alto} ancho={medidas.ancho} kit={kit} label={j.dorsal} foto={fotoFigura(foto)} />
+                    <PlayerFigure
+                      variante="realista"
+                      prefijo={uid}
+                      uid={`${uid}-${j.id}`}
+                      semilla={j.nombre || `${j.equipo}-${j.dorsal}`}
+                      alto={medidas.alto}
+                      ancho={medidas.ancho}
+                      kit={kit}
+                      label={j.dorsal}
+                      portero={j.portero}
+                      carrera={marcha[j.id]?.carrera}
+                      zancada={marcha[j.id]?.zancada}
+                      mira={marcha[j.id]?.mira}
+                    />
                     <PlacaJugador kit={kit} dorsal={j.dorsal} nombre={nombre} y={1.15} elegida={conBalon} />
                   </>
                 ) : (
