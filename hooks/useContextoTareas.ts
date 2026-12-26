@@ -16,9 +16,17 @@
  *   escritos para esa jornada.
  * - **Disponibles** (estado de la plantilla, 25/12/2026): lesionados, primer
  *   equipo, selección y sancionados fuera; control de carga/tocado, avisados.
+ * - **Cómo trabaja la casa** (26/12/2026, con el Excel de contenidos ya en el
+ *   registro): perfil de cada MD (duración típica de una tarea por tipo,
+ *   formatos, contenidos) y los tipos con su nombre de la hoja
+ *   (`lib/laboratorio/tareas-casa.ts`).
+ * - **Hoy** (26/12/2026): el MD y lo ya planeado HOY, del borrador del editor
+ *   del microciclo en este aparato (`rmcf-microciclo-borrador`), de lo que el
+ *   creador ya le ha mandado y, si no, de las filas de la hoja con la fecha
+ *   de hoy. Manda sobre el MD calculado por el calendario.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Papa from "papaparse";
 
 import { cargaPlantilla } from "@/hooks/usePlayers";
@@ -30,6 +38,7 @@ import {
   ausentesDePlantilla,
   diasHasta,
   disponiblesDePlantilla,
+  MDS,
   escogeEjemplos,
   focosDeLaHoja,
   mdDeHoy,
@@ -38,6 +47,8 @@ import {
   referenciaPorMd,
   type ContextoCasa,
 } from "@/lib/laboratorio/tareas-pro";
+import { delRegistroParaPedido, encajeEnElDia, fechaIso, leePendientesMicro, parecidasDelRegistro, perfilesPorMd, tiposDeLaHoja } from "@/lib/laboratorio/tareas-casa";
+import type { HoyCasa, TareaHoy, TareaPro } from "@/lib/laboratorio/tareas-pro";
 import { semanaActual } from "@/lib/tactics/oncesSemana";
 import type { Player } from "@/types/player";
 
@@ -53,8 +64,40 @@ type Datos = {
   modelo: ContextoCasa["modelo"];
   proximo: ContextoCasa["proximo"];
   rival: ContextoCasa["rivalScouting"];
+  hoy: HoyCasa | null;
   cargando: boolean;
 };
+
+/** El borrador del editor del microciclo (app/laboratorio/microciclo): sólo se lee. */
+const BORRADOR_MICRO = "rmcf-microciclo-borrador";
+
+type TareaBorrador = { tarea?: string; tipoTarea?: string; contenidoPrincipal?: string; formato?: string; tiempo?: number; fase?: string };
+
+/**
+ * Lo planeado hoy: el borrador del editor (si tiene el día de hoy) más lo que
+ * el creador ya le ha mandado y aún no ha recogido; si no, la hoja.
+ */
+function hoyDe(registro: RegistroTarea[] | null, hoyIso: string): HoyCasa | null {
+  const deTarea = (t: TareaBorrador): TareaHoy => ({ tipo: String(t.tipoTarea ?? "").trim(), contenido: String(t.contenidoPrincipal ?? "").trim(), formato: String(t.formato ?? "").trim() || undefined, tiempo: Number(t.tiempo) || undefined, fase: String(t.fase ?? "").trim() || undefined });
+  const vale = (t: TareaHoy) => !!(t.tipo || t.contenido);
+  const pendientes = leePendientesMicro()
+    .filter((p) => p.fecha === hoyIso)
+    .map((p) => ({ ...deTarea(p.tarea), deCreador: true }));
+  try {
+    const b = JSON.parse(window.localStorage.getItem(BORRADOR_MICRO) ?? "null") as { micro?: number; rival?: string; sesiones?: { fecha?: string; md?: string; tareas?: TareaBorrador[] }[] } | null;
+    const ses = b?.sesiones?.find((x) => x?.fecha === hoyIso);
+    if (ses?.md) {
+      const tareas = (ses.tareas ?? []).filter((t) => !/-COMP$/i.test(String(t.tarea ?? ""))).map(deTarea).filter(vale);
+      return { fecha: hoyIso, md: String(ses.md).toUpperCase().replace(/\s+/g, ""), fuente: "microciclo", micro: b?.micro, rival: b?.rival, tareas: [...tareas, ...pendientes] };
+    }
+  } catch {
+    /* sin borrador legible: se mira la hoja */
+  }
+  const filas = (registro ?? []).filter((f) => fechaIso(f.fecha) === hoyIso && f.md);
+  if (!filas.length) return null;
+  const tareas = filas.filter((f) => !/-COMP$/i.test(f.tarea) && !/competici/i.test(f.tipoTarea)).map((f) => deTarea(f)).filter(vale);
+  return { fecha: hoyIso, md: filas[0].md.toUpperCase().replace(/\s+/g, ""), fuente: "hoja", micro: filas[0].micro, rival: filas[0].rival, tareas: [...tareas, ...pendientes] };
+}
 
 /** Nombre legible de un campo del scouting: «DEF_BLOQUE_BAJO_ESPALDA» → «Def · bloque bajo espalda». */
 const nombreCampo = (c: string) => {
@@ -84,7 +127,7 @@ function scoutingDe(jornadas: JornadaRival[], s: { rival: string; fecha: string;
 const sinTildes = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
 export function useContextoTareas() {
-  const [datos, setDatos] = useState<Datos>({ registro: null, plantilla: null, focos: {}, modelo: [], proximo: null, rival: null, cargando: true });
+  const [datos, setDatos] = useState<Datos>({ registro: null, plantilla: null, focos: {}, modelo: [], proximo: null, rival: null, hoy: null, cargando: true });
 
   useEffect(() => {
     let vivo = true;
@@ -92,7 +135,8 @@ export function useContextoTareas() {
     void (async () => {
       const [reg, jugadores, hojaPlantilla, hojaModelo, semana, jornadas] = await Promise.allSettled([loadRegistro(), cargaPlantilla(), traeCsv(CSV_PLANTILLA), traeCsv(CSV_MODELO), semanaActual(), cargaJornadas()]);
       if (!vivo) return;
-      const hoy = new Date().toISOString().slice(0, 10);
+      /* La fecha local (en UTC, de madrugada salía el día anterior). */
+      const hoy = new Date().toLocaleDateString("sv-SE");
       const s = semana.status === "fulfilled" ? semana.value : null;
       const dias = s ? diasHasta(hoy, s.fecha) : null;
       setDatos({
@@ -102,6 +146,7 @@ export function useContextoTareas() {
         modelo: hojaModelo.status === "fulfilled" ? modeloParaContexto(filas(hojaModelo.value)) : [],
         proximo: s && dias != null && dias >= 0 ? { rival: s.rival, fecha: s.fecha, dias, lado: s.lado === "casa" ? "en casa" : "fuera" } : null,
         rival: jornadas.status === "fulfilled" && s && dias != null && dias >= 0 ? scoutingDe(jornadas.value, s) : null,
+        hoy: hoyDe(reg.status === "fulfilled" ? reg.value.tareas : null, hoy),
         cargando: false,
       });
     })();
@@ -125,6 +170,14 @@ export function useContextoTareas() {
   const referencia = useMemo(() => referenciaPorMd(datos.registro ?? []), [datos.registro]);
   const ausentes = useMemo(() => ausentesDePlantilla(datos.plantilla ?? []), [datos.plantilla]);
   const disponibles = useMemo(() => disponiblesDePlantilla(datos.plantilla ?? []), [datos.plantilla]);
+  const perfiles = useMemo(() => perfilesPorMd(datos.registro ?? []), [datos.registro]);
+  const tiposCasa = useMemo(() => tiposDeLaHoja(datos.registro ?? []), [datos.registro]);
+
+  /** Vuelve a mirar lo planeado hoy (tras «Añadir al microciclo de hoy»). */
+  const releeHoy = useCallback(() => setDatos((d) => ({ ...d, hoy: hoyDe(d.registro, new Date().toLocaleDateString("sv-SE")) })), []);
+
+  /** El MD de hoy según el microciclo, si es uno de los del selector. */
+  const mdDelMicro = datos.hoy && MDS.some((m) => m.k === datos.hoy?.md) ? datos.hoy.md : null;
 
   /** El contexto para un pedido concreto (MD, disponibles, rival y lo pedido). */
   const contextoPara = (o: { md: string; campo: number; porteros: number; usarRival: boolean; pedido: string }): ContextoCasa => ({
@@ -139,12 +192,31 @@ export function useContextoTareas() {
     ejemplos: escogeEjemplos(datos.registro ?? [], o.md, o.pedido),
     referenciaMd: referencia,
     modelo: datos.modelo,
+    tiposCasa,
+    perfilMd: perfiles[o.md] ?? null,
+    hoy: datos.hoy && datos.hoy.md === o.md ? datos.hoy : null,
   });
+
+  const registro = datos.registro;
+  const hoyCasa = datos.hoy;
+  /** «Como la que hicisteis el 23/11». */
+  const parecidas = useCallback((t: TareaPro) => parecidasDelRegistro(t, registro ?? []), [registro]);
+  /** Lo hecho en la casa para lo que se está pidiendo (al momento). */
+  const delRegistro = useCallback((pedido: string, md: string) => delRegistroParaPedido(registro ?? [], pedido, md), [registro]);
+  /** ¿Cuadra con el día y con lo ya planeado hoy? */
+  const encaje = useCallback((t: TareaPro, md: string) => encajeEnElDia(t, md, perfiles[md], hoyCasa && hoyCasa.md === md ? hoyCasa : null), [perfiles, hoyCasa]);
 
   return {
     cargando: datos.cargando,
     proximo: datos.proximo,
-    mdSugerido: mdDeHoy(datos.proximo?.dias),
+    mdSugerido: mdDelMicro ?? mdDeHoy(datos.proximo?.dias),
+    hoy: datos.hoy,
+    perfiles,
+    tiposCasa,
+    parecidas,
+    delRegistro,
+    encaje,
+    releeHoy,
     cuentas: { registro: datos.registro?.length ?? 0, plantilla: plantilla.length, modelo: datos.modelo.length, rival: datos.rival?.campos.length ?? 0 },
     rival: datos.rival,
     ausentes,

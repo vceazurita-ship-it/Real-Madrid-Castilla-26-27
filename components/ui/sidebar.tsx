@@ -82,6 +82,7 @@ import {
   Video,
   Upload,
   Radar,
+  SatelliteDish,
   Sparkles,
   FileText,
   FileSearch,
@@ -407,6 +408,8 @@ export const SECCIONES: Seccion[] = [
       { href: "/laboratorio/gol-explicado", label: "Gol explicado", icon: Goal, soloAdmin: true, claves: ["gol explicado", "nota por jugador", "relato", "voz en off", "Astra"] },
       /* 15/12/2026: los rótulos Astra de LaLiga TV (estela de la conducción y «desde medio campo»), sólo para el admin. */
       { href: "/laboratorio/ruptura", label: "Rompe líneas", icon: Route, soloAdmin: true, claves: ["ruptura", "rompelíneas", "jugada que rompe", "huella", "km/h", "conducción", "metros ganados", "líneas superadas", "desde medio campo", "xT", "Astra"] },
+      /* 26/12/2026: «sé proactivo una vez a la semana»: lo nuevo de GitHub, X, Opta/Wyscout/Hudl y el stack, con «Hazlo». */
+      { href: "/laboratorio/radar", label: "Radar semanal", icon: SatelliteDish, soloAdmin: true, claves: ["radar", "novedades", "GitHub", "avances", "últimas novedades", "estado del arte", "releases"] },
       { href: "/data-center", label: "Subir CSV", icon: Upload, soloAdmin: true, claves: ["Centro de Datos", "CSV"] },
     ],
   },

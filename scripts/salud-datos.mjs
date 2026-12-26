@@ -379,6 +379,8 @@ async function minutosRealesRender() {
   const desde = `${HOY.slice(0, 7)}-01T00:00:00Z`;
   let ms = 0;
   let n = 0;
+  /* 26/12/2026: ¿alguna sin inicio y fin de compilación? Entonces es tiempo de despliegue (con el arranque). */
+  let conArranque = false;
   let cursor = "";
   for (let vuelta = 0; vuelta < 10; vuelta++) {
     const lista = await pide(`/services/${id}/deploys?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
@@ -390,13 +392,21 @@ async function minutosRealesRender() {
         viejo = true;
         continue;
       }
+      /* Las canceladas no se cuentan (26/12/2026). */
+      if (/cancel/i.test(String(d.status ?? ""))) continue;
       if (!d.finishedAt) continue;
-      ms += Date.parse(d.finishedAt) - Date.parse(d.createdAt);
+      /* Sólo la compilación si la API la da por separado; si no, del alta al final (incluye arranque). */
+      const iniBuild = d.build?.startedAt ?? d.buildStartedAt;
+      const finBuild = d.build?.finishedAt ?? d.buildFinishedAt;
+      const dura = iniBuild && finBuild ? Date.parse(finBuild) - Date.parse(iniBuild) : Date.parse(d.finishedAt) - Date.parse(d.createdAt);
+      if (!(iniBuild && finBuild)) conArranque = true;
+      if (!Number.isFinite(dura) || dura < 0) continue;
+      ms += dura;
       n++;
     }
     if (viejo || lista.length < 100) break;
   }
-  return { publicaciones: n, minutos: Math.round(ms / 60_000) };
+  return { publicaciones: n, minutos: Math.round(ms / 60_000), conArranque };
 }
 
 async function miraRender() {
@@ -406,9 +416,10 @@ async function miraRender() {
       return null;
     });
     if (reales) {
-      estado.render = { publicacionesMes: reales.publicaciones, minutosEstimados: reales.minutos, tope: 500, estimado: false };
-      notas.push(`Render: ${reales.publicaciones} compilaciones este mes, ${reales.minutos} de los 500 minutos gratis (dato de su API).`);
-      if (reales.minutos > 400) avisos.push(`Render: ${reales.minutos} de 500 minutos de compilación este mes (dato de su API). Conviene juntar lo pendiente en una sola publicación hasta el día 1.`);
+      const que = reales.conArranque ? "tiempo de despliegue (incluye arranque)" : "minutos de compilación";
+      estado.render = { publicacionesMes: reales.publicaciones, minutosEstimados: reales.minutos, tope: 500, estimado: false, ...(reales.conArranque ? { incluyeArranque: true } : {}) };
+      notas.push(`Render: ${reales.publicaciones} despliegues este mes (sin los cancelados), ${reales.minutos} de los 500 minutos gratis: ${que}, dato de su API.`);
+      if (reales.minutos > 400) avisos.push(`Render: ${reales.minutos} de 500 min este mes (${que}, dato de su API). Conviene juntar lo pendiente en una sola publicación hasta el día 1.`);
       return;
     }
     const { execFileSync } = require("node:child_process");

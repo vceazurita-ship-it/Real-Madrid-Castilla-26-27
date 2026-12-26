@@ -32,6 +32,8 @@ import { DescargasEnSegundoPlano } from "@/components/ui/DescargasEnSegundoPlano
 import { AvisoTareasPendientes } from "@/components/portada/AvisoTareasPendientes";
 import { AvisoBaseDatos } from "@/components/ui/AvisoBaseDatos";
 import { LanzaderaGlobal } from "@/components/video/LanzaderaGlobal";
+import { DictadoGlobal } from "@/components/ui/DictadoGlobal";
+import { BotonDictado } from "@/components/ui/BotonDictado";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -144,6 +146,7 @@ export default function RootLayout({
               <BotonAyuda />
               <BotonAlertas />
               <ThemeToggle />
+              <BotonDictado />
               <PageExportButton />
             </MenuFlotante>
 
@@ -183,6 +186,8 @@ export default function RootLayout({
             <TituloPestana />
             {/* Dos dedos en el mousepad sobre cualquier vídeo: más rápido o más lento (31/10/2026). */}
             <LanzaderaGlobal />
+            {/* Un micro junto a cada campo de texto para dictar en vez de teclear, sobre todo en el móvil (26/12/2026). */}
+            <DictadoGlobal />
           </DataProvider>
         </ThemeProvider>
       </body>

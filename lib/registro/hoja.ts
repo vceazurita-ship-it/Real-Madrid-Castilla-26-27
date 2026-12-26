@@ -542,7 +542,8 @@ export function filasDelMicro(micro: MicroNuevo): FilaRegistro[] {
   const numero = (valor: number) => (valor > 0 ? valor : "");
 
   for (const sesion of micro.sesiones) {
-    for (const tarea of tareasQueSeEscriben(sesion)) {
+    /* Sin huecos en la hoja: las vacías no se escriben y las demás se renumeran (T1, T2… seguidas). */
+    for (const tarea of renumera({ ...sesion, tareas: tareasQueSeEscriben(sesion) }).tareas) {
       filas.push({
         /* Lo que el editor no toca va primero: lo suyo manda encima. */
         ...(tarea.extra ?? {}),

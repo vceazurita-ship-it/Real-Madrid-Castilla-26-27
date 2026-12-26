@@ -500,7 +500,7 @@ function TarjetaIdea({
             <span className="mt-0.5 block truncate text-[12px] text-white/50">
               {idea.pantalla}
               {idea.prioridad === 1 ? " · próximo partido" : ""}
-              {CUENTAS_X.length > 1 ? ` · @${cuentaDeIdea(idea)}` : ""}
+              {cuentaDeIdea(idea) === "radar" ? " · radar semanal" : CUENTAS_X.length > 1 ? ` · @${cuentaDeIdea(idea)}` : ""}
             </span>
           )}
         </span>
@@ -550,7 +550,9 @@ function TarjetaIdea({
         <dd className="min-w-0 text-white/60">
           <span className="italic">«{idea.extracto}»</span>{" "}
           <a href={idea.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 whitespace-nowrap text-[#C8A96B] hover:underline">
-            Ver en X · @{cuentaDeIdea(idea)}{fecha(idea.fecha) ? ` · ${fecha(idea.fecha)}` : ""} <ArrowUpRight size={12} />
+            {/* 26/12/2026: las del radar semanal (/laboratorio/radar) no vienen de X. */}
+            {cuentaDeIdea(idea) === "radar" ? "Ver la fuente · radar semanal" : `Ver en X · @${cuentaDeIdea(idea)}`}
+            {fecha(idea.fecha) ? ` · ${fecha(idea.fecha)}` : ""} <ArrowUpRight size={12} />
           </a>
         </dd>
       </dl>

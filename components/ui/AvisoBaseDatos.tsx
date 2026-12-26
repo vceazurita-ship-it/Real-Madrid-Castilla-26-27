@@ -26,7 +26,7 @@ type Estado = {
   comprobadoEn?: string;
   base?: { bytes: number; caduca?: string; dias?: number };
   b2?: { bytes: number; ficheros: number; tope: number };
-  render?: { publicacionesMes: number; minutosEstimados: number; tope: number; porBuild?: number; estimado?: boolean };
+  render?: { publicacionesMes: number; minutosEstimados: number; tope: number; porBuild?: number; estimado?: boolean; incluyeArranque?: boolean };
   supabase?: string;
   copia?: { dia: string; bytes: number };
   avisos?: string[];
@@ -40,19 +40,25 @@ const fechaCorta = (iso: string) => iso.split("-").reverse().join("/");
 const textoRender = (r: NonNullable<Estado["render"]>) =>
   r.estimado
     ? `${r.publicacionesMes} publicaciones este mes × unos ${r.porBuild ?? 4} min ≈ ${r.minutosEstimados} de ${r.tope} min. Es una estimación: la cifra exacta llega con la clave de la API de Render; Render además avisa por correo al 70 %.`
-    : `${r.minutosEstimados} de ${r.tope} min este mes, en ${r.publicacionesMes} compilaciones (dato de la API de Render).`;
+    : r.incluyeArranque
+      ? `${r.minutosEstimados} de ${r.tope} min este mes en ${r.publicacionesMes} despliegues (sin los cancelados): tiempo de despliegue de la API de Render, incluye el arranque, así que la compilación sola es algo menos.`
+      : `${r.minutosEstimados} de ${r.tope} min de compilación este mes, en ${r.publicacionesMes} compilaciones sin las canceladas (dato de la API de Render).`;
 const mb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1).replace(".", ",")} GB` : `${Math.round(b / 1e6)} MB`);
 
-function Barra({ nombre, uso, detalle }: { nombre: string; uso: number; detalle: string }) {
+function Barra({ nombre, uso, detalle, estimado = false }: { nombre: string; uso: number; detalle: string; estimado?: boolean }) {
   /* El % que se lee es el real (puede pasar de 100); la barra se corta en su ancho. */
   const pct = Math.max(0, Math.round(uso * 100));
   const ancho = Math.min(100, pct);
-  const color = pct >= 85 ? "#ef4444" : pct >= 70 ? "#f59e0b" : "#22c55e";
+  /* 26/12/2026: una estimación nunca sale en rojo (el analista: «el dato es falso»); como mucho, ámbar. */
+  const color = pct >= 85 && !estimado ? "#ef4444" : pct >= 70 ? "#f59e0b" : "#22c55e";
   return (
     <li>
       <div className="flex items-baseline justify-between gap-3 text-sm">
         <span className="font-semibold text-white">{nombre}</span>
-        <span className="tabular-nums text-white/70">{pct} %</span>
+        <span className="tabular-nums text-white/70">
+          {estimado ? "≈ " : ""}
+          {pct} %{estimado ? " (estimación)" : ""}
+        </span>
       </div>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
         <div className="h-full rounded-full" style={{ width: `${ancho}%`, background: color }} />
@@ -147,6 +153,7 @@ export function AvisoBaseDatos() {
                   nombre="Render · minutos de compilación"
                   uso={estado.render.minutosEstimados / estado.render.tope}
                   detalle={textoRender(estado.render)}
+                  estimado={estado.render.estimado}
                 />
               )}
               {estado.base && <Barra nombre="Base de datos" uso={estado.base.bytes / 1e9} detalle={`${mb(estado.base.bytes)} de 1 GB.`} />}
@@ -259,9 +266,11 @@ export function PanelPlataformas({ estado }: { estado: Estado | null | undefined
       : !estado || !mayor
         ? "Todavía no ha llegado la comprobación de hoy"
         : mayor.pct >= 100
-          ? `${mayor.nombre} al ${mayor.pct} %: pasado el tope gratis`
+          ? mayor.estimado
+            ? `${mayor.nombre} ≈ ${mayor.pct} % (estimación): conviene juntar publicaciones`
+            : `${mayor.nombre} al ${mayor.pct} %: pasado el tope gratis`
           : mayor.pct >= 70
-          ? `${mayor.nombre} al ${mayor.pct} %: conviene liberar`
+          ? `${mayor.nombre} ${mayor.estimado ? `≈ ${mayor.pct} % (estimación)` : `al ${mayor.pct} %`}: conviene liberar`
           : `Todo por debajo del 70 % · lo más lleno, ${mayor.nombre.split(" ·")[0].split(" (")[0]} (${mayor.pct} %)`;
   const caduca = estado?.base?.caduca && estado.base.dias != null && estado.base.dias >= 0 ? estado.base : null;
 
@@ -273,8 +282,9 @@ export function PanelPlataformas({ estado }: { estado: Estado | null | undefined
       info={
         <>
           Donde vive todo ahora: la web en Render, los datos en su base y los vídeos y copias en Backblaze, frente a su tope gratis. Lo
-          deja cada día el ordenador del club (scripts/salud-datos.mjs, documento salud:plataformas). Lo de Render es una estimación:
-          publicaciones de este mes × unos 8 minutos. Por encima del 70 % llega un correo sólo si «Límites de las plataformas» está activo
+          deja cada día el ordenador del club (scripts/salud-datos.mjs, documento salud:plataformas). Lo de Render, con la clave de su API, es
+          el dato real del mes sin los despliegues cancelados (si la API no separa la compilación, es tiempo de despliegue e incluye el
+          arranque); sin clave, una estimación: publicaciones de este mes × unos 4 minutos, que nunca sale en rojo. Por encima del 70 % llega un correo sólo si «Límites de las plataformas» está activo
           en Correos automáticos.
         </>
       }
@@ -289,7 +299,7 @@ export function PanelPlataformas({ estado }: { estado: Estado | null | undefined
       ) : usos.length ? (
         <ul className="grid gap-4 sm:grid-cols-3">
           {usos.map((u) => (
-            <Barra key={u.clave} nombre={u.nombre} uso={u.pct / 100} detalle={u.detalle} />
+            <Barra key={u.clave} nombre={u.nombre} uso={u.pct / 100} detalle={u.detalle} estimado={u.estimado} />
           ))}
         </ul>
       ) : (

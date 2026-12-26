@@ -37,25 +37,48 @@
  *   condicionantes); chips de fases bajo el campo.
  * - Exportar: PDF, compartir el PDF (WhatsApp/correo desde el móvil) y la
  *   tarea en texto para pegar.
+ *
+ * 26/12/2026, cuarta vuelta (con el Excel de contenidos semanales ya en el
+ * registro): aprende de la casa y encaja en la semana.
+ * - El MD sale del microciclo de HOY (borrador del editor o la hoja) antes
+ *   que del calendario, y se ve lo ya planeado hoy y el objetivo del día
+ *   (m²/j, intensidad y la duración real de una tarea en la casa).
+ * - Al escribir el pedido, «Ya lo habéis trabajado»: tareas del registro que
+ *   casan, al momento y sin IA, con enlace a su microciclo.
+ * - Claude y Gemini reciben el perfil del MD de la casa (tipos con su
+ *   duración, formatos, contenidos), los tipos con su nombre de la hoja y lo
+ *   planeado hoy. Cada propuesta dice si encaja en el día (y si choca con lo
+ *   de hoy) y «como la del 23/11» si hay una parecida en el registro.
+ * - «Añadir al microciclo de hoy»: la deja como borrador para el editor del
+ *   microciclo (nunca escribe en la hoja); «Encájala en el día» la ajusta en
+ *   un toque.
+ * - Ficha con «Qué corregir» (3 consignas), variantes por número y portero;
+ *   la tarea en UNA hoja vertical en PNG o PDF.
+ * - Biblioteca con favoritas, etiquetas, buscador, filtro por fase y las
+ *   propuestas anteriores.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookmarkPlus, ChevronDown, ClipboardCopy, FileDown, LayoutDashboard, MessageSquareText, Send, Share2, SlidersHorizontal, Sparkles, Trash2, Undo2, Wand2, Zap } from "lucide-react";
+import { BookmarkPlus, CalendarPlus, ChevronDown, ClipboardCopy, FileDown, FileImage, LayoutDashboard, MessageSquareText, Send, Share2, SlidersHorizontal, Sparkles, Undo2, Wand2, Zap } from "lucide-react";
 import { toast } from "sonner";
 
 import { AbpHeader, Button } from "@/components/abp/ui";
-import { FichaTarea, HOJA_PDF, HojasPdfTarea } from "@/components/laboratorio/tareas/FichaTarea";
+import { BibliotecaTareas, etiquetasSolas, type Anterior, type Guardada } from "@/components/laboratorio/tareas/Biblioteca";
+import { ComoLaDel, DelRegistro, PanelHoy, PastillasEncaje } from "@/components/laboratorio/tareas/Casa";
+import { FichaTarea, HOJA_PDF, HOJA_UNICA, HojaUnicaTarea, HojasPdfTarea } from "@/components/laboratorio/tareas/FichaTarea";
 import { AJUSTES_RAPIDOS, BotonDictado, PEDIDOS_RAPIDOS, TarjetaCamino, TarjetaPropuesta } from "@/components/laboratorio/tareas/Propuestas";
 import { VisorTarea } from "@/components/laboratorio/tareas/VisorTarea";
-import { Bloque, ESTADO, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
+import { Bloque, Desplegable, ESTADO, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { useContextoTareas } from "@/hooks/useContextoTareas";
 import { avisaTareas, useEncargoTareas, type Progreso, type Resultado, type ViaRespuesta } from "@/hooks/useEncargoTareas";
 import { confirmar } from "@/lib/avisos";
 import { capturaNodo } from "@/lib/export/captura";
+import { descargaDataUrl } from "@/lib/export/lienzos";
+import { fechaCortaCasa, guardaPendientesMicro, leePendientesMicro, nivelDeEncaje, pedidoParaEncajar, tareaAlMicro } from "@/lib/laboratorio/tareas-casa";
 import { GRUPOS_OBJETIVO, type ClaveGrupo } from "@/lib/laboratorio/tareas-ia";
 import {
   MDS,
@@ -79,10 +102,11 @@ const NOMBRE_MOTOR: Record<MotorPro, string> = { opus: "Claude Fable 5.2 · PC d
 const COLOR_MOTOR: Record<MotorPro, string> = { opus: ORO_CP, gemini: "#60A5FA", reglas: ESTADO.neutro };
 
 type Mensaje = { quien: "yo" | "ia"; texto: string; porque?: string; motor?: MotorPro };
-type Guardada = TareaPro & { guardadaEn: string };
 type EstadoPc = { vivo: boolean; vistoEn: string | null; equipo: string | null } | null;
+/** Dos hojas apaisadas (descargar o compartir) o UNA hoja vertical (PDF o PNG). */
+type ModoExporta = "descargar" | "compartir" | "hoja-pdf" | "hoja-png";
+const post = (cuerpo: Record<string, unknown>) => fetch("/api/laboratorio/tareas-ia", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) }).catch(() => null);
 
-const fechaCorta = (iso: string) => (iso ? new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "short" }) : "");
 const nombreArchivo = (s: string) =>
   s
     .toLowerCase()
@@ -177,7 +201,8 @@ export default function CreadorTareasPage() {
   const [biblioteca, setBiblioteca] = useState<Guardada[] | null>(null);
   const [pc, setPc] = useState<EstadoPc>(null);
   const [ahora, setAhora] = useState(0);
-  const [pdf, setPdf] = useState<{ tarea: TareaPro; modo: "descargar" | "compartir" } | null>(null);
+  const [anteriores, setAnteriores] = useState<Anterior[] | null>(null);
+  const [pdf, setPdf] = useState<{ tarea: TareaPro; modo: ModoExporta } | null>(null);
   const hojasRef = useRef<HTMLDivElement>(null);
 
   const trabajando = progreso !== null;
@@ -263,6 +288,10 @@ export default function CreadorTareasPage() {
       setConversacion([]);
       setFaseVisor(0);
       avisaTareas(true, via === "opus" ? "Claude ha diseñado tres tareas" : "Tres tareas listas", conId.map((t) => t.titulo).join(" · "));
+      /* Se apuntan en «Propuestas anteriores» (sin esperar). */
+      const pedidoCorto = pedidoTexto.slice(0, 200);
+      void post({ accion: "historial", tareas: conId, pedido: pedidoCorto });
+      setAnteriores((a) => (a ? [...conId.map((t) => ({ ...t, propuestaEn: new Date().toISOString(), pedido: pedidoCorto })), ...a].slice(0, 36) : a));
     } catch (error) {
       setAviso(`No se han podido proponer tareas: ${(error as Error).message}`);
       avisaTareas(false, "No han salido las tareas", (error as Error).message);
@@ -338,18 +367,55 @@ export default function CreadorTareasPage() {
   };
 
   /* ---------------- Biblioteca ---------------- */
-  const guarda = async () => {
-    if (!tarea) return;
-    const r = await fetch("/api/laboratorio/tareas-ia", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accion: "guardar", tarea }) }).catch(() => null);
+  const guarda = async (t: TareaPro | null = tarea) => {
+    if (!t) return;
+    const r = await post({ accion: "guardar", tarea: t });
     if (r?.ok) {
-      toast.success("Guardada en la biblioteca", { description: tarea.titulo });
+      toast.success("Guardada en la biblioteca", { description: `${t.titulo} · ${etiquetasSolas(t).slice(0, 2).join(" · ")}` });
       void cargaBiblioteca();
     } else toast.error("No se ha podido guardar en la biblioteca");
   };
 
+  /* Favorita o etiquetas: se pinta ya y, si la base no lo guarda, se vuelve atrás. */
+  const marca = async (g: Guardada, cambio: { favorita?: boolean; etiquetas?: string[] }) => {
+    setBiblioteca((b) => (b ?? []).map((x) => (x.id === g.id ? { ...x, ...cambio } : x)));
+    const r = await post({ accion: "marcar", id: g.id, ...cambio });
+    if (!r?.ok) {
+      setBiblioteca((b) => (b ?? []).map((x) => (x.id === g.id ? g : x)));
+      toast.error("No se ha podido guardar el cambio en la biblioteca");
+    }
+  };
+
+  const cargaAnteriores = async () => {
+    const r = await fetch("/api/laboratorio/tareas-ia?historial=1", { cache: "no-store" }).catch(() => null);
+    const d = r?.ok ? ((await r.json()) as { tareas?: Anterior[] }) : null;
+    setAnteriores(d?.tareas ?? []);
+  };
+
+  /* ---------------- Al microciclo de hoy (borrador, nunca la hoja) ---------------- */
+  const alMicro = async () => {
+    if (!tarea) return;
+    const hoyIso = new Date().toLocaleDateString("sv-SE");
+    const lista = leePendientesMicro();
+    if (lista.some((x) => x.id === tarea.id && x.fecha === hoyIso)) {
+      toast("Ya está mandada al microciclo de hoy", { description: "Se añade al abrir el editor del microciclo." });
+      return;
+    }
+    const mdTarea = tarea.md || md;
+    const enc = casa.encaje(tarea, mdTarea);
+    if (nivelDeEncaje(enc) === "choca" && !(await confirmar({ titulo: "Choca con el día", texto: enc.filter((x) => x.nivel === "choca").map((x) => x.texto).join(" · "), aceptar: "Añadir igualmente" }))) return;
+    guardaPendientesMicro([...lista, { id: tarea.id, fecha: hoyIso, md: casa.hoy?.md ?? mdTarea, titulo: tarea.titulo, creadaEn: new Date().toISOString(), tarea: tareaAlMicro(tarea) }]);
+    casa.releeHoy();
+    const href = casa.hoy?.fuente === "hoja" && casa.hoy.micro ? `/laboratorio/microciclo?micro=${casa.hoy.micro}` : "/laboratorio/microciclo";
+    toast.success("Añadida al microciclo de hoy, como borrador", {
+      description: "Entra en el día de hoy al abrir el editor; a la hoja sólo pasa con «Escribir en la hoja».",
+      action: { label: "Abrir el editor", onClick: () => router.push(href) },
+    });
+  };
+
   const borra = async (g: Guardada) => {
     if (!(await confirmar({ titulo: "¿Borrar la tarea de la biblioteca?", texto: g.titulo, peligro: true }))) return;
-    const r = await fetch("/api/laboratorio/tareas-ia", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accion: "borrar", id: g.id }) }).catch(() => null);
+    const r = await post({ accion: "borrar", id: g.id });
     if (r?.ok) setBiblioteca((b) => (b ?? []).filter((x) => x.id !== g.id));
     else toast.error("No se ha podido borrar");
   };
@@ -375,7 +441,7 @@ export default function CreadorTareasPage() {
     }
   };
 
-  const exportaPdf = (modo: "descargar" | "compartir" = "descargar") => {
+  const exportaPdf = (modo: ModoExporta = "descargar") => {
     if (!tarea || pdf) return;
     setPdf({ tarea, modo });
   };
@@ -400,6 +466,21 @@ export default function CreadorTareasPage() {
         await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
         const hojas = Array.from(hojasRef.current?.querySelectorAll<HTMLElement>("[data-hoja-pdf]") ?? []);
         if (!hojas.length) throw new Error("no hay hojas");
+        /* 26/12/2026: UNA hoja vertical, en PNG o en PDF. */
+        if (pdf.modo === "hoja-png" || pdf.modo === "hoja-pdf") {
+          const png = pdf.modo === "hoja-png";
+          const { dataUrl } = await capturaNodo(hojas[0], { pixelRatio: 2, backgroundColor: "#FFFFFF", width: HOJA_UNICA.ancho, height: HOJA_UNICA.alto, formato: png ? "png" : "jpeg", quality: 0.92 });
+          const base = `tarea-${nombreArchivo(pdf.tarea.titulo)}`;
+          if (png) await descargaDataUrl(dataUrl, `${base}.png`);
+          else {
+            const { jsPDF } = await import("jspdf");
+            const doc1 = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
+            doc1.addImage(dataUrl, "JPEG", 0, 0, doc1.internal.pageSize.getWidth(), doc1.internal.pageSize.getHeight(), undefined, "FAST");
+            doc1.save(`${base}-1-hoja.pdf`);
+          }
+          toast.success(png ? "Imagen descargada" : "PDF de una hoja descargado", { id: espera });
+          return;
+        }
         const { jsPDF } = await import("jspdf");
         const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
         const W = doc.internal.pageSize.getWidth();
@@ -445,6 +526,26 @@ export default function CreadorTareasPage() {
   const nChips = Object.values(chips).filter(Boolean).length;
   const motorTarea: MotorPro | null = tarea?.motor ?? null;
   const focoMd = MDS.find((m) => m.k === md)?.foco ?? "";
+  /* De dónde sale el MD (26/12/2026): el microciclo de hoy manda sobre el calendario. */
+  const fuenteMd =
+    mdElegido && mdElegido !== casa.mdSugerido
+      ? "elegido a mano"
+      : casa.hoy && casa.hoy.md === md
+        ? `según el microciclo${casa.hoy.fuente === "microciclo" ? " (borrador de este aparato)" : " (hoja)"}${casa.hoy.rival ? ` · ${casa.hoy.rival}` : ""}`
+        : casa.proximo
+          ? `por el calendario: ${casa.proximo.rival} en ${casa.proximo.dias} día${casa.proximo.dias === 1 ? "" : "s"}`
+          : "sin partido a la vista";
+  const { delRegistro: buscaRegistro, encaje: encajeDe, parecidas: parecidasDe } = casa;
+  const delRegistro = useMemo(() => (frase.trim().length >= 4 ? buscaRegistro(frase, md) : []), [buscaRegistro, frase, md]);
+  const mdTarea = tarea ? tarea.md || md : md;
+  const encajeTarea = useMemo(() => (tarea ? encajeDe(tarea, tarea.md || md) : []), [encajeDe, tarea, md]);
+  const parecidaTarea = useMemo(() => (tarea ? parecidasDe(tarea)[0] : undefined), [parecidasDe, tarea]);
+  /* Encaje y parecida de cada propuesta, una vez por tanda (no en cada segundo del reloj). */
+  const extrasPropuestas = useMemo(() => propuestas.map((t) => ({ encaje: encajeDe(t, t.md || md), parecida: parecidasDe(t)[0] })), [propuestas, encajeDe, parecidasDe, md]);
+  const pedidoEncaje = tarea ? pedidoParaEncajar(tarea, mdTarea, encajeTarea, casa.perfiles[mdTarea]) : "";
+  /* Para «Partir de ésta»: lo del registro se suma al pedido. */
+  const partirDe = (x: { tipo: string; formato: string; contenido: string; secundario: string; fecha: string }) =>
+    setFrase((f) => `${f.trim() ? `${f.trim()}. ` : ""}Partiendo de la del ${fechaCortaCasa(x.fecha)}: ${x.tipo}${x.formato ? ` ${x.formato}` : ""}, ${[x.contenido, x.secundario].filter(Boolean).join(" / ")}`.slice(0, 380));
 
   return (
     <main className="min-h-screen bg-[#0B0F14] text-white">
@@ -482,7 +583,7 @@ export default function CreadorTareasPage() {
               frase={focoMd ? `${md}: ${focoMd.split(":")[0]}` : "Una frase y el día del microciclo"}
               info={
                 <>
-                  El MD sale solo del calendario (próximo partido) y fija el perfil de carga: {focoMd || "elige uno"}. Jugadores de campo y porteros son los disponibles: las tareas se diseñan para esa cifra exacta. «Contra el próximo rival» hace que Claude piense en su forma de defender o atacar. Los chips son opcionales y afinan el contenido.
+                  El MD sale del microciclo de hoy (el borrador del editor en este aparato o la hoja de registro) y, si no hay, del calendario (próximo partido); fija el perfil de carga: {focoMd || "elige uno"}. Claude recibe además cómo trabaja la casa ese día (duración de una tarea por tipo, formatos y contenidos del registro) y lo ya planeado hoy, para no repetirlo. Jugadores de campo y porteros son los disponibles: las tareas se diseñan para esa cifra exacta. «Contra el próximo rival» hace que Claude piense en su forma de defender o atacar. Los chips son opcionales y afinan el contenido.
                 </>
               }
             >
@@ -525,6 +626,7 @@ export default function CreadorTareasPage() {
               </label>
               <BotonDictado etiqueta="Dictar qué quieres trabajar" alTexto={(t) => setFrase(t)} />
               </div>
+              <DelRegistro lista={delRegistro} onUsar={partirDe} />
 
               <div className="mt-3 flex min-w-0 flex-wrap items-end gap-x-5 gap-y-3">
                 <div className="min-w-0">
@@ -581,6 +683,8 @@ export default function CreadorTareasPage() {
                   <SlidersHorizontal size={14} aria-hidden /> Afinar{nChips ? ` (${nChips})` : ""} <ChevronDown size={13} className={verChips ? "rotate-180" : ""} aria-hidden />
                 </button>
               </div>
+
+              {!casa.cargando && <PanelHoy md={md} hoy={casa.hoy} perfil={casa.perfiles[md]} fuenteMd={fuenteMd} />}
 
               {verChips && (
                 <div className="mt-3 grid min-w-0 gap-x-5 gap-y-2.5 lg:grid-cols-2">
@@ -647,7 +751,20 @@ export default function CreadorTareasPage() {
                 {plan?.diagnostico && <p className="mb-3 max-w-4xl text-[14px] leading-relaxed text-white/80">{plan.diagnostico}</p>}
                 <div className="grid min-w-0 gap-3 md:grid-cols-3">
                   {propuestas.map((p, i) => (
-                    <TarjetaPropuesta key={p.id} t={p} i={i} activa={p.id === tarea?.id} onElige={() => elige(p)} fotos={casa.fotos} />
+                    <TarjetaPropuesta
+                      key={p.id}
+                      t={p}
+                      i={i}
+                      activa={p.id === tarea?.id}
+                      onElige={() => elige(p)}
+                      fotos={casa.fotos}
+                      pie={
+                        <span className="flex min-w-0 flex-col gap-1">
+                          <PastillasEncaje items={extrasPropuestas[i]?.encaje ?? []} compacto />
+                          {extrasPropuestas[i]?.parecida && <ComoLaDel p={extrasPropuestas[i].parecida!} />}
+                        </span>
+                      }
+                    />
                   ))}
                 </div>
               </Bloque>
@@ -663,25 +780,83 @@ export default function CreadorTareasPage() {
                   accion={motorTarea ? <Pastilla color={COLOR_MOTOR[motorTarea]}>{NOMBRE_MOTOR[motorTarea]}</Pastilla> : undefined}
                 >
                   <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <Button tone="primary" icon={LayoutDashboard} onClick={aPizarra}>
-                      Abrir en la pizarra táctica
+                    <Button tone="primary" icon={CalendarPlus} onClick={() => void alMicro()} disabled={trabajando} title="La deja como borrador en el día de hoy del editor del microciclo; a la hoja sólo pasa con «Escribir en la hoja»">
+                      Añadir al microciclo de hoy
+                    </Button>
+                    <Button icon={LayoutDashboard} onClick={aPizarra}>
+                      Pizarra táctica
                     </Button>
                     <Button icon={BookmarkPlus} onClick={() => void guarda()}>
-                      Guardar en la biblioteca
-                    </Button>
-                    <Button icon={FileDown} onClick={() => exportaPdf("descargar")} disabled={pdf !== null}>
-                      {pdf?.modo === "descargar" ? "Haciendo el PDF…" : "PDF"}
+                      Guardar
                     </Button>
                     <Button icon={Share2} onClick={() => exportaPdf("compartir")} disabled={pdf !== null} title="El PDF a WhatsApp, correo… (en el móvil o la tableta; si el navegador no comparte archivos, se descarga)">
                       {pdf?.modo === "compartir" ? "Preparando…" : "Compartir"}
                     </Button>
-                    <Button icon={MessageSquareText} onClick={() => void copiaTexto()} title="La tarea entera en texto, con negritas de WhatsApp">
-                      Texto
-                    </Button>
-                    <Button icon={ClipboardCopy} onClick={() => void copiaFila()} title="Fila con las columnas del registro del microciclo">
-                      Fila del registro
-                    </Button>
+                    <Desplegable
+                      etiqueta="Exportar la tarea"
+                      ancho={300}
+                      boton={
+                        <span className="inline-flex items-center gap-1.5 px-1">
+                          <FileDown size={14} aria-hidden /> {pdf ? "Preparando…" : "Exportar"} <ChevronDown size={13} aria-hidden />
+                        </span>
+                      }
+                    >
+                      {(cierra) =>
+                        (
+                          [
+                            [FileImage, "Una hoja · PNG", "Vertical, para WhatsApp o el vestuario", () => exportaPdf("hoja-png")],
+                            [FileDown, "Una hoja · PDF", "A4 vertical, lista para imprimir", () => exportaPdf("hoja-pdf")],
+                            [FileDown, "Ficha completa · PDF", "Dos hojas apaisadas con todas las fases", () => exportaPdf("descargar")],
+                            [MessageSquareText, "Texto", "Con negritas de WhatsApp", () => void copiaTexto()],
+                            [ClipboardCopy, "Fila del registro", "Columnas de la hoja de registro, con tabuladores", () => void copiaFila()],
+                          ] as const
+                        ).map(([Icono, t, d, hacer]) => (
+                          <button
+                            key={t}
+                            type="button"
+                            role="menuitem"
+                            disabled={pdf !== null && t !== "Texto" && t !== "Fila del registro"}
+                            onClick={() => {
+                              cierra();
+                              hacer();
+                            }}
+                            className="flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-white/[0.06] disabled:opacity-40"
+                          >
+                            <Icono size={15} className="mt-0.5 shrink-0 text-[#C8A96B]" aria-hidden />
+                            <span className="min-w-0">
+                              <span className="block text-[13px] font-semibold text-white">{t}</span>
+                              <span className="block text-[11.5px] text-white/55">{d}</span>
+                            </span>
+                          </button>
+                        ))
+                      }
+                    </Desplegable>
                   </div>
+
+                  {/* 26/12/2026: encaje en el día y parecida del registro */}
+                  {(encajeTarea.length > 0 || parecidaTarea) && (
+                    <div className="mb-3 flex min-w-0 flex-col gap-1.5 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <span className="mr-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-white/55">Encaje en {mdTarea}</span>
+                        <PastillasEncaje items={encajeTarea} />
+                        {pedidoEncaje && (
+                          <button
+                            type="button"
+                            disabled={trabajando}
+                            onClick={() => void aplicaCambio(pedidoEncaje)}
+                            title={pedidoEncaje}
+                            className="rounded-full border border-[#C8A96B]/60 px-2.5 py-0.5 text-[12px] font-semibold text-[#E9C46A] transition hover:bg-[#C8A96B]/10 disabled:opacity-40"
+                          >
+                            Encájala en el día
+                          </button>
+                        )}
+                        <InfoTip etiqueta="Cómo se mide">
+                          m²/jugador e intensidad contra el perfil del día; minutos de trabajo (series × minutos) contra la mediana de ese tipo de tarea en ese MD en vuestro registro (o la de todas las tareas del MD si hay menos de 3 de ese tipo); y lo ya planeado hoy: mismo tipo, mismo tipo y contenido (choca) y minutos de la sesión frente a lo habitual del MD. «Encájala en el día» pide a Claude el cambio justo.
+                        </InfoTip>
+                      </div>
+                      {parecidaTarea && <ComoLaDel p={parecidaTarea} />}
+                    </div>
+                  )}
 
                   {(tarea.resumen || tarea.porque) && (
                     <div className="mb-3 max-w-4xl space-y-1 text-[14px] leading-snug">
@@ -791,37 +966,20 @@ export default function CreadorTareasPage() {
             {/* 5. Biblioteca */}
             <Bloque
               titulo="Biblioteca"
-              frase={biblioteca === null ? "Cargando…" : biblioteca.length ? `${biblioteca.length} tarea${biblioteca.length > 1 ? "s" : ""} guardada${biblioteca.length > 1 ? "s" : ""}` : "Aún no hay tareas guardadas"}
-              info="Se guardan en la base de la plataforma (sólo las ve el administrador), hasta 150. Para llevar una al microciclo: «Fila del registro» y pegarla en la hoja o en el editor del microciclo."
+              frase={biblioteca === null ? "Cargando…" : biblioteca.length ? `${biblioteca.length} guardada${biblioteca.length > 1 ? "s" : ""} · ${biblioteca.filter((g) => g.favorita).length} favorita${biblioteca.filter((g) => g.favorita).length === 1 ? "" : "s"}` : "Aún no hay tareas guardadas"}
+              info="Guardadas en la base de la plataforma (sólo las ve el administrador), hasta 150; la estrella las marca como favoritas y cada una lleva sus etiquetas (fase, contenido, tipo y MD salen solas; «etiqueta» añade una propia). «Propuestas anteriores» son las últimas 36 tareas que ha propuesto el creador, con el pedido que las trajo. El buscador mira título, contenidos, tipo, fase, MD, etiquetas y pedido."
               accion={
                 <Link href="/laboratorio/microciclo" className="text-[12px] text-white/60 underline-offset-2 hover:text-white hover:underline">
                   Editor del microciclo
                 </Link>
               }
             >
-              {biblioteca && biblioteca.length > 0 && (
-                <ul className="grid min-w-0 gap-2 md:grid-cols-2 xl:grid-cols-3">
-                  {biblioteca.map((g) => (
-                    <li key={g.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
-                      <button type="button" className="min-w-0 flex-1 text-left" onClick={() => elige(g)} title="Abrir esta tarea">
-                        <span className="block truncate text-sm font-semibold text-white">{g.titulo}</span>
-                        <span className="block truncate font-mono text-[11px] tabular-nums text-white/55">
-                          {g.md ? `${g.md} · ` : ""}
-                          {formatoPro(g)} · {g.espacio.largo}×{g.espacio.ancho} m · {g.series}×{minutosTexto(g.minutos)} · {fechaCorta(g.guardadaEn)}
-                        </span>
-                      </button>
-                      <button type="button" onClick={() => void borra(g)} aria-label={`Borrar ${g.titulo}`} className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-white/55 hover:bg-white/[0.06] hover:text-white">
-                        <Trash2 size={15} aria-hidden />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <BibliotecaTareas guardadas={biblioteca} anteriores={anteriores} onPideAnteriores={() => void cargaAnteriores()} onAbrir={elige} onBorrar={(g) => void borra(g)} onMarcar={(g, c) => void marca(g, c)} onGuardar={(t) => void guarda(t)} />
             </Bloque>
           </div>
         </section>
       </div>
-      {pdf && <HojasPdfTarea ref={hojasRef} tarea={pdf.tarea} fotos={casa.fotos} />}
+      {pdf && (pdf.modo === "hoja-png" || pdf.modo === "hoja-pdf" ? <HojaUnicaTarea ref={hojasRef} tarea={pdf.tarea} fotos={casa.fotos} pie={pdf.tarea.md ? `${pdf.tarea.md} · ${formatoPro(pdf.tarea)} · ${minutosTexto(tiempoTotalPro(pdf.tarea))} en total` : undefined} /> : <HojasPdfTarea ref={hojasRef} tarea={pdf.tarea} fotos={casa.fotos} />)}
     </main>
   );
 }

@@ -60,6 +60,10 @@ export function tipoCanonico(valor: string, tipos: string[]) {
  * (detrás de las de entreno y delante del partido, como Alt+N). Con la fase
  * vacía se propone la de su contenido (la misma regla que «Pegar la hoja de
  * la semana») o, si no se sabe, la más usada con ese tipo de tarea.
+ *
+ * 26/12/2026: una tarea que se deja EN BLANCO sigue en la rejilla (para poder
+ * reescribirla); al escribir en la hoja, filasDelMicro salta las vacías y
+ * renumera, así nunca queda «T1, T3» sin T2.
  */
 export function ponEnCelda(
   micro: MicroNuevo,
@@ -94,13 +98,18 @@ export function ponEnCelda(
   if (bloque < entreno.length) {
     /* En su sitio: en un día de partido con activación, el COMP no se mueve. */
     let vista = -1;
+    /* 26/12/2026: vaciar una celda NO quita la tarea mientras se escribe (borrar
+       para reescribir la hacía desaparecer); el hueco lo cierra filasDelMicro al
+       escribir en la hoja, que salta las vacías y renumera. */
 
-    tareas = dia.tareas.map((tarea) => {
-      if (esCompeticion(tarea)) return tarea;
+    tareas = dia.tareas.flatMap((tarea) => {
+      if (esCompeticion(tarea)) return [tarea];
 
       vista += 1;
 
-      return vista === bloque ? nueva : tarea;
+      if (vista !== bloque) return [tarea];
+
+      return [nueva];
     });
   } else {
     tareas = [...entreno, nueva, ...dia.tareas.filter(esCompeticion)];

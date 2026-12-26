@@ -101,16 +101,17 @@ export function puntosDeAtencion(d: DatosResumen): Punto[] {
   const avisoRender = avisos.filter((a) => /^Render\b/i.test(a));
   for (const u of usosPlataformas(salud)) {
     if (u.pct < 70) continue;
-    const pasado = u.pct >= 100;
+    /* 26/12/2026: una estimación no «pasa el tope» ni sale en rojo: se dice que es estimación. */
+    const pasado = u.pct >= 100 && !u.estimado;
     const nombre = u.nombre.split(" ·")[0].split(" (")[0];
     const texto =
       u.clave === "render" && u.usado != null && u.tope != null
-        ? `Render${pasado ? ", pasado el tope" : ""}: ${u.usado} de ${u.tope} minutos este mes${u.estimado ? " (estimado)" : ""} · juntar lo pendiente en una publicación`
+        ? `Render${pasado ? ", pasado el tope" : ""}: ${u.estimado ? "≈ " : ""}${u.usado} de ${u.tope} minutos este mes${u.estimado ? " (estimación)" : ""} · juntar lo pendiente en una publicación`
         : `${nombre}: ${u.pct} % de su tope gratis${pasado ? ", pasado el tope" : ""} · liberar espacio en Plataformas`;
     p.push({
       clave: `uso:${u.clave}`,
-      color: u.pct >= 85 ? ESTADO.mal : ESTADO.medio,
-      etiqueta: `${u.pct} %`,
+      color: u.pct >= 85 && !u.estimado ? ESTADO.mal : ESTADO.medio,
+      etiqueta: `${u.estimado ? "≈ " : ""}${u.pct} %`,
       corto: nombre,
       texto,
       detalle: u.clave === "render" && avisoRender.length ? avisoRender.join(" ") : undefined,
@@ -228,8 +229,8 @@ export function Resumen({ d, ir }: { d: DatosResumen; ir: Ir }) {
             <Heroe
               etiqueta="Límites"
               valor={mayor ? `${mayor.pct} %` : salud === undefined ? "…" : "—"}
-              unidad={mayor ? (mayor.pct >= 100 ? "pasado el tope" : "lo más lleno") : undefined}
-              delta={mayor ? <Pastilla color={mayor.pct >= 85 ? ESTADO.mal : mayor.pct >= 70 ? ESTADO.medio : ESTADO.bien}>{mayor.nombre.split(" ·")[0].split(" (")[0]}</Pastilla> : undefined}
+              unidad={mayor ? (mayor.estimado ? "estimación" : mayor.pct >= 100 ? "pasado el tope" : "lo más lleno") : undefined}
+              delta={mayor ? <Pastilla color={mayor.pct >= 85 && !mayor.estimado ? ESTADO.mal : mayor.pct >= 70 ? ESTADO.medio : ESTADO.bien}>{mayor.nombre.split(" ·")[0].split(" (")[0]}</Pastilla> : undefined}
             />
           </button>
         </div>

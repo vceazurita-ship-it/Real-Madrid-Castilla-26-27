@@ -5,6 +5,11 @@
  * montarla y dirigirla. En pantalla (`FichaTarea`, con el kit de la app) y en
  * PDF (`HojasPdfTarea`: dos hojas A4 apaisadas con la paleta de los
  * documentos del club, papel blanco y tinta azul).
+ *
+ * 26/12/2026: «Qué corregir» (tres consignas «situación → lo que se dice»)
+ * arriba del todo, variantes por número de jugadores y el papel del portero;
+ * y `HojaUnicaTarea`, la tarea en UNA hoja A4 vertical (PNG o PDF) para
+ * colgar en el vestuario o mandar por WhatsApp.
  */
 
 import { forwardRef, useMemo, type ReactNode } from "react";
@@ -79,6 +84,35 @@ export function FichaTarea({ tarea, alElegirFase, fotos }: { tarea: TareaPro; al
         ))}
       </div>
 
+      {tarea.corregir.length > 0 && (
+        <div className="min-w-0 rounded-2xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.06] p-4">
+          <h4 className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#C8A96B]">
+            Qué corregir · {tarea.corregir.length} consignas
+            <InfoTip>Lo que el entrenador dice en el campo cuando pasa cada situación. Son las tres correcciones que más rinden en esta tarea; los errores de fondo van abajo, en «Errores a vigilar».</InfoTip>
+          </h4>
+          <ol className="mt-2 grid gap-2 md:grid-cols-3">
+            {tarea.corregir.map((c, i) => {
+              const [situacion, consigna] = c.split(/\s*(?:→|->)\s*/, 2);
+              return (
+                <li key={i} className="flex min-w-0 gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#C8A96B] font-mono text-[12px] font-bold text-black">{i + 1}</span>
+                  <span className="min-w-0 text-[13.5px] leading-snug">
+                    {consigna ? (
+                      <>
+                        <span className="block text-white/65">{situacion}</span>
+                        <b className="mt-0.5 block font-semibold text-white">{consigna}</b>
+                      </>
+                    ) : (
+                      <span className="text-white/90">{c}</span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      )}
+
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <div className="min-w-0 space-y-3 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
           <div>
@@ -125,12 +159,14 @@ export function FichaTarea({ tarea, alElegirFase, fotos }: { tarea: TareaPro; al
         <div className="min-w-0 space-y-4 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
           <Lista titulo="Progresión" items={tarea.progresiones} />
           <Lista titulo="Regresión" items={tarea.regresiones} />
+          <Lista titulo="Con otro número" items={tarea.variantes.map((v) => `${v.jugadores}: ${v.cambio}`)} info="Cómo montarla si hoy hay menos o más jugadores de campo, manteniendo la regla que la define." />
         </div>
       </div>
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-3">
-        <div className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
-          <Lista titulo="Errores a corregir" items={tarea.errores} />
+        <div className="min-w-0 space-y-4 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+          <Lista titulo="Errores a vigilar" items={tarea.errores} />
+          <Lista titulo="Portero" items={tarea.portero} />
         </div>
         <div className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
           <h4 className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/55">
@@ -313,11 +349,21 @@ export const HojasPdfTarea = forwardRef<HTMLDivElement, { tarea: TareaPro; fotos
             <SeccionPdf pequena titulo="Regresión">
               <ListaPdf items={tarea.regresiones} />
             </SeccionPdf>
+            {tarea.variantes.length > 0 && (
+              <SeccionPdf pequena titulo="Con otro número">
+                <ListaPdf items={tarea.variantes.map((v) => `${v.jugadores}: ${v.cambio}`)} />
+              </SeccionPdf>
+            )}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <SeccionPdf pequena titulo="Errores a corregir">
-              <ListaPdf items={tarea.errores} />
+            <SeccionPdf pequena titulo={tarea.corregir.length ? "Qué corregir" : "Errores a corregir"}>
+              <ListaPdf items={tarea.corregir.length ? tarea.corregir : tarea.errores} />
             </SeccionPdf>
+            {tarea.portero.length > 0 && (
+              <SeccionPdf pequena titulo="Portero">
+                <ListaPdf items={tarea.portero.slice(0, 2)} />
+              </SeccionPdf>
+            )}
             <SeccionPdf pequena titulo="Carga y material">
               <div>
                 RPE {tarea.carga.rpe} · densidad {tarea.carga.densidad} · HSR {tarea.carga.hsr} · acel./fren. {tarea.carga.accDec}
@@ -327,6 +373,115 @@ export const HojasPdfTarea = forwardRef<HTMLDivElement, { tarea: TareaPro; fotos
               {tarea.material.length > 0 && <div style={{ marginTop: 6 }}>{tarea.material.join(" · ")}</div>}
             </SeccionPdf>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  UNA HOJA (26/12/2026)                                              */
+/* ------------------------------------------------------------------ */
+
+/** A4 vertical a 990 × 1400 px (la captura va a ×2). */
+export const HOJA_UNICA = { ancho: 990, alto: 1400 };
+
+const recorta = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+
+/**
+ * La tarea entera en UNA hoja vertical, con la paleta de los documentos del
+ * club: cabecera azul con la firma rosa, las seis cifras, el montaje (fase 1
+ * en pizarra), organización, reglas y puntuación, las tres consignas de «Qué
+ * corregir», claves por puesto, progresión/regresión, otro número, portero,
+ * carga y material. Los textos se recortan para que quepa siempre.
+ */
+export const HojaUnicaTarea = forwardRef<HTMLDivElement, { tarea: TareaPro; fotos?: Record<string, string>; pie?: string }>(function HojaUnicaTarea({ tarea, fotos, pie }, ref) {
+  const calc = preparaFases(tarea);
+  const encuadre = encuadreDe(tarea);
+  const campoAncho = HOJA_UNICA.ancho - 56;
+  const campoAlto = Math.min(400, (campoAncho * encuadre.h) / encuadre.w);
+  const anchoReal = Math.min(campoAncho, (campoAlto * encuadre.w) / encuadre.h);
+  const col = { display: "flex", flexDirection: "column" as const, gap: 9, minWidth: 0 };
+  return (
+    <div ref={ref} aria-hidden style={{ position: "fixed", left: -10000, top: 0, zIndex: -1 }}>
+      <div data-hoja-pdf style={{ width: HOJA_UNICA.ancho, height: HOJA_UNICA.alto, background: PAPEL, color: TINTA, fontFamily: "Barlow, 'Barlow Condensed', system-ui, sans-serif", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <CabeceraPdf tarea={tarea} hoja="1 hoja" />
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 8, padding: "12px 28px 0" }}>
+          {datosDeTarea(tarea).map((d) => (
+            <div key={d.etiqueta} style={{ background: CREMA, borderRadius: 9, padding: "6px 10px", minWidth: 0 }}>
+              <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", color: VERDE }}>{d.etiqueta}</div>
+              <div style={{ fontSize: 20, fontWeight: 800, whiteSpace: "nowrap" }}>{d.valor}</div>
+              <div style={{ fontSize: 11, opacity: 0.75, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{d.pie}</div>
+            </div>
+          ))}
+        </div>
+        <div style={{ padding: "12px 28px 0", display: "flex", justifyContent: "center" }}>
+          <div style={{ width: anchoReal, height: campoAlto, borderRadius: 12, overflow: "hidden", background: "#123A25" }}>
+            <CampoTarea tarea={tarea} calc={calc} fase={0} t={0} modo="pizarra" encuadre={encuadre} figuras={false} fotos={fotos} />
+          </div>
+        </div>
+        <div style={{ padding: "5px 28px 0", fontSize: 11.5, color: VERDE }}>
+          Blanco: equipo A · Petos: B · Amarillo: comodín · Verde/morado: porteros · Flecha llena: pase · Discontinua: desmarque · Roja: presión · Zigzag: conducción
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, padding: "10px 28px 0", flex: 1, minHeight: 0 }}>
+          <div style={col}>
+            {(tarea.porque || tarea.organizacion) && (
+              <SeccionPdf pequena titulo="Por qué y cómo se juega">
+                {tarea.porque && <b style={{ display: "block", marginBottom: 3 }}>{recorta(tarea.porque, 200)}</b>}
+                {recorta(tarea.organizacion, 340)}
+              </SeccionPdf>
+            )}
+            <SeccionPdf pequena titulo="Reglas que provocan">
+              <ListaPdf items={tarea.reglas.slice(0, 5).map((x) => recorta(x, 140))} />
+            </SeccionPdf>
+            {tarea.puntuacion.length > 0 && (
+              <SeccionPdf pequena titulo="Puntuación">
+                <ListaPdf items={tarea.puntuacion.slice(0, 4).map((x) => recorta(x, 110))} />
+              </SeccionPdf>
+            )}
+            <SeccionPdf pequena titulo="Progresión · Regresión">
+              <ListaPdf items={[...tarea.progresiones.slice(0, 2).map((x) => `+ ${recorta(x, 110)}`), ...tarea.regresiones.slice(0, 2).map((x) => `− ${recorta(x, 110)}`)]} />
+            </SeccionPdf>
+          </div>
+          <div style={col}>
+            {(tarea.corregir.length > 0 || tarea.errores.length > 0) && (
+              <div style={{ background: TINTA, color: CREMA, borderRadius: 10, padding: "10px 14px", borderLeft: `4px solid ${ROSA}` }}>
+                <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.16em", textTransform: "uppercase", color: ROSA }}>Qué corregir</div>
+                <ol style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 13.5, lineHeight: 1.3 }}>
+                  {(tarea.corregir.length ? tarea.corregir : tarea.errores).slice(0, 3).map((x, i) => (
+                    <li key={i} style={{ marginBottom: 4 }}>
+                      {recorta(x, 150)}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+            {tarea.claves.length > 0 && (
+              <SeccionPdf pequena titulo="Claves por puesto">
+                {tarea.claves.slice(0, 4).map((c, i) => (
+                  <div key={i} style={{ marginBottom: 4 }}>
+                    <b>{c.rol}:</b> {recorta(c.puntos.slice(0, 2).join(" · "), 150)}
+                  </div>
+                ))}
+              </SeccionPdf>
+            )}
+            {(tarea.variantes.length > 0 || tarea.portero.length > 0) && (
+              <SeccionPdf pequena titulo="Otro número · Portero">
+                <ListaPdf items={[...tarea.variantes.slice(0, 2).map((v) => recorta(`${v.jugadores}: ${v.cambio}`, 130)), ...tarea.portero.slice(0, 1).map((x) => `Portero: ${recorta(x, 140)}`)]} />
+              </SeccionPdf>
+            )}
+            <SeccionPdf pequena titulo="Carga y material">
+              <div>
+                RPE {tarea.carga.rpe} · densidad {tarea.carga.densidad} · HSR {tarea.carga.hsr} · acel./fren. {tarea.carga.accDec}
+                {tarea.carga.distanciaMax ? ` · ${tarea.carga.distanciaMin}-${tarea.carga.distanciaMax} m` : ""}
+              </div>
+              {tarea.material.length > 0 && <div style={{ marginTop: 4 }}>{recorta(tarea.material.join(" · "), 160)}</div>}
+            </SeccionPdf>
+          </div>
+        </div>
+        <div style={{ padding: "8px 28px 12px", fontSize: 11, color: VERDE, display: "flex", justifyContent: "space-between", gap: 12 }}>
+          <span>{pie ?? ""}</span>
+          <span>Real Madrid Castilla · Creador de tareas · carga orientativa, sin GPS</span>
         </div>
       </div>
     </div>

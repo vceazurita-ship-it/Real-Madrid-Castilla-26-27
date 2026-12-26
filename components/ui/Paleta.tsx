@@ -496,6 +496,8 @@ export function Paleta() {
 
           <input
             ref={caja}
+            /* Ya lleva su propio micro: el del dictado global no se repite aquí (26/12/2026). */
+            data-sin-dictado={puedeDictar ? "" : undefined}
             value={clave}
             onChange={(e) => {
               /* Al cambiar el resultado, la primera fila es la activa. */

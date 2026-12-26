@@ -39,7 +39,10 @@ import {
  * - Si Gemini tampoco puede (cuota gratis agotada), las tres tareas salen del
  *   generador por reglas, sólo como último recurso.
  *
- * La biblioteca del analista es el documento `tareas-ia:biblioteca`.
+ * La biblioteca del analista es el documento `tareas-ia:biblioteca`
+ * (26/12/2026: cada tarea con `favorita` y `etiquetas`; `marcar` las cambia).
+ * Las propuestas anteriores, `tareas-ia:historial` (las últimas 36 tareas,
+ * con el pedido que las trajo): se leen sólo al abrir esa pestaña.
  * `/api/docs` no sirve ninguna clave `tareas-ia:` (ver app/api/docs).
  */
 
@@ -51,6 +54,10 @@ const LATIDO = "tareas-ia:vigia";
 /** Alguien tiene la pantalla abierta (lo mira el vigía: scripts/tareas-ia-vigia.cjs). */
 const PAGINA = "tareas-ia:pagina";
 const BIBLIOTECA = "tareas-ia:biblioteca";
+const HISTORIAL = "tareas-ia:historial";
+const TOPE_HISTORIAL = 36;
+/** Etiquetas: cortas, sin repetir, como mucho 8. */
+const limpiaEtiquetas = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).map((x) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, 40)).filter(Boolean))].slice(0, 8);
 const clavePedido = (id: string) => `tareas-ia:pedido:${id}`;
 /** El PC atiende si ha latido en el último minuto y medio. */
 const VIVO_MS = 100_000;
@@ -212,7 +219,19 @@ export async function GET(req: NextRequest) {
     const doc = (await readDoc<{ tareas?: unknown[] }>(BIBLIOTECA)).data;
     const tareas = (doc?.tareas ?? []).flatMap((t) => {
       const v = validaTareaPro(t, ((t as { motor?: string })?.motor as TareaPro["motor"]) ?? "opus");
-      return v ? [{ ...v, guardadaEn: String((t as { guardadaEn?: string }).guardadaEn ?? "") }] : [];
+      const g = t as { guardadaEn?: string; favorita?: boolean; etiquetas?: unknown };
+      return v ? [{ ...v, guardadaEn: String(g.guardadaEn ?? ""), favorita: g.favorita === true, etiquetas: limpiaEtiquetas(g.etiquetas) }] : [];
+    });
+    return NextResponse.json({ tareas }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  /* 26/12/2026: las propuestas anteriores (sólo al abrir su pestaña). */
+  if (p.get("historial")) {
+    const doc = (await readDoc<{ tareas?: unknown[] }>(HISTORIAL)).data;
+    const tareas = (doc?.tareas ?? []).flatMap((t) => {
+      const v = validaTareaPro(t, ((t as { motor?: string })?.motor as TareaPro["motor"]) ?? "opus");
+      const h = t as { propuestaEn?: string; pedido?: string };
+      return v ? [{ ...v, propuestaEn: String(h.propuestaEn ?? ""), pedido: String(h.pedido ?? "").slice(0, 200) }] : [];
     });
     return NextResponse.json({ tareas }, { headers: { "Cache-Control": "no-store" } });
   }
@@ -322,11 +341,46 @@ export async function POST(req: NextRequest) {
     const t = validaTareaPro(c.tarea, ((c.tarea as { motor?: string })?.motor as TareaPro["motor"]) ?? "opus");
     if (!t) return NextResponse.json({ error: "No es una tarea válida." }, { status: 400 });
     const guardadaEn = new Date().toISOString();
+    const etiquetas = limpiaEtiquetas((c as { etiquetas?: unknown }).etiquetas);
     await cambiaDoc(BIBLIOTECA, "tareas-ia", (actual) => {
-      const lista = ((actual as { tareas?: { id?: string }[] } | null)?.tareas ?? []).filter((x) => x?.id !== t.id);
-      return { tareas: [{ ...t, guardadaEn }, ...lista].slice(0, 150) };
+      const todas = (actual as { tareas?: { id?: string; favorita?: boolean; etiquetas?: string[] }[] } | null)?.tareas ?? [];
+      const previa = todas.find((x) => x?.id === t.id);
+      const lista = todas.filter((x) => x?.id !== t.id);
+      return { tareas: [{ ...t, guardadaEn, favorita: previa?.favorita === true, etiquetas: etiquetas.length ? etiquetas : limpiaEtiquetas(previa?.etiquetas) }, ...lista].slice(0, 150) };
     });
     return NextResponse.json({ ok: true, guardadaEn });
+  }
+
+  /* 26/12/2026: favorita y etiquetas de una guardada. */
+  if (c.accion === "marcar") {
+    const id = String(c.id ?? "");
+    const m = c as { favorita?: unknown; etiquetas?: unknown };
+    let hay = false;
+    await cambiaDoc(BIBLIOTECA, "tareas-ia", (actual) => ({
+      tareas: ((actual as { tareas?: { id?: string }[] } | null)?.tareas ?? []).map((x) => {
+        if (x?.id !== id) return x;
+        hay = true;
+        return { ...x, ...(typeof m.favorita === "boolean" ? { favorita: m.favorita } : {}), ...(Array.isArray(m.etiquetas) ? { etiquetas: limpiaEtiquetas(m.etiquetas) } : {}) };
+      }),
+    }));
+    return hay ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "No está en la biblioteca." }, { status: 404 });
+  }
+
+  /* 26/12/2026: cada propuesta que llega se apunta (las últimas 36 tareas). */
+  if (c.accion === "historial") {
+    const pedido = String(c.pedido ?? "").slice(0, 200);
+    const propuestaEn = new Date().toISOString();
+    const nuevas = (Array.isArray((c as { tareas?: unknown[] }).tareas) ? (c as { tareas: unknown[] }).tareas : []).slice(0, 3).flatMap((x) => {
+      const v = validaTareaPro(x, ((x as { motor?: string })?.motor as TareaPro["motor"]) ?? "opus");
+      return v ? [{ ...v, propuestaEn, pedido }] : [];
+    });
+    if (!nuevas.length) return NextResponse.json({ error: "No hay tareas válidas." }, { status: 400 });
+    await cambiaDoc(HISTORIAL, "tareas-ia", (actual) => {
+      const ids = new Set(nuevas.map((n) => n.id));
+      const previas = ((actual as { tareas?: { id?: string }[] } | null)?.tareas ?? []).filter((x) => !ids.has(String(x?.id ?? "")));
+      return { tareas: [...nuevas, ...previas].slice(0, TOPE_HISTORIAL) };
+    });
+    return NextResponse.json({ ok: true });
   }
 
   if (c.accion === "borrar") {

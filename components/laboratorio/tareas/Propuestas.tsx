@@ -19,7 +19,7 @@
  * - `BotonDictado`: el micrófono del navegador (gratis), como en el buscador.
  */
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Mic, MicOff } from "lucide-react";
 import { toast } from "sonner";
 
@@ -53,6 +53,11 @@ export const PEDIDOS_RAPIDOS: { momento: string; frases: string[] }[] = [
   {
     momento: "Balón parado",
     frases: ["Activación de ABP para el MD-1", "Segundas jugadas tras córner a favor", "Saque de banda en campo rival"],
+  },
+  {
+    /* 26/12/2026: los contenidos que más escribe la casa en su registro. */
+    momento: "Lo de la casa",
+    frases: ["Ritmo de juego y TAD", "Último tercio: 1vs1, relaciones cortas y finalización", "Líneas de pase y press pérdida", "Progresión: encontrar al hombre libre", "Bloque medio-alto: saltos y coberturas"],
   },
 ];
 
@@ -131,7 +136,8 @@ function CampoPrevio({ t, anima, fotos }: { t: TareaPro; anima: boolean; fotos: 
   );
 }
 
-export function TarjetaPropuesta({ t, i, activa, onElige, fotos }: { t: TareaPro; i: number; activa: boolean; onElige: () => void; fotos: Record<string, string> }) {
+/** `pie` (26/12/2026): el encaje en el día y «como la del 23/11», bajo las cifras. */
+export function TarjetaPropuesta({ t, i, activa, onElige, fotos, pie }: { t: TareaPro; i: number; activa: boolean; onElige: () => void; fotos: Record<string, string>; pie?: ReactNode }) {
   const [encima, setEncima] = useState(false);
   return (
     <article
@@ -165,6 +171,7 @@ export function TarjetaPropuesta({ t, i, activa, onElige, fotos }: { t: TareaPro
           </span>
           ·<span>int. {t.intensidad}</span>
         </span>
+        {pie}
         <div className="mt-auto pt-1">
           <button
             type="button"

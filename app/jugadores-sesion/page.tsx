@@ -2669,8 +2669,17 @@ export default function JugadoresSesionPage() {
 
   /* Con la lista de la última sesión guardada, para el día que toca: un toque en vez de copiar y pegar. */
   const fechaParaCrear = fechaPedida ?? hoy ?? null;
-  const listaReutilizable =
-    !sesion && ultimaGuardada?.texto?.trim() && fechaParaCrear && ultimaGuardada.fecha !== fechaParaCrear ? ultimaGuardada : null;
+  /*
+  | 26/12/2026: la lista de la sesión guardada más reciente ANTERIOR al día que
+  | se crea (fecha < la que toca), no `sesiones[0]`, que puede ser de un día
+  | posterior (una sesión ya preparada para mañana).
+  */
+  const anteriorACrear = fechaParaCrear
+    ? ([...sesiones]
+        .filter((s) => s.fecha && s.fecha < fechaParaCrear && s.texto?.trim())
+        .sort((a, b) => (b.fecha ?? "").localeCompare(a.fecha ?? "") || b.creadaEn.localeCompare(a.creadaEn))[0] ?? null)
+    : null;
+  const listaReutilizable = !sesion && anteriorACrear ? anteriorACrear : null;
   const disponiblesReutilizables = listaReutilizable ? listaReutilizable.jugadores.filter((j) => !j.baja).length : 0;
 
   const creaConLaUltima = () => {

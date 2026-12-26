@@ -25,6 +25,11 @@
  *    pedido cada ~2,5 s y las tareas según van saliendo.
  * 5. Valida cada tarea con `validaTareaPro` (lib/laboratorio/tareas-pro.ts);
  *    si una no vale, la pide otra vez una sola vez.
+ * 6. (26/12/2026) El contexto trae además cómo trabaja la casa ese MD
+ *    (duración típica de una tarea por tipo, formatos, contenidos y tipos
+ *    con el nombre de la hoja) y lo ya planeado hoy en el microciclo; cada
+ *    tarea sale con «corregir» (3 consignas), «variantes» por número de
+ *    jugadores y el papel del portero.
  *
  * Uso:
  *   node scripts/tareas-ia-opus.mjs --id <id>
@@ -270,7 +275,8 @@ function contextoDe(entrada) {
   return {
     md: String(c.md ?? "MD-3"),
     campo: Number(c.campo) || 18,
-    porteros: Number(c.porteros) || 2,
+    /* 26/12/2026: con «|| 2», pedir 0 porteros los volvía 2. */
+    porteros: Number.isFinite(Number(c.porteros)) ? Math.max(0, Math.min(2, Number(c.porteros))) : 2,
     proximo: c.proximo ?? null,
     usarRival: !!c.usarRival,
     plantilla: Array.isArray(c.plantilla) ? c.plantilla.slice(0, 40) : [],
@@ -279,6 +285,10 @@ function contextoDe(entrada) {
     modelo: Array.isArray(c.modelo) ? c.modelo.slice(0, 160) : [],
     ausentes: Array.isArray(c.ausentes) ? c.ausentes.slice(0, 30) : [],
     rivalScouting: c.rivalScouting && Array.isArray(c.rivalScouting.campos) ? { ...c.rivalScouting, campos: c.rivalScouting.campos.slice(0, 45) } : null,
+    /* 26/12/2026: cómo trabaja la casa ese día y lo ya planeado hoy (lib/laboratorio/tareas-casa.ts). */
+    tiposCasa: Array.isArray(c.tiposCasa) ? c.tiposCasa.slice(0, 20).map(String) : [],
+    perfilMd: c.perfilMd && typeof c.perfilMd === "object" && Number(c.perfilMd.minutosTarea) > 0 ? c.perfilMd : null,
+    hoy: c.hoy && typeof c.hoy === "object" && Array.isArray(c.hoy.tareas) ? { ...c.hoy, tareas: c.hoy.tareas.slice(0, 8) } : null,
   };
 }
 

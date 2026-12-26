@@ -346,6 +346,18 @@ export const ACTUALIZACIONES: Actualizacion[] = [
     enlace: "/data-analisis",
   },
   {
+    clave: "radar",
+    nombre: "Radar semanal de novedades",
+    alimenta: "El Radar semanal (sólo admin): lo nuevo de GitHub, X, Opta/Wyscout/Hudl, Next/React/ONNX y metodología, con «Hazlo»",
+    fuente: "Claude con búsqueda web (scripts/radar-semanal.mjs, tope RADAR_TOPE_USD)",
+    /* 26/12/2026: tarea «RMCF Castilla - Radar semanal» (scripts/instalar-tarea-radar.ps1). */
+    cuando: "Cada lunes a las 6:15",
+    grupo: "semanal",
+    cadaHoras: 24 * 7,
+    docs: ["radar:indice"],
+    enlace: "/laboratorio/radar",
+  },
+  {
     clave: "escudos",
     nombre: "Escudos de la categoría",
     alimenta: "Los escudos de los dos grupos de Primera RFEF en toda la app",

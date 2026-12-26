@@ -79,6 +79,8 @@ import { toast } from "sonner";
 import { useHistorial } from "@/hooks/useHistorial";
 import { TableroSemana } from "@/components/microciclo/TableroSemana";
 import { RejillaSemana } from "@/components/microciclo/RejillaSemana";
+import { guardaPendientesMicro, leePendientesMicro } from "@/lib/laboratorio/pendientes-micro";
+import { ponEnCelda, tareasDeEntreno, tipoCanonico } from "@/lib/registro/rejilla";
 import { CopiarDia, type CopiaElegida } from "@/components/microciclo/CopiarDia";
 import { PegarSemana } from "@/components/microciclo/PegarSemana";
 import { BuscaEjercicio } from "@/components/microciclo/BuscaEjercicio";
@@ -1876,6 +1878,59 @@ export default function EditorMicrocicloPage() {
 
   /* Los ejercicios ya hechos, para rellenar una tarea entera con dos letras (02/11/2026). */
   const catalogo = useMemo(() => catalogoDeEjercicios(registro?.tareas ?? []), [registro]);
+
+  /*
+  | LO QUE MANDA EL CREADOR DE TAREAS (26/12/2026). «Añadir al microciclo de
+  | hoy» en /laboratorio/tareas-ia deja la tarea en este aparato
+  | (`lib/laboratorio/pendientes-micro.ts`); aquí entra en el día con esa
+  | fecha del micro que hay en pantalla, detrás de las de entreno (como la
+  | rejilla) y con deshacer. Sigue siendo borrador: a la hoja, con «Escribir
+  | en la hoja». Se mira al tener la semana y al volver a la pestaña.
+  */
+  useEffect(() => {
+    if (!micro) return;
+
+    const recoge = () => {
+      const pendientes = leePendientesMicro();
+      const dias = new Set(micro.sesiones.filter((una) => !una.libre).map((una) => una.fecha));
+      const entran = pendientes.filter((una) => dias.has(una.fecha));
+
+      if (!entran.length) return;
+
+      guardaPendientesMicro(pendientes.filter((una) => !dias.has(una.fecha)));
+
+      let nuevo = micro;
+
+      for (const una of entran) {
+        const indice = nuevo.sesiones.findIndex((sesion) => sesion.fecha === una.fecha);
+
+        if (indice < 0) continue;
+
+        nuevo = ponEnCelda(
+          nuevo,
+          indice,
+          tareasDeEntreno(nuevo.sesiones[indice]).length,
+          { ...una.tarea, tipoTarea: tipoCanonico(una.tarea.tipoTarea, sugerencias.tipos) },
+          { catalogo, tipos: sugerencias.tipos },
+        );
+      }
+
+      cambiaMicro(nuevo);
+      toast.success(entran.length === 1 ? `Añadida del Creador de tareas: ${entran[0].titulo}` : `${entran.length} tareas del Creador de tareas añadidas`, {
+        description: "Están en el día de hoy como borrador; pasan a la hoja con «Escribir en la hoja».",
+      });
+    };
+
+    /* En un `setTimeout`: cambiar el micro pone estado y el linter no lo quiere en el cuerpo del efecto. */
+    const espera = setTimeout(recoge, 0);
+
+    window.addEventListener("focus", recoge);
+
+    return () => {
+      clearTimeout(espera);
+      window.removeEventListener("focus", recoge);
+    };
+  }, [micro, catalogo, sugerencias.tipos, cambiaMicro]);
 
   /*
   | Los días de la hoja por microciclo, para copiar UNO (02/11/2026). Sin el

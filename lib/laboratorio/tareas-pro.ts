@@ -108,6 +108,8 @@ export type FasePro = {
 
 export type ClavesRol = { rol: string; puntos: string[] };
 
+export type VariantePro = { jugadores: string; cambio: string };
+
 export type CargaPro = {
   /** RPE estimado de la tarea (1-10). */
   rpe: number;
@@ -156,27 +158,65 @@ export type TareaPro = {
   regresiones: string[];
   claves: ClavesRol[];
   errores: string[];
+  /** 26/12/2026: tres consignas concretas para el campo («si pasa X → di Y»). */
+  corregir: string[];
+  /** 26/12/2026: cómo se monta con otro número de jugadores (el día que hay menos o más). */
+  variantes: VariantePro[];
+  /** 26/12/2026: qué hace el portero (o, sin porteros en la tarea, dónde trabajan). */
+  portero: string[];
   material: string[];
   jugadores: JugadorPro[];
   elementos: ElementoPro[];
   fases: FasePro[];
 };
 
+/**
+ * Los tipos de tarea con el nombre EXACTO del registro de la casa (26/12/2026,
+ * tras importar el Excel de contenidos semanales): «Juego de Posición» y
+ * «Finalización» son los de la hoja; «Juego Posicional» y «Finalizaciones»,
+ * los de antes, se leen como alias (`ALIAS_TIPO`).
+ */
 export const TIPOS_PRO = [
   "Rondo",
   "Rondo Complejo",
+  "Rueda de pase",
   "Juego de Posesión",
-  "Juego Posicional",
+  "Juego de Posición",
+  "Juego de Progresión",
   "Oleadas",
+  "Ataque - Defensa",
   "Partido Reducido",
   "Partido Condicionado",
+  "Contexto Situacional",
   "Situación de Juego",
-  "Ataque - Defensa",
-  "Finalizaciones",
+  "Finalización",
   "Tarea Integrada",
   "Analítica",
   "Específico",
 ];
+
+/** Nombres viejos o sueltos → el de la hoja. */
+export const ALIAS_TIPO: Record<string, string> = {
+  "juego posicional": "Juego de Posición",
+  "j. de posicion": "Juego de Posición",
+  "finalizaciones": "Finalización",
+  "j. de posesion": "Juego de Posesión",
+  "j de posesion": "Juego de Posesión",
+  "j de progresion": "Juego de Progresión",
+  "j. de progresion": "Juego de Progresión",
+  "p. reducido": "Partido Reducido",
+  "rueda de pases": "Rueda de pase",
+  "contexto situacional": "Contexto Situacional",
+};
+
+const llanoTipo = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+/** El tipo con el nombre de la hoja (o tal cual si no se conoce). */
+export function tipoDeLaCasa(tipo: string) {
+  const l = llanoTipo(tipo);
+  if (!l) return "";
+  return TIPOS_PRO.find((x) => llanoTipo(x) === l) ?? ALIAS_TIPO[l] ?? tipo.trim();
+}
 
 export const FASES_PRO = ["Ofensiva", "Defensiva", "Tr Ofensiva", "Tr Defensiva", "Global", "ABP Ofensivo", "ABP Defensivo"];
 
@@ -267,7 +307,10 @@ export function textoParaCompartir(t: TareaPro) {
     l("Puntos clave", t.claves.map((c) => `${c.rol}: ${c.puntos.join("; ")}`)),
     l("Progresión", t.progresiones),
     l("Regresión", t.regresiones),
-    l("Errores a corregir", t.errores),
+    l("Qué corregir", t.corregir),
+    l("Errores a vigilar", t.errores),
+    l("Portero", t.portero),
+    l("Con otro número", t.variantes.map((v) => `${v.jugadores}: ${v.cambio}`)),
     t.material.length ? `\n*Material:* ${t.material.join(", ")}` : "",
   ]
     .filter(Boolean)
@@ -485,7 +528,7 @@ export function validaTareaPro(crudo: unknown, motor: MotorPro, idPorDefecto = "
     id: texto(crudo.id, 60) || idPorDefecto,
     motor,
     titulo,
-    tipo: TIPOS_PRO.find((x) => x.toLowerCase() === tipo.toLowerCase()) ?? (tipo || "Situación de Juego"),
+    tipo: tipoDeLaCasa(tipo) || "Situación de Juego",
     fase: FASES_PRO.find((x) => x.toLowerCase() === fase.toLowerCase()) ?? "Global",
     md: /^MD([+-]\d)?$/.test(md) ? md : "",
     objetivoPrincipal: texto(crudo.objetivoPrincipal, 160) || titulo,
@@ -516,6 +559,13 @@ export function validaTareaPro(crudo: unknown, motor: MotorPro, idPorDefecto = "
     regresiones: lista(crudo.regresiones, 5),
     claves,
     errores: lista(crudo.errores, 6),
+    corregir: lista(crudo.corregir, 4, 220),
+    variantes: (Array.isArray(crudo.variantes) ? crudo.variantes : [])
+      .filter(esObjeto)
+      .map((v) => ({ jugadores: texto(v.jugadores, 40), cambio: texto(v.cambio, 240) }))
+      .filter((v) => v.jugadores && v.cambio)
+      .slice(0, 3),
+    portero: lista(crudo.portero, 4, 220),
     material: lista(crudo.material, 8, 120),
     jugadores,
     elementos,
@@ -783,7 +833,32 @@ export type ContextoCasa = {
   ejemplos: EjemploCasa[];
   referenciaMd: { md: string; sesiones: number; tareas: number; minutos: number; intensidad: number }[];
   modelo: { fase: string; bloque: string; apartado: string; principio: string }[];
+  /** 26/12/2026: los tipos de tarea como los escribe la hoja, por uso. */
+  tiposCasa?: string[];
+  /** 26/12/2026: cómo trabaja la casa ESE día (duración típica por tipo, formatos y contenidos). */
+  perfilMd?: PerfilMdCasa | null;
+  /** 26/12/2026: lo que ya está planeado hoy en el microciclo (si el día pedido es el de hoy). */
+  hoy?: HoyCasa | null;
 };
+
+/** Cómo trabaja la casa en un MD, sacado del registro (`lib/laboratorio/tareas-casa.ts`). */
+export type PerfilMdCasa = {
+  md: string;
+  /** Sesiones y tareas de entreno con tiempo escrito. */
+  sesiones: number;
+  tareas: number;
+  tareasSesion: number;
+  minutosSesion: number;
+  /** Duración de UNA tarea: mediana y cuartiles, en minutos. */
+  minutosTarea: number;
+  rango: [number, number];
+  tipos: { tipo: string; n: number; minutos: number }[];
+  formatos: string[];
+  contenidos: string[];
+};
+
+export type TareaHoy = { tipo: string; contenido: string; formato?: string; tiempo?: number; fase?: string; deCreador?: boolean };
+export type HoyCasa = { fecha: string; md: string; fuente: "microciclo" | "hoja"; micro?: number; rival?: string; tareas: TareaHoy[] };
 
 export type ObjetivosPro = Objetivos & {
   md?: string;
@@ -924,6 +999,18 @@ export function contextoEnTexto(c: ContextoCasa, { corto = false } = {}) {
   const ref = c.referenciaMd.find((r) => r.md === c.md);
   if (ref) partes.push(`Carga real de la casa en ${c.md} (media de ${ref.sesiones} sesiones de la temporada): ${String(ref.tareas).replace(".", ",")} tareas, ${ref.minutos}′ de trabajo, intensidad media ${String(ref.intensidad).replace(".", ",")}/10. Una tarea debe caber en esa sesión.`);
   if (!corto && c.referenciaMd.length) partes.push(`Resto de días: ${c.referenciaMd.filter((r) => r.md !== c.md).map((r) => `${r.md} ${r.minutos}′ · int ${String(r.intensidad).replace(".", ",")}`).join("; ")}.`);
+  const perfil = c.perfilMd;
+  if (perfil && perfil.md === c.md) {
+    partes.push(
+      `CÓMO TRABAJA LA CASA EN ${perfil.md} (registro: ${perfil.tareas} tareas en ${perfil.sesiones} sesiones): ~${String(perfil.tareasSesion).replace(".", ",")} tareas y ${perfil.minutosSesion}′ por sesión; UNA tarea dura de mediana ${perfil.minutosTarea}′ de trabajo (lo normal, ${perfil.rango[0]}-${perfil.rango[1]}′).${perfil.tipos.length ? ` Tipos más usados ese día: ${perfil.tipos.slice(0, corto ? 4 : 7).map((t) => `${t.tipo} (${t.n}, ~${t.minutos}′)`).join(", ")}.` : ""}${!corto && perfil.formatos.length ? ` Formatos: ${perfil.formatos.slice(0, 8).join(", ")}.` : ""}${!corto && perfil.contenidos.length ? ` Contenidos: ${perfil.contenidos.slice(0, 8).join(" · ")}.` : ""} Series × minutos tiene que dar esa duración (±30 %): aquí no se hacen tareas de 25′ salvo el partido.`,
+    );
+  }
+  if (c.hoy && c.hoy.md === c.md && c.hoy.tareas.length) {
+    partes.push(
+      `YA PLANEADO HOY EN EL MICROCICLO (${c.hoy.md}): ${c.hoy.tareas.map((t, i) => `${i + 1}) ${t.tipo || "tarea"}${t.contenido ? ` · ${t.contenido}` : ""}${t.formato ? ` · ${t.formato}` : ""}${t.tiempo ? ` · ${t.tiempo}′` : ""}`).join("; ")}. La tarea nueva COMPLETA la sesión: no repitas el mismo tipo con el mismo contenido y que la suma de minutos siga siendo la de un ${c.hoy.md}.`,
+    );
+  }
+  if (c.tiposCasa?.length) partes.push(`TIPOS DE TAREA DE LA CASA (en "tipo" usa uno de estos nombres exactos): ${c.tiposCasa.slice(0, 16).join(" | ")}.`);
   partes.push(`DISPONIBLES: ${c.campo} jugadores de campo + ${c.porteros} porteros.`);
   if (c.proximo) partes.push(`PRÓXIMO PARTIDO: ${c.proximo.rival} (${c.proximo.fecha}${c.proximo.lado ? `, ${c.proximo.lado}` : ""}, en ${c.proximo.dias} días).${c.usarRival ? " El entrenador quiere que la tarea prepare ESTE partido." : " Úsalo sólo si el objetivo lo pide."}`);
 
@@ -998,7 +1085,10 @@ const FORMATO_TAREA = `FORMATO DE SALIDA — SOLO un objeto JSON, sin texto ante
   "progresiones": ["qué se cambia para hacerla más difícil"],
   "regresiones": ["qué se cambia para hacerla más fácil"],
   "claves": [{ "rol": "Pivote (Nombre)", "puntos": ["…", "…"] }],
-  "errores": ["error típico que corregir"],
+  "errores": ["error típico que vigilar"],
+  "corregir": ["situación → lo que se dice", "…", "…"],
+  "variantes": [{ "jugadores": "14 de campo", "cambio": "6v6+2 en 45×38 m, misma regla de gol doble" }, { "jugadores": "22 de campo", "cambio": "…" }],
+  "portero": ["qué hace y qué se le corrige"],
   "material": ["8 conos", "2 porterías grandes", "petos naranjas ×8", "10 balones"],
   "jugadores": [ { "id": "A1", "equipo": "A", "dorsal": "4", "nombre": "Apellido real", "rol": "Central derecho" }, { "id": "PA", "equipo": "A", "portero": true, "dorsal": "1", "nombre": "…", "rol": "Portero" }, { "id": "B1", "equipo": "B", "dorsal": "9", "nombre": "…", "rol": "…" }, { "id": "C1", "equipo": "C", "dorsal": "C", "nombre": "…", "rol": "Comodín exterior" } ],
   "elementos": [ { "tipo": "porteria", "x": 105, "y": 34, "sentido": "+x" }, { "tipo": "miniporteria", "x": 52, "y": 20, "sentido": "-x" }, { "tipo": "cono", "x": 52, "y": 8 }, { "tipo": "zona", "x": 88.5, "y": 13.8, "largo": 16.5, "ancho": 40.3, "texto": "Zona de finalización", "color": "oro" }, { "tipo": "linea", "x1": 70, "y1": 8, "x2": 70, "y2": 60, "texto": "Línea de 2 toques" } ],
@@ -1025,6 +1115,9 @@ OFICIO (lo que separa una tarea de élite de una de manual):
 - La PUNTUACIÓN premia exactamente lo que se busca.
 - Progresión y regresión dicen QUÉ variable se toca (espacio, número, toques, tiempo, regla).
 - Claves por ROL con nombre real cuando ayude, usando su foco individual si viene al caso.
+- "corregir": EXACTAMENTE 3 consignas que el entrenador dice en el campo, cada una «situación → lo que se dice» (p. ej. «Pivote recibe de espaldas con el central libre → "¡perfílate antes de recibir!"»). Concretas, nada de «estar concentrados».
+- "variantes": 2 montajes para otro número de jugadores de campo (uno con 4-6 menos y otro con 4 más que los disponibles): formato, espacio y qué regla se mantiene.
+- "portero": 1-3 frases con qué hace y qué se le corrige al portero en esta tarea; sin porteros en la tarea, dónde trabajan mientras (p. ej. «en paralelo con el preparador, blocajes y salidas a centro»).
 - Carga honesta: RPE y rangos de distancia orientativos por formato, duración y m²/j; di en "nota" en qué te basas.
 - Los jugadores son reales de la plantilla (A, B y C son todos del Castilla): reparte por puestos con sentido (los centrales defienden en B si A ataca…). Los porteros, porteros reales.
 - FASES: 3 fases (4 sólo si hace falta; como mucho 12 acciones por fase) que cuenten la secuencia que el entrenador quiere ver, con movimientos de verdad: el que va a recibir se desmarca ANTES o A LA VEZ que sale el pase (el pase llega a donde está el receptor al acabar), el defensor más cercano presiona, los demás basculan unos metros, nadie atraviesa a otro, distancias realistas (≤ 18 m de carrera por fase, ≤ 40 m de pase salvo cambio de orientación). "inicio"/"fin" de cada acción en fracción de la fase (0-1); encadena: el receptor actúa después de recibir. La primera fase pone a TODOS en "posiciones"; las siguientes sólo a quien se recoloca (o nada: siguen donde acabaron).
@@ -1053,7 +1146,7 @@ export function validaPlan(crudo: unknown): PlanPropuesta | null {
       const tipo = texto(i.tipo, 40);
       return {
         titulo: texto(i.titulo, 90),
-        tipo: TIPOS_PRO.find((x) => x.toLowerCase() === tipo.toLowerCase()) ?? (tipo || "Situación de Juego"),
+        tipo: tipoDeLaCasa(tipo) || "Situación de Juego",
         idea: texto(i.idea, 320),
         porque: texto(i.porque, 260),
         formato: texto(i.formato, 60),
@@ -1078,7 +1171,8 @@ ${contextoEnTexto(contexto, { corto: true })}
 CÓMO TIENEN QUE SER LOS TRES CAMINOS
 - Tres SOLUCIONES distintas al mismo problema, no tres formatos de la misma idea: cada una ataca el problema por un mecanismo o una zona diferente (p. ej., para «atacar un bloque bajo»: 1) por los carriles exteriores con cambio de orientación y centro; 2) encontrar al tercer hombre entre líneas; 3) asedio al área con presión tras pérdida para volver a atacar).
 - De menos a más transferencia al partido: la 1 repite mucho el comportamiento, la 3 es lo más parecido a competir. Tipos distintos entre sí.
-- Cada una cabe en el día (${contexto.md}) y en los disponibles (${contexto.campo} de campo + ${contexto.porteros} porteros).
+- Cada una cabe en el día (${contexto.md}), en los disponibles (${contexto.campo} de campo + ${contexto.porteros} porteros)${contexto.perfilMd?.md === contexto.md ? ` y en la duración de una tarea de la casa ese día (~${contexto.perfilMd.minutosTarea}′)` : ""}${contexto.hoy?.md === contexto.md && contexto.hoy.tareas.length ? `, y completa lo ya planeado hoy sin repetirlo: ningún camino puede ser ${[...new Set(contexto.hoy.tareas.map((t) => t.tipo).filter(Boolean))].map((t) => `un «${t}»`).join(" ni ")} con el mismo contenido que ya tiene hoy` : ""}.
+- Usa los tipos y el vocabulario de la casa (los de su registro), no nombres de manual.
 - "titulo": como se diría en la pizarra, ≤ 9 palabras, empezando por el verbo («Atacar el bloque bajo por los carriles exteriores»).
 - "idea": 1-2 frases con el formato, el espacio y la regla clave que provoca el comportamiento.
 - "porque": UNA frase con el problema concreto que resuelve${contexto.usarRival && contexto.rivalScouting ? ", citando el rasgo del rival que explota" : ""}.
@@ -1216,6 +1310,9 @@ export const TAREA_PRO_SCHEMA = {
     regresiones: LISTA_S,
     claves: { type: "array", items: { type: "object", properties: { rol: S("string"), puntos: LISTA_S }, required: ["rol", "puntos"] } },
     errores: LISTA_S,
+    corregir: LISTA_S,
+    variantes: { type: "array", items: { type: "object", properties: { jugadores: S("string"), cambio: S("string") }, required: ["jugadores", "cambio"] } },
+    portero: LISTA_S,
     material: LISTA_S,
     jugadores: {
       type: "array",
@@ -1277,7 +1374,7 @@ export const TAREA_PRO_SCHEMA = {
       },
     },
   },
-  required: ["titulo", "tipo", "fase", "md", "objetivoPrincipal", "objetivosSecundarios", "justificacion", "resumen", "porque", "espacio", "series", "minutos", "pausa", "intensidad", "carga", "organizacion", "reglas", "puntuacion", "progresiones", "regresiones", "claves", "errores", "material", "jugadores", "elementos", "fases"],
+  required: ["titulo", "tipo", "fase", "md", "objetivoPrincipal", "objetivosSecundarios", "justificacion", "resumen", "porque", "espacio", "series", "minutos", "pausa", "intensidad", "carga", "organizacion", "reglas", "puntuacion", "progresiones", "regresiones", "claves", "errores", "corregir", "variantes", "portero", "material", "jugadores", "elementos", "fases"],
 };
 
 export const CAMBIO_PRO_SCHEMA = {
@@ -1374,6 +1471,9 @@ export function deTareaVieja(v: TareaVieja, md = ""): TareaPro {
       regresiones: [],
       claves: v.puntosClave.length ? [{ rol: "Todos", puntos: v.puntosClave }] : [],
       errores: v.errores,
+      corregir: [],
+      variantes: [],
+      portero: [],
       material: [],
       jugadores,
       elementos,

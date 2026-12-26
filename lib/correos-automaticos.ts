@@ -110,6 +110,13 @@ export const CORREOS_AUTOMATICOS: readonly CorreoAutomatico[] = [
     quien: "scripts/google-salud.mjs (el vigía, cada 3 h)",
   },
   {
+    clave: "radar",
+    titulo: "Radar semanal de novedades",
+    que: "Lo nuevo de la semana en GitHub, X, Opta/Wyscout/Hudl y el stack de la app, con la pantalla que mejoraría y el enlace a /laboratorio/radar.",
+    cuando: "Los lunes a las 6:15, sólo si el radar encuentra algo.",
+    quien: "scripts/radar-semanal.mjs (tarea «RMCF Castilla - Radar semanal»)",
+  },
+  {
     clave: "otros",
     titulo: "Otros avisos",
     que: "Cualquier aviso de un script que no dice de qué tipo es.",

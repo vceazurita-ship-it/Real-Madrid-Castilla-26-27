@@ -165,6 +165,12 @@ export type Idea = {
   ubicacion?: string;
   /** Cuándo se subió a GitHub: con public/publicado.txt dice si ya está en la web. */
   anadidaEn?: string;
+  /**
+   * 26/12/2026: las del radar semanal (cuenta «radar», de páginas de fuera) no
+   * se suben solas: quedan comprobadas en esta rama local del ordenador del
+   * club («radar/<id>») para que el analista las revise antes de integrarlas.
+   */
+  rama?: string;
 };
 
 /** El id que lleva el elemento nuevo de una idea, para llegar a él con `#`. */

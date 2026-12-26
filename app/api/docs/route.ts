@@ -61,9 +61,13 @@ const PREFIJO_CACHE = /^cache:/i;
 /* 24/12/2026: el creador de tareas con Opus es sólo del administrador; se lee y se escribe sólo por /api/laboratorio/tareas-ia. */
 const PREFIJO_TAREAS_IA = /^tareas-ia:/i;
 
+/* 26/12/2026: el radar semanal de novedades es sólo del administrador; se lee y se escribe sólo por /api/radar. */
+const PREFIJO_RADAR = /^radar:/i;
+
 const vetada = (key: string) =>
   PREFIJO_VETADO.test(key) ||
   PREFIJO_TAREAS_IA.test(key) ||
+  PREFIJO_RADAR.test(key) ||
   PREFIJO_CACHE.test(key) ||
   CLAVES_VETADAS.has(key.trim().toLowerCase());
 

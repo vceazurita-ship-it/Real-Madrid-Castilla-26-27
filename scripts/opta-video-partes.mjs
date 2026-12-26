@@ -99,6 +99,7 @@ let hechos = 0;
 const fallos = [];
 for (const [id, fecha] of pendientes) {
   const partes = {};
+  let sinVideoSeguro = 0;
   for (const parte of [1, 2]) {
     const r = await opta.video({ parte, segundo: ARRANQUE[parte], fecha, partido: id, tipo: "period" }, 0, DURACION, "period");
     if (r.sesion) {
@@ -106,12 +107,19 @@ for (const [id, fecha] of pendientes) {
       fin(8, "la sesión de Opta ha caducado: entra en ProVision en el Chrome de Opta del club");
     }
     if (r.url) partes[parte] = { url: r.url, desde: ARRANQUE[parte], duracion: DURACION, caduca: caduca(r.url) };
-    else fallos.push(`${fecha} ${parte}.ª: ${r.error ?? "sin vídeo"}`);
+    else {
+      fallos.push(`${fecha} ${parte}.ª: ${r.error ?? "sin vídeo"}`);
+      if (/^sin vídeo \(500\)/.test(String(r.error ?? ""))) sinVideoSeguro++;
+    }
   }
-  /* Opta no tiene vídeo de ese partido (500 en las dos partes): se apunta para que la pantalla lo diga. */
+  /*
+   * Opta no tiene vídeo de ese partido: sólo si las DOS partes dan el «sin
+   * vídeo (500)» conocido y no hay vídeo guardado de antes (26/12/2026). Un
+   * fallo pasajero (red, plazo, otro código) no toca `sinVideo`.
+   */
   doc.sinVideo ??= {};
-  if (!Object.keys(partes).length) doc.sinVideo[id] = fecha;
-  else delete doc.sinVideo[id];
+  if (Object.keys(partes).length) delete doc.sinVideo[id];
+  else if (sinVideoSeguro === 2 && !doc.partidos[id]) doc.sinVideo[id] = fecha;
   if (Object.keys(partes).length) {
     doc.partidos[id] = { fecha, partes: { ...(doc.partidos[id]?.partes ?? {}), ...partes } };
     hechos++;
