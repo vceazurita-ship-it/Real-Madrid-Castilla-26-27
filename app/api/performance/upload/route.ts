@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/datos/cliente";
 
@@ -9,6 +10,9 @@ const supabase = createClient(
 );
 
 export async function POST(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const formData = await request.formData();
 

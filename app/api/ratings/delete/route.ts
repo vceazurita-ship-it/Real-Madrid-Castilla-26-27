@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextRequest, NextResponse } from "next/server";
 
 import {
@@ -8,6 +9,9 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const { matchId } = (await request.json()) as { matchId?: string };
 

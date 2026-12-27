@@ -14,7 +14,7 @@
  */
 
 import { terminado } from "@/lib/opta-archivo";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { COMPARADO, ORO, tinta } from "@/components/data/graficas";
 import { useAsoma } from "@/hooks/useAsoma";
@@ -22,6 +22,8 @@ import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
 import { casaEquipo } from "@/lib/opta-eventos";
 import { leeEventos, leeJugadores } from "@/lib/opta-directo-mapas";
+import { segunVista, type Vista } from "@/lib/rivals/lo-que-le-hacen";
+import { VistaHaceRecibe } from "@/components/rivals/VistaHaceRecibe";
 import {
   comparaVelocidad,
   CORTE_POSESION_S,
@@ -117,12 +119,15 @@ function Bloque({
   ids: string[];
 }) {
   const { docs, cargando } = useDocsOpta<DocDirecto[]>(...ids.map(DOCS_OPTA.directo));
+  /* «Lo que le hacen» (27/12/2026): las posesiones de sus contrarios que llegan a SU último tercio (lib/rivals/lo-que-le-hacen.ts). */
+  const [vista, setVista] = useState<Vista>("hace");
+  const recibe = vista === "recibe";
 
   const datos = useMemo<Datos | null>(() => {
     const porId = new Map<string, { eventos: ReturnType<typeof leeEventos>; jugadores: ReturnType<typeof leeJugadores> }>();
     docs.forEach((d, i) => {
       const eventos = d ? leeEventos(d.eventos) : [];
-      if (eventos.length) porId.set(ids[i], { eventos, jugadores: leeJugadores(d?.jugadores) });
+      if (eventos.length) porId.set(ids[i], segunVista({ eventos, jugadores: leeJugadores(d?.jugadores) }, vista));
     });
     if (!porId.size) return null;
     const de = (teamId: string) => (suyos.get(teamId) ?? []).map((id) => porId.get(id)).filter((p): p is NonNullable<typeof p> => p != null);
@@ -135,14 +140,14 @@ function Bloque({
       else otros.push(r);
     }
     return rival ? comparaVelocidad(rival, otros) : null;
-  }, [docs, ids, miembros, suyos, rivalId]);
+  }, [docs, ids, miembros, suyos, rivalId, vista]);
 
   const cabecera = (
     <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">
       Velocidad de progresión · metros hacia portería por segundo
       {datos && (
         <span className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-white/60">
-          dato · Opta, sus últimos {datos.partidos} partidos y {datos.equipos} equipos de su liga
+          dato · Opta, sus últimos {datos.partidos} partidos y {datos.equipos} equipos de su liga{recibe ? " · lo que le hacen sus rivales" : ""}
         </span>
       )}
     </p>
@@ -165,15 +170,28 @@ function Bloque({
 
   const remRival = total.remate ?? 0;
   const remLiga = total.ligaRemate ?? 0;
+  const eficazContra = remRival - remLiga >= 0.04 ? "y le rematan más que a la media" : remRival - remLiga <= -0.04 ? "pero le rematan menos que a la media" : "y le rematan como a la media";
   const eficaz = remRival - remLiga >= 0.04 ? "y remata más que la liga" : remRival - remLiga <= -0.04 ? "pero remata menos que la liga" : "y remata como la liga";
-  const titular =
-    datos.ritmo === "rapido"
+  const titular = recibe
+    ? datos.ritmo === "rapido"
+      ? `Le llegan rápido al último tercio ${eficazContra}`
+      : datos.ritmo === "lento"
+        ? `Le llegan despacio, con muchos pases, ${eficazContra}`
+        : `Le llegan al ritmo de la liga ${eficazContra}`
+    : datos.ritmo === "rapido"
       ? `Llega rápido al último tercio ${eficaz}`
       : datos.ritmo === "lento"
         ? `Llega despacio, con muchos pases, ${eficaz}`
         : `Llega al ritmo de la liga ${eficaz}`;
-  const consejo =
-    datos.ritmo === "rapido"
+  const consejo = recibe
+    ? datos.ritmo === "rapido"
+      ? `Contra él rinde ir rápido: atacar en los primeros segundos${masRapido ? `, sobre todo ${ROTULO[masRapido.origen].toLowerCase()}` : ""}, antes de que se ordene.`
+      : datos.ritmo === "lento"
+        ? "A sus rivales no les sale correr contra él: hará falta paciencia con balón y mover su bloque hasta abrir el hueco."
+        : masPeligro
+          ? `Donde más le rematan es ${ROTULO[masPeligro.origen].toLowerCase()} (${pct(masPeligro.remate!)} de las que le llegan acaban en remate).`
+          : ""
+    : datos.ritmo === "rapido"
       ? `Hay que temporizar en cuanto perdamos el balón: ${masRapido ? `${ROTULO[masRapido.origen].toLowerCase()} es cuando más acelera` : "acelera desde el primer toque"}; si no se llega a cerrar, la falta táctica en campo contrario corta la carrera.`
       : datos.ritmo === "lento"
         ? "Da tiempo a replegar: más que la falta táctica, conviene cerrar dentro y esperar el error en la circulación."
@@ -190,12 +208,21 @@ function Bloque({
       className="portada-tarjeta portada-entra mt-8 min-w-0 scroll-mt-20 px-4 py-4 sm:px-5"
     >
       {cabecera}
+      <VistaHaceRecibe valor={vista} onCambia={setVista} />
       <h3 className="fuente-club mt-1.5 text-[22px] font-bold uppercase leading-[1.05] text-white sm:text-[28px]">{titular}</h3>
+      {recibe ? (
+        <p className="mt-1 text-sm leading-6 text-white/70">
+          Contra {nombreRival || "el rival"}: las posesiones de sus rivales que llegan a su último tercio ({dec(total.porPartido)} por partido) ganan{" "}
+          {total.velocidad != null ? `${dec(total.velocidad, 2)} m/s` : "—"} hacia su portería; a la media de la liga le llegan a{" "}
+          {total.ligaVelocidad != null ? `${dec(total.ligaVelocidad, 2)} m/s` : "—"}. De esas, el {pct(remRival)} acaban en remate (liga {pct(remLiga)}).
+        </p>
+      ) : (
       <p className="mt-1 text-sm leading-6 text-white/70">
         {nombreRival || "El rival"}: en las posesiones que llegan a nuestro último tercio ({dec(total.porPartido)} por partido) gana{" "}
         {total.velocidad != null ? `${dec(total.velocidad, 2)} m/s` : "—"} hacia portería; la media de su liga es{" "}
         {total.ligaVelocidad != null ? `${dec(total.ligaVelocidad, 2)} m/s` : "—"}. De esas, el {pct(remRival)} acaban en remate (liga {pct(remLiga)}).
       </p>
+      )}
       {consejo && <p className="mt-1 text-sm font-semibold leading-6 text-white/85">{consejo}</p>}
 
       <ul className="mt-3 grid min-w-0 gap-2">
@@ -207,7 +234,7 @@ function Bloque({
       <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-white/60" aria-hidden>
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block h-2 w-4 rounded-full" style={{ background: ORO }} />
-          {nombreRival || "Rival"}
+          {recibe ? `Sus rivales contra ${nombreRival || "él"}` : nombreRival || "Rival"}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block h-3 w-0.5" style={{ background: COMPARADO }} />
@@ -220,7 +247,8 @@ function Bloque({
         último tercio y entran en él (un toque suyo en los últimos 35 m o un pase acertado que acaba ahí). Velocidad: metros ganados hacia portería desde el primer toque hasta la
         entrada, entre los segundos que pasan (al menos 1 s), sumados en todas las posesiones. Origen, por su primer toque: salida de portero (su portero o un saque de puerta),
         saque (de banda, de centro o una falta a su favor) y robo (el resto, balón ganado en juego). Remate: hay un remate suyo en esa posesión. Liga: la media de los demás
-        equipos de su liga, sin él, con sus últimos {MAX_PARTIDOS} partidos. Con menos de {MIN_POSESIONES} posesiones, «pocas».
+        equipos de su liga, sin él, con sus últimos {MAX_PARTIDOS} partidos. Con menos de {MIN_POSESIONES} posesiones, «pocas». «Lo que le hacen»: la misma cuenta con las
+        posesiones de sus contrarios en esos partidos, que llegan a su último tercio; la liga, lo que le hacen a cada uno de los demás.
       </p>
     </section>
   );

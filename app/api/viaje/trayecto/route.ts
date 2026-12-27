@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextRequest, NextResponse } from "next/server";
 
 import { guardaDuracion, leeMemoria, trayecto } from "@/lib/viaje/servidor";
@@ -40,13 +41,19 @@ function leeLugar(bruto: unknown): Lugar | null {
   return null;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   const memoria = await leeMemoria();
 
   return NextResponse.json({ success: true, pares: memoria.pares ?? {} });
 }
 
 export async function POST(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   const cuerpo = (await request.json().catch(() => null)) as { par?: unknown; desde?: unknown; hasta?: unknown; soloMemoria?: unknown } | null;
 
   const par = typeof cuerpo?.par === "string" ? cuerpo.par : "";
@@ -82,6 +89,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   const cuerpo = (await request.json().catch(() => null)) as { par?: unknown; minutos?: unknown; desde?: unknown; hasta?: unknown } | null;
 
   const par = typeof cuerpo?.par === "string" ? cuerpo.par : "";

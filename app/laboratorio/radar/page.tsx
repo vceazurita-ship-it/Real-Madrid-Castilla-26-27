@@ -76,13 +76,17 @@ function EstadoIdea({ idea }: { idea?: IdeaDeHallazgo }) {
       return <Pastilla color={ESTADO.medio}>Programándose en el ordenador del club</Pastilla>;
     case "añadida":
       return (
-        <span className="inline-flex flex-wrap items-center gap-2">
-          <Pastilla color={ESTADO.bien}>Hecha · se verá en la próxima publicación</Pastilla>
-          {idea.enlace && (
-            <Link href={idea.enlace} className="inline-flex items-center gap-1 text-xs font-semibold text-white underline decoration-[#C8A96B] underline-offset-4">
-              Ver lo nuevo <ArrowUpRight size={12} />
-            </Link>
-          )}
+        <span className="flex min-w-0 flex-col gap-1.5">
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <Pastilla color={ESTADO.bien}>Hecha</Pastilla>
+            {idea.enlace && (
+              <Link href={idea.enlace} className="inline-flex items-center gap-1 text-xs font-semibold text-white underline decoration-[#C8A96B] underline-offset-4">
+                Ver dónde está <ArrowUpRight size={12} />
+              </Link>
+            )}
+          </span>
+          {/* 27/12/2026: qué se hizo, en una línea (lo deja quien la programa). */}
+          {idea.resumen && <span className="min-w-0 text-xs text-white/65">{idea.resumen}</span>}
         </span>
       );
     case "fallida":
@@ -216,7 +220,8 @@ export default function RadarPage() {
   const [semana, setSemana] = useState<SemanaRadar | null>(null);
   const [ideas, setIdeas] = useState<Record<string, IdeaDeHallazgo>>({});
   const [estado, setEstado] = useState<"cargando" | "listo" | "error">("cargando");
-  const [filtro, setFiltro] = useState<Filtro>("pendientes");
+  /* null = el que toque: «Por decidir» si queda algo; si no, «Pedidos» (27/12/2026: con todo decidido salía vacío). */
+  const [filtroElegido, setFiltro] = useState<Filtro | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
 
   /* La lectura no toca el estado: lo pone `aplica` cuando llega (regla de React de no hacer setState dentro del efecto). */
@@ -275,6 +280,8 @@ export default function RadarPage() {
   );
 
   const hallazgos = useMemo(() => semana?.hallazgos ?? [], [semana]);
+  const filtro: Filtro = filtroElegido ?? (hallazgos.some((h) => h.estado === "nuevo") ? "pendientes" : hallazgos.some((h) => h.estado === "hazlo") ? "hazlo" : "todos");
+  const hechas = hallazgos.filter((h) => h.ideaId && ideas[h.ideaId]?.estado === "añadida").length;
   const visibles = useMemo(() => hallazgos.filter((h) => deFiltro(h, filtro)), [hallazgos, filtro]);
   const cuenta = (f: Filtro) => hallazgos.filter((h) => deFiltro(h, f)).length;
   const programables = hallazgos.filter((h) => h.programable).length;
@@ -296,7 +303,7 @@ export default function RadarPage() {
                 {estado === "cargando"
                   ? "Cargando el radar…"
                   : semana
-                    ? `${hallazgos.length} novedades de la semana ${semana.semana.slice(5)} · ${programables} se pueden hacer solas`
+                    ? `${hallazgos.length} novedades de la semana ${semana.semana.slice(5)} · ${programables} se pueden hacer solas${hechas ? ` · ${hechas} hechas` : ""}`
                     : "Todavía no hay ninguna semana: el radar pasa los lunes a las 6:15"}
               </p>
               <InfoTip etiqueta="Cómo funciona el radar">

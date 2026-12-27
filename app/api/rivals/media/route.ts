@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/datos/cliente";
 
@@ -53,6 +54,9 @@ function limpiarNombre(nombre: string) {
 }
 
 export async function POST(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const formData = await request.formData();
 
@@ -122,6 +126,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const path = String(request.nextUrl.searchParams.get("path") ?? "");
 

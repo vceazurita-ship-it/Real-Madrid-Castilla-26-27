@@ -1,8 +1,12 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextResponse } from "next/server";
 
 const APPS_SCRIPT = process.env.APPS_SCRIPT_URL!;
 
-export async function GET() {
+export async function GET(request: Request) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const response = await fetch(
   `${APPS_SCRIPT}?action=jugadoresSesion`,

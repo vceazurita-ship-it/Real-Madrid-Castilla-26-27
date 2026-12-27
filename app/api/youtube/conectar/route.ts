@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextRequest, NextResponse } from "next/server";
 import { urlPublica } from "@/lib/origen";
 
@@ -17,6 +18,9 @@ import { PERMISOS, credenciales, urlDeVuelta } from "@/lib/coding/youtube";
  * hora y dejaría de funcionar sin que nadie hubiera tocado nada.
  */
 export async function GET(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   const { id, hay } = credenciales();
 
   const vuelta = urlPublica("/coding", request);

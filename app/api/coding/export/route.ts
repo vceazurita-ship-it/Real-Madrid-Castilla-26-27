@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -139,6 +140,9 @@ function rutaSegura(valor: string, respaldo: string) {
 }
 
 export async function POST(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   if (!hayFfmpeg()) {
     return NextResponse.json(
       {

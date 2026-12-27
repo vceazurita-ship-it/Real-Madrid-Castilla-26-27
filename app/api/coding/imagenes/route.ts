@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/datos/cliente";
 
@@ -46,6 +47,9 @@ const MAX_BYTES = 8 * 1024 * 1024;
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const tipo = (request.headers.get("content-type") ?? "")
       .split(";")[0]
@@ -108,6 +112,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const rutas = (await request.json().catch(() => null)) as {
       rutas?: unknown;

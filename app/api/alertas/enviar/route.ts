@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { cuerpoJson, llamaScript } from "@/lib/appsScript";
 
 /**
@@ -10,6 +11,9 @@ import { cuerpoJson, llamaScript } from "@/lib/appsScript";
  */
 
 export async function POST(request: Request) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   const cuerpo = await cuerpoJson(request);
 
   const id = typeof cuerpo.id === "string" ? cuerpo.id : "";

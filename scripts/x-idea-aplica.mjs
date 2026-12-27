@@ -33,7 +33,7 @@
  * LOTES Y TURNOS (25/12/2026): cada idea costaba tsc + eslint + un `next build`
  * entero + un push. Ahora:
  *   - No empieza si el ordenador está con Wyscout, ABP, clips u otro
- *     `next build`, ni con menos de 5 GB de memoria libre: sale con código 3
+ *     `next build`, ni con menos de 3,5 GB de memoria libre: sale con código 3
  *     («ESPERA: …») sin tocar la idea y el vigía lo vuelve a pedir más tarde.
  *   - Si hay varias ideas «añadiendo» en cola (hasta 4), se programan
  *     una tras otra en la misma copia, cada una en su commit, y se comprueban
@@ -71,8 +71,13 @@ const HOY = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }
 const MAX_LINEAS = 2500;
 /** Cuántas ideas van como mucho en un mismo build. */
 const MAX_LOTE = 4;
-/** Memoria libre mínima para programar y compilar (25/12/2026). */
-const RAM_MINIMA = (Number(process.env.IDEAS_RAM_MINIMA_GB) || 5) * 1024 ** 3;
+/**
+ * Memoria libre mínima para programar y compilar (25/12/2026). 27/12/2026: de
+ * 5 a 3,5 GB. Con 5, en este PC de 16 GB casi nunca había turno mientras se
+ * trabaja: los 4 «Hazlo» del radar del 26/12 se quedaron un día esperando. El
+ * build ya va con --max-old-space-size=3072 (corre) y con 3,7 GB libres compila.
+ */
+const RAM_MINIMA = (Number(process.env.IDEAS_RAM_MINIMA_GB) || 3.5) * 1024 ** 3;
 
 const { esperaRender } = createRequire(import.meta.url)("./git-publica.cjs");
 
@@ -109,7 +114,7 @@ function motivoParaEsperar() {
   const pesados = trabajosPesados();
   if (pesados.length) return `el ordenador está con ${pesados.slice(0, 3).join(", ")}`;
   const libre = os.freemem();
-  if (libre < RAM_MINIMA) return `sólo hay ${(libre / 1024 ** 3).toFixed(1)} GB de memoria libre (hacen falta ${Math.round(RAM_MINIMA / 1024 ** 3)})`;
+  if (libre < RAM_MINIMA) return `sólo hay ${(libre / 1024 ** 3).toFixed(1)} GB de memoria libre (hacen falta ${(RAM_MINIMA / 1024 ** 3).toFixed(1)})`;
   return "";
 }
 

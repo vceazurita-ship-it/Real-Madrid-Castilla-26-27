@@ -28,6 +28,8 @@ import { NOMBRE_CASTILLA } from "@/lib/opta-analisis";
 import { terminado } from "@/lib/opta-archivo";
 import { casaEquipo } from "@/lib/opta-eventos";
 import { leeEventos, leeJugadores } from "@/lib/opta-directo-mapas";
+import { gira, segunVista, type Vista } from "@/lib/rivals/lo-que-le-hacen";
+import { VistaHaceRecibe } from "@/components/rivals/VistaHaceRecibe";
 import {
   enviosDelPortero,
   LARGO_M,
@@ -146,12 +148,15 @@ function Bloque({
   ids: string[];
 }) {
   const { docs, cargando } = useDocsOpta<DocDirecto[]>(...ids.map(DOCS_OPTA.directo));
+  /* «Lo que le hacen» (27/12/2026): los porteros de sus contrarios en esos partidos (lib/rivals/lo-que-le-hacen.ts). */
+  const [vista, setVista] = useState<Vista>("hace");
+  const recibe = vista === "recibe";
 
   const datos = useMemo<Datos | null>(() => {
     const porId = new Map<string, PartidoPortero>();
     docs.forEach((d, i) => {
       const eventos = d ? leeEventos(d.eventos) : [];
-      if (eventos.length) porId.set(ids[i], { partido: ids[i], eventos, jugadores: leeJugadores(d?.jugadores) });
+      if (eventos.length) porId.set(ids[i], segunVista({ partido: ids[i], eventos, jugadores: leeJugadores(d?.jugadores) }, vista));
     });
     if (!porId.size) return null;
     const de = (teamId: string) => (suyos.get(teamId) ?? []).map((id) => porId.get(id)).filter((p): p is PartidoPortero => p != null);
@@ -171,7 +176,7 @@ function Bloque({
     }
     if (!rival) return null;
     return { rival, castilla, grupo: mediaGrupo(otros), envios };
-  }, [docs, ids, miembros, suyos, rivalId]);
+  }, [docs, ids, miembros, suyos, rivalId, vista]);
 
   const [solo, setSolo] = useState<TipoEnvio | null>(null);
 
@@ -197,8 +202,15 @@ function Bloque({
   const puerta = rival.porTipo.puerta;
   const bloc = rival.porTipo.blocaje;
   const lectura = puerta && puerta.n >= MIN_ENVIOS ? lecturaSaque(puerta) : null;
-  const titular =
-    lectura === "largo"
+  const titular = recibe
+    ? lectura === "largo"
+      ? "Contra él, los porteros sacan en largo"
+      : lectura === "corto"
+        ? "Contra él, los porteros se atreven a sacar en corto"
+        : lectura === "mezcla"
+          ? "Contra él, los porteros mezclan largo y corto"
+          : "Los porteros rivales contra él"
+    : lectura === "largo"
       ? "Saca en largo: a ganar la segunda jugada"
       : lectura === "corto"
         ? "Saca en corto: hay que presionar su salida"
@@ -207,7 +219,14 @@ function Bloque({
           : "Su portero con el balón";
 
   const frases: string[] = [];
-  if (puerta) {
+  if (recibe && puerta) {
+    frases.push(
+      `En sus últimos ${rival.partidos} partidos, los porteros rivales sacaron ${puerta.n} de puerta (${dec(puerta.porPartido)} por partido): el ${pct(puerta.largo)} pasa de ${LARGO_M} m` +
+        (grupo.puerta ? ` (grupo ${pct(grupo.puerta.largo)})` : "") +
+        ` y el ${pct(puerta.propio)} se queda en su propio campo.` +
+        (puerta.gana != null && puerta.decididos >= 5 ? ` Tras el saque largo, la siguiente la gana el que saca el ${pct(puerta.gana)}${grupo.puerta?.gana != null ? ` (grupo ${pct(grupo.puerta.gana)})` : ""}.` : ""),
+    );
+  } else if (puerta) {
     frases.push(
       `En sus últimos ${rival.partidos} partidos, ${puerta.n} saques de puerta (${dec(puerta.porPartido)} por partido): el ${pct(puerta.largo)} pasa de ${LARGO_M} m` +
         (grupo.puerta ? ` (grupo ${pct(grupo.puerta.largo)})` : "") +
@@ -215,13 +234,25 @@ function Bloque({
         (puerta.gana != null && puerta.decididos >= 5 ? ` Tras el saque largo, la siguiente acción la gana su equipo el ${pct(puerta.gana)}${grupo.puerta?.gana != null ? ` (grupo ${pct(grupo.puerta.gana)})` : ""}.` : ""),
     );
   }
-  if (bloc) {
+  if (recibe && bloc) {
+    frases.push(
+      `Tras blocar, los porteros rivales la juegan ${bloc.n} veces y ${Math.round(bloc.rapida * bloc.n)} salen en ${RAPIDA_S} s o menos (${pct(bloc.rapida)}${grupo.blocaje ? `; grupo ${pct(grupo.blocaje.rapida)}` : ""}).`,
+    );
+  } else if (bloc) {
     frases.push(
       `Tras blocar la juega ${bloc.n} veces y ${Math.round(bloc.rapida * bloc.n)} salen en ${RAPIDA_S} s o menos (${pct(bloc.rapida)}${grupo.blocaje ? `; grupo ${pct(grupo.blocaje.rapida)}` : ""}).`,
     );
   }
   const rapidoAviso = bloc && bloc.n >= 5 && grupo.blocaje && bloc.rapida >= grupo.blocaje.rapida * 1.2 && bloc.rapida >= 0.3;
-  const consejo = rapidoAviso
+  const consejo = recibe
+    ? rapidoAviso
+      ? "Contra él se sale rápido tras parar: tras cada parada de nuestro portero, salir ya."
+      : lectura === "corto"
+        ? "Le sacan en corto sin que lo impida: nuestra salida en corto tiene sitio."
+        : lectura === "largo"
+          ? "Sus rivales la rifan en largo: si nos aprieta la salida, saque largo y gente en la segunda jugada."
+          : ""
+    : rapidoAviso
     ? "Sale rápido tras parar: tras cada remate nuestro, a recolocarse ya y vigilar la espalda."
     : lectura === "largo"
       ? "Colocarse para el primer balón y cerrar la segunda jugada."
@@ -234,12 +265,13 @@ function Bloque({
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">
         {TITULO}
         <span className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-white/60">
-          dato · Opta, sus últimos {rival.partidos} partidos
+          dato · Opta, sus últimos {rival.partidos} partidos{recibe ? " · lo que le hacen sus rivales" : ""}
         </span>
         {(puerta?.n ?? 0) < 25 && (
           <span className="rounded-full border border-amber-400/40 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-amber-300">tendencia</span>
         )}
       </p>
+      <VistaHaceRecibe valor={vista} onCambia={setVista} />
       <h3 className="fuente-club mt-1.5 text-[26px] font-bold uppercase leading-[1.05] text-white sm:text-[32px]">{titular}</h3>
       {frases.map((f) => (
         <p key={f} className="mt-1 text-sm leading-6 text-white/70">{f}</p>
@@ -248,7 +280,7 @@ function Bloque({
 
       <div className="mt-3 grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <figure className="portada-celda m-0 min-w-0 p-3">
-          <Campo envios={envios} solo={solo} nombreRival={nombreRival} />
+          <Campo envios={envios} solo={solo} nombreRival={nombreRival} vista={vista} />
           <figcaption className="mt-2 flex flex-wrap gap-1.5">
             {TIPOS_ENVIO.filter((t) => rival.porTipo[t]).map((t) => (
               <button
@@ -269,7 +301,7 @@ function Bloque({
           </figcaption>
         </figure>
 
-        <Tabla nombreRival={nombreRival} rival={rival} castilla={castilla} grupo={grupo} />
+        <Tabla nombreRival={nombreRival} rival={rival} castilla={castilla} grupo={grupo} recibe={recibe} />
       </div>
 
       <p className="mt-2 text-[11px] leading-5 text-white/55">
@@ -277,7 +309,9 @@ function Bloque({
         en los 30 s de antes y sin que lo toque un compañero, fue blocar, recoger o parar; rápida, si sale en {RAPIDA_S} s o menos; en juego, el resto. Cada punto, dónde acaba el
         envío (relleno, llega; hueco, no llega; con aro, salida rápida). Largo, más de {LARGO_M} m. «Gana la siguiente», del envío largo: el primero que se queda el balón en los{" "}
         {SIGUIENTE_S} s siguientes (duelo aéreo, falta, fuera, pase, recuperación, despeje o intercepción); sobre los que se deciden. Grupo: la media de los equipos de su liga
-        (sin él ni el Castilla) con {MIN_ENVIOS} envíos o más de ese tipo. Pinchar un tipo deja sólo esos puntos.
+        (sin él ni el Castilla) con {MIN_ENVIOS} envíos o más de ese tipo. Pinchar un tipo deja sólo esos puntos. «Lo que le hacen»: los envíos de los porteros de sus
+        contrarios en esos partidos, con el campo girado para que su portería siga a la izquierda (el portero contrario saca desde la derecha); en el grupo y en el Castilla, lo
+        mismo: lo que les hacen a ellos.
       </p>
     </section>
   );
@@ -288,16 +322,18 @@ function Tabla({
   rival,
   castilla,
   grupo,
+  recibe = false,
 }: {
   nombreRival: string;
   rival: ResumenPortero;
   castilla: ResumenPortero | null;
   grupo: Record<TipoEnvio, MediaTipo | null>;
+  recibe?: boolean;
 }) {
   type Fila = { rotulo: string; v: (c: Cifras) => number | null; g: (m: MediaTipo) => number | null; tipo: TipoEnvio };
   const filas: Fila[] = [
     { tipo: "puerta", rotulo: `En largo (+${LARGO_M} m)`, v: (c) => c.largo, g: (m) => m.largo },
-    { tipo: "puerta", rotulo: "Acaba en su campo", v: (c) => c.propio, g: (m) => m.propio },
+    { tipo: "puerta", rotulo: recibe ? "Acaba en el campo del que saca" : "Acaba en su campo", v: (c) => c.propio, g: (m) => m.propio },
     { tipo: "puerta", rotulo: "Gana la siguiente tras el largo", v: (c) => c.gana, g: (m) => m.gana },
     { tipo: "blocaje", rotulo: `Sale en ${RAPIDA_S} s o menos`, v: (c) => c.rapida, g: (m) => m.rapida },
     { tipo: "blocaje", rotulo: `En largo (+${LARGO_M} m)`, v: (c) => c.largo, g: (m) => m.largo },
@@ -365,19 +401,27 @@ function Tabla({
           );
         })}
       </table>
-      <p className="mt-1.5 text-[11px] leading-4 text-white/50">▲/▼: 8 puntos o más por encima o por debajo del grupo.</p>
+      <p className="mt-1.5 text-[11px] leading-4 text-white/50">
+        {recibe ? "Cada columna, lo que hacen los porteros contrarios contra ese equipo. " : ""}▲/▼: 8 puntos o más por encima o por debajo del grupo.
+      </p>
     </div>
   );
 }
 
-/* Campo entero en metros; su portería, a la izquierda (saca hacia la derecha). */
+/*
+| Campo entero en metros; su portería, a la izquierda (saca hacia la derecha).
+| En «lo que le hacen», el campo se gira 180°: su portería sigue a la izquierda
+| y el portero contrario saca desde la derecha hacia ella.
+*/
 const L = 105;
 const A = 68;
 const MG = 2;
 
-function Campo({ envios, solo, nombreRival }: { envios: Envio[]; solo: TipoEnvio | null; nombreRival: string }) {
-  const X = (x: number) => (x / 100) * L;
-  const Y = (y: number) => ((100 - y) / 100) * A;
+function Campo({ envios, solo, nombreRival, vista }: { envios: Envio[]; solo: TipoEnvio | null; nombreRival: string; vista: Vista }) {
+  const X = (x: number) => (gira(x, vista) / 100) * L;
+  const Y = (y: number) => ((100 - gira(y, vista)) / 100) * A;
+  const recibe = vista === "recibe";
+  const xLargo = recibe ? L - 5.5 - LARGO_M : 5.5 + LARGO_M;
   const linea = { stroke: tinta(0.3), fill: "none", strokeWidth: 0.35 } as const;
   const orden = [...envios].sort((a, b) => TIPOS_ENVIO.indexOf(b.tipo) - TIPOS_ENVIO.indexOf(a.tipo));
 
@@ -386,7 +430,7 @@ function Campo({ envios, solo, nombreRival }: { envios: Envio[]; solo: TipoEnvio
       viewBox={`${-MG} ${-MG} ${L + MG * 2} ${A + MG * 2}`}
       className="grafico-cabe block h-auto w-full"
       role="img"
-      aria-label={`Envíos del portero de ${nombreRival}: ${envios.length} puntos donde acaba cada uno, por tipo`}
+      aria-label={recibe ? `Envíos de los porteros contrarios contra ${nombreRival}: ${envios.length} puntos donde acaba cada uno, por tipo` : `Envíos del portero de ${nombreRival}: ${envios.length} puntos donde acaba cada uno, por tipo`}
     >
       <rect x={0} y={0} width={L} height={A} style={{ fill: tinta(0.04) }} />
       <rect x={0} y={0} width={L / 2} height={A} style={{ fill: "rgb(200 169 107 / 0.07)" }} />
@@ -398,10 +442,14 @@ function Campo({ envios, solo, nombreRival }: { envios: Envio[]; solo: TipoEnvio
       <rect x={0} y={(A - 18.32) / 2} width={5.5} height={18.32} style={linea} />
       <rect x={L - 5.5} y={(A - 18.32) / 2} width={5.5} height={18.32} style={linea} />
       {/* A 40 m de su línea de gol: lo que pasa de aquí, desde el área pequeña, ya es largo. */}
-      <line x1={5.5 + LARGO_M} y1={0} x2={5.5 + LARGO_M} y2={A} style={{ ...linea, strokeDasharray: "1.2 1.2", stroke: tinta(0.22) }} />
+      <line x1={xLargo} y1={0} x2={xLargo} y2={A} style={{ ...linea, strokeDasharray: "1.2 1.2", stroke: tinta(0.22) }} />
       <text x={1.5} y={4.2} style={{ fill: tinta(0.5), fontSize: 2.6, fontWeight: 700 }}>SU PORTERÍA · SU CAMPO</text>
-      <text x={L / 2 + 1.5} y={4.2} style={{ fill: tinta(0.5), fontSize: 2.6, fontWeight: 700 }}>NUESTRO CAMPO · SACA →</text>
-      <text x={5.5 + LARGO_M + 0.8} y={A - 1.6} style={{ fill: tinta(0.45), fontSize: 2.3, fontWeight: 700 }}>~{LARGO_M} M DESDE EL ÁREA PEQUEÑA</text>
+      {recibe ? (
+        <text x={L - 1.5} y={4.2} textAnchor="end" style={{ fill: tinta(0.5), fontSize: 2.6, fontWeight: 700 }}>← SACA EL PORTERO CONTRARIO</text>
+      ) : (
+        <text x={L / 2 + 1.5} y={4.2} style={{ fill: tinta(0.5), fontSize: 2.6, fontWeight: 700 }}>NUESTRO CAMPO · SACA →</text>
+      )}
+      <text x={recibe ? xLargo - 0.8 : xLargo + 0.8} y={A - 1.6} textAnchor={recibe ? "end" : "start"} style={{ fill: tinta(0.45), fontSize: 2.3, fontWeight: 700 }}>~{LARGO_M} M DESDE EL ÁREA PEQUEÑA</text>
 
       {orden.map((e, i) => {
         const fuera = solo != null && e.tipo !== solo;

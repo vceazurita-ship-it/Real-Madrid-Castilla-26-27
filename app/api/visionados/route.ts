@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { createClient } from "@/lib/datos/cliente";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -37,12 +38,18 @@ export type Visionado = {
 
 const corta = (v: unknown, n = 120) => String(v ?? "").trim().slice(0, n);
 
-export async function GET() {
+export async function GET(request: Request) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   const { data } = await sb.from("app_documents").select("data").eq("key", CLAVE).maybeSingle();
   return NextResponse.json({ visionados: (data?.data as { visionados?: Visionado[] } | null)?.visionados ?? [] }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const body = (await request.json()) as Partial<Visionado>;
     const admin = esAdmin(request.cookies.get(COOKIE_ADMIN)?.value);

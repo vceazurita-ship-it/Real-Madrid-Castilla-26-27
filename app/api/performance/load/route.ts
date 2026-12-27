@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/datos/cliente";
 
@@ -8,7 +9,10 @@ const supabase = createClient(
 
 const CURRENT_SEASON = "2026-2027";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const { data, error } = await supabase
       .from("performance_seasons")

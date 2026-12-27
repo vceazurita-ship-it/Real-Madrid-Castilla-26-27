@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/datos/cliente";
 
@@ -61,7 +62,10 @@ async function listFolder(path: string): Promise<FileItem[]> {
   return ficheros.concat(...anidados);
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const files = await listFolder("2026/performance");
 

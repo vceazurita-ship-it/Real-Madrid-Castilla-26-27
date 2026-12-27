@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/datos/cliente";
 import { SEASON_FIRST_DAY, SEASON_LAST_DAY, dateKey } from "@/lib/calendar";
@@ -291,7 +292,10 @@ async function listFolder(
   return files;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const season = await loadSeason();
 

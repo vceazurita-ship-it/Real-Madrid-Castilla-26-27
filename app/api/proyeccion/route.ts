@@ -12,6 +12,7 @@
  * documentos crudos) durante 10 minutos.
  */
 
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextRequest, NextResponse } from "next/server";
 
 import { readDoc } from "@/lib/docStore";
@@ -85,6 +86,9 @@ async function prepara(desde: string, conAbp: boolean) {
 }
 
 export async function GET(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   const q = request.nextUrl.searchParams;
   const que = q.get("que") ?? "todo";
   const conAbp = que !== "juego";

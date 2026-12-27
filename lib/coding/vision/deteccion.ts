@@ -51,6 +51,12 @@ const DESV = [0.229, 0.224, 0.225];
  * detecciones o falla en un Reshape, y por debajo de 384 en un lado rompe el
  * Resize bicúbico de las posiciones. Para ver jugadores lejanos se trocea el
  * fotograma en cuadrados y cada uno va a 384×384.
+ *
+ * 27/12/2026 (radar semanal): RF-DETR 1.14 ya exporta bien en rectangular, y
+ * se probó en 18 fotogramas de 6 córners (j10 y j15, 1280×720, onnxruntime
+ * CPU). 2 cuadrados de 384: 15,8 jugadores por fotograma en 0,8 s. 16:9 en una
+ * pasada: 12,3 en 1,5 s (672×384) y 13,3 en 2,4 s (896×512). Ve menos y va más
+ * lento, así que se sigue troceando. Prueba: .cache/rfdetr-prueba/compara.py.
  */
 export const LADO_ENTRADA = 384;
 

@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import {
   cuerpoJson,
   leeDeLaHoja,
@@ -27,6 +28,9 @@ export const maxDuration = 300;
 | `?fresco=1` se salta la copia; lo usa la propia pantalla después de guardar.
 */
 export async function GET(request: Request) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   const fresco =
     new URL(request.url).searchParams.get("fresco") === "1";
 
@@ -34,6 +38,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   const cuerpo = await cuerpoJson(request);
 
   const alerta = cuerpo.alerta;
@@ -51,6 +58,9 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   const id = new URL(request.url).searchParams.get("id");
 
   if (!id) {

@@ -79,6 +79,7 @@ import { ComparaElite, cunasDe, idElite, type JugadorElite } from "@/components/
 import { DatosDePartido, usePartidoElegido } from "@/components/individual/DatosDePartido";
 import { EnlacesDeTrabajo } from "@/components/individual/EnlacesDeTrabajo";
 import { OptaPuesto } from "@/components/individual/OptaPuesto";
+import { AccionesPorTipo } from "@/components/individual/AccionesPorTipo";
 import { PartidoAPartido } from "@/components/individual/PartidoAPartido";
 import { ComoComparamos, Pastillas, percentilEnPalabras } from "@/components/individual/CompararCon";
 import { MapaDosEjes, type PuntoMapa } from "@/components/data/visual/MapaDosEjes";
@@ -621,6 +622,9 @@ export function AreaMejora({
               {tareaDe(analisis.mejora[0].p.metrica.nombre) && <p><b className="text-white">Esta semana entrenamos:</b> {tareaDe(analisis.mejora[0].p.metrica.nombre)!.tarea.split(":")[0]}.</p>}
             </div>
           )}
+
+          {/* Acciones por tipo (27/12/2026, radar semanal h4): volumen, acierto y «n.º X de Y» en su puesto, encima de la radiografía. Sin dato no se pinta. */}
+          <AccionesPorTipo fila={analisis.fila} pares={analisis.delPuesto} puesto={analisis.puesto} minimo={analisis.minimo} />
 
           {/* Radiografía de percentiles: cada métrica, su valor por 90 y su percentil */}
           {radiografia && (

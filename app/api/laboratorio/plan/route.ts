@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { GoogleGenAI } from "@google/genai";
 import OpenAI from "openai";
 import { NextRequest, NextResponse } from "next/server";
@@ -118,6 +119,9 @@ function limpia(crudo: unknown): Respuesta {
 }
 
 export async function POST(peticion: NextRequest) {
+  const sinPermiso = await exigeSesion(peticion);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const cuerpo = await peticion.json();
 

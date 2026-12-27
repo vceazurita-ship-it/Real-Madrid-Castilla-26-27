@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextRequest, NextResponse } from "next/server";
 
 import { listDocs, readDoc } from "@/lib/docStore";
@@ -132,6 +133,9 @@ function esDelJugador(
 }
 
 export async function GET(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   const jugador = request.nextUrl.searchParams.get("jugador");
   const ambito = request.nextUrl.searchParams.get("ambito");
   const porJugador = request.nextUrl.searchParams.get("porJugador") === "1";

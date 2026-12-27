@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/datos/cliente";
 import { respondeCambio } from "@/lib/season/guardaCambio";
@@ -10,6 +11,9 @@ const supabase = createClient(
 const CURRENT_SEASON = "2026-2027";
 
 export async function POST(req: NextRequest) {
+  const sinPermiso = await exigeSesion(req);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const body = await req.json();
 

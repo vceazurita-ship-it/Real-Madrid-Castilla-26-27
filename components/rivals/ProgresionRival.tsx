@@ -27,6 +27,8 @@ import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
 import { NOMBRE_CASTILLA } from "@/lib/opta-analisis";
 import { casaEquipo } from "@/lib/opta-eventos";
 import { leeEventos } from "@/lib/opta-directo-mapas";
+import { segunVista, type Vista } from "@/lib/rivals/lo-que-le-hacen";
+import { VistaHaceRecibe } from "@/components/rivals/VistaHaceRecibe";
 import {
   cuadrante,
   LARGO_M,
@@ -35,6 +37,7 @@ import {
   MIN_PROGRESIVOS,
   puntoDe,
   QUE_HACER,
+  type Cuadrante,
   RECIENTES,
   ultimosDe,
   Y_DENTRO,
@@ -46,6 +49,18 @@ type Archivo = { partidos?: PartidoArchivo[] };
 type DocDirecto = { eventos?: TablaOpta };
 
 const pct = (v: number) => `${Math.round(v * 100)} %`;
+
+/*
+| «Lo que le hacen» (27/12/2026): el mismo cuadrante con los pases de sus
+| contrarios en sus partidos (lib/rivals/lo-que-le-hacen.ts). El titular y la
+| orden cambian: ya no es cómo progresa él, sino cómo le progresan a él.
+*/
+const LE_HACEN: Record<Cuadrante, { titular: string; orden: string }> = {
+  "combinativo por dentro": { titular: "Le progresan en corto y por dentro", orden: "A sus rivales les sale combinar por el pasillo interior: ahí tiene el hueco su bloque; pasar por dentro antes que abrir." },
+  "combinativo por fuera": { titular: "Le progresan en corto y por fuera", orden: "Sus rivales le superan abriendo a las bandas: atacar por fuera, con el lateral y el extremo juntos." },
+  directo: { titular: "Le juegan directo, en largo", orden: "Contra él se va en largo: balón a la espalda o al punta y llegar a la segunda jugada." },
+  mixto: { titular: "Le juegan largo y le entran por dentro", orden: "Sus rivales mezclan el balón largo con progresar por el centro: buscar la caída por dentro tras el envío." },
+};
 
 export function ProgresionRival({ equipo }: { equipo: string }) {
   const { caja, abierto } = useAsoma<HTMLDivElement>(2000);
@@ -102,10 +117,11 @@ type Equipo = { teamId: string; nombre: string };
 
 function Bloque({ rivalId, nombreRival, miembros, ids, fechas }: { rivalId: string; nombreRival: string; miembros: Equipo[]; ids: string[]; fechas: Map<string, string> }) {
   const { docs, cargando } = useDocsOpta<DocDirecto[]>(...ids.map(DOCS_OPTA.directo));
+  const [vista, setVista] = useState<Vista>("hace");
 
   const datos = useMemo(() => {
     const partidos = docs
-      .map((d, i) => (d ? { partido: ids[i], fecha: fechas.get(ids[i]) ?? "", eventos: leeEventos(d.eventos) } : null))
+      .map((d, i) => (d ? segunVista({ partido: ids[i], fecha: fechas.get(ids[i]) ?? "", eventos: leeEventos(d.eventos) }, vista) : null))
       .filter((p): p is NonNullable<typeof p> => p != null && p.eventos.length > 0);
     if (!partidos.length) return null;
     const puntos: (PuntoProgresion & { nombre: string })[] = [];
@@ -119,7 +135,7 @@ function Bloque({ rivalId, nombreRival, miembros, ids, fechas }: { rivalId: stri
     const medX = mediana(puntos.map((p) => p.x));
     const medY = mediana(puntos.map((p) => p.y));
     return { puntos, rival, ahora, medX, medY };
-  }, [docs, ids, fechas, miembros, rivalId]);
+  }, [docs, ids, fechas, miembros, rivalId, vista]);
 
   if (!datos) {
     if (!cargando) return null;
@@ -135,11 +151,18 @@ function Bloque({ rivalId, nombreRival, miembros, ids, fechas }: { rivalId: stri
   const c = cuadrante(rival, medX, medY);
   const cAhora = ahora ? cuadrante(ahora, medX, medY) : null;
   const orden = (k: "x" | "y") => [...puntos].sort((a, b) => b[k] - a[k]).findIndex((p) => p.teamId === rivalId) + 1;
-  const frase =
-    `${nombreRival} es un equipo ${c}: ${pct(rival.x)} de pases largos (${orden("x")}.º de ${puntos.length}; mediana ${pct(medX)}) ` +
+  const recibe = vista === "recibe";
+  const frase = recibe
+    ? `Contra ${nombreRival}, sus rivales juegan un ${pct(rival.x)} de pases largos (${orden("x")}.º de ${puntos.length} al que más se los juegan; mediana ${pct(medX)}) ` +
+      `y el ${pct(rival.y)} de los pases que le progresan entran por dentro (${orden("y")}.º; mediana ${pct(medY)}).`
+    : `${nombreRival} es un equipo ${c}: ${pct(rival.x)} de pases largos (${orden("x")}.º de ${puntos.length}; mediana ${pct(medX)}) ` +
     `y ${pct(rival.y)} de sus pases progresivos entran por dentro (${orden("y")}.º; mediana ${pct(medY)}).`;
   const fraseAhora = ahora
-    ? cAhora === c
+    ? recibe
+      ? cAhora === c
+        ? ` En sus últimos ${ahora.partidos} partidos, igual (${pct(ahora.x)} en largo, ${pct(ahora.y)} por dentro).`
+        : ` Ojo: en sus últimos ${ahora.partidos} partidos le juegan distinto, «${LE_HACEN[cAhora!].titular.toLowerCase()}» (${pct(ahora.x)} en largo, ${pct(ahora.y)} por dentro).`
+      : cAhora === c
       ? ` En sus últimos ${ahora.partidos} partidos sigue igual (${pct(ahora.x)} en largo, ${pct(ahora.y)} por dentro).`
       : ` Ojo: en sus últimos ${ahora.partidos} partidos se ha movido a «${cAhora}» (${pct(ahora.x)} en largo, ${pct(ahora.y)} por dentro).`
     : "";
@@ -149,30 +172,31 @@ function Bloque({ rivalId, nombreRival, miembros, ids, fechas }: { rivalId: stri
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">
         Cómo progresa · por dentro en corto o en largo directo
         <span className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-white/60">
-          dato · Opta, {puntos.length} equipos, últimos {MAX_PARTIDOS} partidos de cada uno
+          dato · Opta, {puntos.length} equipos, últimos {MAX_PARTIDOS} partidos de cada uno{recibe ? " · lo que le hacen sus rivales" : ""}
         </span>
       </p>
+      <VistaHaceRecibe valor={vista} onCambia={setVista} />
       <h3 className="fuente-club mt-1.5 text-[26px] font-bold uppercase leading-[1.05] text-white sm:text-[32px]">
-        {c.charAt(0).toUpperCase() + c.slice(1)}
+        {recibe ? LE_HACEN[c].titular : c.charAt(0).toUpperCase() + c.slice(1)}
       </h3>
       <p className="mt-1 text-sm leading-6 text-white/70">
         {frase}
         {fraseAhora}
       </p>
-      <p className="mt-1 text-sm font-semibold leading-6 text-white/85">{QUE_HACER[cAhora ?? c]}</p>
+      <p className="mt-1 text-sm font-semibold leading-6 text-white/85">{recibe ? LE_HACEN[cAhora ?? c].orden : QUE_HACER[cAhora ?? c]}</p>
 
       {/* 30/11/2026: cada equipo con su escudo, su nombre o un punto, a elegir; 04/12/2026: y los nombres y los escudos de todos (los mandos, dentro del gráfico). */}
 
-      <Grafica puntos={puntos} rivalId={rivalId} ahora={ahora} medX={medX} medY={medY} />
+      <Grafica puntos={puntos} rivalId={rivalId} ahora={ahora} medX={medX} medY={medY} recibe={recibe} />
 
       <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/60">
         <span className="inline-flex items-center gap-1.5">
           <svg width="10" height="10" aria-hidden className="shrink-0"><circle cx="5" cy="5" r="3.5" style={{ fill: tinta(0.4) }} /></svg>
-          Cada equipo de la liga (con su escudo si se ha elegido)
+          {recibe ? "Lo que le hacen a cada equipo de la liga" : "Cada equipo de la liga"} (con su escudo si se ha elegido)
         </span>
         <span className="inline-flex items-center gap-1.5">
           <svg width="12" height="12" aria-hidden className="shrink-0"><circle cx="6" cy="6" r="5" style={{ fill: ORO }} /></svg>
-          {nombreRival} (últimos {rival.partidos})
+          {recibe ? `Sus rivales contra ${nombreRival}` : nombreRival} (últimos {rival.partidos})
         </span>
         {ahora && (
           <span className="inline-flex items-center gap-1.5">
@@ -184,7 +208,8 @@ function Bloque({ rivalId, nombreRival, miembros, ids, fechas }: { rivalId: stri
       <p className="mt-1 text-[11px] leading-5 text-white/55">
         Pase largo: pase en juego (sin saques de banda ni de puerta) de {LARGO_M} m o más, sobre todos sus pases en juego. Progresivo: completado, que acerca el balón a la portería al menos
         un 25 % y no se queda en campo propio; «por dentro» si acaba en el carril central (y {Y_DENTRO.y0}-{Y_DENTRO.y1} de Opta). Las líneas discontinuas, la mediana de la liga en cada
-        eje, parten los cuatro cuadrantes. Equipos con menos de {MIN_PROGRESIVOS} progresivos, fuera.
+        eje, parten los cuatro cuadrantes. Equipos con menos de {MIN_PROGRESIVOS} progresivos, fuera. «Lo que le hacen»: lo mismo con los pases de sus contrarios en esos
+        partidos (y lo de cada equipo de la liga, con los de los suyos).
       </p>
     </section>
   );
@@ -200,13 +225,17 @@ function Grafica({
   ahora,
   medX,
   medY,
+  recibe = false,
 }: {
   puntos: (PuntoProgresion & { nombre: string })[];
   rivalId: string;
   ahora: PuntoProgresion | null;
   medX: number;
   medY: number;
+  /** «Lo que le hacen»: cada punto es lo que le juegan sus rivales a ese equipo. */
+  recibe?: boolean;
 }) {
+  const contra = recibe ? "Contra " : "";
   const xs = [...puntos.map((p) => p.x), ...(ahora ? [ahora.x] : [])];
   const ys = [...puntos.map((p) => p.y), ...(ahora ? [ahora.y] : [])];
   const rango = (v: number[]) => {
@@ -253,7 +282,7 @@ function Grafica({
       <div className="mb-2">
         <InterruptorNombres equipos rotulos={rotulos} onRotulos={setRotulos} cuantos={puntos.length} {...(hayEscudos ? { escudos: conEscudos, onEscudos: setConEscudos } : {})} />
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="grafico-cabe block h-auto w-full" role="img" aria-label="Pases largos contra pases progresivos por dentro, un punto por equipo de la liga">
+      <svg viewBox={`0 0 ${W} ${H}`} className="grafico-cabe block h-auto w-full" role="img" aria-label={`Pases largos contra pases progresivos por dentro, un punto por equipo de la liga${recibe ? ": lo que le hacen sus rivales" : ""}`}>
         {/* Cuadrantes */}
         <line x1={xDe(medX)} x2={xDe(medX)} y1={M.arriba} y2={M.arriba + alto} style={{ stroke: tinta(0.25), strokeWidth: 1, strokeDasharray: "4 4" }} />
         <line x1={M.izq} x2={W - M.der} y1={yDe(medY)} y2={yDe(medY)} style={{ stroke: tinta(0.25), strokeWidth: 1, strokeDasharray: "4 4" }} />
@@ -285,7 +314,7 @@ function Grafica({
         {puntos
           .filter((p) => p.teamId !== rivalId)
           .map((p) => {
-            const titulo = `${p.nombre}: ${pct(p.x)} de pases largos, ${pct(p.y)} de progresivos por dentro (${p.partidos} partidos)`;
+            const titulo = `${contra}${p.nombre}: ${pct(p.x)} de pases largos, ${pct(p.y)} de progresivos por dentro (${p.partidos} partidos)`;
             const url = p.teamId !== CASTILLA_OPTA ? urlDe(p) : null;
             return url ? (
               <g key={p.teamId}>
@@ -319,7 +348,7 @@ function Grafica({
           </>
         )}
         <circle cx={xDe(rival.x)} cy={yDe(rival.y)} r={7} style={{ fill: ORO, stroke: "var(--portada-sup)", strokeWidth: 1.5 }}>
-          <title>{`${rival.nombre}: ${pct(rival.x)} de pases largos, ${pct(rival.y)} de progresivos por dentro (${rival.partidos} partidos)`}</title>
+          <title>{`${contra}${rival.nombre}: ${pct(rival.x)} de pases largos, ${pct(rival.y)} de progresivos por dentro (${rival.partidos} partidos)`}</title>
         </circle>
         {rotulos !== "ninguno" && <EtiquetaEquipoSvg
           x={xDe(rival.x)}

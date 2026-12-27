@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { GoogleGenAI, type GenerateContentParameters } from "@google/genai";
 import { matchPlayers, type Player } from "@/lib/playerMatcher";
 import { getPlayerImage } from "@/lib/playerImages";
@@ -46,6 +47,9 @@ async function generarConReintento(config: GenerateContentParameters) {
   throw new Error("Análisis no disponible.");
 }
 export async function POST(req: Request) {
+  const sinPermiso = await exigeSesion(req);
+  if (sinPermiso) return sinPermiso;
+
   try {
     console.log("========== TRAINING IMPORT ==========");
 

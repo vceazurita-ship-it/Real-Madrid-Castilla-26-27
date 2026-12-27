@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/datos/cliente";
 
@@ -25,6 +26,9 @@ const rutaValida = (path: string) =>
   !path.includes("..") && CARPETAS.some((patron) => patron.test(path));
 
 export async function POST(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const { path } = await request.json();
 

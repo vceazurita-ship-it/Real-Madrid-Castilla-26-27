@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import path from "node:path";
@@ -34,6 +35,9 @@ const TIPOS: Record<string, string> = {
 };
 
 export async function GET(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   const relativa = request.nextUrl.searchParams.get("ruta") ?? "";
 
   const absoluta = resuelveRutaDeVideo(relativa);
@@ -114,6 +118,36 @@ export async function GET(request: NextRequest) {
       "Content-Type": tipo,
       "Content-Length": String(fin - desde + 1),
       "Content-Range": `bytes ${desde}-${fin}/${tamano}`,
+      "Accept-Ranges": "bytes",
+      "Cache-Control": "private, max-age=0",
+    },
+  });
+}
+
+/**
+ * HEAD sin abrir el fichero (27/12/2026, aviso GHSA-88fg-wmqf-r2vf): un HEAD
+ * a una ruta que devuelve un flujo podía llenar la memoria del servidor. Aquí
+ * sólo se mira la sesión, la ruta y el tamaño; nunca se lee el vídeo.
+ */
+export async function HEAD(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return new Response(null, { status: sinPermiso.status });
+
+  const absoluta = resuelveRutaDeVideo(request.nextUrl.searchParams.get("ruta") ?? "");
+  if (!absoluta) return new Response(null, { status: 400 });
+
+  let tamano = 0;
+  try {
+    tamano = (await stat(absoluta)).size;
+  } catch {
+    return new Response(null, { status: 404 });
+  }
+
+  return new Response(null, {
+    status: 200,
+    headers: {
+      "Content-Type": TIPOS[path.extname(absoluta).toLowerCase()] ?? "video/mp4",
+      "Content-Length": String(tamano),
       "Accept-Ranges": "bytes",
       "Cache-Control": "private, max-age=0",
     },

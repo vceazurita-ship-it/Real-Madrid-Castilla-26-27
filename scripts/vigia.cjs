@@ -1210,10 +1210,11 @@ async function haceX() {
 | SU TURNO (25/12/2026): programar una idea lleva Claude Code, tsc, eslint y
 | un `next build`. No empieza con Wyscout, ABP, clips, el partido, el entreno
 | o la jornada en marcha (aquí o en cualquier proceso del ordenador, mirado
-| con Win32_Process cada dos minutos como mucho), ni con menos de 5 GB libres
+| con Win32_Process cada dos minutos como mucho), ni con menos de 3,5 GB libres
 | (IDEAS_RAM_MINIMA_GB). Se dice una vez por motivo, no en cada ronda.
 */
-const IDEAS_RAM_MINIMA = (Number(process.env.IDEAS_RAM_MINIMA_GB) || 5) * 1024 ** 3;
+/* 27/12/2026: 3,5 GB (como x-idea-aplica.mjs); con 5 no había turno en todo el día. */
+const IDEAS_RAM_MINIMA = (Number(process.env.IDEAS_RAM_MINIMA_GB) || 3.5) * 1024 ** 3;
 const PESADOS = /wyscout|\babp-|clips-al-dia|clips-montaje|hudl-clips|hudl-partido|next[\\/]dist[\\/]bin[\\/]next"?\s+build|\bnext"?\s+build\b/i;
 let ideaTurno = { en: 0, motivo: "" };
 let ideaEsperaDicha = "";
@@ -1248,7 +1249,7 @@ async function motivoEsperaIdea() {
   if (aqui.length) return `el ordenador está con ${aqui.join(", ")}`;
 
   const libre = os.freemem();
-  if (libre < IDEAS_RAM_MINIMA) return `sólo hay ${(libre / 1024 ** 3).toFixed(1)} GB de memoria libre (hacen falta ${Math.round(IDEAS_RAM_MINIMA / 1024 ** 3)})`;
+  if (libre < IDEAS_RAM_MINIMA) return `sólo hay ${(libre / 1024 ** 3).toFixed(1)} GB de memoria libre (hacen falta ${(IDEAS_RAM_MINIMA / 1024 ** 3).toFixed(1)})`;
 
   if (Date.now() - ideaTurno.en < 2 * 60_000) return ideaTurno.motivo;
 

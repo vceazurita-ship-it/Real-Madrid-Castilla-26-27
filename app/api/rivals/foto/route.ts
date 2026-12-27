@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextRequest, NextResponse } from "next/server";
 
 /*
@@ -37,6 +38,9 @@ function permitido(url: URL) {
 }
 
 export async function GET(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   const bruto = request.nextUrl.searchParams.get("url") ?? "";
 
   let destino: URL;
@@ -134,4 +138,22 @@ export async function GET(request: NextRequest) {
       { status: 502 },
     );
   }
+}
+
+/**
+ * HEAD sin descargar nada (27/12/2026, aviso GHSA-88fg-wmqf-r2vf): un HEAD no
+ * debe poner en marcha la descarga de la foto. Sólo se mira la sesión y que la
+ * URL sea de un dominio permitido; el tipo exacto no se sabe sin pedirla.
+ */
+export async function HEAD(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return new Response(null, { status: sinPermiso.status });
+
+  try {
+    if (!permitido(new URL(request.nextUrl.searchParams.get("url") ?? ""))) return new Response(null, { status: 403 });
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+
+  return new Response(null, { status: 200, headers: { "Cache-Control": "public, max-age=86400" } });
 }

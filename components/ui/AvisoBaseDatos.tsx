@@ -19,6 +19,7 @@ import { Database, X } from "lucide-react";
 
 import { useAdmin } from "@/hooks/useAdmin";
 import { Bloque, ESTADO, Pastilla } from "@/components/ui/kit";
+import { version as VERSION_NEXT } from "next/package.json";
 
 const CLAVE = "rmcf:aviso-base-datos";
 
@@ -311,6 +312,11 @@ export function PanelPlataformas({ estado }: { estado: Estado | null | undefined
           <span>Quedan {caduca.dias} días.</span>
         </p>
       )}
+      {/* 27/12/2026 (radar semanal h1): la versión de Next.js con la que está compilada esta web. */}
+      <p id="nextjs" className="mt-2 flex scroll-mt-28 flex-wrap items-center gap-2 text-[12px] text-white/65">
+        <Pastilla color={ESTADO.bien}>Next.js {VERSION_NEXT}</Pastilla>
+        <span className="min-w-0">Con los arreglos de seguridad de diciembre de 2026 (desde la 16.5.2); antes, 16.2.6. Lo propuso el radar semanal y se publicó el 26/12. Desde el 27/12, además, cada ruta de datos comprueba la sesión por sí misma (no sólo la puerta de entrada) y las de vídeo y fotos contestan a HEAD sin servir nada.</span>
+      </p>
       {estado?.copia && <p className="mt-2 text-[12px] text-white/55">Última copia de la base: {estado.copia.dia} ({mb(estado.copia.bytes)}), en el ordenador del club y en Backblaze.</p>}
       {pendientes.length > 0 && (
         <div className="mt-3">

@@ -12,6 +12,7 @@
  * que dice qué falta, en vez de un 500 mudo.
  */
 
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextRequest } from "next/server";
 
 import { llamaScript } from "@/lib/appsScript";
@@ -30,6 +31,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   const cuerpo = (await request.json().catch(() => ({}))) as {
     accion?: string;
     temporada?: string;

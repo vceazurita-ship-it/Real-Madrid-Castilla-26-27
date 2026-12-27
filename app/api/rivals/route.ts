@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { after, NextRequest, NextResponse } from "next/server";
 
 import { listDocs, readDoc, writeDoc } from "@/lib/docStore";
@@ -571,13 +572,19 @@ async function procesaCola() {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   olvida();
 
   return NextResponse.json({ success: true });
 }
 
 export async function GET(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const searchParams = request.nextUrl.searchParams;
 
@@ -676,6 +683,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const body = await request.json();
 

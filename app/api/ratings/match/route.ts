@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextRequest, NextResponse } from "next/server";
 
 import { MatchMeta, marcadorDe } from "@/lib/ratings/types";
@@ -33,6 +34,9 @@ const mal = (error: string, status = 400) =>
   NextResponse.json({ success: false, error }, { status });
 
 export async function POST(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const body = (await request.json()) as Body;
     const matchId = String(body.matchId ?? "");

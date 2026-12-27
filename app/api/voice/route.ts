@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { GoogleGenAI } from "@google/genai";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -253,6 +254,9 @@ async function ask(
 */
 
 export async function POST(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   if (!process.env.GEMINI_API_KEY) {
     return NextResponse.json(
       { success: false, error: "Falta la clave GEMINI_API_KEY." },

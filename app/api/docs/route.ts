@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextRequest, NextResponse } from "next/server";
 import { readDoc, writeDoc } from "@/lib/docStore";
 import { COOKIE_ADMIN, esAdmin } from "@/lib/admin/sesion";
@@ -93,6 +94,9 @@ const DEL_ADMIN = /^opta:(rm|elite)(:|$)/i;
 const SOLO_LECTURA = new Set(["quiniela", "apuestas-staff", "hudl:clips-rival", "informes:enviados"]);
 
 export async function GET(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   const key = request.nextUrl.searchParams.get("key") ?? "";
 
   if (!KEY_PATTERN.test(key) || vetada(key)) {
@@ -126,6 +130,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const body = await request.json();
 

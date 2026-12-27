@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { COOKIE_ADMIN, esAdmin } from "@/lib/admin/sesion";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -41,6 +42,9 @@ const mal = (mensaje: string, estado = 400) =>
   NextResponse.json({ ok: false, error: mensaje }, { status: estado });
 
 export async function GET(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   const { hay } = credenciales();
 
   const ajustes = await leeAjustes();
@@ -123,6 +127,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   let cuerpo: Record<string, unknown>;
 
   try {

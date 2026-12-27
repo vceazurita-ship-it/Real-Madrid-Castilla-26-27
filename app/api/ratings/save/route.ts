@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { NextRequest, NextResponse } from "next/server";
 
 import {
@@ -19,6 +20,9 @@ type Body = {
  * personas valorando partidos distintos a la vez no se pisan.
  */
 export async function POST(request: NextRequest) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   try {
     const body = (await request.json()) as Body;
 

@@ -1,3 +1,4 @@
+import { exigeSesion } from "@/lib/acceso/guardia";
 import { readdir, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -91,7 +92,10 @@ async function busca(base: string, relativa: string, profundidad: number) {
   return encontrados;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const sinPermiso = await exigeSesion(request);
+  if (sinPermiso) return sinPermiso;
+
   const carpeta = carpetaDeVideos();
 
   if (!existsSync(carpeta)) {
