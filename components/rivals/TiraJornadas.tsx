@@ -103,6 +103,8 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
           contra: Number(otro.goles),
           rival: otro.nombre,
           enCasa: partido.enCasa,
+          /* 27/12/2026 (marketing): su jornada, de la competición de BeSoccer («… Jornada 11»). */
+          jornada: Number(/jornada\s*(\d+)/i.exec(String(partido.competicion ?? ""))?.[1] ?? 0) || null,
         };
       })
       .filter((j): j is NonNullable<typeof j> => j !== null);
@@ -149,7 +151,8 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
   const med = (x: number | undefined) => (x != null ? ` (mediana ${coma(x)})` : "");
   const [dato, queHacemos] =
     encaja === "más"
-      ? [`encaja ${coma(contra)} por partido${med(liga?.contra)}`, "ir a por él desde el principio y llegar con gente al área"]
+      ? /* 27/12/2026 (marketing): la orden, atada a su cifra (antes, «ir a por él desde el principio…», genérica). */
+        [`encaja ${coma(contra)} por partido${med(liga?.contra)}`, `encaja ${coma(contra)} por partido${med(liga?.contra)}: salir jugando y llegar con gente al área desde el principio`]
       : marca === "más"
         ? [`marca ${coma(favor)} por partido${med(liga?.favor)}`, "cerrar primero su vía de gol y no partirse"]
         : encaja === "menos" && marca === "menos"
@@ -227,6 +230,10 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-1 font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">
           Partido a partido
+          {(() => {
+            const js = partidos.map((j) => j.jornada).filter((n): n is number => n != null);
+            return js.length >= 2 ? <span className="font-sans normal-case tracking-normal text-white/60">· de la J{js[0]} a la J{js[js.length - 1]}</span> : null;
+          })()}
           <InfoTip etiqueta="Cómo se lee: partido a partido">
             Del más antiguo al más reciente; la fecha y el rival, al pasar o tocar cada pastilla. V: ganó · E: empató · D: perdió. El marcador va con sus goles primero. Borde continuo: en su casa; discontinuo: fuera.{resumenes.length > 0 ? " ▶: abre el resumen en vídeo de la RFEF." : ""}
           </InfoTip>
@@ -254,6 +261,7 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
               <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: COLOR[j.resultado] }} aria-hidden />
               <EtiquetaEquipo nombre={nombreEquipo(j.rival)} lado={16} modo="escudo" className="shrink-0" />
               <span className="font-mono tabular-nums">
+                {j.jornada != null && <span className="text-white/55">J{j.jornada} </span>}
                 {LETRA[j.resultado]} {j.marcador}
               </span>
               {resumen && <Play size={10} className="fill-current opacity-70" aria-hidden />}

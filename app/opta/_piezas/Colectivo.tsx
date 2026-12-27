@@ -40,6 +40,8 @@ const ENLACE_FASE: Record<string, { href: string; texto: string }> = {
   construccion: { href: "/laboratorio/perdidas", texto: "Pérdidas y transiciones" },
   defensa: { href: "/laboratorio/transiciones", texto: "Robos y transiciones" },
   abp: { href: "/abp-informe", texto: "Informe de balón parado" },
+  /* 27/12/2026 (jueces, marketing): Portería era la única fase sin enlace al pie. */
+  porteria: { href: "/analisis-goles?vista=campo&equipo=Real%20Madrid%20Castilla&lado=contra", texto: "Goles que encajamos, en vídeo" },
 };
 
 /*
@@ -169,7 +171,8 @@ export function Colectivo({ datos }: { datos: DatosOpta }) {
       </div>
 
       {/* 17/12/2026 (estilo visual común, los tres jueces): las cuatro cifras de cabecera, en `Heroe` con la temporada partido a partido y el cambio frente a la media de la muestra; todo en tinta (antes, el xG en verde o rojo). */}
-      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
+      {/* 27/12/2026 (jueces, análisis, fútbol y marketing): a 390 px, en 2×2 (antes, una columna que empujaba la conclusión más de una pantalla abajo). */}
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         {num(castilla.P) != null && (
           <Heroe
             etiqueta="Puntos"
@@ -182,7 +185,7 @@ export function Colectivo({ datos }: { datos: DatosOpta }) {
         {num(castilla.GF) != null && (
           <Heroe
             etiqueta="Goles a favor - en contra"
-            valor={`${num(castilla.GF)} - ${num(castilla.GA) ?? 0}`}
+            valor={`${num(castilla.GF)}–${num(castilla.GA) ?? 0}`}
             serie={serieDe("Goal")}
             media={mediaDe("Goal")}
             pie={gm ? `en ${gm} partidos · Opta` : "Opta"}
@@ -190,9 +193,11 @@ export function Colectivo({ datos }: { datos: DatosOpta }) {
         )}
         {xg != null && xgc != null && (
           <Heroe
-            etiqueta="xG por partido, a favor - en contra"
-            valor={`${fmt(xg, "decimal")} - ${fmt(xgc, "decimal")}`}
-            delta={mediaDe("ExpG") ? <Delta pct={((xg - (mediaDe("ExpG") ?? 0)) / (mediaDe("ExpG") ?? 1)) * 100} sentido="mas" sufijo={` xG vs ${quienAmbito}`} /> : undefined}
+            etiqueta="xG a favor y en contra"
+            valor={fmt(xg, "decimal")}
+            unidad={`· ${fmt(xgc, "decimal")} en contra`}
+            info="Goles esperados (xG) por partido: lo que valían nuestras ocasiones y las del rival."
+            delta={mediaDe("ExpG") ? <Delta pct={((xg - (mediaDe("ExpG") ?? 0)) / (mediaDe("ExpG") ?? 1)) * 100} sentido="mas" sufijo={` frente a ${quienAmbito}`} /> : undefined}
             serie={serieDe("ExpG")}
             media={mediaDe("ExpG")}
             pie={`Diferencia ${xg - xgc >= 0 ? "+" : ""}${fmt(xg - xgc, "decimal")}${gm ? ` · ${gm} partidos` : ""} · Opta`}
@@ -205,7 +210,8 @@ export function Colectivo({ datos }: { datos: DatosOpta }) {
             serie={serieDe("Poss%")}
             media={mediaDe("Poss%")}
             pie={[
-              valorEquipo(castilla, "PPDA", "partido") != null ? `PPDA ${fmt(valorEquipo(castilla, "PPDA", "partido"), "decimal")}` : "",
+              /* 27/12/2026 (jueces, fútbol): PPDA explicado a la vista. */
+              valorEquipo(castilla, "PPDA", "partido") != null ? `PPDA ${fmt(valorEquipo(castilla, "PPDA", "partido"), "decimal")} (pases que deja dar antes de presionar; menos, más presión)` : "",
               gm ? `${gm} partidos` : "",
               "Opta",
             ].filter(Boolean).join(" · ")}
@@ -255,8 +261,24 @@ export function Colectivo({ datos }: { datos: DatosOpta }) {
           const extremas = new Set(
             [...conP].sort((a, b) => Math.abs((b.percentil ?? 50) - 50) - Math.abs((a.percentil ?? 50) - 50)).slice(0, 5).map((f) => f.key),
           );
-          const aLaVista = filas.length <= 6 ? filas : filas.filter((f) => extremas.has(f.key));
-          const plegadas = filas.length <= 6 ? [] : filas.filter((f) => !extremas.has(f.key));
+          /* 27/12/2026 (jueces, análisis; pedido en la ronda anterior): en todas las fases, de la más floja a la más fuerte (las de estilo, sin percentil de rendimiento, al final). */
+          const deFlojaAFuerte = (a: FilaPercentil, b: FilaPercentil) => (a.mejorAlto === null || a.percentil == null ? 101 : a.percentil) - (b.mejorAlto === null || b.percentil == null ? 101 : b.percentil);
+          const aLaVista = (filas.length <= 6 ? filas : filas.filter((f) => extremas.has(f.key))).sort(deFlojaAFuerte);
+          const plegadas = (filas.length <= 6 ? [] : filas.filter((f) => !extremas.has(f.key))).sort(deFlojaAFuerte);
+          /*
+          | 27/12/2026 (jueces, fútbol): en balón parado, «Destaca: penaltis cometidos»
+          | no decía nada de lo nuestro a favor. Se separa en A favor (más es mejor) y
+          | En contra (menos es mejor), y los goles a balón parado van en total.
+          */
+          const esAbp = fase.clave === "abp";
+          const mediaDeLado = (alto: boolean) => {
+            const l = conP.filter((f) => f.mejorAlto === alto);
+            return l.length ? Math.round(l.reduce((s2, f) => s2 + (f.percentil ?? 0), 0) / l.length) : null;
+          };
+          const abpFavor = esAbp ? mediaDeLado(true) : null;
+          const abpContra = esAbp ? mediaDeLado(false) : null;
+          const golesAbp = esAbp ? num(castilla.GoalSetPly) : null;
+          const golesAbpLiga = esAbp ? filas.find((f) => f.key === "GoalSetPly")?.mediana ?? null : null;
           const enlace = ENLACE_FASE[fase.clave];
           return (
             <div key={fase.clave} id={`fase-${fase.clave}`} className="min-w-0 scroll-mt-24">
@@ -274,7 +296,28 @@ export function Colectivo({ datos }: { datos: DatosOpta }) {
                 </>
               }
             >
-              {(mejor || peor) && (
+              {esAbp && (abpFavor != null || abpContra != null) ? (
+                <div className="mb-2 grid gap-1.5 text-[13px]">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {abpFavor != null && (
+                      <Pastilla color={colorPercentil(abpFavor)} titulo="Media de los percentiles de lo nuestro a balón parado (goles, xG, ocasiones, córners, penaltis a favor)">
+                        A favor <span className="font-mono tabular-nums">P{abpFavor}</span>
+                      </Pastilla>
+                    )}
+                    {abpContra != null && (
+                      <Pastilla color={colorPercentil(abpContra)} titulo="Media de los percentiles de lo que concedemos a balón parado (menos es mejor)">
+                        En contra <span className="font-mono tabular-nums">P{abpContra}</span>
+                      </Pastilla>
+                    )}
+                  </div>
+                  {golesAbp != null && gm > 0 && (
+                    <p className="text-[13px] font-semibold text-white">
+                      Goles a balón parado: <span className="font-mono tabular-nums">{golesAbp}</span> en {gm} partidos
+                      {golesAbpLiga != null ? <span className="font-normal text-white/60"> (liga, {fmt(golesAbpLiga, "decimal")} por partido)</span> : null}
+                    </p>
+                  )}
+                </div>
+              ) : (mejor || peor) && (
                 <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[13px]">
                   {mejor && (
                     <Pastilla color={MEJOR} titulo={`Destaca: ${mejor.nombre}`}>

@@ -335,6 +335,8 @@ export function PanelPostPartido({
   const delVideo = useEtiquetadoEnVideo();
   /* 17/11/2026 (ronda 21): robos y pérdidas con la cuenta de los laboratorios. */
   const lab = useLaboratorioDelPartido(visto);
+  /* 27/12/2026 (jueces): el aviso «pendiente del análisis de Wyscout» sólo para el administrador; lo que no tiene dato no se nombra al resto. */
+  const { admin } = useAdmin();
 
   /*
   | 07/12/2026 (el analista): «scroll de minutaje… y que se vean los datos hasta
@@ -542,7 +544,7 @@ export function PanelPostPartido({
                 {[
                   { id: "pp-claves", texto: "↓ Claves", hay: true },
                   { id: "pp-opta", texto: "↓ Cara a cara", hay: Boolean(visto.opta && datos) },
-                  { id: "pp-campo", texto: "↓ Campo", hay: Boolean(visto.wyscout || visto.opta) },
+                  { id: "pp-campo", texto: "↓ Campo", hay: Boolean(visto.wyscout || (admin && visto.opta)) },
                   { id: "pp-fases", texto: "↓ Acción a acción", hay: Boolean(visto.opta && datos) },
                   { id: "pp-micro", texto: "↓ Microciclo", hay: true },
                 ]
@@ -591,7 +593,7 @@ export function PanelPostPartido({
       </div>
 
       <div id="pp-claves" className="scroll-mt-24">
-        <ClavesDelPartido datos={datos} visto={visto} rival={cortoRival(nombreRival)} lab={lab} onIr={onIr} jornada={jornada} sello={tramo ? <SelloPartidoEntero /> : null} />
+        <ClavesDelPartido datos={datos} visto={visto} rival={cortoRival(nombreRival)} lab={lab} onIr={onIr} jornada={jornada} enCasa={enCasa} sello={tramo ? <SelloPartidoEntero /> : null} />
       </div>
 
       {/* 16/11/2026 (expertos, ronda 17): fuera el aviso «Wyscout aún no tiene
@@ -611,7 +613,7 @@ export function PanelPostPartido({
           lee el cuerpo técnico (16/11/2026: antes iba detrás del 3D). */}
       {visto.opta && datos && (
         <div id="pp-opta" className="scroll-mt-24">
-          <BloqueOpta datos={datos} partido={visto} hasta={hasta} minutaje={minutaje} tramo={tramo} alTramo={alTramo} />
+          <BloqueOpta datos={datos} partido={visto} hasta={hasta} minutaje={minutaje} tramo={tramo} alTramo={alTramo} enCasa={enCasa} />
         </div>
       )}
 
@@ -619,7 +621,7 @@ export function PanelPostPartido({
       {visto.opta && <RelieveDelPartido partido={visto.clave} doc={directo.doc} recargar={directo.recargar} xgFinal={xgDelPartido(datos, visto.clave)} minutaje={minutaje} tramo={tramo} />}
 
       {/* 2 · WYSCOUT: EL PARTIDO EN EL CAMPO */}
-      {!visto.wyscout && visto.opta && (
+      {admin && !visto.wyscout && visto.opta && (
         <div id="pp-campo" className="scroll-mt-24">
           <p className="mt-4 flex min-w-0 items-start gap-1.5 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-3 py-2 text-[13px] leading-snug text-amber-200/90" role="note">
             <Hourglass size={14} className="mt-0.5 shrink-0 text-amber-300" aria-hidden />
@@ -932,15 +934,30 @@ function LecturaCara({ datos, partido, rival, sello }: { datos: DatosOpta; parti
   const d1 = (v: number) => v.toFixed(1).replace(".", ",");
   const remates = (n: number | null) => (n == null ? "" : ` en ${n} ${n === 1 ? "remate" : "remates"}`);
   const goles = (n: number) => `${n} ${n === 1 ? "gol" : "goles"}`;
-  const frase = `Creamos ${d1(x1)} de xG${remates(r1)} y marcamos ${goles(g1)}; ${rival}, ${d1(x2)}${remates(r2)}, y marcó ${goles(g2)}.`;
+  /* 27/12/2026 (jueces, fútbol; pedido en la ronda anterior): «goles esperados», no «de xG». */
+  const frase = `Creamos ${d1(x1)} goles esperados${remates(r1)} ${g1 === 0 ? "y no marcamos" : `y marcamos ${g1}`}; ${rival}, ${d1(x2)}${remates(r2)}, y marcó ${goles(g2)}.`;
 
-  /* Qué nos deja: sólo cuando la distancia entre lo creado y lo marcado es clara (≥ 0,8). */
-  const nosFalta = x1 - g1 >= 0.8;
+  /*
+  | Qué nos deja: sólo cuando la distancia entre lo creado y lo marcado es clara (≥ 0,8).
+  | 27/12/2026 (jueces, fútbol; pendiente de la ronda anterior): «nos sobró
+  | ocasión» exige además haber creado al menos lo de costumbre (nuestra media de
+  | goles esperados en los otros partidos de Opta). Si no llegamos, la lectura es
+  | la contraria: faltó llegada.
+  */
+  const otrosXg = datos.partidos
+    .filter((f) => f.teamId === CASTILLA_OPTA && String(f.partido ?? "") !== partido)
+    .map((f) => f.ExpG)
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  const mediaXg = otrosXg.length ? otrosXg.reduce((a, v) => a + v, 0) / otrosXg.length : null;
+  const distancia = x1 - g1 >= 0.8;
+  const nosFalta = distancia && (mediaXg == null || x1 >= mediaXg);
+  const faltaLlegada = distancia && mediaXg != null && x1 < mediaXg;
   const nosSobra = g1 - x1 >= 0.8;
   const aEllosSobra = g2 - x2 >= 0.8;
   const aEllosFalta = x2 - g2 >= 0.8;
   const deja = [
     nosFalta ? "Nos sobró ocasión y faltó gol: la tarea es la finalización, no generar más." : "",
+    faltaLlegada && mediaXg != null ? `Generamos menos que de costumbre (${d1(x1)} frente a nuestra media de ${d1(mediaXg)}) y ${g1 === 0 ? "no marcamos" : `marcamos ${goles(g1)}`}: falta llegada.` : "",
     nosSobra ? "Marcamos por encima de lo que creamos: no contar con repetirlo sin más ocasiones." : "",
     aEllosSobra ? `${rival} marcó muy por encima de lo que generó: revisar en el vídeo cómo llegaron sus goles, más que su volumen.` : "",
     aEllosFalta ? `${rival} falló más de lo esperable: lo que concedimos pudo costar más.` : "",
@@ -970,10 +987,13 @@ function BloqueOpta({
   minutaje,
   tramo,
   alTramo,
+  enCasa = null,
 }: {
   datos: DatosOpta;
   partido: PartidoPost;
   hasta?: string;
+  /** 27/12/2026: el orden del acta (local primero) en el campo. */
+  enCasa?: boolean | null;
   /** 07/12/2026: el evento a evento del partido (null si el directo aún no lo tiene: sin deslizador). */
   minutaje: Minutaje | null;
   /** El tramo del deslizador; null, el partido completo. */
@@ -999,6 +1019,7 @@ function BloqueOpta({
   const marcadorCampo = marcadorDelCampo(minutaje, tramo, partido.gf, partido.gc);
   /* El partido sólo está con las cifras del directo (aún sin la descarga de la temporada). */
   const deDirecto = datos.partidos.some((f) => String(f.partido ?? "") === id && (f as { deDirecto?: boolean }).deDirecto);
+  const [verCara, setVerCara] = useState(false);
 
   return (
     <Bloque
@@ -1030,7 +1051,16 @@ function BloqueOpta({
           seguido={segmentosTramo(minutaje, tramo, id, videoPartes)}
         />
       )}
-      <div className="mt-3 grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start">
+      {/* 27/12/2026 (jueces, análisis; pedido en la ronda anterior): en el móvil el cara a cara y el campo van plegados tras el titular; desde 640 px, a la vista. */}
+      <button
+        type="button"
+        onClick={() => setVerCara((v) => !v)}
+        aria-expanded={verCara}
+        className="mt-2 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/10 px-3 text-[13px] font-medium text-[#C8A96B] hover:border-[#C8A96B]/50 sm:hidden"
+      >
+        {verCara ? "Plegar el cara a cara ▴" : "Ver el cara a cara y el campo ▾"}
+      </button>
+      <div className={`mt-3 grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start ${verCara ? "" : "max-sm:hidden"}`}>
         <div className="min-w-0">
           <CaraACara datos={datosAlMinuto ?? datos} partido={id} teamId={CASTILLA_OPTA} principales={PRINCIPALES_CARA} conMedia xgDosDecimales={Boolean(tramo)} />
         </div>
@@ -1040,6 +1070,7 @@ function BloqueOpta({
           rival={lados[1].n}
           marcador={marcadorCampo}
           fecha={partido.fecha}
+          enCasa={enCasa}
           tramo={minutaje && tramoDiferido ? tramoEnFrase(minutaje, tramoDiferido.desde, tramoDiferido.hasta) : undefined}
         />
       </div>

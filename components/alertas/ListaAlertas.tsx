@@ -21,6 +21,7 @@ import {
   describeRepeticion,
   fechaLegible,
   normalizaAvisos,
+  proximoDesdeElPartido,
   saldriaSiSeReactiva,
   tituloLegible,
   type Alerta,
@@ -246,7 +247,7 @@ export function nombresDestino(destinatarios: string[], agenda: ContactoAgenda[]
  * título y del mensaje; con el rival del partido ya elegido si va atada a él.
  * Si el texto no dice nada reconocible, no sale enlace (nada inventado).
  */
-function dondeSeHace(alerta: Alerta, rival: string): { href: string; texto: string } | null {
+export function dondeSeHace(alerta: Alerta, rival: string): { href: string; texto: string } | null {
   const t = `${alerta.titulo} ${alerta.mensaje ?? ""}`
     .toLowerCase()
     .normalize("NFD")
@@ -386,6 +387,23 @@ export default function ListaAlertas({
   const caducada = (a: Alerta) => ahora > 0 && cuandoSaldria(a) === Infinity;
   const silenciadas = todasSilenciadas.filter((a) => !caducada(a));
   const caducadas = todasSilenciadas.filter(caducada);
+  /*
+  | 27/12/2026 (análisis, sigue de la ronda anterior): «Darle fecha nueva» no
+  | proponía fecha. Se propone la del próximo partido a sus días (MD-2 si no
+  | va atada al partido), a la hora que tenía, y el editor se abre con ella.
+  */
+  const propuestaCaducada = (a: Alerta): { alerta: Alerta; texto: string } | null => {
+    if (ahora === 0 || partidos.length === 0) return null;
+    const dias = Math.max(0, Math.round(a.repeticion === "partido" ? (a.diasAntesDelPartido ?? 2) : 2));
+    const previa = new Date(a.proximoEnvio);
+    const hora = Number.isNaN(previa.getTime()) ? { horas: 9, minutos: 0 } : { horas: previa.getHours(), minutos: previa.getMinutes() };
+    const cuando = proximoDesdeElPartido(partidos, dias, hora, new Date(ahora));
+    if (!cuando) return null;
+    const dia = cuando.toLocaleDateString("es-ES", { weekday: "short", day: "numeric" }).replace(/\./g, "").replace(",", "");
+    return { alerta: { ...a, proximoEnvio: cuando.toISOString() }, texto: `Pasar al ${dia} (${dias === 0 ? "MD" : `MD-${dias}`})` };
+  };
+  const editaCaducada = (a: Alerta) => onEditar(propuestaCaducada(a)?.alerta ?? a);
+
   const archivoCaducadas =
     ahora > 0 &&
     caducadas.length > 0 &&
@@ -683,7 +701,7 @@ export default function ListaAlertas({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => onEditar(alerta)}
+                    onClick={() => (caducada(alerta) ? editaCaducada(alerta) : onEditar(alerta))}
                     disabled={bloqueada}
                     className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] transition disabled:opacity-40 ${
                       caducada(alerta)
@@ -692,7 +710,7 @@ export default function ListaAlertas({
                     }`}
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden />
-                    {caducada(alerta) ? "Darle nueva fecha" : "Editar"}
+                    {caducada(alerta) ? propuestaCaducada(alerta)?.texto ?? "Darle nueva fecha" : "Editar"}
                   </button>
                 )}
 
@@ -937,11 +955,11 @@ export default function ListaAlertas({
                 type="button"
                 onClick={(e) => {
                   e.preventDefault();
-                  onEditar(caducadas[0]);
+                  editaCaducada(caducadas[0]);
                 }}
                 className="ml-1 inline-flex min-h-10 items-center gap-1 rounded-full border border-[#C8A96B]/50 px-3 text-[13px] font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/10"
               >
-                Darle fecha nueva
+                {propuestaCaducada(caducadas[0])?.texto ?? "Darle fecha nueva"}
               </button>
             ) : null}
           </summary>

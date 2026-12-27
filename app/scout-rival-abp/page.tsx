@@ -1068,7 +1068,12 @@ export default function ScoutRivalAbpPage() {
               )}
 
               {/* Volumen o acierto en el córner (29/11/2026, idea de X): su córner frente a la liga (Opta), con o sin acciones registradas. */}
-              {vista === "resumen" && grupo === "liga" && side === "ofensivo" && equipo && (
+              {/*
+                27/12/2026 (análisis y fútbol): sin acciones registradas, «Qué hacemos»
+                (lanzadores, rematadores y marcas, en AbpWyscoutRival) va lo primero y
+                estos dos bloques de Opta, debajo. Con acciones, siguen aquí.
+              */}
+              {vista === "resumen" && grupo === "liga" && side === "ofensivo" && equipo && delEquipo.length > 0 && (
                 <VolumenAciertoCorner equipo={equipo} id="x-idea-2126815799595696343-1" />
               )}
 
@@ -1077,7 +1082,7 @@ export default function ScoutRivalAbpPage() {
                 ARRIBA (10/12/2026, los tres jueces): dónde caen sus córners y quién gana el
                 rechace es lo más útil de la pantalla; antes iba al final, bajo las tablas.
               */}
-              {vista === "resumen" && equipo && grupo === "liga" && <ComoMarcaCorner equipo={equipo} nombres={nombresPlantilla} />}
+              {vista === "resumen" && equipo && grupo === "liga" && delEquipo.length > 0 && <ComoMarcaCorner equipo={equipo} nombres={nombresPlantilla} />}
 
               {/* ---------------------- totales --------------------- */}
 
@@ -1085,7 +1090,11 @@ export default function ScoutRivalAbpPage() {
                 /* Sin acciones registradas: lo que ya se sabe de él (Wyscout,
                    goles y etiquetas), en la vista de resumen. */
                 vista === "resumen" && equipo && grupo === "liga" ? (
-                  <AbpWyscoutRival equipo={equipo} plantilla={aereos} acciones={acciones} lado={side} onCambiaLado={setSide} />
+                  <>
+                    <AbpWyscoutRival equipo={equipo} plantilla={aereos} acciones={acciones} lado={side} onCambiaLado={setSide} />
+                    {side === "ofensivo" && <VolumenAciertoCorner equipo={equipo} id="x-idea-2126815799595696343-1" />}
+                    <ComoMarcaCorner equipo={equipo} nombres={nombresPlantilla} />
+                  </>
                 ) : vista === "resumen" && equipo ? (
                   /* 27/11/2026 (ronda 9): en Pretemporada sin acciones, un estado con salida y no un hueco. */
                   <EmptyState

@@ -62,6 +62,29 @@ function Contenido({ equipo }: { equipo: string }) {
         : `${nombre} juega igual que en el resto de la temporada: ni el PPDA ni los pases se mueven a la vez lo bastante como para hablar de otro modelo.`;
 
   const color = etiqueta === "más reactivo" ? REACTIVO : PROTAGONISTA;
+  /*
+  | 27/12/2026 (fútbol y marketing): «juega igual: PPDA 13,6 → 12,0» convivía
+  | con un −12 % y los puntos de 0,83 a 1,80. Sin etiqueta, el titular dice
+  | hacia dónde se mueve el PPDA, con la cifra de la temporada, y si suma más
+  | o menos puntos.
+  */
+  const conPpda = serie.map((p) => p.ppda).filter((v): v is number => v != null);
+  const ppdaTemporada = conPpda.length ? conPpda.reduce((a, b) => a + b, 0) / conPpda.length : null;
+  const ppAhora = ultimos.conMarcador ? ultimos.puntos / ultimos.conMarcador : null;
+  const ppAntes = resto?.conMarcador ? resto.puntos / resto.conMarcador : null;
+  const sinEtiqueta = (() => {
+    if (!resto || resto.ppda == null || ultimos.ppda == null) return `${nombre} juega igual`;
+    const d = ultimos.ppda - resto.ppda;
+    const verbo = d <= -0.5 ? "Aprieta algo más" : d >= 0.5 ? "Aprieta algo menos" : "Presiona igual";
+    const ppda = `PPDA ${dec(resto.ppda)} → ${dec(ultimos.ppda)} en sus últimos ${ultimos.partidos}${ppdaTemporada != null ? ` (temporada ${dec(ppdaTemporada)})` : ""}`;
+    const puntos =
+      ppAhora != null && ppAntes != null && ppAntes > 0 && ppAhora / ppAntes >= 1.5
+        ? `, y suma más: ${dec(ppAhora, 2)} puntos por partido (antes ${dec(ppAntes, 2)})`
+        : ppAhora != null && ppAntes != null && ppAntes > 0 && ppAhora / ppAntes <= 0.67
+          ? `, y suma menos: ${dec(ppAhora, 2)} puntos por partido (antes ${dec(ppAntes, 2)})`
+          : "";
+    return `${verbo}: ${ppda}${puntos}`;
+  })();
 
   return (
     /*
@@ -76,12 +99,14 @@ function Contenido({ equipo }: { equipo: string }) {
       frase={
         !resto
           ? `${nombre}: todavía sin un «antes» con el que comparar`
-          : `${etiqueta ? `${nombre}, ${etiqueta}` : `${nombre} juega igual`}${resto.ppda != null && ultimos.ppda != null ? `: PPDA ${dec(resto.ppda)} → ${dec(ultimos.ppda)}` : ""}`
+          : etiqueta
+            ? `${nombre}, ${etiqueta}${resto.ppda != null && ultimos.ppda != null ? `: PPDA ${dec(resto.ppda)} → ${dec(ultimos.ppda)}` : ""}`
+            : sinEtiqueta
       }
       accion={etiqueta ? <Pastilla color={color} fuerte>{etiqueta}</Pastilla> : undefined}
       info={
         <>
-          Opta, {serie.length} {serie.length === 1 ? "partido" : "partidos"} suyos. {titular}
+          Opta, {serie.length} {serie.length === 1 ? "partido" : "partidos"} suyos. {titular} PPDA: pases que deja dar al rival en su campo por cada acción defensiva suya; cuanto menos, más presiona.
         </>
       }
     >

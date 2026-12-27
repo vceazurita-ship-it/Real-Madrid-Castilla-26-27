@@ -676,6 +676,14 @@ function SlideEstadio({ viaje }: { viaje: Desplazamiento }) {
   const conLinea = hay(viaje.origen) && hay(e.nombre) && (hay(e.distancia) || hay(tiempo) || Boolean(e.ruta?.url));
   const altoFicha = altoFotoFicha(hay(e.nombre), cuantas(e.superficie, e.dimensiones, e.capacidad, e.ciudad, e.direccion));
   const altoRuta = altoFotoRuta(hay(e.distancia) || hay(tiempo), conLinea);
+  /*
+  | 27/12/2026 (jueces de fútbol): sin distancia, tiempo ni ruta, la mitad
+  | derecha quedaba vacía. Entonces la foto (o el plano) del estadio pasa a esa
+  | mitad, a toda la altura que queda.
+  */
+  const derechaVacia = !hay(e.distancia) && !hay(tiempo) && !e.ruta?.url;
+  const imagenEstadio = viaje.estadio.plano?.url ? viaje.estadio.plano : viaje.estadio.foto;
+  const respaldoEstadio = viaje.estadio.plano?.url ? "Plano del estadio" : valor(viaje.estadio.nombre) || "El estadio";
 
   return (
     <Marco titulo="El estadio" viaje={viaje}>
@@ -711,15 +719,18 @@ function SlideEstadio({ viaje }: { viaje: Desplazamiento }) {
             <Renglon rotulo="Dirección" dato={valor(viaje.estadio.direccion)} />
           </div>
 
+          {!derechaVacia && (
           <div style={{ marginTop: 26 }}>
-            <Plano
-              imagen={viaje.estadio.plano?.url ? viaje.estadio.plano : viaje.estadio.foto}
-              alto={altoFicha}
-              respaldo={viaje.estadio.plano?.url ? "Plano del estadio" : valor(viaje.estadio.nombre) || "El estadio"}
-            />
+            <Plano imagen={imagenEstadio} alto={altoFicha} respaldo={respaldoEstadio} />
           </div>
+          )}
         </div>
 
+        {derechaVacia ? (
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Plano imagen={imagenEstadio} alto={acota(ALTO_CONTENIDO - ALTO_BANDA - HUECO_BANDA - 36 - 12, 300, 600)} respaldo={respaldoEstadio} />
+          </div>
+        ) : (
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", gap: 20 }}>
             <Cifra rotulo="Distancia" dato={valor(viaje.estadio.distancia)} />
@@ -749,6 +760,7 @@ function SlideEstadio({ viaje }: { viaje: Desplazamiento }) {
             />
           </div>
         </div>
+        )}
       </div>
     </Marco>
   );

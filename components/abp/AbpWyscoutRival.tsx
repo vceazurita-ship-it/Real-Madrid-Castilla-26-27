@@ -126,7 +126,7 @@ const QUE_ES_CORNER_CON_REMATE = "córner con remate es el que acaba en un tiro 
 | del Rival, repetido. Ahora la cabecera es una línea y el método va aquí, a
 | 12 px, con el mismo texto para las dos pantallas.
 */
-export function ComoSeCuenta({ ambito }: { ambito: "abp" | "area" }) {
+export function ComoSeCuenta({ ambito, extra }: { ambito: "abp" | "area"; extra?: string }) {
   /* 17/12/2026 (2.ª vuelta del estilo común, los tres jueces): el método ya no se abre en la página; va al ⓘ. */
   return (
     <p className="mb-3 flex items-center gap-1 text-[12px] text-white/55">
@@ -138,6 +138,7 @@ export function ComoSeCuenta({ ambito }: { ambito: "abp" | "area" }) {
         <span className="mt-1 block">En la barra, la raya es la mediana de la liga y el rombo verde, el mejor de la liga (en una cifra de estilo, el que más).</span>
         {ambito === "area" && <span className="mt-1 block">Centro lateral: pase al área desde la banda; preciso, si llega a un compañero. «x de y» es la base real: en «sus centros», los que hace; en «los que recibe», los que le hacen.</span>}
         {ambito === "abp" && <span className="mt-1 block">{QUE_ES_CORNER_CON_REMATE.charAt(0).toUpperCase() + QUE_ES_CORNER_CON_REMATE.slice(1)}; «x de y» son los córners con remate y los córners.</span>}
+        {extra && <span className="mt-1 block">{extra}</span>}
         <span className="mt-1 block">«Qué hacemos» y «Qué entrenamos» son criterio de juego a partir de la cifra: la cifra los sostiene, no los dicta.</span>
       </InfoTip>
     </p>
@@ -479,7 +480,8 @@ function consignaOfensiva(aspecto: Aspecto | undefined, equipos: number, nuestro
 | cerrar el pase interior») y la tarjeta, la barra contra la liga. Cada bloque
 | acaba en «Qué entrenamos», con un objetivo medible.
 */
-type BloqueCentros = { rotulo: string; frase: string; tarea: string };
+/* `detalle` (27/12/2026): la cifra larga, que va al ⓘ de la orden; a la vista, la orden con su base corta. */
+type BloqueCentros = { rotulo: string; frase: string; tarea: string; detalle?: string };
 
 function queHacemosConCentros(
   aspectos: Aspecto[],
@@ -521,6 +523,14 @@ function queHacemosConCentros(
       }, con la mediana de la liga en ${cifra1(aciertoRecibe.mediana, aciertoRecibe.unidad)}${
         aciertoRecibe.puesto != null ? ` (${aciertoRecibe.puesto}.º de ${aciertoRecibe.de ?? equipos})` : ""
       }`
+    : "";
+  /*
+  | 27/12/2026 (los tres jueces): la orden de «Nuestro ataque» era una frase de
+  | seis líneas. A la vista, la orden con su base corta («26,0 % rematados, 71
+  | de 273, 2.º de 20»); la frase entera, al ⓘ.
+  */
+  const cortoAcierta = aciertoRecibe
+    ? `${cifra1(aciertoRecibe.valor, aciertoRecibe.unidad)} de los centros que le hacen, rematados${aciertoRecibe.base ? `: ${Math.round(aciertoRecibe.base.arriba)} de ${Math.round(aciertoRecibe.base.abajo)}` : ""}${aciertoRecibe.puesto != null ? `; ${aciertoRecibe.puesto}.º de ${aciertoRecibe.de ?? equipos}` : ""}`
     : "";
   /* El objetivo con su decimal y su unidad: «14,5 centros por partido» (16/11/2026). */
   const objetivoCentros = (n: number, unidad: Unidad) => `${cifra1(n, unidad)} centros por partido`;
@@ -573,7 +583,8 @@ function queHacemosConCentros(
     : defiendeMal
       ? {
           rotulo: "Nuestro ataque · cuando les centramos",
-          frase: `como ${cuantoAcierta}, defienden mal el centro: atacar el área con centro y tres rematadores`,
+          frase: `defiende mal el centro (${cortoAcierta}): atacar el área con centro y tres rematadores`,
+          detalle: `Como ${cuantoAcierta}, defiende mal el centro.`,
           tarea: `centro lateral con tres rematadores atacando primer palo, punto de penalti y segundo palo; objetivo en el partido: ${volumenObjetivo(
             Math.max(recibe.valor, recibe.mediana),
             recibe.valor >= recibe.mediana ? "los que le hacen de media" : "la mediana de la liga",
@@ -589,8 +600,11 @@ function queHacemosConCentros(
           ? {
               rotulo: "Nuestro ataque · cuando les centramos",
               frase: defiendeBien
-                ? `como le hacen ${cuantoRecibe}, cerca de lo normal en la liga, y ${cuantoAcierta}, defiende bien el centro: probar primero por dentro y centrar sólo con el área cargada`
-                : `como le hacen ${cuantoRecibe}, cerca de lo normal en la liga, alternar el centro con el juego por dentro y centrar con el área cargada (tendencia, no rasgo)`,
+                ? `defiende bien el centro (${cortoAcierta}): probar primero por dentro y centrar sólo con el área cargada`
+                : `alternar el centro con el juego por dentro y centrar con el área cargada (tendencia, no rasgo)`,
+              detalle: defiendeBien
+                ? `Le hacen ${cuantoRecibe}, cerca de lo normal en la liga, y ${cuantoAcierta}.`
+                : `Le hacen ${cuantoRecibe}, cerca de lo normal en la liga.`,
               tarea: `finalización tras centro con tres en el área; objetivo: ${volumenObjetivo(recibe.mediana, "la mediana de la liga")}${deCalidad}`,
             }
           : {
@@ -615,7 +629,8 @@ function queHacemosConCentros(
   /* Atada al dato (11/11/2026, fútbol): el porqué va en la frase, no se da la orden suelta. */
   const [porque, accion, tarea] =
     muchos && bien
-      ? ["el centro es su vía de gol", "cerrar el carril exterior y proteger el segundo palo", `defensa del centro lateral con el segundo palo ocupado; objetivo: que acierte por debajo de la mediana de la liga (${cifra1(acierto.mediana, acierto.unidad)})`]
+      ? /* 27/12/2026 (fútbol): «El centro es su vía de gol» no enseñaba ningún gol de centro; se dice lo que mide, con sus puestos. */
+        [`centra mucho y bien${volumen.puesto != null && acierto.puesto != null ? ` (${volumen.puesto}.º en volumen y ${acierto.puesto}.º en acierto)` : ""}`, "cerrar el carril exterior y proteger el segundo palo", `defensa del centro lateral con el segundo palo ocupado; objetivo: que acierte por debajo de la mediana de la liga (${cifra1(acierto.mediana, acierto.unidad)})`]
       : muchos && mal
         ? /*
             | UNA SOLA ORDEN CON LAS DEMÁS PANTALLAS (10/12/2026, fútbol): aquí decía
@@ -1458,7 +1473,8 @@ export function AbpWyscoutRival({
                             <b className="text-white">Qué hacemos:</b>
                             <span className="min-w-0">{general.charAt(0).toUpperCase() + general.slice(1)}.</span>
                             <InfoTip etiqueta="De dónde sale la orden">
-                              <span className="block">La cifra es de Wyscout; la decisión y la tarea son criterio de juego a partir de ella.</span>
+                              {b.detalle && <span className="block">{b.detalle}</span>}
+                              <span className={b.detalle ? "mt-1 block" : "block"}>La cifra es de Wyscout; la decisión y la tarea son criterio de juego a partir de ella.</span>
                               {extra}
                             </InfoTip>
                           </p>
@@ -1501,287 +1517,7 @@ export function AbpWyscoutRival({
 
   return (
     <div className="space-y-5">
-      {aspectos.length > 0 && (
-        <Panel
-          title={ambito === "area" ? "Sus centros laterales, los que hace y los que recibe, según Wyscout" : "Su balón parado según Wyscout"}
-          /* Una línea (11/11/2026): el método, plegado en «Cómo se cuenta». */
-          /* Con la fecha de su último partido incluido (16/11/2026, segunda vuelta): el sello de la cabecera dice cuándo se bajó, no hasta dónde llega. */
-          subtitle={`${equipo}${partidosWy != null ? `: ${partidosWy} partidos de Wyscout${diaCorto(datos?.hasta) ? `, hasta el del ${diaCorto(datos?.hasta)}` : ""}` : ""} frente a los ${nEquipos} equipos de la liga${nEquipos === 20 ? ", el Castilla incluido" : ""}.`}
-          icon={BarChart3}
-        >
-          {/* Lo que hacemos, en el primer pliegue (11/11/2026, marketing): encima de la tabla y de los goles. */}
-          {ofensiva.length > 0 && lado !== "ofensivo" && (
-            <div className="mb-4 space-y-2 border-b border-white/10 pb-3 text-sm text-white/85">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">Nuestro balón parado · qué hacemos</p>
-              {ofensiva.map((o) => (
-                <div key={o.frase} className="space-y-0.5">
-                  <p className="text-white/70">
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/50">El dato · Wyscout </span>
-                    {o.dato.charAt(0).toUpperCase() + o.dato.slice(1)}.
-                  </p>
-                  <p>
-                    <b className="text-white">Qué hacemos: </b>
-                    {o.frase.charAt(0).toUpperCase() + o.frase.slice(1)}.
-                  </p>
-                  <Entrenar>
-                    <p>
-                      <b className="text-white">Qué entrenamos: </b>
-                      {o.tarea}.
-                    </p>
-                  </Entrenar>
-                </div>
-              ))}
-              <p className="text-[12px] text-white/55">
-                La cifra es de Wyscout; la decisión y la tarea son criterio de juego a partir de ella.{" "}
-                <Link href="/abp-pizarra" className="font-semibold text-[#C8A96B] hover:underline">
-                  Preparar las rutinas en la pizarra de balón parado →
-                </Link>{" "}
-                {/* La tarea, también al microciclo (16/11/2026, análisis). */}
-                <Link href="/abp-microciclo" className="font-semibold text-[#C8A96B] hover:underline">
-                  Meter la tarea en el microciclo de ABP →
-                </Link>
-              </p>
-            </div>
-          )}
-
-          {/* El mapa y su conclusión, lo primero (05/12/2026, jueces de análisis): antes se abría con dos tarjetas de texto. */}
-          {mapaCentros}
-
-          {centros && centros.bloques.length > 0 && (
-            /*
-            | Arriba del todo (30/10/2026): la acción antes que las cifras.
-            | 11/11/2026: cada bloque con la cifra una vez, la decisión en la
-            | misma frase y «Qué entrenamos» con objetivo.
-            */
-            <div className="mb-4 space-y-3 border-b border-white/10 pb-3 text-sm text-white/85">
-              {/* Con el mapa debajo, un solo titular: el del mapa, con esta base (17/11/2026, ronda 19, jueces de fútbol). */}
-              {centros.titular && !mapaCentros && <p className="text-base font-semibold text-white md:text-lg">{centros.titular}</p>}
-              {/* 20/11/2026 (jueces, ronda 5): «Qué hacemos» de los centros encima del mapa de dos ejes. */}
-              {/* Dos columnas, cada una con su rótulo (05/12/2026, jueces de análisis): «cuando nos centran» y «cuando les centramos» se leían al revés. */}
-              <div className={`grid gap-3 ${centros.bloques.length > 1 ? "md:grid-cols-2" : ""}`}>
-                {centros.bloques.map((b) => (
-                  <div key={b.rotulo} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
-                    {pintaBloque(b)}
-                  </div>
-                ))}
-              </div>
-              {/* La nota de la base, en el ⓘ de cada «Qué hacemos» (17/12/2026, 2.ª vuelta). */}
-            </div>
-          )}
-
-
-          {defensaCorner && lado !== "ofensivo" && (
-            <p className="mb-4 border-b border-white/10 pb-3 text-sm text-white/85">
-              <b className="text-white">Cómo defiende el córner: </b>
-              {defensaCorner.tipo === "zonal" ? "en zona" : defensaCorner.tipo === "hombre" ? "al hombre" : "mixto"}
-              {defensaCorner.enZona ? `, con ${defensaCorner.enZona} en zona` : ""}
-              <span className="text-[12px] text-white/55">
-                {" "}
-                (nuestras hojas de ABP, {defensaCorner.acciones} {defensaCorner.acciones === 1 ? "acción" : "acciones"})
-              </span>
-              .
-            </p>
-          )}
-
-          {volumen.length > 0 && (
-            /*
-            | CUÁNTO BALÓN PARADO HAY, ARRIBA (16/11/2026, análisis): córners,
-            | faltas y penaltis por partido, los suyos y los que le sacan, contra
-            | la mediana de los 20 y con el sentido (▲ le conviene, ▼ no).
-            */
-            /*
-            | 17/12/2026 (estilo visual común, sólo /scout-rival-abp: este bloque
-            | es de ambito "abp"): de tabla con texto en verde y rojo a barras
-            | frente a su mediana (raya), la cifra en mono y la lectura con un
-            | punto de color y el texto en tinta; la leyenda, al ⓘ.
-            */
-            <div className="mb-4 border-b border-white/10 pb-3">
-              <div className="flex flex-wrap items-center gap-x-2">
-                <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-white/50">Cuánto balón parado hay · por partido</p>
-                <InfoTip etiqueta="Cómo se lee: cuánto balón parado hay">
-                  Cada barra es su cifra por partido frente a la mediana de la liga (la raya). ▲ le conviene · ▼ no le conviene: más a favor es mejor para él, más en contra es peor. El punto de color es para nosotros: verde, nos conviene; rojo, no. Con menos de {POCOS_CASOS} casos, tendencia sin flecha. Estos córners por partido son de Wyscout; los de «Volumen o acierto en el córner», de Opta: cada proveedor cuenta sus córners y los partidos que tiene bajados, por eso pueden diferir en una décima.
-                </InfoTip>
-              </div>
-              <table className="mt-1.5 w-full table-fixed text-sm text-white/85">
-                <thead>
-                  <tr className="text-left text-[11px] text-white/55">
-                    <th className="w-[22%] py-0.5 pr-2 font-semibold sm:w-[24%]" />
-                    <th className="py-0.5 pr-2 font-semibold">Los suyos (a favor)</th>
-                    <th className="py-0.5 font-semibold">Los que le sacan (en contra)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {volumen.map((v) => (
-                    <tr key={v.nombre} className="border-t border-white/[0.06] align-top">
-                      <td className="py-1.5 pr-2 text-white/80">{v.nombre}</td>
-                      {[v.favor, v.contra].map((fila, i) => {
-                        if (!fila) return <td key={i} className="py-1.5 pr-2" />;
-
-                        /*
-                        | MUESTRA CORTA (16/11/2026, segunda vuelta): «1 penalti en 12» salía
-                        | con ▲ como una fortaleza. Con menos de 15 casos en la temporada,
-                        | sin flecha ni color y rotulado «tendencia».
-                        */
-                        const { corta, lee } = leeVolumen(fila);
-                        const total = v.nombre === "Penaltis" && !corta && fila.partidos ? Math.round(fila.valor * fila.partidos) : null;
-
-                        return (
-                          <td key={i} className="py-1.5 pr-2">
-                            {/* 01/12/2026 (S23): cifra grande y la mediana debajo en el móvil; en línea desde sm. */}
-                            <span className="font-mono text-base font-bold tabular-nums text-white sm:text-sm">{cifra1(fila.valor, fila.unidad)}</span>
-                            {total != null && (
-                              <span className="ml-1 font-mono text-[11px] tabular-nums text-white/55">
-                                ({total} en {fila.partidos})
-                              </span>
-                            )}
-                            <span className="block font-mono text-[11px] tabular-nums text-white/55 sm:ml-1.5 sm:inline">mediana {cifra1(fila.mediana, fila.unidad)}</span>
-                            {/* La barra frente a su mediana (la raya, en el centro de la escala: hasta 2 × mediana). */}
-                            {fila.mediana != null && fila.mediana > 0 && (
-                              <span className="relative mt-1 block h-1.5 w-full max-w-[220px] rounded-full bg-white/[0.06]" aria-hidden>
-                                <span
-                                  className="absolute inset-y-0 left-0 rounded-full"
-                                  style={{ width: `${Math.min(100, (fila.valor / (fila.mediana * 2)) * 100)}%`, background: lee.bueno === true ? ESTADO.mal : lee.bueno === false ? ESTADO.bien : ESTADO.neutro }}
-                                />
-                                <span className="absolute -inset-y-0.5 left-1/2 w-px bg-white/60" />
-                              </span>
-                            )}
-                            <span className="mt-0.5 flex items-start gap-1.5 text-[11px] text-white/75">
-                              {/* 20/11/2026 (ronda 4): el color, para nosotros (lo que le conviene a él, nos perjudica); 17/12/2026: en el punto, no en el texto. */}
-                              {lee.bueno !== null && <span className="mt-1 inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: lee.bueno ? ESTADO.mal : ESTADO.bien }} aria-hidden />}
-                              <span className="min-w-0">
-                                {lee.bueno === true ? "▲ " : lee.bueno === false ? "▼ " : ""}
-                                {lee.texto}
-                              </span>
-                            </span>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {/* La leyenda ▲/▼ pasó al ⓘ del rótulo (17/12/2026). */}
-            </div>
-          )}
-
-          <ComoSeCuenta ambito={ambito} />
-
-          {/* 17/12/2026 (2.ª vuelta): la definición de «córner con remate», dentro del ⓘ de «Cómo se cuenta». */}
-
-          {/* La leyenda antes de las tarjetas (16/11/2026, jueces de análisis), una sola vez. */}
-          <p className="mb-2 text-[12px] text-white/60">
-            En cada barra, la raya es la mediana de la liga y el rombo ◆, el mejor (en una cifra de estilo, el que más).
-            {ambito === "abp" ? " La flecha dice si a él le conviene; el color, si nos conviene a nosotros: verde, sí; rojo, no." : ""}
-            {hayEstilo ? " Sin flecha: cifra de estilo, ni buena ni mala por sí misma; el puesto va de más a menos." : ""}
-          </p>
-
-          <div className={`grid grid-cols-1 gap-5 ${aspectosVisibles.length > 1 ? "md:grid-cols-2" : "md:max-w-xl"}`}>
-            {aspectosVisibles.map((aspecto) => (
-              <div key={aspecto.clave} className="min-w-0">
-                <h3 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">
-                  {/* Quién centra a quién, en el rótulo (16/11/2026, ronda 18, análisis): los dos bloques se leían al revés. */}
-                  {ambito === "area" && aspecto.clave === "centrosOf" && <span className="text-[#C8A96B]">{"Cuando nos centran · "}</span>}
-                  {ambito === "area" && aspecto.clave === "centrosDef" && <span className="text-[#C8A96B]">{"Cuando les centramos · "}</span>}
-                  {/* 19/11/2026 (fútbol): en ABP del rival, «Balón parado a favor» se leía como el nuestro: es el SUYO. */}
-                  {ambito === "abp" ? aspecto.aspecto.replace(/^Balón parado/, "Su balón parado") : aspecto.aspecto}
-                  {aspecto.filas[0]?.partidos != null && aspecto.filas[0].partidos < 10 && (
-                    <span className="ml-2 font-normal normal-case tracking-normal italic text-white/45">
-                      tendencia, {aspecto.filas[0].partidos} partidos
-                    </span>
-                  )}
-                </h3>
-
-                {/* 20/11/2026 (ronda 5): el «Qué hacemos» de cada bloque subió encima del mapa. */}
-                <ul className="mt-2 space-y-2">
-                  {aspecto.filas.filter(enTarjeta).map(orientada).map((fila) => {
-                    const lee = lectura(fila.percentil, nEquipos, fila.mejorAlto, fila);
-                    const tendencia = esTendencia(fila);
-                    /* En tendencia, sin flecha ni color (11/11/2026, análisis). */
-                    const bueno = tendencia ? null : lee.bueno;
-
-                    return (
-                      <li
-                        key={fila.nombre}
-                        className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2"
-                      >
-                        <span className="min-w-0 text-sm text-white/80">{rotuloDe(fila)}</span>
-
-                        <span className="text-sm font-semibold tabular-nums text-white">
-                          {cifra1(fila.valor, fila.unidad)}
-                          {/* La unidad también en balón parado: «5,4 por partido» (30/10/2026). */}
-                          {fila.unidad !== "porcentaje" && (
-                            <span className="ml-1 text-xs font-normal text-white/55">
-                              por partido
-                              {/* La base de cada barra (16/11/2026, jueces de fútbol): «208 en 12 partidos». */}
-                              {fila.partidos ? ` · ${Math.round(fila.valor * fila.partidos)} en ${fila.partidos} ${fila.partidos === 1 ? "partido" : "partidos"}` : ""}
-                            </span>
-                          )}
-                          {/* La base (partidos) va una vez, en el subtítulo (30/10/2026); aquí sólo si esta fila tiene otra. */}
-                          {fila.partidos != null && fila.partidos !== aspecto.filas[0]?.partidos && (
-                            <span className="ml-2 text-xs font-normal text-white/55">
-                              en {fila.partidos} {fila.partidos === 1 ? "partido" : "partidos"}
-                            </span>
-                          )}
-                          {fila.unidad === "porcentaje" && fila.base && (
-                            <span className="ml-2 text-xs font-normal text-white/55">
-                              {Math.round(fila.base.arriba)} de {Math.round(fila.base.abajo)}
-                            </span>
-                          )}
-                          {(fila.minimo == null || fila.maximo == null) && (
-                            <span className="ml-2 text-xs font-normal text-white/45">
-                              mediana {cifra1(fila.mediana, fila.unidad)}
-                            </span>
-                          )}
-                        </span>
-
-                        <BarraLiga
-                          fila={fila}
-                          de={ambito === "area" ? nEquipos : undefined}
-                          color={ambito === "abp" ? COLOR_NOS(bueno === null ? null : !bueno) : undefined}
-                        />
-
-                        <span
-                          className="w-full text-[12px]"
-                          style={{
-                            color:
-                              ambito === "abp"
-                                ? bueno === null
-                                  ? undefined
-                                  : COLOR_NOS(!bueno)
-                                : bueno === true
-                                  ? "var(--rmcf-rate-good, #15803D)"
-                                  : bueno === false
-                                    ? "var(--rmcf-rate-low, #DC2626)"
-                                    : undefined,
-                          }}
-                        >
-                          {bueno === true ? "▲ " : bueno === false ? "▼ " : ""}
-                          {lee.texto}
-                          {tendencia && fila.base ? ` · tendencia: sólo ${Math.round(fila.base.arriba)} casos` : ""}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-          </div>
-
-          {/* Lo del otro lado, a un toque (27/11/2026, ronda 9): cada pestaña lee un solo lado. */}
-          {porLado && onCambiaLado && (
-            <button
-              type="button"
-              onClick={() => onCambiaLado(lado === "ofensivo" ? "defensivo" : "ofensivo")}
-              className="mt-3 text-[13px] font-semibold text-[var(--rmcf-gold-ink,#C8A96B)] hover:underline"
-            >
-              {lado === "ofensivo"
-                ? "Lo que concede a balón parado y qué hacemos con nuestro córner: en «Su defensa» →"
-                : "Su balón parado a favor, quién lo lanza y quién remata: en «Su ataque» →"}
-            </button>
-          )}
-        </Panel>
-      )}
-
+      {/* 27/12/2026 (fútbol y análisis): quién lanza, quién remata y nuestras marcas, lo primero de la pantalla; las barras de Wyscout, debajo. */}
       {esperaQuien && lado !== "defensivo" && (
         <div
           className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"
@@ -1953,6 +1689,282 @@ export function AbpWyscoutRival({
               </div>
             )}
           </div>
+        </Panel>
+      )}
+
+      {aspectos.length > 0 && (
+        <Panel
+          title={ambito === "area" ? "Sus centros laterales, los que hace y los que recibe, según Wyscout" : "Su balón parado según Wyscout"}
+          /* Una línea (11/11/2026): el método, plegado en «Cómo se cuenta». */
+          /* Con la fecha de su último partido incluido (16/11/2026, segunda vuelta): el sello de la cabecera dice cuándo se bajó, no hasta dónde llega. */
+          subtitle={`${equipo}${partidosWy != null ? `: ${partidosWy} partidos de Wyscout${diaCorto(datos?.hasta) ? `, hasta el del ${diaCorto(datos?.hasta)}` : ""}` : ""} frente a los ${nEquipos} equipos de la liga${nEquipos === 20 ? ", el Castilla incluido" : ""}.`}
+          icon={BarChart3}
+        >
+          {/* Lo que hacemos, en el primer pliegue (11/11/2026, marketing): encima de la tabla y de los goles. */}
+          {ofensiva.length > 0 && lado !== "ofensivo" && (
+            <div className="mb-4 space-y-2 border-b border-white/10 pb-3 text-sm text-white/85">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">Nuestro balón parado · qué hacemos</p>
+              {ofensiva.map((o) => (
+                <div key={o.frase} className="space-y-0.5">
+                  <p className="text-white/70">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/50">El dato · Wyscout </span>
+                    {o.dato.charAt(0).toUpperCase() + o.dato.slice(1)}.
+                  </p>
+                  <p>
+                    <b className="text-white">Qué hacemos: </b>
+                    {o.frase.charAt(0).toUpperCase() + o.frase.slice(1)}.
+                  </p>
+                  <Entrenar>
+                    <p>
+                      <b className="text-white">Qué entrenamos: </b>
+                      {o.tarea}.
+                    </p>
+                  </Entrenar>
+                </div>
+              ))}
+              <p className="text-[12px] text-white/55">
+                La cifra es de Wyscout; la decisión y la tarea son criterio de juego a partir de ella.{" "}
+                <Link href="/abp-pizarra" className="font-semibold text-[#C8A96B] hover:underline">
+                  Preparar las rutinas en la pizarra de balón parado →
+                </Link>{" "}
+                {/* La tarea, también al microciclo (16/11/2026, análisis). */}
+                <Link href="/abp-microciclo" className="font-semibold text-[#C8A96B] hover:underline">
+                  Meter la tarea en el microciclo de ABP →
+                </Link>
+              </p>
+            </div>
+          )}
+
+          {/* El mapa y su conclusión, lo primero (05/12/2026, jueces de análisis): antes se abría con dos tarjetas de texto. */}
+          {mapaCentros}
+
+          {centros && centros.bloques.length > 0 && (
+            /*
+            | Arriba del todo (30/10/2026): la acción antes que las cifras.
+            | 11/11/2026: cada bloque con la cifra una vez, la decisión en la
+            | misma frase y «Qué entrenamos» con objetivo.
+            */
+            <div className="mb-4 space-y-3 border-b border-white/10 pb-3 text-sm text-white/85">
+              {/* Con el mapa debajo, un solo titular: el del mapa, con esta base (17/11/2026, ronda 19, jueces de fútbol). */}
+              {centros.titular && !mapaCentros && <p className="text-base font-semibold text-white md:text-lg">{centros.titular}</p>}
+              {/* 20/11/2026 (jueces, ronda 5): «Qué hacemos» de los centros encima del mapa de dos ejes. */}
+              {/* Dos columnas, cada una con su rótulo (05/12/2026, jueces de análisis): «cuando nos centran» y «cuando les centramos» se leían al revés. */}
+              <div className={`grid gap-3 ${centros.bloques.length > 1 ? "md:grid-cols-2" : ""}`}>
+                {centros.bloques.map((b) => (
+                  <div key={b.rotulo} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+                    {pintaBloque(b)}
+                  </div>
+                ))}
+              </div>
+              {/* La nota de la base, en el ⓘ de cada «Qué hacemos» (17/12/2026, 2.ª vuelta). */}
+            </div>
+          )}
+
+
+          {defensaCorner && lado !== "ofensivo" && (
+            <p className="mb-4 border-b border-white/10 pb-3 text-sm text-white/85">
+              <b className="text-white">Cómo defiende el córner: </b>
+              {defensaCorner.tipo === "zonal" ? "en zona" : defensaCorner.tipo === "hombre" ? "al hombre" : "mixto"}
+              {defensaCorner.enZona ? `, con ${defensaCorner.enZona} en zona` : ""}
+              <span className="text-[12px] text-white/55">
+                {" "}
+                (nuestras hojas de ABP, {defensaCorner.acciones} {defensaCorner.acciones === 1 ? "acción" : "acciones"})
+              </span>
+              .
+            </p>
+          )}
+
+          {volumen.length > 0 && (
+            /*
+            | CUÁNTO BALÓN PARADO HAY, ARRIBA (16/11/2026, análisis): córners,
+            | faltas y penaltis por partido, los suyos y los que le sacan, contra
+            | la mediana de los 20 y con el sentido (▲ le conviene, ▼ no).
+            */
+            /*
+            | 17/12/2026 (estilo visual común, sólo /scout-rival-abp: este bloque
+            | es de ambito "abp"): de tabla con texto en verde y rojo a barras
+            | frente a su mediana (raya), la cifra en mono y la lectura con un
+            | punto de color y el texto en tinta; la leyenda, al ⓘ.
+            */
+            <div className="mb-4 border-b border-white/10 pb-3">
+              <div className="flex flex-wrap items-center gap-x-2">
+                <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-white/50">Cuánto balón parado hay · por partido</p>
+                <InfoTip etiqueta="Cómo se lee: cuánto balón parado hay">
+                  Cada barra es su cifra por partido frente a la mediana de la liga (la raya). ▲ le conviene · ▼ no le conviene: más a favor es mejor para él, más en contra es peor. El punto de color es para nosotros: verde, nos conviene; rojo, no. Con menos de {POCOS_CASOS} casos, tendencia sin flecha. Estos córners por partido son de Wyscout; los de «Volumen o acierto en el córner», de Opta: cada proveedor cuenta sus córners y los partidos que tiene bajados, por eso pueden diferir en una décima.
+                </InfoTip>
+              </div>
+              <table className="mt-1.5 w-full table-fixed text-sm text-white/85">
+                <thead>
+                  <tr className="text-left text-[11px] text-white/55">
+                    <th className="w-[22%] py-0.5 pr-2 font-semibold sm:w-[24%]" />
+                    <th className="py-0.5 pr-2 font-semibold">Los suyos (a favor)</th>
+                    <th className="py-0.5 font-semibold">Los que le sacan (en contra)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {volumen.map((v) => (
+                    <tr key={v.nombre} className="border-t border-white/[0.06] align-top">
+                      <td className="py-1.5 pr-2 text-white/80">{v.nombre}</td>
+                      {[v.favor, v.contra].map((fila, i) => {
+                        if (!fila) return <td key={i} className="py-1.5 pr-2" />;
+
+                        /*
+                        | MUESTRA CORTA (16/11/2026, segunda vuelta): «1 penalti en 12» salía
+                        | con ▲ como una fortaleza. Con menos de 15 casos en la temporada,
+                        | sin flecha ni color y rotulado «tendencia».
+                        */
+                        const { corta, lee } = leeVolumen(fila);
+                        const total = v.nombre === "Penaltis" && !corta && fila.partidos ? Math.round(fila.valor * fila.partidos) : null;
+
+                        return (
+                          <td key={i} className="py-1.5 pr-2">
+                            {/* 01/12/2026 (S23): cifra grande y la mediana debajo en el móvil; en línea desde sm. */}
+                            <span className="font-mono text-base font-bold tabular-nums text-white sm:text-sm">{cifra1(fila.valor, fila.unidad)}</span>
+                            {total != null && (
+                              <span className="ml-1 font-mono text-[11px] tabular-nums text-white/55">
+                                ({total} en {fila.partidos})
+                              </span>
+                            )}
+                            <span className="block font-mono text-[11px] tabular-nums text-white/55 sm:ml-1.5 sm:inline">mediana {cifra1(fila.mediana, fila.unidad)}</span>
+                            {/* La barra frente a su mediana (la raya, en el centro de la escala: hasta 2 × mediana). */}
+                            {fila.mediana != null && fila.mediana > 0 && (
+                              <span className="relative mt-1 block h-1.5 w-full max-w-[220px] rounded-full bg-white/[0.06]" aria-hidden>
+                                <span
+                                  className="absolute inset-y-0 left-0 rounded-full"
+                                  style={{ width: `${Math.min(100, (fila.valor / (fila.mediana * 2)) * 100)}%`, background: lee.bueno === true ? ESTADO.mal : lee.bueno === false ? ESTADO.bien : ESTADO.neutro }}
+                                />
+                                <span className="absolute -inset-y-0.5 left-1/2 w-px bg-white/60" />
+                              </span>
+                            )}
+                            <span className="mt-0.5 flex items-start gap-1.5 text-[11px] text-white/75">
+                              {/* 20/11/2026 (ronda 4): el color, para nosotros (lo que le conviene a él, nos perjudica); 17/12/2026: en el punto, no en el texto. */}
+                              {lee.bueno !== null && <span className="mt-1 inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: lee.bueno ? ESTADO.mal : ESTADO.bien }} aria-hidden />}
+                              <span className="min-w-0">
+                                {lee.bueno === true ? "▲ " : lee.bueno === false ? "▼ " : ""}
+                                {lee.texto}
+                              </span>
+                            </span>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {/* La leyenda ▲/▼ pasó al ⓘ del rótulo (17/12/2026). */}
+            </div>
+          )}
+
+          {/* 27/12/2026 (fútbol): la leyenda de las barras, que iba a la vista, pasa al ⓘ de «Cómo se cuenta». */}
+          <ComoSeCuenta
+            ambito={ambito}
+            extra={`${ambito === "abp" ? "La flecha dice si a él le conviene; el color, si nos conviene a nosotros: verde, sí; rojo, no." : ""}${hayEstilo ? " Sin flecha: cifra de estilo, ni buena ni mala por sí misma; el puesto va de más a menos." : ""}`.trim() || undefined}
+          />
+
+          <div className={`grid grid-cols-1 gap-5 ${aspectosVisibles.length > 1 ? "md:grid-cols-2" : "md:max-w-xl"}`}>
+            {aspectosVisibles.map((aspecto) => (
+              <div key={aspecto.clave} className="min-w-0">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">
+                  {/* Quién centra a quién, en el rótulo (16/11/2026, ronda 18, análisis): los dos bloques se leían al revés. */}
+                  {ambito === "area" && aspecto.clave === "centrosOf" && <span className="text-[#C8A96B]">{"Cuando nos centran · "}</span>}
+                  {ambito === "area" && aspecto.clave === "centrosDef" && <span className="text-[#C8A96B]">{"Cuando les centramos · "}</span>}
+                  {/* 19/11/2026 (fútbol): en ABP del rival, «Balón parado a favor» se leía como el nuestro: es el SUYO. */}
+                  {ambito === "abp" ? aspecto.aspecto.replace(/^Balón parado/, "Su balón parado") : aspecto.aspecto}
+                  {aspecto.filas[0]?.partidos != null && aspecto.filas[0].partidos < 10 && (
+                    <span className="ml-2 font-normal normal-case tracking-normal italic text-white/45">
+                      tendencia, {aspecto.filas[0].partidos} partidos
+                    </span>
+                  )}
+                </h3>
+
+                {/* 20/11/2026 (ronda 5): el «Qué hacemos» de cada bloque subió encima del mapa. */}
+                <ul className="mt-2 space-y-2">
+                  {aspecto.filas.filter(enTarjeta).map(orientada).map((fila) => {
+                    const lee = lectura(fila.percentil, nEquipos, fila.mejorAlto, fila);
+                    const tendencia = esTendencia(fila);
+                    /* En tendencia, sin flecha ni color (11/11/2026, análisis). */
+                    const bueno = tendencia ? null : lee.bueno;
+
+                    return (
+                      <li
+                        key={fila.nombre}
+                        className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2"
+                      >
+                        <span className="min-w-0 text-sm text-white/80">{rotuloDe(fila)}</span>
+
+                        <span className="text-sm font-semibold tabular-nums text-white">
+                          {cifra1(fila.valor, fila.unidad)}
+                          {/* La unidad también en balón parado: «5,4 por partido» (30/10/2026). */}
+                          {fila.unidad !== "porcentaje" && (
+                            <span className="ml-1 text-xs font-normal text-white/55">
+                              por partido
+                              {/* La base de cada barra (16/11/2026, jueces de fútbol): «208 en 12 partidos». */}
+                              {fila.partidos ? ` · ${Math.round(fila.valor * fila.partidos)} en ${fila.partidos} ${fila.partidos === 1 ? "partido" : "partidos"}` : ""}
+                            </span>
+                          )}
+                          {/* La base (partidos) va una vez, en el subtítulo (30/10/2026); aquí sólo si esta fila tiene otra. */}
+                          {fila.partidos != null && fila.partidos !== aspecto.filas[0]?.partidos && (
+                            <span className="ml-2 text-xs font-normal text-white/55">
+                              en {fila.partidos} {fila.partidos === 1 ? "partido" : "partidos"}
+                            </span>
+                          )}
+                          {fila.unidad === "porcentaje" && fila.base && (
+                            <span className="ml-2 text-xs font-normal text-white/55">
+                              {Math.round(fila.base.arriba)} de {Math.round(fila.base.abajo)}
+                            </span>
+                          )}
+                          {(fila.minimo == null || fila.maximo == null) && (
+                            <span className="ml-2 text-xs font-normal text-white/45">
+                              mediana {cifra1(fila.mediana, fila.unidad)}
+                            </span>
+                          )}
+                        </span>
+
+                        <BarraLiga
+                          fila={fila}
+                          de={ambito === "area" ? nEquipos : undefined}
+                          color={ambito === "abp" ? COLOR_NOS(bueno === null ? null : !bueno) : undefined}
+                        />
+
+                        <span
+                          className="w-full text-[12px]"
+                          style={{
+                            color:
+                              ambito === "abp"
+                                ? bueno === null
+                                  ? undefined
+                                  : COLOR_NOS(!bueno)
+                                : bueno === true
+                                  ? "var(--rmcf-rate-good, #15803D)"
+                                  : bueno === false
+                                    ? "var(--rmcf-rate-low, #DC2626)"
+                                    : undefined,
+                          }}
+                        >
+                          {bueno === true ? "▲ " : bueno === false ? "▼ " : ""}
+                          {lee.texto}
+                          {tendencia && fila.base ? ` · tendencia: sólo ${Math.round(fila.base.arriba)} casos` : ""}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+
+          {/* Lo del otro lado, a un toque (27/11/2026, ronda 9): cada pestaña lee un solo lado. */}
+          {porLado && onCambiaLado && (
+            <button
+              type="button"
+              onClick={() => onCambiaLado(lado === "ofensivo" ? "defensivo" : "ofensivo")}
+              className="mt-3 text-[13px] font-semibold text-[var(--rmcf-gold-ink,#C8A96B)] hover:underline"
+            >
+              {lado === "ofensivo"
+                ? "Lo que concede a balón parado y qué hacemos con nuestro córner: en «Su defensa» →"
+                : "Su balón parado a favor, quién lo lanza y quién remata: en «Su ataque» →"}
+            </button>
+          )}
         </Panel>
       )}
 

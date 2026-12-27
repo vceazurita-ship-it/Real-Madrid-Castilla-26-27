@@ -75,8 +75,11 @@ import {
 import { Explicativo } from "@/components/ui/textos-analisis";
 import { VideosDelRival } from "@/components/portada/VideosDelRival";
 import { ClipsHudlJugador, useCuentaHudl } from "@/components/rivals/ClipsDeHudl";
-import { MEJOR, PEOR } from "@/components/data/graficas";
 import { Desplegable, ESTADO, InfoTip, Pastilla, Segmentos } from "@/components/ui/kit";
+
+/* 27/12/2026 (fútbol): los colores de la Ficha del rival (ResumenDelOnce): peligro en rojo, explotable en verde. */
+export const PELIGRO = ESTADO.mal;
+export const EXPLOTABLE = ESTADO.bien;
 
 type Video = {
   id: string;
@@ -334,6 +337,7 @@ export function VideosDelCanal({
   jornada,
   onReparto,
   onIrALista,
+  golesArriba = false,
 }: {
   equipo: string;
   /** «clips» (la pantalla) o «lista» (la pestaña secundaria con la lista del canal, 17/11/2026, ronda 21). */
@@ -344,6 +348,8 @@ export function VideosDelCanal({
   onReparto?: (cuenta: Record<string, number> | null) => void;
   /** Lleva a la pestaña «Lista del canal». */
   onIrALista?: () => void;
+  /** Sus goles, cómo le marcan y su último partido ya salen arriba (en la radiografía): aquí no se repiten. */
+  golesArriba?: boolean;
   plantilla: JugadorPlantilla[];
   /** `?jugador=` (desde Duelos, 16/11/2026): se abre con sus cortes filtrados. */
   jugadorInicial?: string;
@@ -559,13 +565,6 @@ export function VideosDelCanal({
     return deLaJornada ?? puesta ?? buscaLista(listas, equipo, jornadasDelEquipo);
   }, [clave, elegidas.porEquipo, equipo, estado, jornadasDelEquipo, jornada]);
 
-  /* ¿Hay lista de la jornada elegida arriba? Si no, se dice y se ofrece otra cosa (20/11/2026). */
-  const sinListaDeLaJornada = Boolean(
-    jornada &&
-      estado.fase === "listo" &&
-      !estado.listas.some((item) => jornadaDeLista(item.nombre) === jornada && buscaLista([item], equipo, [jornada])),
-  );
-
   /*
   | ¿Y si la lista puesta a mano no es la de este equipo?
   |
@@ -580,6 +579,14 @@ export function VideosDelCanal({
   );
 
   const sospechosa = puestaAMano && lista ? parecido(lista.nombre, equipo) < 0.6 && !buscaLista([lista], equipo, jornadasDelEquipo) : false;
+
+  /*
+  | 27/12/2026 (los tres jueces): con una lista que no es de este rival («J17
+  | Huesca» puesta para el CE Europa) no se asigna NINGÚN corte a sus jugadores:
+  | casados por dorsal, los del Huesca salían con nombres del Europa. Sus cortes
+  | van aparte, con el nombre de ese partido, y no cuentan en la radiografía.
+  */
+  const conQuienCasar = useMemo(() => (sospechosa ? [] : plantilla), [sospechosa, plantilla]);
 
   const olvidaLaLista = () =>
     setElegidas((actual) => {
@@ -673,13 +680,13 @@ export function VideosDelCanal({
     const cuenta: Record<string, number> = {};
 
     for (const video of videos) {
-      const jugador = jugadorDelTitulo(video.titulo, plantilla);
+      const jugador = jugadorDelTitulo(video.titulo, conQuienCasar);
 
       if (jugador) cuenta[jugador.nombre] = (cuenta[jugador.nombre] ?? 0) + 1;
     }
 
     return cuenta;
-  }, [videos, plantilla]);
+  }, [videos, conQuienCasar]);
 
   const listoElReparto = estado.fase === "listo" && (!lista || (!cargandoVideos && !falloVideos));
 
@@ -706,7 +713,7 @@ export function VideosDelCanal({
         continue;
       }
 
-      const jugador = jugadorDelTitulo(video.titulo, plantilla);
+      const jugador = jugadorDelTitulo(video.titulo, conQuienCasar);
 
       /* El nombre viaja con la ficha: en la vista seguida no hay cabecera de
          jugador encima que lo diga. */
@@ -719,7 +726,7 @@ export function VideosDelCanal({
         etiquetas: jugador?.etiquetas ?? [],
         resumen: resumenDeTemporada(jugador),
         clave: jugador?.clave,
-        enCaseta: (jugador?.etiquetas ?? []).map((e) => ({ texto: etiquetaEnCaseta(e, jugador, plantilla), debil: esEtiquetaDebil(e) })).filter((e) => e.texto),
+        enCaseta: (jugador?.etiquetas ?? []).map((e) => ({ texto: etiquetaEnCaseta(e, jugador, conQuienCasar), debil: esEtiquetaDebil(e) })).filter((e) => e.texto),
         rasgos: jugador?.rasgos ?? [],
         poblacion: jugador?.poblacion ?? "",
         clips: jugador ? cortesDe[jugador.nombre] ?? 0 : 0,
@@ -757,7 +764,7 @@ export function VideosDelCanal({
       ),
       sueltos,
     };
-  }, [plantilla, termino, videos, cortesDe]);
+  }, [conQuienCasar, termino, videos, cortesDe]);
 
   /*
   | Ver sólo a uno.
@@ -920,7 +927,7 @@ export function VideosDelCanal({
      este aparato lo ha dicho—, qué clip, de qué jugador y de qué puesto. */
   useEffect(() => {
     if (!abierto) return;
-    const jugador = jugadorDelTitulo(abierto.titulo, plantilla);
+    const jugador = jugadorDelTitulo(abierto.titulo, conQuienCasar);
     let quien = "";
     try {
       quien = localStorage.getItem("rmcf:quien") ?? "";
@@ -932,7 +939,7 @@ export function VideosDelCanal({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ video: abierto.id, titulo: abierto.titulo, equipo, jugador: jugador?.hoja ?? jugador?.nombre ?? "", puesto: jugador?.puesto ?? "", quien }),
     }).catch(() => {});
-  }, [abierto, equipo, plantilla]);
+  }, [abierto, equipo, conQuienCasar]);
 
   useEffect(() => {
     if (!abierto) return;
@@ -1021,9 +1028,9 @@ export function VideosDelCanal({
         <AlertTriangle size={15} className="shrink-0 text-amber-300" />
 
         <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-white/70">
-          «{lista.nombre}» no parece la lista de <strong>{equipo}</strong>, y
-          está puesta a mano. Si es un despiste, lo que se ve son los cortes de
-          otro rival.
+          «{lista.nombre}» no es la lista de <strong>{equipo}</strong> (está
+          puesta a mano): sus cortes van aparte, abajo, y no se asignan a
+          ningún jugador de {equipo}.
         </p>
 
         <button
@@ -1145,6 +1152,35 @@ export function VideosDelCanal({
 
       {avisoSospechosa}
 
+      {/*
+      | SIN CORTES SUYOS, LO PRIMERO (20/11/2026; 27/12/2026, jueces): la
+      | sección no se queda en blanco ni enseña cortes de otro rival. Arriba del
+      | todo, qué falta y lo que sí hay de él: sus goles, cómo le marcan y su
+      | último partido (los tres de `VideosDelRival`), y la lista del canal. Ya
+      | no se dice «No hay cortes de la J18»: cada ficha dice de qué lista es.
+      */}
+      {!cargandoVideos && !falloVideos && (!lista || videos.length === 0 || sospechosa) && (
+        <div className="mt-3 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-4">
+          <p className="text-sm font-medium text-white/85">
+            {(!lista || sospechosa ? `Los cortes de ${equipo} aún no están en el canal` : `La lista «${etiquetaLista}» todavía no tiene cortes`) +
+              (golesArriba ? "." : ": ver sus goles en vídeo.")}
+          </p>
+          <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
+            {!golesArriba && <VideosDelRival rival={equipo} etiqueta={`${equipo} · vídeo`} />}
+            {onIrALista && (
+              <button
+                type="button"
+                onClick={onIrALista}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 text-[13px] font-semibold text-white/80 transition hover:border-[#C8A96B] hover:text-white"
+              >
+                <ListVideo size={13} aria-hidden />
+                Abrir la lista del canal
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* -------------------------- BUSCADOR -------------------------- */}
 
       {lista && (
@@ -1239,11 +1275,11 @@ export function VideosDelCanal({
       {lista && !cargandoVideos && videos.length > 0 && (
         <p className="mt-3 flex items-center gap-1 text-[12px] text-white/55">
           <span>
-            <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: MEJOR }} aria-hidden />lo que hace bien ·{" "}
-            <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: PEOR }} aria-hidden />lo que podemos explotar
+            <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: PELIGRO }} aria-hidden />lo que hace bien ·{" "}
+            <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: EXPLOTABLE }} aria-hidden />lo que podemos explotar
           </span>
           <InfoTip etiqueta="Cómo se leen las fichas de vídeo">
-            ▲ verde = lo que hace bien · ▼ naranja = lo que podemos explotar. Es la lectura del analista; con un solo clip suyo dice «tendencia». Las cifras de Wyscout de los del once están en la radiografía de arriba; el ⓘ de cada ficha dice contra cuántos de su puesto y con cuántos minutos.
+            ▲ rojo = lo que hace bien (su peligro) · ▼ verde = lo que podemos explotar, los mismos colores que la Ficha del rival. Es la lectura del analista; con un solo clip suyo dice «tendencia». Las cifras de Wyscout de los del once están en la radiografía de arriba; el ⓘ de cada ficha dice contra cuántos de su puesto y con cuántos minutos.
             {(() => {
               const fuentes = [...new Set(plantilla.map((j) => j.fuenteTemporada).filter(Boolean))];
 
@@ -1286,7 +1322,7 @@ export function VideosDelCanal({
             })}
             {grupos.sueltos.length > 0 && (
               <option value={SUELTOS} className="bg-[#11161C]">
-                Del equipo ({grupos.sueltos.length})
+                {sospechosa ? "Otro partido" : "Del equipo"} ({grupos.sueltos.length})
               </option>
             )}
           </select>
@@ -1334,7 +1370,7 @@ export function VideosDelCanal({
             <Chip
               activo={soloDe === SUELTOS}
               onClick={() => setSoloDe(soloDe === SUELTOS ? "" : SUELTOS)}
-              texto="Del equipo"
+              texto={sospechosa ? "Otro partido" : "Del equipo"}
               cuenta={grupos.sueltos.length}
             />
           )}
@@ -1554,39 +1590,8 @@ export function VideosDelCanal({
         return resto.length > 0 ? <RestoDelOnce equipo={equipo} resto={resto} plantilla={plantilla} hayCortes={conVideo.size > 0} /> : null;
       })()}
 
-      {/*
-      | SIN CORTES DE ESA JORNADA (20/11/2026, jueces): la sección no se queda
-      | en blanco ni cargando. Se dice qué falta y se ofrece la lista del canal
-      | (elegir otra) o los goles del rival en vídeo.
-      */}
-      {!cargandoVideos && !falloVideos && (!lista || videos.length === 0 || sinListaDeLaJornada) && (
-        <div className="mt-4 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-4">
-          <p className="text-sm font-medium text-white/85">
-            {!lista
-              ? `${equipo} no tiene cortes en el canal${jornada ? ` de la J${jornada}` : ""}.`
-              : videos.length === 0
-                ? `La lista «${etiquetaLista}» todavía no tiene cortes.`
-                : `No hay cortes de la J${jornada} en el canal: se ven los de «${etiquetaLista}».`}
-          </p>
-          <p className="mt-1 text-[12px] text-white/55">Mientras, sus goles en vídeo, o elige otra lista del canal.</p>
-          <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
-            {onIrALista && (
-              <button
-                type="button"
-                onClick={onIrALista}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 text-[13px] font-semibold text-white/80 transition hover:border-[#C8A96B] hover:text-white"
-              >
-                <ListVideo size={13} aria-hidden />
-                Abrir la lista del canal
-              </button>
-            )}
-            <VideosDelRival rival={equipo} etiqueta={`${equipo} · vídeo`} />
-          </div>
-        </div>
-      )}
-
       {/* Sin cortes en el canal, el resto de la plantilla (los titulares ya van arriba). */}
-      {!cargandoVideos && (!lista || (!falloVideos && videos.length === 0)) && <PlantillaSinVideos equipo={equipo} plantilla={plantilla} />}
+      {!cargandoVideos && (!lista || sospechosa || (!falloVideos && videos.length === 0)) && <PlantillaSinVideos equipo={equipo} plantilla={plantilla} />}
 
       {!cargandoVideos &&
         agrupado &&
@@ -1596,7 +1601,7 @@ export function VideosDelCanal({
             <header className="mb-3 flex flex-wrap items-baseline gap-2">
               <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/60">
                 <Users size={13} />
-                Del equipo
+                {sospechosa ? `Otro partido · ${etiquetaLista || lista?.nombre || ""}` : "Del equipo"}
               </h2>
 
               <span className="text-[11px] text-white/35">
@@ -1605,7 +1610,7 @@ export function VideosDelCanal({
               </span>
 
               <span className="w-full text-[11px] leading-relaxed text-white/30 sm:w-auto">
-                Partidos enteros, balón parado, análisis de bloque.
+                {sospechosa ? `No son de ${equipo}: no se asignan a sus jugadores.` : "Partidos enteros, balón parado, análisis de bloque."}
                 <Explicativo>
                   {" "}Lo que no habla de un jugador concreto. Si alguno sí es de uno, basta con
                   poner su nombre en el título del vídeo en YouTube.
@@ -2058,7 +2063,7 @@ function PlantillaSinVideos({ equipo, plantilla }: { equipo: string; plantilla: 
                 <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug">
                   {/* Con su marca, como en las fichas con vídeo (16/11/2026). */}
                   {jugador.etiquetas!.map((e, i) => (
-                    <span key={e} className="font-semibold" style={{ color: esEtiquetaDebil(e) ? PEOR : MEJOR }}>
+                    <span key={e} className="font-semibold" style={{ color: esEtiquetaDebil(e) ? EXPLOTABLE : PELIGRO }}>
                       {i > 0 ? " · " : ""}
                       {esEtiquetaDebil(e) ? "▼ " : "▲ "}
                       {e}
@@ -2168,7 +2173,7 @@ export function LecturaDelJugador({
       {(etiquetas.length > 0 || rasgos.length > 0 || avisos.length > 0) && (
         <div className="mb-0.5 flex min-w-0 flex-wrap items-center gap-1">
           {etiquetas.map((e, i) => (
-            <Pastilla key={`${e.texto}-${i}`} color={e.debil ? PEOR : MEJOR} titulo={`${e.debil ? "Explotable" : "Hace bien"}: ${e.texto}`}>
+            <Pastilla key={`${e.texto}-${i}`} color={e.debil ? EXPLOTABLE : PELIGRO} titulo={`${e.debil ? "Explotable" : "Hace bien"}: ${e.texto}`}>
               <span className="sr-only">{e.debil ? "Explotable: " : "Hace bien: "}</span>
               {corta(e.texto)}
             </Pastilla>
@@ -2198,7 +2203,7 @@ export function LecturaDelJugador({
         <p className="mb-0.5 flex min-w-0 flex-wrap gap-x-2 text-[12px] leading-snug text-white/80">
           {rasgos.map((r) => (
             <span key={r.signo} className="min-w-0" title={r.base}>
-              <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: r.signo === "▲" ? MEJOR : PEOR }} aria-hidden />
+              <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: r.signo === "▲" ? PELIGRO : EXPLOTABLE }} aria-hidden />
               {r.corta} <span className="font-mono tabular-nums text-white/55">P{Math.round(r.percentil)}</span>
             </span>
           ))}

@@ -213,6 +213,7 @@ export function UltimoPartido3D() {
   */
   const enRemates = (xg: unknown, rem: number, quien: string) => `${coma(n(xg))} xG ${quien}${rem > 0 ? ` en ${rem} remates` : ""}`;
   const tieneAbp = typeof x.xGSetPly === "number" && typeof y.xGSetPly === "number";
+  const tieneChnc = typeof x.ChncSetPl === "number" && typeof y.ChncSetPl === "number";
   const hrefMapas = `/data-analisis?area=directo&partido=${ultimo}`;
   const claves: { tema: string; dato: string; base: string; entrenar: string; href: string }[] = [
     {
@@ -233,30 +234,33 @@ export function UltimoPartido3D() {
           },
         ]
       : []),
-    {
-      tema: "Balón parado",
-      dato: `${n(x.Corners)} córners nuestros y ${n(y.Corners)} suyos`,
-      /* 20/11/2026 (ronda 7, fútbol): el desenlace con su base: cuántas ocasiones dio el balón parado a cada uno (Opta, ChncSetPl) y su xG. */
-      base: [
-        typeof x.ChncSetPl === "number" && typeof y.ChncSetPl === "number"
-          ? `a balón parado: ${n(x.ChncSetPl)} ${n(x.ChncSetPl) === 1 ? "ocasión nuestra" : "ocasiones nuestras"} · ${n(y.ChncSetPl)} ${n(y.ChncSetPl) === 1 ? "suya" : "suyas"}`
-          : "",
-        tieneAbp ? `xG a balón parado ${coma(n(x.xGSetPly))} nuestro y ${coma(n(y.xGSetPly))} suyo` : "",
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      /* 25/12/2026 (análisis: «la orden no cita ningún dato»): atada a sus córners y a lo que dieron. */
-      /* 25/12/2026 (ronda 2, fútbol y análisis): la orden sólo si el dato la sostiene (remates a balón parado de Opta, ChncSetPl); si no, la ficha queda sin flecha. */
-      entrenar:
-        n(y.Corners) > n(x.Corners) && typeof y.ChncSetPl === "number" && n(y.ChncSetPl) > 0
-          ? `defensa del córner: marcas y rechace (${n(y.Corners)} suyos, ${n(y.ChncSetPl)} ${n(y.ChncSetPl) === 1 ? "ocasión" : "ocasiones"} a balón parado)`
-          : typeof x.ChncSetPl === "number" && n(x.Corners) > 0
-            ? n(x.ChncSetPl) * 3 < n(x.Corners)
-              ? `convertir más córners en remate: ${n(x.Corners)} nuestros para ${n(x.ChncSetPl)} ${n(x.ChncSetPl) === 1 ? "ocasión" : "ocasiones"} a balón parado`
-              : `mantener lo ensayado: ${n(x.ChncSetPl)} ${n(x.ChncSetPl) === 1 ? "ocasión" : "ocasiones"} a balón parado con ${n(x.Corners)} córners`
-            : "",
-      href: hrefMapas,
-    },
+    /* 27/12/2026 (los tres jueces: «6 córners nuestros y 4 suyos» sin lectura): el dato es el desenlace (ocasiones a balón parado de Opta, ChncSetPl; si no, su xG) y los córners pasan a la base. Sin ninguno de los dos, la ficha no sale. */
+    ...(tieneChnc || tieneAbp
+      ? [
+          {
+            tema: "Balón parado",
+            dato: tieneChnc
+              ? `${n(x.ChncSetPl)} ${n(x.ChncSetPl) === 1 ? "ocasión nuestra" : "ocasiones nuestras"} y ${n(y.ChncSetPl)} ${n(y.ChncSetPl) === 1 ? "suya" : "suyas"} a balón parado`
+              : `xG a balón parado: ${coma(n(x.xGSetPly))} nuestro y ${coma(n(y.xGSetPly))} suyo`,
+            base: [
+              `${n(x.Corners)} córners nuestros y ${n(y.Corners)} suyos`,
+              tieneChnc && tieneAbp ? `xG a balón parado ${coma(n(x.xGSetPly))} nuestro y ${coma(n(y.xGSetPly))} suyo` : "",
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            /* 25/12/2026 (ronda 2, fútbol y análisis): la orden sólo si el dato la sostiene (ChncSetPl); si no, la ficha queda sin flecha. */
+            entrenar:
+              tieneChnc && n(y.Corners) > n(x.Corners) && n(y.ChncSetPl) > 0
+                ? `defensa del córner: marcas y rechace (${n(y.Corners)} suyos, ${n(y.ChncSetPl)} ${n(y.ChncSetPl) === 1 ? "ocasión" : "ocasiones"} a balón parado)`
+                : tieneChnc && n(x.Corners) > 0
+                  ? n(x.ChncSetPl) * 3 < n(x.Corners)
+                    ? `convertir más córners en remate: ${n(x.Corners)} nuestros para ${n(x.ChncSetPl)} ${n(x.ChncSetPl) === 1 ? "ocasión" : "ocasiones"} a balón parado`
+                    : `mantener lo ensayado: ${n(x.ChncSetPl)} ${n(x.ChncSetPl) === 1 ? "ocasión" : "ocasiones"} a balón parado con ${n(x.Corners)} córners`
+                  : "",
+            href: hrefMapas,
+          },
+        ]
+      : []),
   ];
   const eq = (f: Record<string, unknown>) => ({ teamId: String(f.teamId ?? ""), nombre: f.teamId === CASTILLA_OPTA ? "Castilla" : nom(f), color: String(f.color ?? ""), campo: String(f.campo ?? "") });
   const fecha = doc.fecha ? diaCorto(String(doc.fecha)) : "";

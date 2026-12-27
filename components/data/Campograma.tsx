@@ -267,13 +267,14 @@ function Dibujo({
             </text>
 
             {/* El rótulo, debajo y pequeño: la cifra manda. */}
-            <text x={x} y={y + 27} textAnchor="middle" fontSize={10} fill={tinta(resaltada ? 0.75 : 0.45)}>
+            {/* 27/12/2026 (jueces, marketing): rótulo, media y cambio a 11 como mínimo (eran 9,5-10). */}
+            <text x={x} y={y + 28} textAnchor="middle" fontSize={11} fill={tinta(resaltada ? 0.8 : 0.6)}>
               {f.ficha.rotulo}
             </text>
 
             {/* 07/12/2026 (2.ª ronda): la media con la que se compara, a la vista. */}
             {conLineaMedia && f.media !== null && (
-              <text x={x} y={y + 39} textAnchor="middle" fontSize={9.5} fill={tinta(0.55)} style={{ fontVariantNumeric: "tabular-nums" }}>
+              <text x={x} y={y + 41} textAnchor="middle" fontSize={11} fill={tinta(0.6)} style={{ fontVariantNumeric: "tabular-nums" }}>
                 media {formatea(f.media, f.unidad)}
               </text>
             )}
@@ -287,9 +288,12 @@ function Dibujo({
               al lado de las dos cifras que lo desmentían.
             */}
             {lado === "partido" && f.cambio !== null && (
-              <text x={x} y={y - 21} textAnchor="middle" fontSize={10} fontWeight={600} fill={tenue ? tinta(0.5) : color} style={{ fontVariantNumeric: "tabular-nums" }}>
-                {f.cambio >= 0 ? "+" : ""}
-                {f.cambio.toFixed(0)} %{tenue ? " · tendencia" : ""}
+              <text x={x} y={y - 21} textAnchor="middle" fontSize={11} fontWeight={600} fill={tenue ? tinta(0.5) : color} style={{ fontVariantNumeric: "tabular-nums" }}>
+                {/* 27/12/2026 (jueces, análisis): una cifra que ya es un porcentaje se compara restando, en puntos (posesión 40 frente a 56: «−16 pt», no «−29 %»). */}
+                {f.unidad === "porcentaje" && f.partido != null && f.media != null
+                  ? `${f.partido - f.media >= 0 ? "+" : "−"}${Math.abs(f.partido - f.media).toFixed(0)} pt`
+                  : `${f.cambio >= 0 ? "+" : "−"}${Math.abs(f.cambio).toFixed(0)} %`}
+                {tenue ? " · tendencia" : ""}
               </text>
             )}
           </g>

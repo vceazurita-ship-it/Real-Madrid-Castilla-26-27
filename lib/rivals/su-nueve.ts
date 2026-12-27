@@ -115,6 +115,22 @@ export function planoNueve(jugadores: FilaJugador[], equipo: string): PlanoNueve
   };
 }
 
+/**
+ * Todos los del rival con minutos esta temporada, de cualquier puesto (27/12/2026):
+ * para casar al 9 de su once probable aunque Wyscout le ponga otro puesto o
+ * tenga menos de 90′. Del que más minutos tiene al que menos.
+ */
+export function puntosDelRival(jugadores: FilaJugador[], equipo: string): PuntoNueve[] {
+  return jugadores
+    .filter((f) => f.temporada === "actual" && mismoClub(f.equipo, equipo))
+    .map(puntoDe)
+    .filter((p): p is PuntoNueve => p !== null)
+    .sort((a, b) => b.minutos - a.minutos);
+}
+
+/** Los bloques del campograma que son de delantero centro; «dc» primero. */
+export const BLOQUES_NUEVE = ["dc", "dci", "dcd"];
+
 export type PerfilNueve = "rematador y referencia aérea" | "rematador de área" | "referencia aérea" | "ni lo uno ni lo otro";
 
 /** Por encima o por debajo de la mediana de los delanteros en cada eje (el de remate, por xG sin penaltis). */

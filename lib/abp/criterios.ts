@@ -10,7 +10,7 @@
  * la rutina salió.
  */
 
-import type { AbpLado, AspectoKey, AbpMedio } from "@/lib/abp/microciclo";
+import { aspectoLabel, type AbpLado, type AspectoKey, type AbpMedio } from "@/lib/abp/microciclo";
 
 const CRITERIOS: Partial<Record<AspectoKey, Record<AbpLado, string>>> = {
   "corner-directo": {
@@ -63,21 +63,47 @@ const CRITERIOS: Partial<Record<AspectoKey, Record<AbpLado, string>>> = {
   },
 };
 
-/** El criterio de partida para una tarea, si hay uno. */
-export function criterioDe(aspectos: AspectoKey[], lados: AbpLado[], medio: AbpMedio = "campo"): string {
+/**
+ * Un criterio por cada aspecto y lado de la tarea (27/12/2026, jueces: la del
+ * viernes, córner y penaltis, y la del jueves, córner y falta lateral en los
+ * dos lados, proponían las dos el mismo «cada rematador ataca su zona»).
+ * La etiqueta sólo se rellena cuando hay más de uno, para saber a qué se
+ * refiere cada frase.
+ */
+export function criteriosDe(
+  aspectos: AspectoKey[],
+  lados: AbpLado[],
+  medio: AbpMedio = "campo",
+): { etiqueta: string; texto: string }[] {
   if (medio === "video") {
-    return "Cada jugador sabe su sitio, su marca y qué hace el rival en la jugada, y lo dice sin mirar el vídeo.";
+    return [{ etiqueta: "", texto: "Cada jugador sabe su sitio, su marca y qué hace el rival en la jugada, y lo dice sin mirar el vídeo." }];
   }
 
-  const lado = lados[0] ?? "ofensivo";
+  const susLados: AbpLado[] = lados.length > 0 ? lados : ["ofensivo"];
+  const variosLados = susLados.length > 1;
+  const lista: { etiqueta: string; texto: string }[] = [];
 
   for (const aspecto of aspectos) {
-    const suyo = CRITERIOS[aspecto]?.[lado];
+    for (const lado of susLados) {
+      const texto = CRITERIOS[aspecto]?.[lado];
 
-    if (suyo) return suyo;
+      if (!texto) continue;
+
+      const nombre = aspectoLabel(aspecto);
+      lista.push({ etiqueta: variosLados ? `${nombre}, ${lado === "ofensivo" ? "a favor" : "en contra"}` : nombre, texto });
+    }
   }
 
-  return "";
+  if (lista.length === 1) lista[0] = { etiqueta: "", texto: lista[0].texto };
+
+  return lista;
+}
+
+/** El criterio de partida para una tarea, si hay uno: todos los de sus aspectos y lados, cada uno con su nombre. */
+export function criterioDe(aspectos: AspectoKey[], lados: AbpLado[], medio: AbpMedio = "campo"): string {
+  return criteriosDe(aspectos, lados, medio)
+    .map((item) => (item.etiqueta ? `${item.etiqueta}: ${item.texto}` : item.texto))
+    .join(" · ");
 }
 
 /** El del ensayo del día antes: repasar, no enseñar. */

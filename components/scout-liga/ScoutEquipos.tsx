@@ -27,7 +27,7 @@ import { BellRing, ChevronDown, ExternalLink, Grid3x3, Map as MapaIcono, MoreHor
 
 import { AbpHeader, Dialog, Segmented, Select } from "@/components/abp/ui";
 import { EsqueletoPantalla, EstadoError } from "@/components/ui/estados";
-import { Anillo as AnilloKit, Desplegable, ESTADO, FilaConFundido, Heroe, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
+import { Anillo as AnilloKit, Desplegable, ESTADO, FilaConFundido, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
 import { COMPARADO, MEJOR, ORO, PEOR, colorPercentil, tinta } from "@/components/data/graficas";
 import { agrupaFamilias, balanceContra, envolvente, pearson, type BalanceFamilia, type Familia, type PartidoCastilla } from "@/lib/scout-liga/familias";
 import { CORTO_GRUPO, NOMBRE_GRUPO, pasaGrupo, type FiltroGrupo } from "@/lib/scout-liga/fuentes";
@@ -131,14 +131,51 @@ export function ScoutEquipos() {
         }
       />
 
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:max-w-md">
-        <Heroe
-          etiqueta="Avisos con los filtros de ahora"
-          valor={alertas.length}
-          pie={`${scout.fichasEquipo.length} equipos de los dos grupos · ${COMPORTAMIENTOS.length} comportamientos`}
-          info="Líder: el primero de su grupo en ese comportamiento, con nota 75 o más. Extremo: una métrica en P95 o más de su grupo."
-        />
-      </div>
+      {/*
+      | 27/12/2026 (jueces, los tres): fuera la tarjeta suelta «20 avisos» (la cifra
+      | pasa al título de los avisos). En su sitio, lo primero útil de la semana: el
+      | próximo rival, con sus notas más altas (puesto en su grupo) y su «Ir a».
+      */}
+      {(() => {
+        const prox = scout.fichasEquipo.find((f) => esProximo(f, proximo));
+        if (!prox) return null;
+        const notas = COMPORTAMIENTOS.map((c) => ({ c, n: notaDe(prox, c.clave) }))
+          .filter((x): x is { c: (typeof COMPORTAMIENTOS)[number]; n: NonNullable<ReturnType<typeof notaDe>> } => x.n != null)
+          .sort((a, b) => b.n.nota - a.n.nota);
+        if (!notas.length) return null;
+        const altas = notas.slice(0, 2);
+        const bajas = notas.slice(-2).reverse();
+        return (
+          <section className="mt-4 rounded-2xl border border-[#C8A96B]/40 bg-white/[0.03] p-3 sm:p-4" aria-label="Próximo rival">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+              <Escudo equipo={prox.equipo.nombre} tam={30} />
+              <p className="min-w-0 flex-1 text-base font-semibold leading-snug text-white sm:text-lg">
+                {prox.equipo.nombre}, próximo rival: {altas.map((x) => `${x.n.nota} en ${x.c.nombre.toLowerCase()} (${x.n.puesto}.º de ${x.n.de})`).join("; ")}
+              </p>
+              <Desplegable etiqueta={`Ir a: ${prox.equipo.nombre}`} ancho={220} boton={<><span>Ir a</span><ChevronDown size={13} aria-hidden /></>}>
+                {(cierra) => <EnlacesFila f={prox} menu cierra={cierra} />}
+              </Desplegable>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {altas.map((x) => (
+                <Pastilla key={x.c.clave} color={colorPercentil(x.n.nota)} titulo={x.c.que}>
+                  {x.c.nombre} <span className="font-mono tabular-nums">{x.n.nota}</span>
+                </Pastilla>
+              ))}
+              {bajas
+                .filter((x) => !altas.includes(x))
+                .map((x) => (
+                  <Pastilla key={x.c.clave} color={colorPercentil(x.n.nota)} titulo={x.c.que}>
+                    {x.c.nombre} <span className="font-mono tabular-nums">{x.n.nota}</span>
+                  </Pastilla>
+                ))}
+              <InfoTip etiqueta="Cómo se leen las notas del próximo rival">
+                Nota de 0 a 100 en cada comportamiento colectivo frente a los equipos de su grupo (50, la media), con Wyscout y Opta. Las dos más altas y las dos más bajas; todas, en la huella colectiva de abajo.
+              </InfoTip>
+            </div>
+          </section>
+        );
+      })()}
 
       <section className="mt-5 flex min-w-0 flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4" aria-label="Filtros">
         <Segmentos<FiltroGrupo>
@@ -173,8 +210,10 @@ export function ScoutEquipos() {
       {/* AVISOS */}
       <section className="mt-6" aria-labelledby="titulo-avisos-eq">
         <h2 id="titulo-avisos-eq" className="flex items-center gap-2 text-lg font-semibold text-white">
-          <BellRing size={17} className="text-[#C8A96B]" aria-hidden /> Qué equipos destacan y en qué
-          <InfoTip etiqueta="Cómo se dan los avisos">Líder: el primero de su grupo en ese comportamiento, con nota 75 o más. Extremo: una métrica en P95 o más de su grupo.</InfoTip>
+          <BellRing size={17} className="text-[#C8A96B]" aria-hidden /> <span className="font-mono tabular-nums">{alertas.length}</span> avisos: qué equipos destacan y en qué
+          <InfoTip etiqueta="Cómo se dan los avisos">
+            Líder: el primero de su grupo en ese comportamiento, con nota 75 o más. Extremo: una métrica en P95 o más de su grupo. Con los filtros de ahora, entre {scout.fichasEquipo.length} equipos de los dos grupos y {COMPORTAMIENTOS.length} comportamientos.
+          </InfoTip>
         </h2>
         {mostradas.length > 0 ? (
           <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -239,24 +278,6 @@ const rotuloGrupo = (g: LecturaColectiva[]) => {
   return g.some((m) => /%\s*$/.test(m.texto)) && g.length > 1 ? sinSiglas(`% de ${minuscula(g[0].nombre)}`) : rotuloMet(g[0].nombre);
 };
 
-function MotivoEq({ m }: { m: LecturaColectiva }) {
-  return (
-    /* 01/12/2026 (S23): en el móvil, el nombre entero arriba y cifra, P y fuente debajo a la derecha. */
-    /* 14/12/2026 (jueces): el rótulo baja de línea entero, sin cortarse («Ocasiones a balón parado conc…»). */
-    <li className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] sm:flex-nowrap">
-      <span className="min-w-0 basis-full break-words leading-snug text-white/75 sm:flex-1 sm:basis-auto" title={rotuloMet(m.nombre)}>
-        {rotuloMet(m.nombre)}
-        {m.metrica.inv && <MenosEsMejor />}
-      </span>
-      <span className="ml-auto inline-flex shrink-0 items-center gap-2">
-        <span className="tabular-nums text-white/55">{m.texto}</span>
-        <ChipP p={m.percentil} />
-        <SelloFuente fuente={m.metrica.fuente} largo />
-      </span>
-    </li>
-  );
-}
-
 /**
  * La misma métrica con las dos fuentes, en una sola línea (30/11/2026):
  * «Posesión» salía dos veces (Wyscout 60,0 % y Opta 59,7 %).
@@ -268,32 +289,35 @@ function MotivosEq({ motivos }: { motivos: LecturaColectiva[] }) {
     if (ya) ya.push(m);
     else grupos.push([m]);
   }
+  /*
+  | 27/12/2026 (jueces, análisis): la misma cifra salía dos veces (PPDA 9,3 con P98 en
+  | Opta y 9,6 con P83 en Wyscout). Una fuente por métrica a la vista —Opta, que
+  | cubre los dos grupos y va al día— y la otra, al ⓘ de la línea.
+  */
   return (
     <>
-      {grupos.map((g) =>
-        g.length === 1 ? (
-          <MotivoEq key={`${g[0].metrica.fuente}:${g[0].metrica.clave}`} m={g[0]} />
-        ) : (
-          <li key={g.map((m) => `${m.metrica.fuente}:${m.metrica.clave}`).join("|")} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
-            {/* 01/12/2026 (S23): en el móvil el nombre entero y debajo una fila por fuente (WY / Opta).
-                14/12/2026 (jueces, tercera vuelta): con dos fuentes, el rótulo SIEMPRE en su línea y las cifras debajo; en una
-                tarjeta de tres columnas «xG en contra por partido» se pintaba letra a letra en una columna estrecha. */}
-            <span className="min-w-0 basis-full break-words leading-snug text-white/75" title={rotuloGrupo(g)}>
+      {grupos.map((g) => {
+        const vista = g.find((m) => m.metrica.fuente === "opta") ?? g[0];
+        const otras = g.filter((m) => m !== vista);
+        return (
+          <li key={g.map((m) => `${m.metrica.fuente}:${m.metrica.clave}`).join("|")} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] sm:flex-nowrap">
+            <span className="min-w-0 basis-full break-words leading-snug text-white/75 sm:flex-1 sm:basis-auto" title={rotuloGrupo(g)}>
               {rotuloGrupo(g)}
-              {g[0].metrica.inv && <MenosEsMejor />}
+              {vista.metrica.inv && <MenosEsMejor />}
             </span>
-            <span className="ml-auto inline-flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1">
-              {g.map((m) => (
-                <span key={m.metrica.fuente} className="inline-flex shrink-0 items-center gap-1.5">
-                  <span className="tabular-nums text-white/55">{m.texto}</span>
-                  <ChipP p={m.percentil} />
-                  <SelloFuente fuente={m.metrica.fuente} largo />
-                </span>
-              ))}
+            <span className="ml-auto inline-flex shrink-0 items-center gap-2">
+              <span className="tabular-nums text-white/55">{vista.texto}</span>
+              <ChipP p={vista.percentil} />
+              <SelloFuente fuente={vista.metrica.fuente} />
+              {otras.length > 0 && (
+                <InfoTip etiqueta={`${rotuloMet(vista.nombre)} en la otra fuente`}>
+                  {otras.map((m) => `${m.metrica.fuente === "opta" ? "Opta" : "Wyscout"}: ${m.texto}, P${m.percentil} de su grupo.`).join(" ")} Cada proveedor cuenta a su manera (definiciones y partidos incluidos), por eso no coinciden del todo.
+                </InfoTip>
+              )}
             </span>
           </li>
-        ),
-      )}
+        );
+      })}
     </>
   );
 }
@@ -844,7 +868,7 @@ function MapaEstilos({
               {Math.abs(r) < 0.3
                 ? `Hacer mucho de ${cx.nombre.toLowerCase()} no dice nada de ${cy.nombre.toLowerCase()}`
                 : r > 0
-                  ? `El que hace mucho de ${cx.nombre.toLowerCase()} ${r >= 0.6 ? "casi siempre" : "suele"} hacer también mucho de ${cy.nombre.toLowerCase()}`
+                  ? `El que hace mucho de ${cx.nombre.toLowerCase()} ${r >= 0.6 ? "casi siempre hace" : "suele hacer"} también mucho de ${cy.nombre.toLowerCase()}`
                   : `El que hace mucho de ${cx.nombre.toLowerCase()} suele hacer poco de ${cy.nombre.toLowerCase()}`}
             </b>
             <span className="text-white/45"> ({puntos.length} equipos)</span>
@@ -916,8 +940,19 @@ function TablaFamilias({
   colorFam: (i: number | undefined) => string;
   hayPartidos: boolean;
 }) {
-  const ppp = (b: BalanceFamilia) =>
-    b.puntosPorPartido == null ? <span className="text-white/40">no jugado</span> : <b style={{ color: b.puntosPorPartido >= 2 ? MEJOR : b.puntosPorPartido < 1 ? PEOR : undefined }}>{comaN(b.puntosPorPartido)}</b>;
+  /* 27/12/2026 (jueces, análisis): «0,33 puntos por partido» salía de 3 partidos; se escribe «1 de 9» y, con menos de 5 partidos, «tendencia». */
+  const ppp = (b: BalanceFamilia) => {
+    if (b.puntosPorPartido == null) return <span className="text-white/40">no jugado</span>;
+    const pts = Math.round(b.puntosPorPartido * b.partidos);
+    return (
+      <span className="inline-flex flex-col items-end gap-0.5" title={`${comaN(b.puntosPorPartido)} puntos por partido`}>
+        <b style={{ color: b.puntosPorPartido >= 2 ? MEJOR : b.puntosPorPartido < 1 ? PEOR : undefined }}>
+          {pts} de {b.partidos * 3}
+        </b>
+        {b.partidos < 5 && <span className="text-[10px] font-normal text-white/45">tendencia</span>}
+      </span>
+    );
+  };
   const dxg = (b: BalanceFamilia) =>
     b.difXg == null ? null : <span style={{ color: b.difXg > 0.05 ? MEJOR : b.difXg < -0.05 ? PEOR : undefined }}>{`${b.difXg > 0 ? "+" : ""}${comaN(b.difXg)}`}</span>;
   if (!familias.length) return null;
@@ -965,7 +1000,7 @@ function TablaFamilias({
               {/* 14/12/2026 (jueces): cabeceras enteras, sin abreviaturas. */}
               <th className="px-2 py-1.5 text-right font-semibold" title="Rivales de la familia en el mapa (sin contar al Castilla)">Equipos</th>
               <th className="px-2 py-1.5 text-right font-semibold" title="Partidos del Castilla contra equipos de la familia">Partidos</th>
-              <th className="px-2 py-1.5 text-right font-semibold" title="Puntos por partido del Castilla contra la familia">Puntos por partido</th>
+              <th className="px-2 py-1.5 text-right font-semibold" title="Puntos del Castilla contra la familia, de los posibles (resultados de Opta)">Puntos</th>
               <th className="px-2 py-1.5 text-right font-semibold normal-case tracking-normal" title="Goles esperados a favor menos en contra del Castilla, por partido">Diferencia de goles esperados</th>
             </tr>
           </thead>
@@ -1017,7 +1052,7 @@ function TablaFamilias({
       </div>
       <p className="mt-1.5 text-[10px] leading-snug text-white/45">
         {hayPartidos
-          ? "Puntos por partido y diferencia de goles esperados: los partidos del Castilla de esta temporada (Team Stats de Wyscout) contra los equipos de cada familia. Pincha una familia para resaltarla."
+          ? "Puntos: los partidos del Castilla de esta temporada contra cada familia, con el resultado de Opta («1 de 9» = 1 punto de 9 posibles; tendencia con menos de 5 partidos). Diferencia de goles esperados: los Team Stats de Wyscout, sólo de los partidos que ya tiene. Pincha una familia para resaltarla."
           : "Aún no han llegado los Team Stats de Wyscout del Castilla de esta temporada: el recuento de familias sí vale; los puntos y el xG saldrán con ellos."}
         {proximoNombre && delProximo != null && balances[delProximo]?.puntosPorPartido != null
           ? ` ${proximoNombre} cae en la familia ${familias[delProximo].letra}: ${puntosEn(balances[delProximo])} contra ella (${comaN(balanceLiga.puntosPorPartido ?? 0)} puntos por partido en todo el mapa).`

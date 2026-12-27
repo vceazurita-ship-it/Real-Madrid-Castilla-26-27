@@ -4264,22 +4264,32 @@ export default function JugadoresSesionPage() {
                           })}
                         </ol>
                       ) : null}
+                      {/*
+                      | 27/12/2026 (jueces de fútbol): «Pegar la lista» aquí y «Pegar del
+                      | portapapeles» abajo parecían dos caminos, y ninguna acción principal
+                      | estaba activa. Ahora hay un solo botón de pegar, en oro: lee el
+                      | portapapeles y lo deja en el recuadro de abajo; «Con la lista del…»
+                      | es la alternativa. Con lo pegado, el oro pasa a «Crear la sesión».
+                      */}
                       <div className="mt-3 flex flex-wrap gap-2">
                         <Button
                           icon={sesion ? Plus : ClipboardPaste}
+                          tone={!sesion && !texto.trim() ? "primary" : undefined}
                           onClick={() => {
-                            /* Sin sesión a la vista, el recuadro de pegar ya está debajo: se va a él. */
+                            /* Sin sesión a la vista, el recuadro de pegar ya está debajo: se pega del portapapeles y se va a él. */
                             const caja = sesion ? null : document.getElementById("lista-del-dia");
 
                             if (caja instanceof HTMLTextAreaElement) {
                               caja.scrollIntoView({ behavior: "smooth", block: "center" });
                               caja.focus({ preventScroll: true });
+                              void pegaPortapapeles();
                               return;
                             }
 
                             setTexto("");
                             setDialogo("nueva");
                           }}
+                          title={sesion ? undefined : "Pega lo que hayas copiado del grupo (o pégalo con Ctrl+V en el recuadro de abajo)"}
                         >
                           {sesion ? "Crear la sesión" : "Pegar la lista"}
                         </Button>
@@ -4298,6 +4308,17 @@ export default function JugadoresSesionPage() {
                           </Button>
                         ) : null}
                       </div>
+                      {/* 27/12/2026 (jueces de fútbol): el día ya elegido, a un toque de su micro y de los objetivos de su entreno. */}
+                      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
+                        {microDelDia > 0 ? (
+                          <a href={hrefMicro} className="inline-flex min-h-8 items-center gap-1 font-semibold text-[var(--rmcf-gold-ink)] underline-offset-2 hover:underline">
+                            Su micro ({microDelDia}) <ArrowRight size={12} aria-hidden />
+                          </a>
+                        ) : null}
+                        <a href={`/analisis-entrenamiento?fecha=${fechaPedida}`} className="inline-flex min-h-8 items-center gap-1 font-semibold text-[var(--rmcf-gold-ink)] underline-offset-2 hover:underline">
+                          Objetivos del entreno <ArrowRight size={12} aria-hidden />
+                        </a>
+                      </p>
                     </Bloque>
                   );
                 })()}
@@ -4434,15 +4455,18 @@ export default function JugadoresSesionPage() {
                   />
                   <LecturaLista texto={texto} esPorteroNombre={esPorteroNombre} />
                   <div className="mt-3 flex flex-wrap justify-end gap-2">
-                    <Button icon={ClipboardPaste} onClick={() => void pegaPortapapeles()} title="Pega lo que hayas copiado del grupo">
-                      Pegar del portapapeles
-                    </Button>
+                    {/* 27/12/2026 (jueces de fútbol): con «El día que toca» arriba, su botón de pegar es el único; aquí sólo cuando esa tarjeta no sale. */}
+                    {!(faltaLaPedida && fechaPedida) ? (
+                      <Button icon={ClipboardPaste} tone={!texto.trim() ? "primary" : undefined} onClick={() => void pegaPortapapeles()} title="Pega lo que hayas copiado del grupo">
+                        Pegar la lista
+                      </Button>
+                    ) : null}
                     {listaReutilizable && !texto.trim() && !faltaLaPedida ? (
                       <Button icon={Repeat2} onClick={creaConLaUltima} title="Crea la sesión con los mismos jugadores y bajas que la última guardada">
                         {`Con la lista del ${listaReutilizable.fecha ? fechaCortaTitular(listaReutilizable.fecha) : "último día"} (${disponiblesReutilizables})`}
                       </Button>
                     ) : null}
-                    <Button tone="primary" icon={Wand2} disabled={!texto.trim()} onClick={() => creaSesion()}>
+                    <Button tone={texto.trim() ? "primary" : undefined} icon={Wand2} disabled={!texto.trim()} onClick={() => creaSesion()}>
                       Crear la sesión
                     </Button>
                   </div>

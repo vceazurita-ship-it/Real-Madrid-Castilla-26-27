@@ -18,6 +18,7 @@ import { useMemo, type ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 
 import { Delta, InfoTip, Micro, type PuntoMini } from "@/components/ui/kit";
+import { ponPartidoRemates } from "@/lib/data-analisis/eleccion-compartida";
 
 import { COMPARADO, MEJOR, ORO, PEOR } from "@/components/data/graficas";
 import { esPretemporada } from "@/components/faltas/FiltrosCruzados";
@@ -51,6 +52,8 @@ export type CifrasLaboratorio = {
   lider: { nombre: string; n: number } | null;
   /** Del vídeo etiquetado o de Opta. */
   deOpta: boolean;
+  /** 27/12/2026: la media mezcla partidos de Opta y del vídeo con el de hoy de otra fuente (o al revés): sólo tendencia. */
+  fuentesDistintas: boolean;
 };
 
 function cuentaZonas(filas: Robo[]): ZonasCuenta {
@@ -80,6 +83,8 @@ export function useLaboratorioDelPartido(visto: Pick<PartidoPost, "fecha" | "riv
       const claveDe = (z: ZonasCuenta) => (modo === "robos" ? z.rival : z.propio);
       const previos = anterioresPorFecha(con, elegido);
       const media = previos.length ? previos.reduce((s, p) => s + claveDe(cuentaZonas(filasDe(p))), 0) / previos.length : null;
+      const deOptaP = (p: (typeof lista)[number]) => "fuente" in (filasDe(p)[0] ?? {});
+      const deOpta = "fuente" in (filas[0] ?? {});
       const porJugador = new Map<string, number>();
       for (const r of filas) if (r.jugador) porJugador.set(r.jugador, (porJugador.get(r.jugador) ?? 0) + 1);
       const [lider] = [...porJugador.entries()].sort((a, b) => b[1] - a[1]);
@@ -90,7 +95,8 @@ export function useLaboratorioDelPartido(visto: Pick<PartidoPost, "fecha" | "riv
         media,
         anteriores: previos.length,
         lider: lider ? { nombre: lider[0], n: lider[1] } : null,
-        deOpta: "fuente" in (filas[0] ?? {}),
+        deOpta,
+        fuentesDistintas: previos.some((x) => deOptaP(x) !== deOpta),
       };
     };
     return { robos: de(robos, "robos"), perdidas: de(perdidas, "perdidas") };
@@ -104,7 +110,7 @@ type Clave = {
   detalle?: string;
   tono: "bien" | "mal" | "neutro";
   dibujo: ReactNode;
-  ir: { texto: string; area?: string; href?: string };
+  ir: { texto: string; area?: string; href?: string; antes?: () => void };
   jugador?: { nombre: string; texto: string };
   /** Una línea más bajo el detalle (p. ej. de qué ocasión salió el gol). */
   extra?: ReactNode;
@@ -127,11 +133,14 @@ function CalidadDeNuestrosGoles({ datos, partido }: { datos: DatosOpta; partido:
   if (!goles.length) return null;
   const calidad = (x: number) => (x < 0.1 ? "de baja calidad" : x < 0.3 ? "de calidad media" : "clara");
   const xg = (x: number) => x.toFixed(2).replace(".", ",");
+  /* 27/12/2026 (jueces, partido y visual): salta de línea en vez de cortarse en el móvil, y el penalti dicho. */
+  const una = (g: (typeof goles)[number]) => `${xg(g.xG)}${g.situacion === "Penalty" ? " (penalti)" : ""}`;
+  const lista = goles.length > 1 ? `${goles.slice(0, -1).map(una).join(", ")} y ${una(goles[goles.length - 1])}` : "";
   const texto =
     goles.length === 1
-      ? `El gol salió de una ocasión ${calidad(goles[0].xG)} (xG ${xg(goles[0].xG)}).`
-      : `Los ${goles.length} goles salieron de ocasiones de ${goles.map((g) => `${xg(g.xG)}`).join(", ")} de xG${goles.every((g) => g.xG < 0.1) ? ": todas de baja calidad" : ""}.`;
-  return <p className="mt-1.5 truncate text-[12px] leading-snug text-white/65" title={texto}>{texto}</p>;
+      ? `El gol salió de una ocasión ${calidad(goles[0].xG)} (xG ${una(goles[0])}).`
+      : `Los ${goles.length} goles salieron de ocasiones de ${lista} xG${goles.every((g) => g.xG < 0.1) ? ": todas de baja calidad" : ""}.`;
+  return <p className="mt-1.5 break-words text-[12px] leading-snug text-white/65">{texto}</p>;
 }
 
 const COLOR_TONO = { bien: MEJOR, mal: PEOR, neutro: ORO } as const;
@@ -156,12 +165,13 @@ function DosBarras({ a, b, rotA, rotB, texto }: { a: number; b: number; rotA: st
   );
 }
 
-/** El reparto por zonas en una barra: nuestro campo, medio campo y campo rival, con la que importa destacada. */
+/** El reparto por zonas en una barra: nuestro tercio, medio campo y último tercio, con la que importa destacada. */
 function BarraZonas({ z, destaca }: { z: ZonasCuenta; destaca: "propio" | "rival" }) {
   const partes: { k: "propio" | "medio" | "rival"; rot: string; n: number }[] = [
-    { k: "propio", rot: "Nuestro campo", n: z.propio },
+    /* 27/12/2026 (jueces, fútbol): el campo va en tercios; «campo rival» se leía como toda la mitad contraria. */
+    { k: "propio", rot: "Nuestro tercio", n: z.propio },
     { k: "medio", rot: "Medio campo", n: z.medio },
-    { k: "rival", rot: "Campo rival", n: z.rival },
+    { k: "rival", rot: "Último tercio", n: z.rival },
   ];
   return (
     <div role="img" aria-label={partes.map((p) => `${p.rot}: ${p.n} de ${z.total}`).join("; ")}>
@@ -204,7 +214,10 @@ export function ClavesDelPartido({
   jornada = null,
   sello,
   enlaces,
+  enCasa = null,
 }: {
+  /** 27/12/2026 (jueces, fútbol): para el marcador en el orden del acta (local primero). */
+  enCasa?: boolean | null;
   datos: DatosOpta | null;
   visto: PartidoPost;
   rival: string;
@@ -234,8 +247,20 @@ export function ClavesDelPartido({
           ? `${c.anteriores} de los ${jugados} partidos anteriores, los etiquetados`
           : `${c.anteriores} partidos anteriores`;
     const tendencia = incompleto || c.anteriores < 15;
-    return `${que}: ${c.clave} · media ${coma(c.media)} (${base}${tendencia ? ", tendencia" : ""}).`;
+    return `${que}: ${c.clave} · media ${coma(c.media)} (${base}${tendencia ? ", tendencia" : ""}).${c.fuentesDistintas ? ` La media mezcla partidos del vídeo y de Opta, que cuentan distinto: fuentes distintas, sólo tendencia.` : ""}`;
   };
+  /*
+  | 27/12/2026 (jueces, partido y visual): «−63 %» y «+86 % vs su media» mezclaban
+  | Opta con la media del vídeo y no daban la cifra. Ahora en unidades, frente a
+  | nuestra media, y en gris «fuentes distintas · tendencia» cuando la mezclan.
+  */
+  const frenteMedia = (c: CifrasLaboratorio) =>
+    c.media == null ? undefined : (
+      <span className="inline-flex flex-wrap items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-white/75">
+        media {coma(c.media)}
+        <span className="font-sans font-normal text-white/55">· {c.anteriores} {c.anteriores === 1 ? "partido" : "partidos"}{c.fuentesDistintas ? " · fuentes distintas · tendencia" : ""}</span>
+      </span>
+    );
   /* 18/11/2026 (ronda 22, guionista): «7 de 40, en 90′»: la cifra del jugador con sus minutos (Opta, ese partido). */
   const enMinutos = (nombre: string) => {
     const f = datos?.castillaPartidos.find((x) => String(x.partido ?? "") === visto.clave && mismoJugador(String(x.jugador ?? ""), nombre));
@@ -250,7 +275,7 @@ export function ClavesDelPartido({
   const x2 = ellos("ExpG");
   if (visto.opta && x1 != null && x2 != null && visto.gf != null && visto.gc != null) {
     /* 18/11/2026 (ronda 23, guionista): el mismo titular que la portada (lib/partido-frases). */
-    const titular = titularPartido(visto.gf, visto.gc, x1, x2);
+    const titular = titularPartido(visto.gf, visto.gc, x1, x2, { enCasa, rival });
     const r1 = nos("ShtIncBl");
     const r2 = ellos("ShtIncBl");
     const p1 = nos("SOG");
@@ -272,7 +297,7 @@ export function ClavesDelPartido({
     claves.push({
       id: "ocasiones",
       cifra: `${coma(x1)} – ${coma(x2)}`,
-      delta: mediaXg ? <Delta pct={((x1 - mediaXg) / mediaXg) * 100} sentido="mas" sufijo=" vs su media" /> : undefined,
+      delta: mediaXg ? <Delta pct={((x1 - mediaXg) / mediaXg) * 100} sentido="mas" sufijo={` frente a nuestra media (${otrosXg.length} partidos)`} /> : undefined,
       serie: serieXg.length > 1 ? { puntos: serieXg, media: mediaXg } : undefined,
       /* 05/12/2026 (jueces, análisis): la fuente en el mismo sitio en las tres claves («· Opta», «· del vídeo»). */
       rotulo: "Ocasiones · Opta",
@@ -285,7 +310,8 @@ export function ClavesDelPartido({
       tono: visto.gf > visto.gc ? "bien" : visto.gf < visto.gc ? "mal" : "neutro",
       dibujo: <DosBarras a={x1} b={x2} rotA="Castilla" rotB={rival} texto={(v) => coma(v)} />,
       extra: datos && visto.gf > 0 ? <CalidadDeNuestrosGoles datos={datos} partido={visto.clave} /> : undefined,
-      ir: { texto: "Ver nuestros remates", area: "remates" },
+      /* 27/12/2026 (jueces, fútbol): los remates abren con este partido elegido. */
+      ir: { texto: "Ver nuestros remates", area: "remates", antes: () => ponPartidoRemates(visto.clave) },
     });
   }
 
@@ -296,11 +322,12 @@ export function ClavesDelPartido({
     claves.push({
       id: "robos",
       cifra: `${r.clave} de ${r.total}`,
-      delta: r.media ? <Delta pct={((r.clave - r.media) / r.media) * 100} sentido="mas" sufijo=" vs su media" /> : undefined,
+      delta: frenteMedia(r),
       rotulo: r.deOpta ? "Robos · desde Opta" : "Robos · del vídeo",
-      titular: `${r.clave} de ${r.total} robos en campo rival (${pc(r.clave, r.total)})`,
-      detalle: baseMedia(r, "Robos en campo rival"),
-      tono: r.media == null ? "neutro" : mejor ? "bien" : r.clave < r.media ? "mal" : "neutro",
+      titular: `${r.clave} de ${r.total} robos en el último tercio (${pc(r.clave, r.total)})`,
+      detalle: baseMedia(r, "Robos en el último tercio"),
+      /* Con fuentes distintas no hay alarma: la tarjeta va neutra. */
+      tono: r.media == null || r.fuentesDistintas ? "neutro" : mejor ? "bien" : r.clave < r.media ? "mal" : "neutro",
       dibujo: <BarraZonas z={r.zonas} destaca="rival" />,
       ir: { texto: "Robos y transiciones", href: enlaceConPartido("/laboratorio/transiciones", visto) },
       /* 18/11/2026 (ronda 23, guionista): «Diego Aguado: 7 de los 40 robos del equipo, en 90′» (no se confunde con los 7 en campo rival). */
@@ -315,16 +342,17 @@ export function ClavesDelPartido({
     claves.push({
       id: "perdidas",
       cifra: `${p.clave} de ${p.total}`,
-      delta: p.media ? <Delta pct={((p.clave - p.media) / p.media) * 100} sentido="menos" sufijo=" vs su media" /> : undefined,
+      delta: frenteMedia(p),
       rotulo: p.deOpta ? "Pérdidas · desde Opta" : "Pérdidas · del vídeo",
-      titular: `${p.clave} de ${p.total} pérdidas en campo propio (${pc(p.clave, p.total)})`,
+      /* 27/12/2026 (jueces, visual): la base a la vista («que cambian la posesión en juego»): el cara a cara cuenta todas y da otra cifra. */
+      titular: `${p.clave} de ${p.total} pérdidas en nuestro tercio (${pc(p.clave, p.total)}), de las que cambian la posesión en juego`,
       /* 30/11/2026: el cara a cara da 31 en el mismo partido porque cuenta todas
          las de Opta (pase fallado, regate perdido…); aquí, sólo las que cambian
          la posesión en juego. Se dice para que no parezcan dos datos que chocan. */
-      detalle: [baseMedia(p, "Pérdidas en campo propio"), "Sólo las que cambian la posesión en juego; el cara a cara cuenta todas las de Opta en el propio tercio."]
+      detalle: [baseMedia(p, "Pérdidas en nuestro tercio"), "Sólo las que cambian la posesión en juego; el cara a cara cuenta todas las de Opta en el propio tercio."]
         .filter(Boolean)
         .join(" "),
-      tono: p.media == null ? "neutro" : peor ? "mal" : p.clave < p.media ? "bien" : "neutro",
+      tono: p.media == null || p.fuentesDistintas ? "neutro" : peor ? "mal" : p.clave < p.media ? "bien" : "neutro",
       dibujo: <BarraZonas z={p.zonas} destaca="propio" />,
       ir: { texto: "Pérdidas y transiciones", href: enlaceConPartido("/laboratorio/perdidas", visto) },
       jugador: p.lider ? { nombre: p.lider.nombre, texto: `${p.lider.n} de las ${p.total} pérdidas del equipo${enMinutos(p.lider.nombre)}` } : undefined,
@@ -401,7 +429,10 @@ export function ClavesDelPartido({
                   {c.ir.texto} <ArrowRight size={14} />
                 </Link>
               ) : onIr && c.ir.area ? (
-                <button type="button" onClick={() => onIr(c.ir.area!)} className="inline-flex min-h-[40px] items-center gap-1.5 text-[13px] font-medium text-[#C8A96B] hover:underline">
+                <button type="button" onClick={() => {
+                    c.ir.antes?.();
+                    onIr(c.ir.area!);
+                  }} className="inline-flex min-h-[40px] items-center gap-1.5 text-[13px] font-medium text-[#C8A96B] hover:underline">
                   {c.ir.texto} <ArrowRight size={14} />
                 </button>
               ) : null}

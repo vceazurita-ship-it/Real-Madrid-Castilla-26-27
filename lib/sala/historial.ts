@@ -280,10 +280,15 @@ const plano = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").
  * QUIÉN JUEGA DE VERDAD ESE DUELO (30/11/2026, jueces: salía «Yáñez» de extremo
  * cuando entró en el 67′ por Leiva). El nombre de /duelos (once previsto) se
  * cruza con las fichas de Opta y los cambios hasta el minuto que se ve: el
- * titular que sigue, el que entró por él («Yáñez, por Leiva desde el 67′») o
+ * titular que sigue, el que entró por él («Yáñez», nota «entró por Leiva, 67′») o
  * nada si aún no ha salido al campo. Con el rótulo sin ambigüedad de la sala.
+ * 27/12/2026 (jueces de la sala): devuelve el nombre y la nota por separado.
+ * Antes la frase entera («Meso, por Yáñez desde el 75′») iba como nombre a
+ * /individual?nombre=… y a /rivals, y la ficha no casaba. `nombre` es el de
+ * Opta (para el enlace), `rotulo` el que se pinta y `nota` va en gris.
  */
-export function enElCampo(p: Partido, lado: Lado, nombre: string, t: number): string | null {
+export type EnCampo = { nombre: string; rotulo: string; nota: string };
+export function enElCampo(p: Partido, lado: Lado, nombre: string, t: number): EnCampo | null {
   const candidatos = [...p.jugadores.values()].filter((j) => j.lado === lado && mismoJugador(j.nombre, nombre));
   if (!candidatos.length) return null;
   const j = candidatos.find((x) => plano(x.nombre) === plano(nombre)) ?? candidatos.find((x) => x.titular || x.minutos > 0) ?? candidatos[0];
@@ -291,10 +296,10 @@ export function enElCampo(p: Partido, lado: Lado, nombre: string, t: number): st
   const sale = p.marcas.find((m) => m.tipo === "cambio" && m.jugador === j.id && m.min <= t);
   const entra = p.marcas.find((m) => m.tipo === "cambio" && m.entra === j.id);
   if (!hayTitulares || j.titular) {
-    if (!sale) return rotuloJugador(p, j.id);
+    if (!sale) return { nombre: j.nombre, rotulo: rotuloJugador(p, j.id), nota: "" };
     const otro = sale.entra ? p.jugadores.get(sale.entra) : undefined;
-    return otro ? `${rotuloJugador(p, otro.id)}, por ${rotuloJugador(p, j.id)} desde el ${reloj(sale.reloj, sale.parte)}` : null;
+    return otro ? { nombre: otro.nombre, rotulo: rotuloJugador(p, otro.id), nota: `entró por ${rotuloJugador(p, j.id)}, ${reloj(sale.reloj, sale.parte)}` } : null;
   }
-  if (entra && entra.min <= t) return `${rotuloJugador(p, j.id)}, desde el ${reloj(entra.reloj, entra.parte)}`;
+  if (entra && entra.min <= t) return { nombre: j.nombre, rotulo: rotuloJugador(p, j.id), nota: `entró en el ${reloj(entra.reloj, entra.parte)}` };
   return null;
 }

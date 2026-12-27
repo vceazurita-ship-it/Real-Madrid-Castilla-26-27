@@ -1079,6 +1079,9 @@ export default function CalendarGeneralPage() {
     if (casaMes.size) items.push({ label: "Primer equipo, RM C y Juvenil A: web oficial del club; «¿hora?» = aún sin hora oficial", color: "hidden" });
 
     if ([...sesionesDia.keys()].some(enMes)) {
+      /* 27/12/2026 (jueces de fútbol): la barra de cada entreno usa el color de su fase; la leyenda las nombra (sólo las que salen en el mes). */
+      const fasesMes = new Set([...sesionesDia.entries()].filter(([k]) => enMes(k)).flatMap(([, d]) => Object.entries(d.porFase ?? {}).filter(([, v]) => v > 0).map(([f]) => f)));
+      for (const f of FASES_COLOR) if (f.dot && fasesMes.has(f.clave)) items.push({ label: `Fase: ${f.label}`, color: f.dot });
       items.push({ label: "Sesión · minutos: el contenido y la fase, en el calendario de contenidos", color: "hidden" });
       items.push({ label: "MD-n = días hasta el partido · discontinuo = aún sin sesión", color: "hidden" });
     }
@@ -1552,11 +1555,11 @@ export default function CalendarGeneralPage() {
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
                     title={`Abrir ${f.name}`}
-                    className="flex min-w-0 max-w-full items-center gap-1 overflow-hidden rounded-full border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 hover:border-amber-400/60"
+                    className="flex min-w-0 max-w-full basis-full items-start gap-1 overflow-hidden rounded-md border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 hover:border-amber-400/60"
                   >
-                    <FileText className="h-3 w-3 shrink-0 text-amber-300" aria-hidden />
-                    {/* 14/12/2026 (jueces): título limpio y con elipsis dentro de la casilla. */}
-                    <span className="min-w-0 truncate text-[11px] font-medium text-white/85">{tituloDocumento(f.name, rivalDeSemana(key))}</span>
+                    <FileText className="mt-px h-3 w-3 shrink-0 text-amber-300" aria-hidden />
+                    {/* 14/12/2026 (jueces): título limpio. 27/12/2026 (jueces): cada documento en su fila, a todo el ancho y en dos líneas («Convocatoria», «Hoja de firmas» enteras). */}
+                    <span className="line-clamp-2 min-w-0 break-words text-[11px] font-medium leading-tight text-white/85">{tituloDocumento(f.name, rivalDeSemana(key))}</span>
                   </a>
                 ))}
               {pdfCount > 2 ? (
@@ -1605,7 +1608,8 @@ export default function CalendarGeneralPage() {
                     })()}
                     {sesionDia.noHechas?.length ? (
                       /* 30/11/2026 (jueces): «Partido Condicionado · no se hizo» se leía como que la sesión no se hizo; es una tarea prevista que se quedó fuera. */
-                      <p className="text-[11px] leading-tight text-white/50" title="Estaba en el plan y no se hizo (según los equipos de Jugadores sesión); la sesión sí se hizo">
+                      /* 27/12/2026 (jueces de fútbol): con margen; antes tocaba la barra de color. */
+                      <p className="mt-1.5 text-[11px] leading-tight text-white/50" title="Estaba en el plan y no se hizo (según los equipos de Jugadores sesión); la sesión sí se hizo">
                         {sesionDia.noHechas.length === 1 ? "Tarea prevista que no se hizo" : "Tareas previstas que no se hicieron"}: {sesionDia.noHechas.join(", ")}
                       </p>
                     ) : null}

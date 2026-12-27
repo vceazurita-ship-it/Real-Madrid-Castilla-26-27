@@ -127,6 +127,10 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
   const ticksY = Array.from({ length: nTicks }, (_, i) => (maxY * i) / (nTicks - 1));
   const activo = puntos.find((p) => p.id === encima);
   const esNuestro = (p: PuntoCorner) => /castilla/i.test(p.nombre);
+  /* 27/12/2026 (análisis): el líder de cada eje lleva su nombre aunque sea de fondo. */
+  const liderX = puntos.reduce((a, b) => (b.x > a.x ? b : a)).id;
+  const liderY = puntos.reduce((a, b) => (b.y > a.y ? b : a)).id;
+  const esLider = (p: PuntoCorner) => p.id === liderX || p.id === liderY;
   const rolDe = (p: PuntoCorner) => (p.id === rival.id ? "comparado" : esNuestro(p) ? "nuestro" : "fondo") as "comparado" | "nuestro" | "fondo";
   const escudoDe = (p: PuntoCorner) => (modoEquipo !== "nombre" && (conEscudos || rolDe(p) !== "fondo") ? escudoReal(p.nombre) : null);
   const radioDe = (p: PuntoCorner) => (escudoDe(p) ? ladoEscudo(rolDe(p)) / 2 + (rolDe(p) === "fondo" ? 2 : 4) : p.id === rival.id ? (compacto ? 7 : 8) : compacto ? 4 : 5);
@@ -145,8 +149,8 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
     [...puntos]
       .sort((a, b) => Number(b.id === rival.id) - Number(a.id === rival.id))
       /* «Escudo»: el escudo ya dice quién es; sólo llevan nombre el rival y el Castilla. */
-      .filter((p) => !(modoEquipo === "escudo" && escudoDe(p) && rolDe(p) === "fondo"))
-      .map((p) => ({ id: p.id, x: px(p.x), y: py(p.y), r: radioDe(p), texto: p.nombre, destacado: rolDe(p) !== "fondo", letra: p.id === rival.id ? 14 : compacto ? 11 : 12 })),
+      .filter((p) => !(modoEquipo === "escudo" && escudoDe(p) && rolDe(p) === "fondo" && !esLider(p)))
+      .map((p) => ({ id: p.id, x: px(p.x), y: py(p.y), r: radioDe(p), texto: p.nombre, destacado: rolDe(p) !== "fondo" || esLider(p), letra: p.id === rival.id ? 14 : compacto ? 11 : 12 })),
     rotulos,
     { ancho: W, alto: H - M.b + 4, ocupado: ocupadoMedias },
   );
@@ -186,6 +190,15 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
     },
   };
   const l = lectura[perfil];
+  /*
+  | 27/12/2026 (análisis y marketing): «En la media de la liga» convivía con
+  | «20.º de 20» en córners. Con perfil «media» el veredicto dice los dos ejes
+  | por separado («Saca pocos · acierto en la media»).
+  */
+  const volumen = rival.x > mediaX * 1.1 ? "Saca muchos" : rival.x < mediaX * 0.9 ? "Saca pocos" : "Saca los normales";
+  const acierto = rival.y < mediaY * 0.75 ? "acierto bajo" : "acierto en la media";
+  const titulo = perfil === "media" ? `${volumen} · ${acierto}` : l.titulo;
+  const plan = perfil === "media" && rival.x < mediaX * 0.9 ? "Saca pocos córners y no marca más que la media en cada uno: defenderlos sin cargar de más ni cambiar el plan sin balón." : l.plan;
 
   return (
     <Panel id={id} title="Volumen o acierto en el córner" subtitle="Su córner a favor frente a los equipos de su grupo · Opta" icon={Target}>
@@ -196,10 +209,11 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
       | mandos de nombres y escudos, en un menú.
       */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        <Pastilla color={l.riesgo ? ESTADO.alto : ESTADO.neutro} fuerte>{l.titulo}</Pastilla>
+        <Pastilla color={l.riesgo ? ESTADO.alto : ESTADO.neutro} fuerte>{titulo}</Pastilla>
         <p className="min-w-0 text-base font-semibold leading-snug text-white sm:text-lg">
           <span className="font-mono tabular-nums">{coma(rival.x)}</span> córners/partido ({puestoX}.º de {puntos.length}) ·{" "}
-          <span className="font-mono tabular-nums">{coma(rival.y)}</span> goles por 100 ({puestoY}.º)
+          <span className="font-mono tabular-nums">{rival.goles}</span> {rival.goles === 1 ? "gol" : "goles"} en{" "}
+          <span className="font-mono tabular-nums">{rival.corners}</span> córners ({coma(rival.y)} por 100; {puestoY}.º)
         </p>
         <InfoTip etiqueta="Cómo se lee: volumen o acierto en el córner">
           <span className="block">{l.frase}</span>
@@ -212,7 +226,7 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
           </span>
           {/* 10/12/2026 (fútbol): «4 goles» aquí y «2 goles en 72 córners» en «Cómo marca de córner»; se dice por qué. */}
           <span className="mt-1.5 block">
-            Puede no coincidir con «Cómo marca de córner»: aquí cuenta el resumen de goles de córner de Opta (también los que llegan tras varios toques); allí, sólo los remates atados a su córner evento a evento, con su propia fecha de corte.
+            Ésta es la cifra de goles de córner de toda la pantalla. «Cómo marca de córner» dice cuántos de estos goles se pueden atar, remate a remate, a su córner (los demás llegan tras varios toques).
           </span>
         </InfoTip>
         <span className="ml-auto">
@@ -227,7 +241,7 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
       </div>
       <p className="mt-2 flex flex-wrap items-baseline gap-x-2 text-[13px] leading-snug text-white/85">
         <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-white/50">{l.riesgo ? "Aviso · plan sin balón" : "Plan sin balón"}</span>
-        <span className="min-w-0">{l.plan}</span>
+        <span className="min-w-0">{plan}</span>
       </p>
       <div className="mt-3">
         <div ref={refCaja} className="min-w-0">

@@ -68,17 +68,48 @@ export const urlResumen = (r: ResumenRfef) => `https://www.youtube.com/watch?v=$
 
 /* La descarga, una vez por pestaña (la misma ruta que usa la ficha del rival). */
 let enVuelo: Promise<ResumenRfef[]> | null = null;
+/* 27/12/2026 (portada, fútbol y marketing): la copia del aparato llegaba vieja
+   (el móvil enseñaba la J17 y el escritorio la J16). Quien quiera, se entera
+   de la lista renovada cuando llega (`alRenovarResumenes`). */
+const oyentes = new Set<(lista: ResumenRfef[]) => void>();
+let forzadaYa = false;
 
-export function cargaResumenesRfef(): Promise<ResumenRfef[]> {
+export function alRenovarResumenes(fn: (lista: ResumenRfef[]) => void): () => void {
+  oyentes.add(fn);
+  return () => {
+    oyentes.delete(fn);
+  };
+}
+
+const deRespuesta = (j: { ok?: boolean; videos?: ResumenRfef[] } | null | undefined) => (j?.ok && Array.isArray(j.videos) ? j.videos : []);
+
+export function cargaResumenesRfef(opciones: { forzar?: boolean } = {}): Promise<ResumenRfef[]> {
   /*
   | 17/11/2026 (ronda 21, portada): por `traeJson`, con la copia del aparato.
   | Con `fetch` a secas la lista llegaba a veces tarde y el mismo día el móvil
   | enseñaba «Su último partido» y el escritorio no. Se importa al llamar: este
   | fichero lo leen también módulos de servidor (`lib/hudl-clips.ts`).
+  | 27/12/2026: con `forzar` (una vez por pestaña) se salta la copia.
   */
+  if (opciones.forzar && !forzadaYa) {
+    forzadaYa = true;
+    enVuelo = null;
+  }
+  const forzar = Boolean(opciones.forzar);
+
   enVuelo ??= import("@/lib/hojaCsv")
-    .then(({ traeJson }) => traeJson<{ ok?: boolean; videos?: ResumenRfef[] }>("/api/rivals/resumenes"))
-    .then((j) => (j?.ok && Array.isArray(j.videos) ? j.videos : []))
+    .then(({ traeJson }) =>
+      traeJson<{ ok?: boolean; videos?: ResumenRfef[] }>("/api/rivals/resumenes", {
+        forzar,
+        alRenovar: (j) => {
+          const lista = deRespuesta(j);
+          if (!lista.length) return;
+          enVuelo = Promise.resolve(lista);
+          oyentes.forEach((fn) => fn(lista));
+        },
+      }),
+    )
+    .then(deRespuesta)
     .catch(() => {
       enVuelo = null;
 

@@ -361,6 +361,9 @@ export default function TeamValuesPage() {
   );
 
   const etapaIndex = secciones.indexOf(seccion);
+  /* 27/12/2026: sin FECHA en la hoja (la etapa sale de la votación) no se dice «Hoy» ni «Toca ahora». */
+  const sinFecha = Boolean(hechaPorVotacion);
+  const hechas = etapaHoy ? secciones.indexOf(etapaHoy) : -1;
 
   /* 10/12/2026: el primer contenido de la etapa, para la entradilla «Qué hacer hoy». */
   const primeroHoy = useMemo(() => {
@@ -632,7 +635,7 @@ export default function TeamValuesPage() {
       titulo="La votación de los valores"
       frase={
         <>
-          {masVotado.titulo} encabeza: <span className="font-mono tabular-nums">{votosDe(masVotado)} de {TOTAL_VOTOS_VALORES}</span> votos
+          {masVotado.titulo} encabeza: <span className="tabular-nums">{votosDe(masVotado)} de {TOTAL_VOTOS_VALORES}</span> votos
         </>
       }
       info={
@@ -656,12 +659,9 @@ export default function TeamValuesPage() {
                 <Link role="menuitem" href="/identidad-cultura#indice-valores" onClick={cierra} className={ITEM_MENU}>
                   Conductas de cada valor y la votación entera →
                 </Link>
-                <Link role="menuitem" href="/identidad-cultura" onClick={cierra} className={ITEM_MENU}>
-                  Documento para la charla (PDF / PPT) →
-                </Link>
-                {/* 14/12/2026 (marketing, 2.ª vuelta): el documento de la charla, a un toque desde «Qué hacer hoy». */}
+                {/* 27/12/2026 (marketing): una sola entrada para el documento (antes eran dos al mismo sitio). */}
                 <Link role="menuitem" href="/identidad-cultura#diapo-1" onClick={cierra} className={ITEM_MENU}>
-                  Abrir el documento de los valores →
+                  Documento para la charla (PDF / PPT) →
                 </Link>
               </div>
             )}
@@ -669,7 +669,8 @@ export default function TeamValuesPage() {
         </>
       }
     >
-      <details className="group">
+      {/* 27/12/2026 (guionista): el único gráfico del bloque, abierto de entrada; se puede plegar. */}
+      <details className="group" open>
         <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded text-xs font-semibold text-white/60 hover:text-white [&::-webkit-details-marker]:hidden">
           <span className="group-open:hidden">Ver las barras de los cinco ▾</span>
           <span className="hidden group-open:inline">Ocultar las barras ▴</span>
@@ -725,9 +726,11 @@ export default function TeamValuesPage() {
                     proceso y qué toca ahora, antes del titular de la etapa que se ve. */}
                 {etapaHoy && !editing && (
                   <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C8A96B]">
+                    {/* 27/12/2026 (fútbol y guionista): sin FECHA en la hoja la etapa se deduce de la
+                        votación y no avanza con el calendario: «Siguiente etapa», no «Toca ahora». */}
                     {seccion === etapaHoy
-                      ? `Toca ahora · ${rotuloSeccion(etapaHoy)}`
-                      : `El proceso está en ${rotuloSeccion(etapaHoy)}`}
+                      ? `${sinFecha ? "Siguiente etapa" : "Toca ahora"} · ${rotuloSeccion(etapaHoy)}`
+                      : `${sinFecha ? "La siguiente etapa es" : "El proceso está en"} ${rotuloSeccion(etapaHoy)}`}
                     {seccion !== etapaHoy && (
                       <button
                         type="button"
@@ -744,14 +747,20 @@ export default function TeamValuesPage() {
                     («Hoy: Puntualidad absoluta, 1 de 6»). La descripción y «qué hacer
                     hoy / ya hecho», al ⓘ; con quién («Con el vestuario»), en `Pastilla`. */}
                 <div className="mt-1.5 flex min-w-0 items-center gap-3">
-                  {secciones.length > 1 && etapaIndex >= 0 && !editing && (
+                  {/* 27/12/2026 (fútbol y guionista): el anillo cuenta las etapas hechas (las de antes de la
+                      actual), como las pastillas de la línea de pasos; sin etapa actual, la que se ve. */}
+                  {secciones.length > 1 && !editing && (etapaHoy ? hechas >= 0 : etapaIndex >= 0) && (
                     <Anillo
-                      pct={((etapaIndex + 1) / secciones.length) * 100}
+                      pct={((etapaHoy ? hechas : etapaIndex + 1) / secciones.length) * 100}
                       color={ORO_CP}
-                      dentro={`${etapaIndex + 1}/${secciones.length}`}
+                      dentro={`${etapaHoy ? hechas : etapaIndex + 1}/${secciones.length}`}
                       tam={48}
                       grosor={5}
-                      etiqueta={`Etapa ${etapaIndex + 1} de ${secciones.length} de la hoja de ruta`}
+                      etiqueta={
+                        etapaHoy
+                          ? `${hechas} de ${secciones.length} etapas hechas`
+                          : `Etapa ${etapaIndex + 1} de ${secciones.length} de la hoja de ruta`
+                      }
                     />
                   )}
                   <h1 className="min-w-0 text-2xl font-bold leading-tight text-white sm:text-3xl">
@@ -764,7 +773,7 @@ export default function TeamValuesPage() {
                         <span className="mt-1.5 block">
                           {/* 10/12/2026 (marketing): qué hacer hoy (el primer contenido de la etapa) y lo hecho después. */}
                           {seccion === etapaHoy
-                            ? `${primeroHoy ? `Qué hacer hoy: empezar por «${primeroHoy}», ${totalSeccion > 1 ? `el primero de los ${totalSeccion} contenidos de la etapa (en orden, debajo)` : "el contenido de la etapa"}. ` : ""}Ya hecho: hasta ${rotuloSeccion(hechaPorVotacion)}, con la votación de los valores (${TOTAL_VOTOS_VALORES} votos de la plantilla).`
+                            ? `${primeroHoy ? `${sinFecha ? "Se empieza" : "Qué hacer hoy: empezar"} por «${primeroHoy}», ${totalSeccion > 1 ? `el primero de los ${totalSeccion} contenidos de la etapa (en orden, debajo)` : "el contenido de la etapa"}. ` : ""}Ya hecho: hasta ${rotuloSeccion(hechaPorVotacion)}, con la votación de los valores (${TOTAL_VOTOS_VALORES} votos de la plantilla).`
                             : secciones.indexOf(seccion) <= secciones.indexOf(hechaPorVotacion)
                               ? "Etapa hecha: la votación de los valores ya cerró."
                               : "Etapa por hacer."}
@@ -778,8 +787,8 @@ export default function TeamValuesPage() {
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     {seccion === etapaHoy && primeroHoy && (
                       <p className="mr-1 text-base font-semibold text-white">
-                        Hoy: {primeroHoy}
-                        {totalSeccion > 1 && <span className="font-mono font-normal tabular-nums text-white/55"> · 1 de {totalSeccion}</span>}
+                        {sinFecha ? "Empezamos por" : "Hoy"}: {primeroHoy}
+                        {totalSeccion > 1 && <span className="font-normal tabular-nums text-white/55"> · 1 de {totalSeccion}</span>}
                       </p>
                     )}
                     {/* 05/12/2026 (marketing): de la descripción, sólo con quién («Con el vestuario»). */}
@@ -820,7 +829,7 @@ export default function TeamValuesPage() {
                     .find(Boolean);
                   const n = visibles.filter((r) => r.SECCION === s).length;
                   /* El estado sólo cuando la hoja dice en qué etapa estamos (FECHA): sin fecha, no se nombra. */
-                  const estadoEtapa = etapaHoy ? (s === etapaHoy ? (hechaPorVotacion ? "Toca ahora" : "En curso") : hecha ? "Hecha" : "Por hacer") : "";
+                  const estadoEtapa = etapaHoy ? (s === etapaHoy ? (hechaPorVotacion ? "Siguiente" : "En curso") : hecha ? "Hecha" : "Por hacer") : "";
                   /* 27/11/2026 (marketing, ronda 9): el primer contenido de la etapa, no sólo «2 contenidos». */
                   const deLaEtapa = visibles
                     .filter((r) => r.SECCION === s)
@@ -861,15 +870,11 @@ export default function TeamValuesPage() {
                         </span>
                         {fecha && <span className="font-mono text-[11px] tabular-nums text-white/50">{fecha}</span>}
                         {primero ? (
-                          <span className="line-clamp-2 max-w-full break-words text-[12px] leading-snug text-white/55">
-                            {primero}
-                            {/* 14/12/2026 (los tres jueces): «+5» no tenía unidad. */}
-                            {n > 1 && (
-                              <span className="font-mono tabular-nums text-white/45" title={`${n - 1} contenido${n - 1 === 1 ? "" : "s"} más en esta etapa`}>
-                                {" "}y {n - 1} más
-                              </span>
-                            )}
-                          </span>
+                          <>
+                            <span className="line-clamp-2 max-w-full break-words text-[12px] leading-snug text-white/55">{primero}</span>
+                            {/* 27/12/2026 (marketing): «y 5 más» seguía sin unidad: bajo el primer título, «6 contenidos». */}
+                            {n > 1 && <span className="text-[11px] tabular-nums text-white/45">{n} contenidos</span>}
+                          </>
                         ) : (
                           <span className={cn("font-mono text-[11px] tabular-nums", filtrando ? "text-white/40" : "text-white/55")}>
                             {n} contenido{n === 1 ? "" : "s"}
@@ -878,7 +883,7 @@ export default function TeamValuesPage() {
                         {estadoEtapa && (
                           <Pastilla
                             color={estadoEtapa === "Hecha" ? ESTADO.bien : estadoEtapa === "Por hacer" ? ESTADO.neutro : ORO_CP}
-                            fuerte={estadoEtapa === "Toca ahora" || estadoEtapa === "En curso"}
+                            fuerte={estadoEtapa === "Siguiente" || estadoEtapa === "En curso"}
                           >
                             {estadoEtapa}
                           </Pastilla>
@@ -1008,33 +1013,6 @@ export default function TeamValuesPage() {
                                 <Pastilla color={colorTipo(p.TIPO)}>{p.TIPO.charAt(0) + p.TIPO.slice(1).toLowerCase()}</Pastilla>
                               )}
 
-                              {/* 14/12/2026 (fútbol y marketing): los estándares (innegociables e
-                                  intolerables) llevan a su seguimiento y a sus conductas en Cultura. */}
-                              {!editing && (p.TIPO === "INNEGOCIABLE" || p.TIPO === "INTOLERABLE") && (
-                                <span className="ml-auto flex shrink-0 items-center gap-1">
-                                  <Link
-                                    href={hrefSeguimientoDe(tituloElemento(p.TITULO))}
-                                    title={`Seguimiento de los jugadores filtrado por «${tituloElemento(p.TITULO).toLowerCase()}»`}
-                                    aria-label={`Seguimiento: ${tituloElemento(p.TITULO)}`}
-                                    className={cn("inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-white/60 transition hover:border-[#C8A96B]/50 hover:text-white", focusRing)}
-                                  >
-                                    <ClipboardList className="h-4 w-4" aria-hidden />
-                                  </Link>
-                                  {(() => {
-                                    const v = valorNombradoEn(`${tituloElemento(p.TITULO)} ${p.CONTENIDO ?? ""}`);
-                                    return (
-                                      <Link
-                                        href={v ? hrefConductas(v) : "/identidad-cultura#indice-valores"}
-                                        title={v ? `Conductas de ${v.titulo}` : "Las conductas de cada valor"}
-                                        aria-label={v ? `Conductas de ${v.titulo}` : "Las conductas de cada valor"}
-                                        className={cn("inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-white/60 transition hover:border-[#C8A96B]/50 hover:text-white", focusRing)}
-                                      >
-                                        <BookOpen className="h-4 w-4" aria-hidden />
-                                      </Link>
-                                    );
-                                  })()}
-                                </span>
-                              )}
                             </div>
 
                             {editing ? (
@@ -1076,6 +1054,36 @@ export default function TeamValuesPage() {
                                         </div>
                                       ))}
                                   </dl>
+                                )}
+                                {/* 14/12/2026 (fútbol y marketing): los estándares (innegociables e
+                                    intolerables) llevan a su seguimiento y a sus conductas en Cultura.
+                                    27/12/2026 (marketing y guionista): al pie, botones con texto de 40 px
+                                    (antes, dos iconos de 32 px sin rótulo) y margen a la derecha para
+                                    que el ⋮ flotante no tape el segundo. */}
+                                {(p.TIPO === "INNEGOCIABLE" || p.TIPO === "INTOLERABLE") && (
+                                  <div className="mt-3 flex flex-wrap items-center gap-2 lg:pr-14">
+                                    <Link
+                                      href={hrefSeguimientoDe(tituloElemento(p.TITULO))}
+                                      title={`Seguimiento de los jugadores filtrado por «${tituloElemento(p.TITULO).toLowerCase()}»`}
+                                      className={cn("inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/10 px-3 text-sm font-medium text-white/75 transition hover:border-[#C8A96B]/50 hover:text-white", focusRing)}
+                                    >
+                                      <ClipboardList className="h-4 w-4" aria-hidden />
+                                      Seguimiento
+                                    </Link>
+                                    {(() => {
+                                      const v = valorNombradoEn(`${tituloElemento(p.TITULO)} ${p.CONTENIDO ?? ""}`);
+                                      return (
+                                        <Link
+                                          href={v ? hrefConductas(v) : "/identidad-cultura#indice-valores"}
+                                          title={v ? `Conductas de ${v.titulo}` : "Las conductas de cada valor"}
+                                          className={cn("inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/10 px-3 text-sm font-medium text-white/75 transition hover:border-[#C8A96B]/50 hover:text-white", focusRing)}
+                                        >
+                                          <BookOpen className="h-4 w-4" aria-hidden />
+                                          Conductas
+                                        </Link>
+                                      );
+                                    })()}
+                                  </div>
                                 )}
                               </>
                             )}

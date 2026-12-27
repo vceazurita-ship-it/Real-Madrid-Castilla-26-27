@@ -840,6 +840,9 @@ scrollbar-width:none;
 :root[data-theme="light"] [class~="bg-white/20"] {
   background-color: rgb(var(--rmcf-ink-rgb) / .1);
 }
+:root[data-theme="light"] [class~="bg-white/25"] {
+  background-color: rgb(var(--rmcf-ink-rgb) / .12);
+}
 :root[data-theme="light"] [class~="bg-white/30"] {
   background-color: rgb(var(--rmcf-ink-rgb) / .14);
 }
@@ -2127,6 +2130,7 @@ body:has(.modal-veil) .boton-subir {
 :root[data-theme="light"] .siempre-oscuro [class~="bg-white/10"] { background-color: rgb(255 255 255 / .1); }
 :root[data-theme="light"] .siempre-oscuro [class~="bg-white/15"] { background-color: rgb(255 255 255 / .15); }
 :root[data-theme="light"] .siempre-oscuro [class~="bg-white/20"] { background-color: rgb(255 255 255 / .2); }
+:root[data-theme="light"] .siempre-oscuro [class~="bg-white/25"] { background-color: rgb(255 255 255 / .25); }
 :root[data-theme="light"] .siempre-oscuro [class~="border-white/5"] { border-color: rgb(255 255 255 / .05); }
 :root[data-theme="light"] .siempre-oscuro [class~="border-white/10"] { border-color: rgb(255 255 255 / .1); }
 :root[data-theme="light"] .siempre-oscuro [class~="border-white/15"] { border-color: rgb(255 255 255 / .15); }
@@ -2134,6 +2138,8 @@ body:has(.modal-veil) .boton-subir {
 :root[data-theme="light"] .siempre-oscuro [class~="bg-black/20"], :root[data-theme="light"] .siempre-oscuro [class~="bg-black/25"] { background-color: rgb(0 0 0 / .25); }
 :root[data-theme="light"] .siempre-oscuro [class~="bg-[#08131F]/70"], :root[data-theme="light"] .siempre-oscuro [class~="bg-[#08131F]/85"] { background-color: rgb(8 19 31 / .8); }
 :root[data-theme="light"] .siempre-oscuro [class~="hover:text-white"]:hover { color: #fff; }
+/* 27/12/2026 (/directo): el ⓘ del kit dentro de la sala (siempre oscura) conserva su globo oscuro; si no, letra blanca sobre fondo claro. */
+:root[data-theme="light"] .siempre-oscuro [class~="bg-[#121820]"] { background-color: #121820; }
 /* Los chips y cifras de color (chipInk) se oscurecen en el día para leerse
    sobre papel; dentro de una zona oscura hay que aclararlos, no oscurecerlos,
    o el azul y el morado se borran sobre el campo (24/10/2026). */

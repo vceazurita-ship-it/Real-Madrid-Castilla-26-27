@@ -201,17 +201,18 @@ export default function AreaRivalPage() {
                 />
               )}
 
-              {/* Las cifras primero: lo que Wyscout dice de sus centros, con la mediana de la liga. Si no hay dato, no sale. */}
-              {equipo && <AbpWyscoutRival ambito="area" equipo={equipo} plantilla={[]} />}
-
               {/*
                 Quién centra (16/11/2026, ronda 18, fútbol): el mismo «Por dónde ataca»
                 de Cómo juega, con quién carga cada banda y su ficha y su vídeo a un toque.
+                27/12/2026 (marketing): arriba, antes de las barras de Wyscout.
               */}
               {equipo && <PorDondeAtaca equipo={equipo} plantilla={plantillaDelEquipo} />}
 
+              {/* Lo que Wyscout dice de sus centros, con la mediana de la liga. Si no hay dato, no sale. */}
+              {equipo && <AbpWyscoutRival ambito="area" equipo={equipo} plantilla={[]} />}
+
               {/* Su 9 (03/12/2026, idea de X): rematador de área o referencia aérea, de dónde le llegan los balones y quién le marca. */}
-              {equipo && <SuNueve equipo={equipo} />}
+              {equipo && <SuNueve equipo={equipo} plantilla={plantillaDelEquipo} />}
 
               {equipo && (
                 <AnalisisRival

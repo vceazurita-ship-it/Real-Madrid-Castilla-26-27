@@ -50,7 +50,7 @@ import { FrenteAlRival } from "@/components/analisis/FrenteAlRival";
 import { ConmutadorVista, useVistaAnalisis } from "@/components/ui/VistaVisual";
 import { ComparativaPartido, UMBRAL_TENDENCIA_PARTIDOS, numeroCorto, type MetricaComparada } from "@/components/abp/ComparativaPartido";
 import { SelloDeFechas } from "@/components/data/SelloJornada";
-import { ultimoPorFecha } from "@/lib/abp/ultimo-partido";
+import { anterioresPorFecha, ultimoPorFecha } from "@/lib/abp/ultimo-partido";
 import { PARTIDOS as PARTIDOS_ETIQUETADOS, type Falta, type LadoFalta } from "@/lib/faltas/datos";
 import { useRespaldoOpta } from "@/lib/opta-respaldo/cliente";
 import { fechaEtiquetada } from "@/lib/opta-respaldo/etiquetado";
@@ -58,6 +58,7 @@ import { enlaceOptaDe, esDeOpta, type PartidoFaltasOpta } from "@/lib/opta-respa
 import { SelloOpta } from "@/components/opta-respaldo/SelloOpta";
 import { CORTE_TRANSICION, aFavor, comparativaFaltas, cortaTransicion, decimal, enContra, laQueMas } from "@/lib/faltas/lectura";
 import { CampoFaltas, CARRILES_CAMPO, sitioEnCampo, ZONAS_CAMPO } from "@/components/faltas/CampoFaltas";
+import { dichoTercio } from "@/components/campo/CampoZonas";
 import { ComoActualizar } from "@/components/faltas/ComoActualizar";
 import { OptaLaboratorio } from "@/components/opta-partido/OptaLaboratorio";
 import { partidoEnlazado, usePartidoDeLaUrl } from "@/lib/partido-enlazado";
@@ -163,7 +164,7 @@ type FaltaVista = Falta & { partido: string };
 const COLUMNAS_COMETE: ColumnaJugador<FaltaVista>[] = [
   { clave: "comete", rotulo: "Comete", explica: "Faltas en contra que hace él", cumple: enContra, sobre: null, color: TEXTO_LADO.defensivo },
   { tipo: "zonas", clave: "dondeComete", rotulo: "Dónde comete", explica: "Tercio y carril de sus faltas en contra, con el Castilla atacando hacia la derecha", cumple: enContra },
-  { clave: "cometeNuestro", rotulo: "En nuestro campo", explica: "Faltas en contra en nuestro primer tercio", cumple: (f) => enContra(f) && sitioEnCampo(f).zona === "nuestro campo", sobre: enContra, color: TEXTO_LADO.defensivo },
+  { clave: "cometeNuestro", rotulo: "En nuestro tercio", explica: "Faltas en contra en nuestro primer tercio", cumple: (f) => enContra(f) && sitioEnCampo(f).zona === "nuestro campo", sobre: enContra, color: TEXTO_LADO.defensivo },
   { clave: "cometeFrontal", rotulo: "Frontales", explica: "Faltas en contra de cara a nuestra portería: las de más peligro", cumple: (f) => enContra(f) && f.distancia === "frontal", sobre: enContra, color: TEXTO_LADO.defensivo },
   { clave: "corta", rotulo: "Cortan contra", explica: `Faltas en contra con ${CORTE_TRANSICION} defensores o menos del rival por delante, fuera del último tercio: frenó una transición`, cumple: (f) => enContra(f) && cortaTransicion(f), sobre: enContra },
 ];
@@ -171,7 +172,7 @@ const COLUMNAS_COMETE: ColumnaJugador<FaltaVista>[] = [
 const COLUMNAS_RECIBE: ColumnaJugador<FaltaVista>[] = [
   { clave: "recibe", rotulo: "Recibe", explica: "Faltas a favor que le hacen a él", cumple: aFavor, sobre: null, color: TEXTO_LADO.ofensivo },
   { tipo: "zonas", clave: "dondeRecibe", rotulo: "Dónde recibe", explica: "Tercio y carril de las faltas que le hacen, con el Castilla atacando hacia la derecha", cumple: aFavor },
-  { clave: "recibeRival", rotulo: "En campo rival", explica: "Faltas a favor en el último tercio: balón parado de ataque", cumple: (f) => aFavor(f) && sitioEnCampo(f).zona === "campo rival", sobre: aFavor, color: TEXTO_LADO.ofensivo },
+  { clave: "recibeRival", rotulo: "En el último tercio", explica: "Faltas a favor en el último tercio: balón parado de ataque", cumple: (f) => aFavor(f) && sitioEnCampo(f).zona === "campo rival", sobre: aFavor, color: TEXTO_LADO.ofensivo },
   { clave: "recibeFrontal", rotulo: "Frontales", explica: "Faltas a favor de cara a la portería rival", cumple: (f) => aFavor(f) && f.distancia === "frontal", sobre: aFavor, color: TEXTO_LADO.ofensivo },
 ];
 
@@ -292,6 +293,8 @@ export default function FaltasPage() {
 
   /** «Por jugador»: el partido elegido o la temporada (los partidos con jugador). */
   const [ambito, setAmbito] = useState<"partido" | "temporada">("partido");
+  /* 27/12/2026 (jueces): en el móvil, la lista de faltas bajo el campo enseña las 6 primeras; «Ver las N» abre el resto. */
+  const [listaEntera, setListaEntera] = useState(false);
 
   /** La falta que está encendida, compartida entre el campo y la tabla. */
   const [resaltada, setResaltada] = useState<string | null>(null);
@@ -510,7 +513,7 @@ export default function FaltasPage() {
         const enZona = lote.filter((f) => sitioEnCampo(f).zona === texto).length;
         const frente = lote.filter((f) => f.distancia === "frontal").length;
         return [
-          enZona ? `${enZona} de ${lote.length} en ${texto}` : "",
+          enZona ? `${enZona} de ${lote.length} en ${dichoTercio(texto)}` : "",
           frente ? `${frente} de ${lote.length} ${frente === 1 ? "frontal" : "frontales"}` : "",
         ]
           .filter(Boolean)
@@ -519,11 +522,11 @@ export default function FaltasPage() {
 
       const pf = parte(aF, "campo rival");
       const pc = parte(eC, "nuestro campo");
-      if (pf || pc) frases.push([pf ? `A favor, ${pf}` : "", pc ? `en contra, ${pc}` : ""].filter(Boolean).join("; ") + ".");
+      if (pf || pc) frases.push([pf ? `Recibidas, ${pf}` : "", pc ? `${pf ? "cometidas" : "Cometidas"}, ${pc}` : ""].filter(Boolean).join("; ") + ".");
     } else if (ultimoTercio || frontales) {
       const donde =
         filtro === "ofensivo"
-          ? "en campo rival"
+          ? "en el último tercio"
           : filtro === "defensivo"
             ? "cerca de nuestra área"
             : "en último tercio";
@@ -601,9 +604,9 @@ export default function FaltasPage() {
     const TAREAS: Record<string, { tarea: string; cuenta: string; lado: LadoFalta; zona?: string; distancia?: string }> = {
       contra: { tarea: "defensa de duelos sin falta", cuenta: "las faltas que cometemos en cada serie", lado: "defensivo" },
       "contra-frontal": { tarea: "defensa del pasillo central sin falta (temporizar, no entrar al cuerpo)", cuenta: "las faltas frontales que cometemos", lado: "defensivo", distancia: "frontal" },
-      "contra-nuestro": { tarea: "defensa en nuestro campo sin falta (temporizar y orientar a banda)", cuenta: "las faltas que cometemos en nuestro campo", lado: "defensivo", zona: "nuestro campo" },
+      "contra-nuestro": { tarea: "defensa en nuestro tercio sin falta (temporizar y orientar a banda)", cuenta: "las faltas que cometemos en nuestro tercio", lado: "defensivo", zona: "nuestro campo" },
       "favor-frontal": { tarea: "ataque del pasillo central para provocar la falta frontal", cuenta: "las faltas frontales que nos hacen", lado: "ofensivo", distancia: "frontal" },
-      "favor-rival": { tarea: "conducción y regate en el último tercio para provocar falta", cuenta: "las faltas que nos hacen en campo rival", lado: "ofensivo", zona: "campo rival" },
+      "favor-rival": { tarea: "conducción y regate en el último tercio para provocar falta", cuenta: "las faltas que nos hacen en el último tercio", lado: "ofensivo", zona: "campo rival" },
       defensores: { tarea: "sacar rápido la falta a favor, antes de que se arme su bloque", cuenta: "los defensores por delante en cada falta a favor", lado: "ofensivo" },
     };
 
@@ -751,7 +754,7 @@ export default function FaltasPage() {
     }
     if (aFavor.length) {
       const arriba = aFavor.filter((f) => sitioEnCampo(f).zona === "campo rival").length;
-      partes.push(`Recibidas: ${arriba} de ${aFavor.length} en su tercio (${pc(arriba, aFavor.length)} %${aFavor.length < 15 ? ", tendencia" : ""})${temporada("favor", "campo rival")}`);
+      partes.push(`Recibidas: ${arriba} de ${aFavor.length} en el último tercio (${pc(arriba, aFavor.length)} %${aFavor.length < 15 ? ", tendencia" : ""})${temporada("favor", "campo rival")}`);
     }
     return partes;
   })();
@@ -801,7 +804,7 @@ export default function FaltasPage() {
   const fraseCampo = enContraCampo.length
     ? `${atrasCampo} de ${enContraCampo.length} cometidas en nuestro tercio`
     : aFavorCampo.length
-      ? `${aFavorCampo.filter((f) => sitioEnCampo(f).zona === "campo rival").length} de ${aFavorCampo.length} recibidas en su tercio`
+      ? `${aFavorCampo.filter((f) => sitioEnCampo(f).zona === "campo rival").length} de ${aFavorCampo.length} recibidas en el último tercio`
       : undefined;
   const porTercioFaltas = ["nuestro campo", "medio campo", "campo rival"].map((z) => ({
     z,
@@ -827,25 +830,26 @@ export default function FaltasPage() {
           {/* 11/11/2026 (expertos, ronda 2): la base del mapa. */}
           <span className="block">
             {partidoDeOpta ? "Opta" : "Vídeo etiquetado"} · {partido ? `${jornadaCorta(partido.jornada)} · ${partido.rival} · ` : ""}
-            {paraCampo.length} {paraCampo.length === 1 ? "falta" : "faltas"}: {aFavorCampo.length} a favor y {enContraCampo.length} en contra · el Castilla ataca hacia la derecha.
+            {paraCampo.length} {paraCampo.length === 1 ? "falta" : "faltas"}: {enContraCampo.length} cometidas y {aFavorCampo.length} recibidas · el Castilla ataca hacia la derecha.
           </span>
           <span className="mt-1 block">
-            Cada punto es una falta, en su tercio y su carril del campo de verdad, también en las faltas que saca el rival. El etiquetado guarda zonas, no metros: dentro de cada zona los puntos se reparten para no taparse. Oro, a favor (la sacamos); azul, en contra (la saca el rival).
+            Cada punto es una falta, en su tercio y su carril del campo de verdad, también en las faltas que saca el rival. El etiquetado guarda zonas, no metros: dentro de cada zona los puntos se reparten para no taparse. Oro, recibidas (nos las hacen y la sacamos); azul, cometidas (la saca el rival).
           </span>
         </>
       }
     >
       {enVisual && paraCampo.length > 0 ? (
-        <div className="mb-3 grid min-w-0 gap-2 sm:grid-cols-3" role="img" aria-label="Faltas por tercio: en contra y a favor">
+        <div className="mb-3 grid min-w-0 gap-2 sm:grid-cols-3" role="img" aria-label="Faltas por tercio: cometidas y recibidas">
           {porTercioFaltas.map((t) => (
             <div key={t.z} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
-              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/50">{t.z === "nuestro campo" ? "Nuestro tercio" : t.z === "campo rival" ? "Su tercio" : "Medio campo"}</p>
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/50">{t.z === "nuestro campo" ? "Nuestro tercio" : t.z === "campo rival" ? "Último tercio" : "Medio campo"}</p>
               {([
-                ["En contra", t.contra, TINTA_LADO.defensivo],
-                ["A favor", t.favor, TINTA_LADO.ofensivo],
+                /* 27/12/2026 (jueces, análisis): «Cometidas / Recibidas», como las dos tarjetas de arriba. */
+                ["Cometidas", t.contra, TINTA_LADO.defensivo],
+                ["Recibidas", t.favor, TINTA_LADO.ofensivo],
               ] as const).map(([rotulo, n, color]) => (
                 <div key={rotulo} className="mt-1 flex items-center gap-2 text-[11px] text-white/70">
-                  <span className="w-16 shrink-0">{rotulo}</span>
+                  <span className="w-[4.5rem] shrink-0">{rotulo}</span>
                   <span className="relative h-2 min-w-0 flex-1 rounded-full bg-white/[0.06]">
                     <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(n / maxTercio) * 100}%`, background: color }} />
                   </span>
@@ -881,7 +885,7 @@ export default function FaltasPage() {
         {/* 14/12/2026 (jueces, tercera vuelta): en el teléfono, la lista de faltas bajo el campo; cada fila abre lo mismo que su punto. */}
         {enVisual && paraCampo.length > 0 ? (
           <ol className="mt-3 grid min-w-0 gap-1 sm:hidden" aria-label="Las faltas, una a una">
-            {[...paraCampo].slice(0, 40).map((f) => (
+            {(listaEntera ? paraCampo : paraCampo.slice(0, 6)).map((f) => (
               <li key={f.clip} className="min-w-0">
                 <button
                   type="button"
@@ -891,9 +895,9 @@ export default function FaltasPage() {
                   <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: TINTA_LADO[f.lado === "ofensivo" ? "ofensivo" : "defensivo"] }} />
                   <span className="shrink-0 font-semibold tabular-nums text-[var(--rmcf-gold-ink)]">{f.minuto ? f.minuto.split(" ")[0] : "—"}</span>
                   <span className="min-w-0 flex-1 truncate text-white/85">
-                    {f.lado === "ofensivo" ? "A favor" : "En contra"}
+                    {f.lado === "ofensivo" ? "Recibida" : "Cometida"}
                     {f.jugador ? <span className="text-white/60"> · {f.jugador}</span> : null}
-                    <span className="text-white/50"> · {sitioEnCampo(f).zona}</span>
+                    <span className="text-white/50"> · {dichoTercio(sitioEnCampo(f).zona)}{f.distancia === "frontal" ? " · frontal" : ""}</span>
                   </span>
                   {f.video ? <span aria-hidden className="shrink-0 text-[11px] text-[var(--rmcf-gold-ink)]">▶</span> : null}
                 </button>
@@ -901,10 +905,20 @@ export default function FaltasPage() {
             ))}
           </ol>
         ) : null}
+        {enVisual && paraCampo.length > 6 ? (
+          <button
+            type="button"
+            onClick={() => setListaEntera((v) => !v)}
+            aria-expanded={listaEntera}
+            className="mt-2 min-h-11 w-full rounded-lg border border-white/15 bg-white/[0.03] px-3 py-2 text-[13px] font-semibold text-white/80 sm:hidden"
+          >
+            {listaEntera ? "Ver sólo las 6 primeras" : `Ver las ${paraCampo.length}`}
+          </button>
+        ) : null}
 
         {/* 17/11/2026 (ronda 19, marketing): lo que hace tocar un punto, a la vista (antes sólo al pasar el ratón). */}
         {/* 17/12/2026: una sola línea bajo el campo. */}
-        <p className="mt-2 text-[12px] text-white/60">Toca una falta: su vídeo, Hudl y, si es nuestra, la ficha y el seguimiento de quien la comete.</p>
+        {/* 27/12/2026: «Toca un punto…» va en el pie del campo (CampoFaltas); aquí se repetía. */}
         {sinSitio > 0 && explicativos && (
           <p className="mt-3 text-[11px] text-white/60">
             {sinSitio}{" "}
@@ -943,6 +957,16 @@ export default function FaltasPage() {
                         ? "Dónde se comete cada falta y cuánta gente defendía."
                         : subtituloFaltas || "Dónde se comete cada falta y cuánta gente defendía."}
                   </InfoTip>
+                  {/* 27/12/2026 (jueces, fútbol): como Robos y Pérdidas, un botón directo al próximo rival: su balón parado, que es lo que completa una falta. */}
+                  {proximoRivalFaltas ? (
+                    <Link
+                      href={`/scout-rival-abp?equipo=${encodeURIComponent(proximoRivalFaltas)}`}
+                      className="inline-flex min-h-[36px] min-w-0 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 text-xs font-semibold text-white/80 transition hover:bg-white/[0.07] hover:text-white"
+                    >
+                      <Shield size={14} aria-hidden className="shrink-0" />
+                      <span className="truncate">Balón parado del {proximoRivalFaltas}</span>
+                    </Link>
+                  ) : null}
                   <IrA
                     enlaces={[
                       ...(partido
@@ -1036,8 +1060,9 @@ export default function FaltasPage() {
                 }}
                 opciones={[
                   { k: "todas" as const, t: "Todas" },
-                  { k: "ofensivo" as const, t: "A favor" },
-                  { k: "defensivo" as const, t: "En contra" },
+                  /* 27/12/2026: con las mismas palabras que las tarjetas, las barras y el campo. */
+                  { k: "ofensivo" as const, t: "Recibidas" },
+                  { k: "defensivo" as const, t: "Cometidas" },
                 ]}
               />
 
@@ -1088,9 +1113,13 @@ export default function FaltasPage() {
               el resto de la pantalla (vídeo etiquetado y, donde falta, Opta).
             */}
             {partido && partidosEnOrden.length >= 2 ? (() => {
-              const n = partidosEnOrden.length;
-              const cometidas = partidosEnOrden.reduce((s, p) => s + p.faltas.filter((f) => f.lado !== "ofensivo").length, 0) / n;
-              const recibidas = partidosEnOrden.reduce((s, p) => s + p.faltas.filter((f) => f.lado === "ofensivo").length, 0) / n;
+              /* 27/12/2026 (jueces, análisis y fútbol): la media incluía el propio partido; Robos y Pérdidas comparan con los
+                 anteriores. Ahora igual: la media de los partidos anteriores al elegido («media de los 16 anteriores»). */
+              const previos = anterioresPorFecha(partidosEnOrden, partido);
+              const n = previos.length;
+              const cometidas = n ? previos.reduce((s, p) => s + p.faltas.filter((f) => f.lado !== "ofensivo").length, 0) / n : NaN;
+              const recibidas = n ? previos.reduce((s, p) => s + p.faltas.filter((f) => f.lado === "ofensivo").length, 0) / n : NaN;
+              const baseMedia = `media de ${n === 1 ? "el anterior" : `los ${n} anteriores`}`;
               /* 14/12/2026 (jueces, segunda vuelta): una sola franja de contexto con dos cifras grandes, el partido y la temporada, cada una con su base debajo. */
               const cometidasJ = partido.faltas.filter((f) => f.lado !== "ofensivo").length;
               const recibidasJ = partido.faltas.filter((f) => f.lado === "ofensivo").length;
@@ -1102,6 +1131,7 @@ export default function FaltasPage() {
               | (en Visual ya no sale la franja aparte que lo repetía).
               */
               const comoVa = (j: number, media: number, mejorAlto: boolean) => {
+                if (!Number.isFinite(media)) return "sin partidos anteriores con los que comparar";
                 const d = j - media;
                 if (Math.abs(d) < 1) return "como la media";
                 return (d > 0) === mejorAlto ? `mejor que la media (${decimal(media)})` : `peor que la media (${decimal(media)})`;
@@ -1134,7 +1164,7 @@ export default function FaltasPage() {
                       </span>
                       <span className="mt-1 block">Cometidas: menos es mejor. Recibidas: más es mejor (nos dan balón parado).</span>
                       <span className="mt-1 block">
-                        Temporada por partido: {decimal(cometidas)} cometidas · {decimal(recibidas)} recibidas ({n} partidos, vídeo etiquetado y, donde falta, Opta).
+                        {n ? <>Partidos anteriores, por partido: {decimal(cometidas)} cometidas · {decimal(recibidas)} recibidas ({n} partidos, vídeo etiquetado y, donde falta, Opta; sin contar este).</> : null}
                       </span>
                       <span className="mt-1 block">
                         {marcador ? `${marcador} · ${partido.local ? "en casa" : "fuera"} · ` : ""}
@@ -1147,17 +1177,17 @@ export default function FaltasPage() {
                     <Heroe
                       etiqueta="Cometidas · menos es mejor"
                       valor={cometidasJ}
-                      delta={<DeltaCuenta dif={cometidasJ - cometidas} sentido={sentidoDe(cometidasJ, cometidas, "menos")} texto={`media ${decimal(cometidas)}`} />}
+                      delta={n ? <DeltaCuenta dif={cometidasJ - cometidas} sentido={sentidoDe(cometidasJ, cometidas, "menos")} texto={`${baseMedia}, ${decimal(cometidas)}`} /> : undefined}
                       serie={serieDe((p) => p.faltas.filter((x) => x.lado !== "ofensivo").length)}
-                      media={cometidas}
-                      pie={enVisual && marcador ? `${marcador} · ${partido.local ? "en casa" : "fuera"}` : `${n} partidos en la serie`}
+                      media={n ? cometidas : null}
+                      pie={enVisual && marcador ? `${marcador} · ${partido.local ? "en casa" : "fuera"}` : `${partidosEnOrden.length} partidos en la serie`}
                     />
                     <Heroe
                       etiqueta="Recibidas · más es mejor"
                       valor={recibidasJ}
-                      delta={<DeltaCuenta dif={recibidasJ - recibidas} sentido={sentidoDe(recibidasJ, recibidas, "mas")} texto={`media ${decimal(recibidas)}`} />}
+                      delta={n ? <DeltaCuenta dif={recibidasJ - recibidas} sentido={sentidoDe(recibidasJ, recibidas, "mas")} texto={`${baseMedia}, ${decimal(recibidas)}`} /> : undefined}
                       serie={serieDe((p) => p.faltas.filter((x) => x.lado === "ofensivo").length)}
-                      media={recibidas}
+                      media={n ? recibidas : null}
                       pie="Nos dan balón parado"
                     />
                   </div>
@@ -1437,10 +1467,10 @@ export default function FaltasPage() {
                 /* 17/12/2026 (estilo visual común): Pastilla con la cifra; el desglose, al ⓘ; el enlace se queda. */
                 return (
                   <div className="mt-3 flex min-w-0 flex-wrap items-center gap-1.5 text-[12px]">
-                    <Pastilla color={TINTA_LADO.ofensivo} titulo={`${enRival.length} de ${porLado.ofensivo} faltas a favor en campo rival`}>
-                      A balón parado · <span className="font-mono tabular-nums">{enRival.length}</span> de <span className="font-mono tabular-nums">{porLado.ofensivo}</span> en campo rival
+                    <Pastilla color={TINTA_LADO.ofensivo} titulo={`${enRival.length} de ${porLado.ofensivo} faltas recibidas en el último tercio`}>
+                      A balón parado · <span className="font-mono tabular-nums">{enRival.length}</span> de <span className="font-mono tabular-nums">{porLado.ofensivo}</span> en el último tercio
                     </Pastilla>
-                    {trozos.length ? <InfoTip etiqueta="Cómo se reparten">{enRival.length} de {porLado.ofensivo} faltas a favor en campo rival: {trozos.join(" y ")}.</InfoTip> : null}
+                    {trozos.length ? <InfoTip etiqueta="Cómo se reparten">{enRival.length} de {porLado.ofensivo} faltas recibidas en el último tercio: {trozos.join(" y ")}.</InfoTip> : null}
                     <Link href="/setpieces" className="text-white/70 underline decoration-dotted underline-offset-4 hover:text-white">
                       Qué hicimos con ellas (ABP a favor)
                     </Link>

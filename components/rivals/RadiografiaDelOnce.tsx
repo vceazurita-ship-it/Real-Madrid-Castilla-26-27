@@ -17,9 +17,9 @@
 
 import { useMemo } from "react";
 
+import { VideosDelRival } from "@/components/portada/VideosDelRival";
 import { useCuentaHudl } from "@/components/rivals/ClipsDeHudl";
-import { LINEAS, anclaDe, rangoDePuesto } from "@/components/rivals/VideosDelCanal";
-import { MEJOR, PEOR } from "@/components/data/graficas";
+import { EXPLOTABLE, LINEAS, PELIGRO, anclaDe, rangoDePuesto } from "@/components/rivals/VideosDelCanal";
 import { Bloque, ESTADO, Pastilla } from "@/components/ui/kit";
 import type { JugadorPlantilla, RasgoCorto } from "@/lib/rivals/youtube-listas";
 import { LEYENDA_JERARQUIA, MINUTOS_TENDENCIA, jerarquiaDelOnce } from "@/lib/rivals/metricas-del-puesto";
@@ -33,6 +33,20 @@ const capital = (t: string) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 /** Frases con comas dentro: «A (…); B (…) y C (…)». */
 const lista = (frases: string[]) => (frases.length < 2 ? frases.join("") : `${frases.slice(0, -1).join("; ")} y ${frases[frases.length - 1]}`);
 
+/*
+| La escala de las pistas, una vez por línea (27/12/2026, análisis): las bolas
+| no decían dónde está el 0, el 50 y el 100.
+*/
+function EscalaPista() {
+  return (
+    <span className="relative mb-0.5 ml-10 block h-3.5 font-mono text-[10px] tabular-nums text-white/50" aria-hidden>
+      <span className="absolute left-0">P0</span>
+      <span className="absolute left-1/2 -translate-x-1/2">P50 · mediana</span>
+      <span className="absolute right-0">P100</span>
+    </span>
+  );
+}
+
 /** La pista de percentil: 0 a la izquierda, 100 a la derecha, la mediana en medio. */
 function Pista({ fuerte, flojo }: { fuerte?: RasgoCorto; flojo?: RasgoCorto }) {
   return (
@@ -41,13 +55,13 @@ function Pista({ fuerte, flojo }: { fuerte?: RasgoCorto; flojo?: RasgoCorto }) {
       {flojo && (
         <span
           className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[0_0_0_2px_rgb(0_0_0_/_0.35)]"
-          style={{ left: `${Math.max(2, Math.min(98, flojo.percentil))}%`, background: PEOR }}
+          style={{ left: `${Math.max(2, Math.min(98, flojo.percentil))}%`, background: EXPLOTABLE }}
         />
       )}
       {fuerte && (
         <span
           className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[0_0_0_2px_rgb(0_0_0_/_0.35)]"
-          style={{ left: `${Math.max(2, Math.min(98, fuerte.percentil))}%`, background: MEJOR }}
+          style={{ left: `${Math.max(2, Math.min(98, fuerte.percentil))}%`, background: PELIGRO }}
         />
       )}
     </span>
@@ -151,10 +165,23 @@ export function RadiografiaDelOnce({
   const peligros = nombrados("peligro");
   const explotables = nombrados("explotable");
 
+  /*
+  | 27/12/2026 (fútbol y marketing): «5 clips de 5 titulares probables» ocultaba
+  | que son 5 de 11 (y salía de cortes de otro rival). Ahora «N de 11 titulares
+  | con vídeo», contando sólo la lista de este rival; con cero, el titular es la
+  | lectura del once: su peligro y lo explotable.
+  */
+  const lectura = [
+    peligros[0] ? `peligro, ${peligros[0].j.nombre} (${peligros[0].r.corta.toLowerCase()}, P${Math.round(peligros[0].r.percentil)})` : "",
+    explotables[0] ? `explotable, ${explotables[0].j.nombre} (${explotables[0].r.corta.toLowerCase()}, P${Math.round(explotables[0].r.percentil)})` : "",
+  ].filter(Boolean);
   const titular =
     cortes && conCorte.length > 0
-      ? `${clipsDelOnce} ${clipsDelOnce === 1 ? "clip" : "clips"} de ${conCorte.length} ${conCorte.length === 1 ? "titular probable" : "titulares probables"}`
-      : `Su once probable: ${ordenados.length} titulares`;
+      ? `${conCorte.length} de ${ordenados.length} titulares con vídeo (${clipsDelOnce} ${clipsDelOnce === 1 ? "clip" : "clips"})`
+      : lectura.length
+        ? capital(lectura.join("; "))
+        : `Su once probable: ${ordenados.length} titulares`;
+  const sinCortesSuyos = cortes !== null && conCorte.length === 0;
   const detalle = [
     cortes && deOtros > 0 ? `${deOtros} más de otros jugadores` : "",
     soloHudl > 0 ? `${soloHudl === ordenados.length - conCorte.length && conCorte.length > 0 ? "los otros " : ""}${soloHudl} con sus clips de Hudl` : "",
@@ -180,7 +207,7 @@ export function RadiografiaDelOnce({
       }}
       className="max-w-full"
     >
-      <Pastilla color={tipo === "peligro" ? MEJOR : PEOR} titulo={capital(frase(x))}>
+      <Pastilla color={tipo === "peligro" ? PELIGRO : EXPLOTABLE} titulo={capital(frase(x))}>
         {tipo === "peligro" ? "▲" : "▼"} {x.j.nombre}
         {x.r.cifra ? <span className="ml-1 font-mono tabular-nums text-white/70">{x.r.cifra}</span> : null}
       </Pastilla>
@@ -201,7 +228,7 @@ export function RadiografiaDelOnce({
           <>
             <span className="block">{fuente}.</span>
             <span className="mt-1 block">
-              En cada fila, ● su mejor cifra (verde) y ● la peor (naranja) entre las métricas clave de su puesto, contra los de su puesto en la categoría (Wyscout, esta temporada): a la derecha, mejor; la raya es la mediana. Pasa el ratón por el puesto para ver contra cuántos se le compara y sus minutos.
+              En cada fila, ● su mejor cifra (rojo: su peligro) y ● la peor (verde: lo explotable) entre las métricas clave de su puesto, contra los de su puesto en la categoría (Wyscout, esta temporada): percentil de 0 a 100, a la derecha mejor; la raya es la mediana (P50). Quien no tiene minutos para el percentil lleva su cifra de Opta. Pasa el ratón por el puesto para ver contra cuántos se le compara y sus minutos.
             </span>
             <span className="mt-1 block">Peligro y explotable: {LEYENDA_JERARQUIA}.</span>
             {peligros.length > 0 && <span className="mt-1 block">▲ {lista(peligros.map(frase))}.</span>}
@@ -209,6 +236,19 @@ export function RadiografiaDelOnce({
           </>
         }
       >
+        {/*
+        | SIN CORTES SUYOS, LO QUE SÍ HAY (27/12/2026, los tres jueces): sus
+        | goles, cómo le marcan y su último partido abren la pantalla, no al final.
+        */}
+        {sinCortesSuyos && (
+          <div className="mb-3 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-3">
+            <p className="text-[13px] font-medium text-white/85">Los cortes de {equipo} aún no están: ver sus goles en vídeo.</p>
+            <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
+              <VideosDelRival rival={equipo} etiqueta={`${equipo} · vídeo`} />
+            </div>
+          </div>
+        )}
+
         {(peligros.length > 0 || explotables.length > 0) && (
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             {peligros.length > 0 && <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">{peligros.length === 1 ? "Peligro" : "Peligros"}</span>}
@@ -248,6 +288,12 @@ export function RadiografiaDelOnce({
                   ) : null;
                 })()}
               </p>
+              {grupo.jugadores.some(({ j }) => j.rasgos?.some((r) => r.signo === "▲" || r.signo === "▼")) && (
+                <div className="mt-1 grid min-w-0 grid-cols-1 gap-x-6 lg:grid-cols-2">
+                  <EscalaPista />
+                  {grupo.jugadores.length > 1 && <span className="hidden lg:block"><EscalaPista /></span>}
+                </div>
+              )}
               <ol className="grid min-w-0 grid-cols-1 gap-x-6 lg:grid-cols-2">
                 {grupo.jugadores.map(({ j, codigo, hueco }) => {
                   const fuerte = j.rasgos?.find((r) => r.signo === "▲");
@@ -285,7 +331,7 @@ export function RadiografiaDelOnce({
                             {capital(puesto)}
                           </span>
                         )}
-                        {veredicto && <Pastilla color={veredicto === "peligro" ? MEJOR : PEOR}>{veredicto === "peligro" ? "Peligro" : "Explotable"}</Pastilla>}
+                        {veredicto && <Pastilla color={veredicto === "peligro" ? PELIGRO : EXPLOTABLE}>{veredicto === "peligro" ? "Peligro" : "Explotable"}</Pastilla>}
                         {tendencia && <Pastilla color={ESTADO.neutro} titulo={`${j.minutosWyscout ?? 0}′ en Wyscout: muestra corta`}>tendencia</Pastilla>}
                         <span className="ml-auto flex shrink-0 gap-1.5 font-mono text-[11px] tabular-nums text-white/60">
                           {canal > 0 && <span title="Cortes suyos en la lista del canal">▶ {canal}</span>}
@@ -298,20 +344,26 @@ export function RadiografiaDelOnce({
                           <p className="flex min-w-0 flex-wrap gap-x-3 text-[12px] leading-snug text-white/75" title={baseFila}>
                             {fuerte && (
                               <span className="min-w-0">
-                                <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: MEJOR }} aria-hidden />
+                                <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: PELIGRO }} aria-hidden />
                                 {fuerte.corta} <span className="font-mono tabular-nums text-white/55" title={fuerte.marca.replace(/^\s*·\s*/, "")}>P{Math.round(fuerte.percentil)}</span>
                               </span>
                             )}
                             {flojo && (
                               <span className="min-w-0">
-                                <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: PEOR }} aria-hidden />
+                                <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: EXPLOTABLE }} aria-hidden />
                                 {flojo.corta} <span className="font-mono tabular-nums text-white/55" title={flojo.marca.replace(/^\s*·\s*/, "")}>P{Math.round(flojo.percentil)}</span>
                               </span>
                             )}
                           </p>
                         </div>
                       )}
-                      {!fuerte && !flojo && <p className="ml-10 truncate text-[12px] text-white/50" title={baseFila}>{baseFila}</p>}
+                      {/*
+                      | Sin percentil (27/12/2026, análisis y fútbol): ni barra vacía ni
+                      | el puesto otra vez. Su cifra de Opta si la hay; si no, el puesto
+                      | sólo en el móvil, donde la cabecera no lo enseña.
+                      */}
+                      {!fuerte && !flojo && j.cifraOpta && <p className="ml-10 min-w-0 text-[12px] leading-snug text-white/75" title={baseFila}>{j.cifraOpta}</p>}
+                      {!fuerte && !flojo && !j.cifraOpta && puesto && <p className="ml-10 truncate text-[12px] text-white/50 sm:hidden" title={baseFila}>{capital(puesto)}</p>}
                     </li>
                   );
                 })}

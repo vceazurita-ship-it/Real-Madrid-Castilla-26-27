@@ -21,6 +21,7 @@ import {
   findWeekForDate,
   flattenWeeks,
   humanFileName,
+  parseWeekDate,
   seasonStats,
   weekHasFiles,
   weekRangeLabel,
@@ -218,16 +219,50 @@ export default function SeasonWorkspace({ area }: Props) {
   const partidoActual = useMemo(() => {
     if (!ahora) return null;
     const deLaSemana = partidoDeLaSemana(calendario, currentWeek);
-    if (!deLaSemana) return null;
     const proximo = proximoPartido(calendario, ahora);
+    /*
+    | 27/12/2026 (análisis, fútbol y marketing): una semana sin partido (la 26,
+    | 21-27 dic) dejaba la lista sin rival, sin Plan y con «falta» en rojo. Si la
+    | semana no tiene partido, manda el próximo, siempre que caiga en las dos
+    | semanas siguientes (un parón largo no ata la lista a un partido lejano).
+    */
+    if (!deLaSemana) {
+      return proximo && Date.parse(proximo.cuando) - ahora < 15 * 86_400_000 ? proximo : null;
+    }
     return proximo && deLaSemana.cuando < proximo.cuando ? proximo : deLaSemana;
   }, [calendario, currentWeek, ahora]);
+  /*
+  | LA SEMANA DE LA LISTA (27/12/2026, fútbol): si el partido pendiente cae en
+  | una semana posterior a la de hoy, la convocatoria, el horario y el plan son
+  | de esa semana: la lista se lee y se sube allí. Hasta que toque, la pastilla
+  | va en gris («para la semana del 28»), no en rojo.
+  */
+  const semanaLista = useMemo(() => {
+    if (!currentWeek || !partidoActual || partidoActual.jugado) return currentWeek;
+    const suya = findWeekForDate(season, new Date(`${partidoActual.cuando.slice(0, 10)}T12:00:00`));
+    return suya && suya.id > currentWeek.id ? suya : currentWeek;
+  }, [season, currentWeek, partidoActual]);
+  const listaAdelantada = Boolean(semanaLista && currentWeek && semanaLista.id !== currentWeek.id);
+  const paraSemana = useMemo(() => {
+    if (!listaAdelantada || !semanaLista) return undefined;
+    const d = parseWeekDate(semanaLista.start);
+    return d ? `para la semana del ${d.getDate()}` : `para la ${semanaLista.week.toLowerCase()}`;
+  }, [listaAdelantada, semanaLista]);
+  /* «J18 · CE Europa, sáb 2»: el partido de la lista, con su día. */
+  const proximoRotulo = useMemo(() => {
+    if (!partidoActual || partidoActual.jugado) return undefined;
+    const d = new Date(partidoActual.cuando);
+    const dia = Number.isNaN(d.getTime())
+      ? ""
+      : `, ${d.toLocaleDateString("es-ES", { weekday: "short", timeZone: "Europe/Madrid" }).replace(".", "")} ${d.toLocaleDateString("es-ES", { day: "numeric", timeZone: "Europe/Madrid" })}`;
+    return `J${partidoActual.jornada} · ${partidoActual.rival}${dia}`;
+  }, [partidoActual]);
   const enlacesActual = useMemo(
     () => (partidoActual && !partidoActual.jugado ? enlacesDelRival(jornadasRivales, partidoActual.rival, partidoActual.cuando) : []),
     [jornadasRivales, partidoActual]
   );
   const checklist = useMemo(() => {
-    if (area !== "general" || !currentWeek) return undefined;
+    if (area !== "general" || !semanaLista) return undefined;
 
     const plan = enlacesActual.find((e) => e.texto === "Plan de partido")?.href;
     /*
@@ -242,11 +277,11 @@ export default function SeasonWorkspace({ area }: Props) {
     );
 
     return [
-      { texto: "Convocatoria", hecho: semanaTiene(currentWeek, /convoca/) },
-      { texto: "Horario", hecho: semanaTiene(currentWeek, /horario/) },
-      ...(partidoActual ? [{ texto: "Plan de partido", hecho: semanaTiene(currentWeek, /plan/), href: plan, enPlataforma }] : []),
+      { texto: "Convocatoria", hecho: semanaTiene(semanaLista, /convoca/) },
+      { texto: "Horario", hecho: semanaTiene(semanaLista, /horario/) },
+      ...(partidoActual ? [{ texto: "Plan de partido", hecho: semanaTiene(semanaLista, /plan/), href: plan, enPlataforma }] : []),
     ];
-  }, [area, currentWeek, enlacesActual, partidoActual, jornadasRivales]);
+  }, [area, semanaLista, enlacesActual, partidoActual, jornadasRivales]);
 
   /*
   | 20/11/2026 (ronda 7, fútbol): los accesos de la semana, en un solo sitio
@@ -263,6 +298,12 @@ export default function SeasonWorkspace({ area }: Props) {
       ...(area === "general" && partidoActual && !partidoActual.jugado ? [{ href: "/desplazamiento", texto: "Desplazamiento" }] : []),
       /* 14/12/2026 (marketing): el informe previo del partido de la semana. */
       ...(area === "general" && partidoActual && !partidoActual.jugado ? [{ href: "/microcycles?informe=previa", texto: `Informe previa J${partidoActual.jornada}` }] : []),
+      /* 27/12/2026 (análisis): la pizarra de balón parado de ese rival, también a un toque. */
+      ...(area === "general"
+        ? enlacesActual
+            .filter((e) => e.texto === "Plan de partido" && e.href.includes("?rival="))
+            .map((e) => ({ href: `/abp-pizarra${e.href.slice(e.href.indexOf("?"))}`, texto: `Pizarra ABP de ${e.equipo}` }))
+        : []),
     ],
     [enlacesActual, area, partidoActual]
   );
@@ -373,7 +414,7 @@ export default function SeasonWorkspace({ area }: Props) {
   const [subiendo, setSubiendo] = useState(false);
   const subirALaSemana = useCallback(
     async (tipo: string | null, archivos: File[]) => {
-      if (!currentWeek || archivos.length === 0) return;
+      if (!semanaLista || archivos.length === 0) return;
       const validos = archivos
         .filter((f) => /^image\/(jpeg|png|webp)$/.test(f.type) || f.type === "application/pdf")
         .slice(0, 20);
@@ -384,11 +425,11 @@ export default function SeasonWorkspace({ area }: Props) {
       const renombra = (f: File) =>
         marca && !marca.re.test(f.name.toLowerCase()) ? new File([f], `${marca.prefijo}-${f.name}`, { type: f.type }) : f;
       const carpeta = (kind: "images" | "pdf") =>
-        `${AREA_CONFIG[area].storagePrefix}/semana-${currentWeek.id.toString().padStart(2, "0")}/${kind}`;
+        `${AREA_CONFIG[area].storagePrefix}/semana-${semanaLista.id.toString().padStart(2, "0")}/${kind}`;
       const cuantos = (n: number) => (n === 1 ? "1 archivo" : `${n} archivos`);
 
       setSubiendo(true);
-      const aviso = toast.loading(`Subiendo ${cuantos(validos.length)} a la ${currentWeek.week.toLowerCase()}...`);
+      const aviso = toast.loading(`Subiendo ${cuantos(validos.length)} a la ${semanaLista.week.toLowerCase()}...`);
       try {
         const sube = async (lista: File[], kind: "images" | "pdf") => {
           const r = await Promise.allSettled(lista.map((f) => uploadSeasonFile(area, renombra(f), carpeta(kind))));
@@ -403,7 +444,7 @@ export default function SeasonWorkspace({ area }: Props) {
         }
         try {
           await updateWeek({
-            weekId: currentWeek.id,
+            weekId: semanaLista.id,
             anade: { ...(imagenes.length ? { images: imagenes } : {}), ...(pdfs.length ? { pdfs } : {}) },
           });
         } catch {
@@ -412,7 +453,7 @@ export default function SeasonWorkspace({ area }: Props) {
         }
         const fallidos = validos.length - subidos;
         if (fallidos) toast.warning(`${subidos} subidos · ${fallidos} con error.`, { id: aviso });
-        else toast.success(`${cuantos(subidos)} en la ${currentWeek.week.toLowerCase()}`, { id: aviso });
+        else toast.success(`${cuantos(subidos)} en la ${semanaLista.week.toLowerCase()}`, { id: aviso });
       } catch (error) {
         console.error(error);
         toast.error("Error subiendo los archivos.", { id: aviso });
@@ -420,7 +461,7 @@ export default function SeasonWorkspace({ area }: Props) {
         setSubiendo(false);
       }
     },
-    [area, currentWeek, updateWeek]
+    [area, semanaLista, updateWeek]
   );
 
   /* En el repositorio general, la semana en curso vacía ya es la tarjeta de arriba: no se repite abajo. */
@@ -458,6 +499,9 @@ export default function SeasonWorkspace({ area }: Props) {
                   onSubirTipo={area === "general" ? subirALaSemana : undefined}
                   subiendo={subiendo}
                   partidoActual={partidoActual ? rotuloPartido(partidoActual) : undefined}
+                  semanaLista={semanaLista}
+                  paraSemana={paraSemana}
+                  proximoRotulo={proximoRotulo}
                   enlacesRival={enlacesRival}
                   onSelectWeek={(id) => selectWeek(id)}
                   saving={saving}

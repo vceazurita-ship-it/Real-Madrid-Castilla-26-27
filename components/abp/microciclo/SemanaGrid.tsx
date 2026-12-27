@@ -51,7 +51,7 @@ import { Check, ChevronDown, Copy, Plus, Trash2 } from "lucide-react";
 import { Desplegable, ESTADO, Pastilla } from "@/components/ui/kit";
 import { useTextosExplicativos } from "@/components/ui/textos-analisis";
 import { porqueDe } from "@/lib/abp/semana-revision";
-import { criterioDe } from "@/lib/abp/criterios";
+import { criterioDe, criteriosDe } from "@/lib/abp/criterios";
 import { corrigeErratas } from "@/lib/textos/erratas";
 
 import {
@@ -313,10 +313,13 @@ function TrabajoCard({
   onDuplicar,
   onBorrar,
   onAceptaCriterio,
+  onPonMinutos,
 }: {
   dia: DiaKey;
   trabajo: Trabajo;
   detalle: boolean;
+  /** 27/12/2026 (jueces): poner los minutos de un toque (10′, 15′, 20′) a la tarea que no los tiene. Opcional. */
+  onPonMinutos?: (minutos: number) => void;
   dato?: DatoTrabajo | null;
   onClick: () => void;
   onDuplicar: () => void;
@@ -396,6 +399,28 @@ function TrabajoCard({
         | mismo. Con criterio propuesto, uno solo (aceptarlo) y el criterio,
         | escrito a la vista; «Falta…» queda para lo que no tiene propuesta.
         */}
+        {/*
+        | 27/12/2026 (jueces, fútbol y marketing): con tareas sin minutos la semana
+        | se leía vacía (anillo a 0 %, «0′»). Los minutos, en la propia ficha y de
+        | un toque; cualquier otro valor, abriendo la tarea.
+        */}
+        {onPonMinutos && !(trabajo.minutos > 0) && (
+          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1" onPointerDown={(event) => event.stopPropagation()}>
+            <span className="text-[11px] font-semibold text-white/70">Minutos:</span>
+            {[10, 15, 20].map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => onPonMinutos(m)}
+                aria-label={`Poner ${m} minutos a esta tarea`}
+                className="inline-flex min-h-7 min-w-9 items-center justify-center rounded-md border border-amber-400/40 bg-amber-400/10 px-1.5 text-[11.5px] font-semibold tabular-nums text-white/85 transition hover:bg-amber-400/20 max-sm:min-h-9"
+              >
+                {m}′
+              </button>
+            ))}
+          </div>
+        )}
+
         {(() => {
           const sugerido = detalle && onAceptaCriterio && !trabajo.objetivo?.trim() ? criterioDe(trabajo.aspectos, ladosDe(trabajo), trabajo.medio) : "";
           const faltanResto = sugerido ? faltan.filter((f) => f !== "criterio de éxito") : faltan;
@@ -425,9 +450,16 @@ function TrabajoCard({
                   >
                     <Check size={13} aria-hidden />
                   </button>
-                  <p className="line-clamp-2 min-w-0 text-[11px] leading-snug text-white/65 [overflow-wrap:anywhere]" title={sugerido}>
-                    <span className="font-semibold text-white/80">Criterio propuesto:</span> {sugerido}
-                  </p>
+                  {/* 27/12/2026 (jueces): uno por aspecto y lado, cada uno con su nombre; la tarea de córner y penaltis ya no propone sólo el del córner. */}
+                  <div className="min-w-0 text-[11px] leading-snug text-white/65 [overflow-wrap:anywhere]" title={sugerido}>
+                    <span className="font-semibold text-white/80">Criterio propuesto:</span>
+                    {criteriosDe(trabajo.aspectos, ladosDe(trabajo), trabajo.medio).map((item) => (
+                      <p key={`${item.etiqueta}-${item.texto}`} className="line-clamp-2">
+                        {item.etiqueta ? <span className="font-semibold text-white/75">{item.etiqueta}: </span> : null}
+                        {item.texto}
+                      </p>
+                    ))}
+                  </div>
                 </div>
               ) : null}
             </>
@@ -495,9 +527,11 @@ function DiaColumna({
   onDuplicar,
   onBorrar,
   onAceptaCriterio,
+  onPonMinutos,
 }: {
   dia: DiaKey;
   plan: PlanDia;
+  onPonMinutos?: (trabajo: Trabajo, minutos: number) => void;
   detalle: boolean;
   /** Los minutos del día más cargado de la semana. */
   maximo: number;
@@ -672,6 +706,7 @@ function DiaColumna({
             onDuplicar={() => onDuplicar(trabajo)}
             onBorrar={() => onBorrar(trabajo)}
             onAceptaCriterio={onAceptaCriterio ? (criterio) => onAceptaCriterio(trabajo, criterio) : undefined}
+            onPonMinutos={onPonMinutos ? (minutos) => onPonMinutos(trabajo, minutos) : undefined}
           />
         ))}
 
@@ -772,11 +807,14 @@ export function SemanaGrid({
   onDuplicar,
   onBorrar,
   onAceptaCriterio,
+  onPonMinutos,
   plegarVaciosMovil = false,
 }: {
+  /** 27/12/2026 (jueces): minutos de un toque en las fichas que no los tienen. Opcional. */
+  onPonMinutos?: (dia: DiaKey, trabajo: Trabajo, minutos: number) => void;
   /**
    * 28/11/2026 (jueces, estilo): en el móvil, los días sin balón parado se
-   * pliegan en una línea («Lun 23 · MD-6 · sesión · sin ABP») que se abre al
+   * pliegan en una línea («Lun 23 · MD-6 · +») que se abre al
    * tocarla. Opcional: sin él, como siempre (lo usa también el horario del viaje).
    */
   plegarVaciosMovil?: boolean;
@@ -937,7 +975,9 @@ export function SemanaGrid({
               >
                 <span className="min-w-0 flex-1 truncate">
                   <b className="font-semibold text-white/85">{info?.corto}{etiquetas?.[clave] ? ` ${etiquetas[clave]}` : ""}</b>
-                  {dias[clave].md ? ` · ${dias[clave].md}` : ""} · {dias[clave].tipo === "descanso" ? "libre" : "sesión"} · sin ABP
+                  {/* 27/12/2026 (análisis): «Mar 29 · MD-4 · +»; sin «sesión · sin ABP», que ya dice el + al lado. */}
+                  {dias[clave].md ? ` · ${dias[clave].md}` : ""}
+                  {dias[clave].tipo === "descanso" ? " · libre" : ""}
                 </span>
                 <Plus aria-hidden className="h-3.5 w-3.5 shrink-0" />
               </button>
@@ -958,6 +998,7 @@ export function SemanaGrid({
               onDuplicar={(trabajo) => onDuplicar(clave, trabajo)}
               onBorrar={(trabajo) => onBorrar(clave, trabajo)}
               onAceptaCriterio={onAceptaCriterio ? (trabajo, criterio) => onAceptaCriterio(clave, trabajo, criterio) : undefined}
+              onPonMinutos={onPonMinutos ? (trabajo, minutos) => onPonMinutos(clave, trabajo, minutos) : undefined}
             />
             </div>
             </Fragment>

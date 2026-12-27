@@ -19,7 +19,8 @@ export type CorteSeguido = { video: string; titulo: string; detalle?: string; to
 const BOTON =
   "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-white/75 transition hover:bg-white/[0.06] hover:text-white";
 
-export function ReproductorSeguido({ cortes }: { cortes: CorteSeguido[] }) {
+/** `rotulo` (27/12/2026): el texto del botón cerrado («▶ Ver los 4 goles»); sin él, «Ver las N seguidas». */
+export function ReproductorSeguido({ cortes, rotulo }: { cortes: CorteSeguido[]; rotulo?: (n: number) => string }) {
   const lista = cortes.filter((c) => c.video && !esYoutube(c.video));
   const [abierto, setAbierto] = useState(false);
   /* El corte en curso va con la firma de la lista: si la lista cambia (un filtro), vuelve al primero sin un efecto. */
@@ -50,7 +51,7 @@ export function ReproductorSeguido({ cortes }: { cortes: CorteSeguido[] }) {
     return (
       <button type="button" onClick={() => setAbierto(true)} className={BOTON}>
         <ListVideo size={14} className="text-[#C8A96B]" aria-hidden />
-        Ver las {lista.length} seguidas
+        {rotulo ? rotulo(lista.length) : `Ver las ${lista.length} seguidas`}
       </button>
     );
   }

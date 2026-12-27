@@ -53,6 +53,7 @@ import {
   Maximize2,
   MoreHorizontal,
   ChevronDown,
+  ChevronUp,
   Link2,
   Pencil,
   Pin,
@@ -210,7 +211,8 @@ import {
   familiaDePlantilla,
   susCabeceadores,
 } from "@/lib/abp/defensa-rival";
-import { SCOUT_DOC_KEY, actionsOf } from "@/lib/abp/rivalScout";
+import { SCOUT_DOC_KEY, actionsOf, type RivalScoutAction } from "@/lib/abp/rivalScout";
+import { MiniaturaSlide } from "@/components/abp/pizarra/MiniaturaSlide";
 import { buildAerialThreats, cargaAlturasBesoccer } from "@/lib/abp/rival";
 import { enElCampo, sinOcultas } from "@/lib/abp/pizarra";
 import { ajustaMenu } from "@/lib/ui/ajusta-menu";
@@ -462,6 +464,43 @@ function tocadoEn(tablero?: TableroPizarra) {
 }
 
 /* "2026-2027" → "26 / 27", que es como lo escribe la plantilla. */
+/* Diapositiva defensiva → la acción del rival en su scouting (27/12/2026). */
+const FAMILIA_DEFENSIVA: Record<string, RivalScoutAction["family"]> = {
+  "corner-def": "corner",
+  "falta-lat-def": "falta-lateral",
+  "falta-dir-def": "falta-directa",
+  "banda-def": "banda",
+};
+
+type ResumenRival = {
+  n: number;
+  lanzador: { valor: string; veces: number } | null;
+  zona: { valor: string; veces: number } | null;
+  rematador: { valor: string; veces: number } | null;
+};
+
+/** Lo que más hace el rival atacando esa acción, con cuántas veces sobre cuántas. Sin acciones, `null`. */
+function resumenRival(acciones: RivalScoutAction[], familia: RivalScoutAction["family"]): ResumenRival | null {
+  const suyas = acciones.filter((a) => a.condicion === "ofensivo" && a.family === familia);
+
+  if (!suyas.length) return null;
+
+  const masVeces = (valores: string[]) => {
+    const cuenta = new Map<string, number>();
+    for (const v of valores.map((x) => x.trim()).filter(Boolean)) cuenta.set(v, (cuenta.get(v) ?? 0) + 1);
+    let mejor: { valor: string; veces: number } | null = null;
+    for (const [valor, veces] of cuenta) if (!mejor || veces > mejor.veces) mejor = { valor, veces };
+    return mejor;
+  };
+
+  return {
+    n: suyas.length,
+    lanzador: masVeces(suyas.map((a) => a.sacador)),
+    zona: masVeces(suyas.map((a) => a.zonaCaida || a.zonaFalta || a.zonaSaque)),
+    rematador: masVeces(suyas.map((a) => a.rematador)),
+  };
+}
+
 function temporadaCorta(season: string) {
   const [desde, hasta] = season.split("-");
 
@@ -1184,6 +1223,46 @@ export default function PizarraAbpPage() {
   | colocación se deshace con Ctrl+Z.
   */
   const [poniendoDefensa, setPoniendoDefensa] = useState(false);
+  /* 27/12/2026: en el móvil las herramientas de edición van plegadas (se abre en lectura). */
+  const [editarMovil, setEditarMovil] = useState(false);
+
+  /*
+  | 27/12/2026 (fútbol): en las diapositivas defensivas, lo que más hace el
+  | rival en esa acción (lanzador, zona de caída, rematador y cuántas), del
+  | mismo scouting que «Su balón parado» y «Poner su defensa». Sólo lectura:
+  | se pide una vez por rival y sólo con una defensiva abierta.
+  */
+  const equipoRival = tablero?.rival || partido?.opponent || "";
+  const familiaDefensiva = slide ? FAMILIA_DEFENSIVA[slide.plantilla] : undefined;
+  const [scoutRival, setScoutRival] = useState<{ equipo: string; acciones: RivalScoutAction[] } | null>(null);
+  const scoutCargado = scoutRival?.equipo === equipoRival;
+
+  useEffect(() => {
+    if (!familiaDefensiva || !equipoRival || scoutCargado) return;
+
+    let vivo = true;
+
+    void fetch(`/api/docs?key=${SCOUT_DOC_KEY}`)
+      .then((respuesta) => (respuesta.ok ? respuesta.json() : null))
+      .catch(() => null)
+      .then((doc) => {
+        if (vivo) setScoutRival({ equipo: equipoRival, acciones: actionsOf(doc?.data ?? null, equipoRival) });
+      });
+
+    return () => {
+      vivo = false;
+    };
+  }, [familiaDefensiva, equipoRival, scoutCargado]);
+
+  const resumenDelRival = familiaDefensiva && scoutCargado && scoutRival ? resumenRival(scoutRival.acciones, familiaDefensiva) : null;
+  const cuentaRival = resumenDelRival ? `${resumenDelRival.n} ${resumenDelRival.n === 1 ? "acción" : "acciones"} de su scouting` : "";
+  const partesRival = resumenDelRival
+    ? [
+        resumenDelRival.lanzador ? `lanza ${resumenDelRival.lanzador.valor} (${resumenDelRival.lanzador.veces} de ${resumenDelRival.n})` : "",
+        resumenDelRival.zona ? `cae en ${resumenDelRival.zona.valor.toLowerCase()} (${resumenDelRival.zona.veces} de ${resumenDelRival.n})` : "",
+        resumenDelRival.rematador ? `remata ${resumenDelRival.rematador.valor} (${resumenDelRival.rematador.veces})` : "",
+      ].filter(Boolean)
+    : [];
 
   const ponSuDefensa = useCallback(async () => {
     if (!slide) return;
@@ -2942,6 +3021,21 @@ export default function PizarraAbpPage() {
 
   const aprendidos = Object.keys(memoriaAlDia).length;
 
+  /* 27/12/2026 (marketing): «Córner ofensivo contra Europa: faltan 10 puestos por asignar». */
+  const titularLamina = (() => {
+    if (!partido || !tablero || !slide) return "";
+    const visto = tituloVisible(tablero.slides, activa);
+    const corte = visto.indexOf(" · ");
+    const tipo = (corte > 0 ? visto.slice(0, corte) : visto).toLocaleLowerCase("es-ES");
+    const accion = tipo.charAt(0).toLocaleUpperCase("es-ES") + tipo.slice(1);
+    const contra = `${accion} contra ${rivalCorto(tablero.rival || partido.opponent)}`;
+    const { total, cubiertos } = cuentaPuestos(slide);
+    if (!total) return contra;
+    const faltan = total - cubiertos;
+    if (faltan <= 0) return `${contra}: los ${total} puestos asignados`;
+    return `${contra}: ${faltan === 1 ? "falta 1 puesto" : `faltan ${faltan} puestos`} por asignar`;
+  })();
+
   return (
     <main
       /* 01/12/2026 (S23): el cromo de la pantalla (botones, formularios) con la
@@ -2967,15 +3061,15 @@ export default function PizarraAbpPage() {
               /* 17/12/2026 (estilo visual común, jueces): un titular corto con la cifra (rival · diapositivas); el párrafo, al ⓘ. */
               lead={
                 <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                  {/* 27/12/2026 (marketing): una frase con la acción que se ve, el rival y lo que falta, no «Europa · 9 diapositivas». */}
                   {partido ? (
-                    <span className="font-mono tabular-nums text-white/75">
-                      {rivalCorto(tablero?.rival || partido.opponent)} · {tablero?.slides.length ?? 0} {(tablero?.slides.length ?? 0) === 1 ? "diapositiva" : "diapositivas"}
-                    </span>
+                    <span className="tabular-nums text-white/80">{titularLamina}</span>
                   ) : (
                     <span>Las diapositivas del partido</span>
                   )}
                   <InfoTip etiqueta="Qué es la Pizarra ABP">
                     Las diapositivas del partido: quién va en cada puesto de cada acción, sobre el campo y en el panel. Se copia del partido anterior y se rellena sola con los puestos que ya ha visto.
+                    {partido && tablero ? ` Este partido lleva ${tablero.slides.length} ${tablero.slides.length === 1 ? "diapositiva" : "diapositivas"}; la frase de arriba habla de la que está abierta.` : ""}
                   </InfoTip>
                 </span>
               }
@@ -3195,7 +3289,8 @@ export default function PizarraAbpPage() {
                 neutro
                 /* 14/12/2026 (marketing): tres a la vista (su ABP, sus goles y cómo le marcan); el resto, en «Más». */
                 /* 17/12/2026 (estilo visual común, 2.ª vuelta, análisis y marketing): todos en un solo «Ir a», como en las otras pantallas del área. */
-                principales={[]}
+                /* 27/12/2026 (jueces, análisis): «EUROPA ·» quedaba colgando y todo escondido en «Ir a (7)»: su balón parado y sus goles en vídeo, a la vista. */
+                principales={["abp", "goles"]}
                 rotuloMas="Ir a"
                 rotulo={`${rivalCorto(tablero?.rival || partido.opponent)} ·`}
                 className="mt-3"
@@ -3508,13 +3603,19 @@ export default function PizarraAbpPage() {
                     | al ⓘ. El único botón oro, a la derecha.
                     */}
                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/80">
+                      {/*
+                      | 27/12/2026 (análisis y fútbol): una sola frase en vez de tres
+                      | rótulos («Plantilla guardada…», «12 diapositivas con jugadores…»,
+                      | «Plantilla en blanco»): «Europa sin jugadores todavía: copia las
+                      | 12 de la J17», y que al copiar sustituyen a las de la tira.
+                      */}
                       {(() => {
                         const plantillaConAlgo = Boolean(
                           tablero?.slides.some((s) => s.fichas.length > 0 || (s.trazos?.length ?? 0) > 0 || (s.rivales?.length ?? 0) > 0 || s.notas.some((n) => n.trim())),
                         );
                         return (
                           <Pastilla color={plantillaConAlgo ? ESTADO.bajo : ESTADO.medio} fuerte titulo={plantillaConAlgo ? "La plantilla en blanco ya trae flechas o consignas guardadas «para las siguientes»; los jugadores de esta jornada aún no están puestos." : "Sin nada guardado para esta jornada."}>
-                            {plantillaConAlgo ? "Plantilla guardada · sin jugadores de esta jornada" : "Pizarra sin empezar"}
+                            {`${rivalCorto(tablero?.rival || partido.opponent)} sin jugadores todavía`}
                           </Pastilla>
                         );
                       })()}
@@ -3531,7 +3632,13 @@ export default function PizarraAbpPage() {
                             return (
                               <>
                                 <span className="min-w-0">
-                                  {conFichas.length ? `${conFichas.length} ${conFichas.length === 1 ? "diapositiva" : "diapositivas"} con jugadores en ${corta}` : `Copiar de ${corta}`}
+                                  {/* Se copian TODAS las de la jornada (copiaTablero), no sólo las que tienen gente. */}
+                                  {(() => {
+                                    const copiadas = origen?.slides.length ?? 0;
+                                    return copiadas
+                                      ? `copia ${copiadas === 1 ? "la de" : `las ${copiadas} de`} ${corta}${enBlanco && copiadas !== enBlanco ? ` (sustituyen a estas ${enBlanco})` : ""}`
+                                      : `copia la pizarra de ${corta}`;
+                                  })()}
                                 </span>
                                 <InfoTip etiqueta="Qué trae la copia">
                                   <span className="block">
@@ -3566,8 +3673,11 @@ export default function PizarraAbpPage() {
                         {(() => {
                           const n = anterior.competition.match(/^Jornada\s+(\d+)/i);
                           const de = n ? `J${n[1].padStart(2, "0")}` : matchLabel(anterior);
+                          /* 27/12/2026 (fútbol): cuántas se copian, dicho en el botón. */
+                          const cuantas = store.tableros?.[anterior.id]?.slides.length ?? 0;
+                          const lasDe = cuantas > 1 ? `las ${cuantas} de ${de}` : `de ${de}`;
 
-                          return delOnce.length > 0 ? `Copiar de ${de} y poner el once` : `Copiar de ${de}`;
+                          return delOnce.length > 0 ? `Copiar ${lasDe} y poner el once` : `Copiar ${lasDe}`;
                         })()}
                       </Button>
                     ) : (
@@ -3587,7 +3697,8 @@ export default function PizarraAbpPage() {
                       leyendo
                         ? "Cargando lo guardado"
                         : !guardado
-                        ? "Plantilla en blanco"
+                        ? /* 27/12/2026: el aviso de arriba ya dice que se sustituyen al copiar. */
+                          "Plantilla en blanco, hasta copiar"
                         : totales.cubiertos >= totales.total
                         ? /* Quién no aparece en alguna diapositiva se dice una sola vez, en «Control de la convocatoria». */
                           /* 07/11/2026 (jueces): «Todos los puestos tienen jugador» convivía con
@@ -3702,6 +3813,9 @@ export default function PizarraAbpPage() {
                                     size={12}
                                     className="mt-0.5 shrink-0 text-white/25"
                                   />
+
+                                  {/* 27/12/2026 (análisis): una miniatura del campo por diapositiva, no sólo texto. */}
+                                  <MiniaturaSlide slide={item} />
 
                                   <span className="block min-w-0 max-w-[240px]">
                                     <span className="block text-[12px] font-semibold uppercase tracking-wide">
@@ -3889,7 +4003,13 @@ export default function PizarraAbpPage() {
                 {/* ====================== TABLERO ===================== */}
 
                 {slide && (
-                  <div className="mt-5 min-w-0 overflow-hidden rounded-2xl border border-white/10">
+                  /*
+                  | 27/12/2026 (marketing, 390 px): en el móvil se abre en modo
+                  | lectura —lámina arriba— y las herramientas (Mover, Carrera,
+                  | Balón, Fase…) van plegadas bajo «Editar». Desde sm, igual que antes.
+                  */
+                  <div className="mt-5 flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10">
+                    <div className={`max-sm:order-4 ${editarMovil ? "" : "max-sm:hidden"}`}>
                     <BarraDibujo
                       herramienta={herramienta}
                       onHerramienta={(nueva) => {
@@ -3939,6 +4059,7 @@ export default function PizarraAbpPage() {
                       atajos={atajos}
                       onAtajos={setAtajos}
                     />
+                    </div>
 
                     {/*
                     | Su defensa y el vídeo de la jugada, justo encima del
@@ -3946,7 +4067,7 @@ export default function PizarraAbpPage() {
                     | dibujada, antes de llevarla a la sala.
                     */}
                     {(familiaDePlantilla(slide.plantilla) || fases > 0 || slide.plantilla === "corner-def") && (
-                      <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-3 py-2">
+                      <div className={`flex flex-wrap items-center gap-2 border-b border-white/10 px-3 py-2 max-sm:order-4 ${editarMovil ? "" : "max-sm:hidden"}`}>
                         {familiaDePlantilla(slide.plantilla) && (
                           <Button
                             icon={Users}
@@ -4008,7 +4129,7 @@ export default function PizarraAbpPage() {
                     {/* 07/11/2026 (jueces): en el móvil, la acción principal va
                         encima de la lámina y no escondida debajo: en vertical es
                         una miniatura que no se lee. */}
-                    <div className="border-b border-white/10 px-3 py-2 sm:hidden">
+                    <div className="border-b border-white/10 px-3 py-2 sm:hidden max-sm:order-1">
                       <Button tone="primary" icon={Smartphone} onClick={() => setProyectando(activa)}>
                         Ver la lámina en grande (horizontal)
                       </Button>
@@ -4021,7 +4142,7 @@ export default function PizarraAbpPage() {
                       if (!choques.length) return null;
                       const nuevas = siglasSinChoque(puestosDe(slide));
                       return (
-                        <p className="flex flex-wrap items-center gap-1.5 border-b border-white/10 bg-amber-300/[0.06] px-3 py-1.5 text-[12px] text-amber-200">
+                        <p className="flex flex-wrap items-center gap-1.5 border-b border-white/10 bg-amber-300/[0.06] px-3 py-1.5 text-[12px] text-amber-200 max-sm:order-4">
                           <AlertTriangle size={13} className="shrink-0" />
                           {/* 16/11/2026 (jueces): en palabras del cuerpo técnico, no «R = Rechace largo / Zaguero». */}
                           <span>
@@ -4047,7 +4168,28 @@ export default function PizarraAbpPage() {
 
                     {/* 12/11/2026 (jueces): en el móvil, la miniatura lleva su propio
                         «ampliar» encima, a un toque del pulgar (44 px). */}
-                    <div className={`relative ${barlowCondensed.className}`} ref={laminaPantalla}>
+                    {resumenDelRival && (
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-white/10 bg-[#8E1B2C]/[0.08] px-3 py-2 text-[13px] text-white/80 max-sm:order-3">
+                        <b className="font-semibold">Lo que más hace {rivalCorto(equipoRival)} aquí</b>
+                        <span className="tabular-nums text-white/60">
+                          {cuentaRival}
+                        </span>
+                        {partesRival.map((parte) => (
+                          <span key={parte} className="tabular-nums">· {parte}</span>
+                        ))}
+                        <InfoTip etiqueta="De dónde sale">
+                          Acciones de {equipoRival} atacando esta jugada, registradas en su scouting de balón parado (el mismo de «Su balón parado» y «Poner su defensa»). Entre paréntesis, cuántas veces sobre las registradas. Sólo se ve en la pantalla: no sale en lo exportado.
+                        </InfoTip>
+                        <Link
+                          href={`/scout-rival-abp?equipo=${encodeURIComponent(equipoRival)}`}
+                          className="font-semibold text-[color:var(--rmcf-gold-ink)] underline-offset-2 hover:underline"
+                        >
+                          Su balón parado →
+                        </Link>
+                      </p>
+                    )}
+
+                    <div className={`relative max-sm:order-2 ${barlowCondensed.className}`} ref={laminaPantalla}>
                     <button
                       type="button"
                       data-fuera-de-exportar="si"
@@ -4094,11 +4236,11 @@ export default function PizarraAbpPage() {
                       origenConsignas={
                         !guardado && !leyendo && slide.notas.some((n) => n.trim())
                           ? anterior
-                            ? `Consignas de la plantilla guardada · al copiar llegan las de ${(() => {
+                            ? `Consignas de otra semana, no proyectar · al copiar llegan las de ${(() => {
                                 const n = anterior.competition.match(/^Jornada\s+(\d+)/i);
                                 return n ? `la J${n[1].padStart(2, "0")} · ${anterior.opponent}` : anterior.opponent;
                               })()}`
-                            : "Consignas de la plantilla guardada"
+                            : "Consignas de otra semana, no proyectar"
                           : ""
                       }
                     />
@@ -4109,7 +4251,17 @@ export default function PizarraAbpPage() {
                     | ofrece verla a pantalla completa (el proyector intenta girar
                     | a horizontal) y las consignas van debajo como texto normal.
                     */}
-                    <div className="mt-3 space-y-3 sm:hidden">
+                    <div className="flex flex-wrap items-center gap-2 border-t border-white/10 px-3 py-2 sm:hidden max-sm:order-3">
+                      <Button
+                        icon={editarMovil ? ChevronUp : Pencil}
+                        onClick={() => setEditarMovil((v) => !v)}
+                        aria-expanded={editarMovil}
+                      >
+                        {editarMovil ? "Cerrar la edición" : "Editar la lámina"}
+                      </Button>
+                    </div>
+
+                    <div className="mt-3 space-y-3 sm:hidden max-sm:order-5">
 
                       {/* 29/10/2026: la miniatura no deja leer los rótulos de las asignaciones; van también en texto. */}
                       {slide.fichas.length > 0 && (
@@ -4186,11 +4338,12 @@ export default function PizarraAbpPage() {
                       {lineasConsignas(slide.notas).length > 0 && (
                         <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-3">
                           <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">
-                            Consignas
+                            Consignas{!guardado && !leyendo ? " · de otra semana, no proyectar" : ""}
                           </p>
 
                           {/* 12/11/2026 (jueces): con la misma letra que en la lámina (A, B, C…), no «1.», «2.». */}
-                          <ul className="space-y-1.5">
+                          {/* 27/12/2026 (fútbol): sin copiar la jornada, atenuadas: nombran a jugadores de otro partido. */}
+                          <ul className={`space-y-1.5 ${!guardado && !leyendo ? "opacity-50" : ""}`}>
                             {lineasConsignas(slide.notas).map((linea, indice, todas) =>
                               linea.tipo === "subtitulo" ? (
                                 <li

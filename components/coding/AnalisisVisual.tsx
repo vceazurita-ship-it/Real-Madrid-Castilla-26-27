@@ -571,7 +571,7 @@ export function AnalisisVisual({ video, fuente, panel }: { video: HTMLVideoEleme
         </InfoTip>
         <div className="ml-auto flex items-center gap-2">{estadoPastilla}</div>
       </div>
-      <p className="mt-1.5 truncate font-mono text-sm font-semibold tabular-nums text-white sm:text-base">{frase}</p>
+      <p className="mt-1.5 break-words font-mono text-sm font-semibold tabular-nums text-white sm:text-base">{frase}</p>
 
       <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
         {activo ? (

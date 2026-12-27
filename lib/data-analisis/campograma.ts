@@ -674,50 +674,30 @@ export function lecturaDeMomento(
 
   const porEncima = utiles.filter((f) => f.diferencia > 0).length;
 
-  /*
-  | Las dos cifras y el «más» o «menos», nunca un porcentaje con signo.
-  |
-  | «Remates en contra (−56 %)» era verdad y no se entendía: son 13 contra una
-  | media de 8,33, o sea un 56 % **más**. Diciendo las dos cifras no hay manera
-  | de leerlo al revés.
-  */
-  const cuenta = (f: ValorFicha) => {
-    const cambio = f.cambio;
-
-    const cuanto =
-      cambio === null
-        ? ""
-        : `, un ${Math.abs(cambio).toFixed(0)} % ${cambio >= 0 ? "más" : "menos"}`;
-
-    /* En minúscula salvo las siglas (19/11/2026): «xG a favor», no «xg a favor». */
-    const rotulo = f.ficha.rotulo.replace(/\S+/g, (p) => (/[A-Z].*[A-Z]|^x[A-Z]/.test(p) ? p : p.toLowerCase()));
-
-    return `${rotulo} (${formatea(f.partido, f.unidad)} frente a ${formatea(f.media, f.unidad)}${cuanto})`;
-  };
-
+  /* Las dos cifras, nunca un porcentaje con signo (13 remates en contra frente a una media de 8,33 se leía al revés como «−56 %»). */
   /* Sin rival no se está mirando un partido: somos nosotros de cuerpo entero. */
   const quien = rival ? `Contra ${rival}` : "Lo que llevamos de temporada";
 
   /*
-  | 07/12/2026 (2.ª ronda, marketing): «quedaron 1 mejor» no decía cuál. Si
-  | son pocas (hasta tres), se nombran con su cambio («juego en el último
-  | tercio, +1 %»), y la frase no repite después que ninguna mejora mucho.
+  | 27/12/2026 (los tres jueces, partido y visual): «de 5 cifras con un sentido
+  | claro quedaron 1 mejor…» estaba mal escrito y ocupaba tres líneas. Ahora una
+  | frase con concordancia y las dos cifras de cada una, sin porcentajes:
+  | «Contra Huesca sólo 1 de 5 cifras quedó mejor que nuestra media: xG, 1,8
+  | frente a 1,4. Lo peor, toques en el área: 18 frente a 27.»
   */
+  const rotuloDe = (f: ValorFicha) => f.ficha.rotulo.replace(/\S+/g, (p) => (/[A-Z].*[A-Z]|^x[A-Z]/.test(p) ? p : p.toLowerCase()));
+  const dos = (f: ValorFicha) => `${rotuloDe(f)}, ${formatea(f.partido, f.unidad)} frente a ${formatea(f.media, f.unidad)}`;
   const mejores = orden.filter((f) => f.diferencia > 0);
-  const nombraMejores =
-    mejores.length > 0 && mejores.length <= 3
-      ? ` (${mejores
-          .map((f) => `${f.ficha.rotulo.replace(/\S+/g, (p) => (/[A-Z].*[A-Z]|^x[A-Z]/.test(p) ? p : p.toLowerCase()))}, ${f.cambio == null ? "" : `${f.cambio >= 0 ? "+" : "−"}${Math.abs(f.cambio).toFixed(0)} %`}`)
-          .join("; ")})`
-      : "";
-  const cierre =
-    mejor && peor
-      ? `Lo mejor, ${cuenta(mejor)}; lo peor, ${cuenta(peor)}.`
-      : peor
-        ? `Lo peor, ${cuenta(peor)}.`
-        : mejor
-          ? `Lo mejor, ${cuenta(mejor)}.`
-          : `Ninguna se separa más de un ${UMBRAL} % de ${contra}.`;
-
-  return `${quien}, de ${utiles.length} cifras con un sentido claro quedaron ${porEncima} mejor que ${contra}${nombraMejores}. ${cierre}`;
+  const total = utiles.length;
+  const cabeza =
+    porEncima === 0
+      ? `${quien}, ninguna de ${total} cifras quedó mejor que ${contra}`
+      : porEncima === total
+        ? `${quien}, las ${total} cifras quedaron mejor que ${contra}`
+        : porEncima === 1
+          ? `${quien}${rival ? "" : ","} sólo 1 de ${total} cifras quedó mejor que ${contra}`
+          : `${quien}, ${porEncima} de ${total} cifras quedaron mejor que ${contra}`;
+  const nombra = mejores.length > 0 && mejores.length <= 2 ? `: ${mejores.map(dos).join("; ")}` : mejor ? `; la que más, ${dos(mejor)}` : "";
+  const cola = peor ? ` Lo peor, ${rotuloDe(peor)}: ${formatea(peor.partido, peor.unidad)} frente a ${formatea(peor.media, peor.unidad)}.` : !mejor ? ` Ninguna se separa más de un ${UMBRAL} %.` : "";
+  return `${cabeza}${nombra}.${cola}`;
 }

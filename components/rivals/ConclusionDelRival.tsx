@@ -21,13 +21,17 @@ import Link from "next/link";
 import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso";
 import { trackModuleVisit } from "@/lib/module-usage";
-import { Delta, Desplegable, Heroe, InfoTip, type PuntoMini } from "@/components/ui/kit";
+import { Delta, Desplegable, ESTADO, Heroe, InfoTip, Pastilla, type PuntoMini } from "@/components/ui/kit";
 
 export type ClaveDelRival = {
   /** «Cómo llega», «Su arma», «Dónde hacerle daño». */
   rotulo: string;
   /** La frase con su cifra. */
   texto: string;
+  /** 27/12/2026: la frase corta que va a la vista en la tarjeta sin cifra (la entera, `texto`, al ⓘ). */
+  frase?: string;
+  /** Lo pequeño de debajo de `frase` (percentil, base). */
+  fraseDetalle?: string;
   /** De dónde sale la cifra («BeSoccer», «Opta, temporada»…), en pequeño. */
   fuente?: string;
   /** «#como-llega»: baja al bloque que la cuenta entera. */
@@ -45,13 +49,15 @@ export type ClaveDelRival = {
   pie?: string;
   /** Su serie (los últimos resultados…), para el micrográfico. */
   serie?: PuntoMini[];
+  /** 27/12/2026 (análisis y marketing): sus últimos resultados, en pastillas V/E/D con color y marcador (en vez de barras grises). */
+  forma?: { resultado: "G" | "E" | "P"; marcador: string; rival: string; enCasa: boolean; fecha: string }[];
   /** % frente a la mediana, para el `Delta`. */
   frenteMediana?: number | null;
   /** Si más es mejor PARA ÉL (colorea el Delta) o neutro. */
   sentido?: "mas" | "menos" | null;
 };
 
-const CHIP_VIDEO =
+export const CHIP_VIDEO =
   "inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3 py-1 text-[13px] font-semibold text-[#C8A96B] transition-colors hover:border-[#C8A96B]/70 hover:bg-[#C8A96B]/20 sm:min-h-0";
 
 export function ConclusionDelRival({
@@ -60,6 +66,7 @@ export function ConclusionDelRival({
   jornada,
   claves,
   className = "",
+  sinAcciones = false,
 }: {
   equipo: string;
   rivalId?: string;
@@ -67,6 +74,8 @@ export function ConclusionDelRival({
   jornada?: string;
   claves: ClaveDelRival[];
   className?: string;
+  /** 27/12/2026 (fútbol y marketing): sin su fila «Sus goles en vídeo · Ir a», cuando la pantalla ya la lleva arriba. */
+  sinAcciones?: boolean;
 }) {
   if (!equipo) return null;
 
@@ -86,6 +95,11 @@ export function ConclusionDelRival({
               <>
                 {c.rotulo}: {c.texto}
                 {c.fuente ? ` (${c.fuente})` : ""}.
+                {c.forma?.length ? (
+                  <span className="mt-1 block">
+                    Del más reciente al más antiguo (su marcador primero): {c.forma.map((r) => `${r.fecha} ${r.resultado === "G" ? "V" : r.resultado === "E" ? "E" : "D"} ${r.marcador} ${r.enCasa ? "ante" : "en"} ${r.rival}`).join(" · ")}.
+                  </span>
+                ) : null}
               </>
             );
             const enlace = c.ancla ? (
@@ -103,7 +117,26 @@ export function ConclusionDelRival({
                   serie={c.serie}
                   info={info}
                   delta={c.frenteMediana != null ? <Delta pct={c.frenteMediana} sentido={c.sentido ?? null} sufijo=" vs mediana" /> : undefined}
-                  pie={c.pie}
+                  pie={
+                    c.forma?.length ? (
+                      <span className="flex min-w-0 flex-col gap-1">
+                        <span className="flex min-w-0 flex-wrap gap-1" aria-label="Sus últimos resultados, del más reciente al más antiguo">
+                          {c.forma.map((r, i) => (
+                            <Pastilla
+                              key={`${r.fecha}-${i}`}
+                              color={r.resultado === "G" ? ESTADO.bien : r.resultado === "E" ? ESTADO.neutro : ESTADO.mal}
+                              titulo={`${r.fecha} · ${r.resultado === "G" ? "ganó" : r.resultado === "E" ? "empató" : "perdió"} ${r.marcador} ${r.enCasa ? "en casa ante" : "en el campo de"} ${r.rival}`}
+                            >
+                              {r.resultado === "G" ? "V" : r.resultado === "E" ? "E" : "D"} {r.marcador}
+                            </Pastilla>
+                          ))}
+                        </span>
+                        {c.pie && <span>{c.pie}</span>}
+                      </span>
+                    ) : (
+                      c.pie
+                    )
+                  }
                 />
                 {enlace && <span className="absolute right-3 top-3">{enlace}</span>}
               </div>
@@ -116,14 +149,15 @@ export function ConclusionDelRival({
                   <InfoTip etiqueta={`Cómo se lee: ${c.rotulo}`}>{info}</InfoTip>
                   {enlace && <span className="ml-auto">{enlace}</span>}
                 </div>
-                <p className="line-clamp-3 text-base font-semibold leading-snug text-white">{c.texto.charAt(0).toUpperCase() + c.texto.slice(1)}</p>
+                <p className="line-clamp-3 text-base font-semibold leading-snug text-white">{(c.frase ?? c.texto).charAt(0).toUpperCase() + (c.frase ?? c.texto).slice(1)}</p>
+                {c.fraseDetalle && <p className="text-[12px] leading-snug text-white/60">{c.fraseDetalle}</p>}
               </div>
             );
           })}
         </div>
       )}
       {/* 17/12/2026 (2.ª vuelta, marketing): la fila de cuatro botones, a un vídeo y un «Ir a ▾» (las tres pantallas dentro). */}
-      <nav aria-label={`A un toque, con ${equipo} ya puesto`} data-export-hide className={`flex min-w-0 flex-wrap items-center gap-1.5 ${claves.length > 0 ? "mt-2" : ""}`}>
+      {!sinAcciones && <nav aria-label={`A un toque, con ${equipo} ya puesto`} data-export-hide className={`flex min-w-0 flex-wrap items-center gap-1.5 ${claves.length > 0 ? "mt-2" : ""}`}>
         <BotonGolesEnVideo equipo={equipo} lado="favor" etiqueta={`${equipo} · vídeo`} className={CHIP_VIDEO} title={`Los goles de ${equipo}, de seguido o uno a uno`}>
           ▶ Sus goles en vídeo
         </BotonGolesEnVideo>
@@ -155,7 +189,7 @@ export function ConclusionDelRival({
             ))
           }
         </Desplegable>
-      </nav>
+      </nav>}
     </section>
   );
 }

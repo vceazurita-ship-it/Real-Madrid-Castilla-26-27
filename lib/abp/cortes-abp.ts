@@ -389,6 +389,17 @@ export function rotuloDeAccion(f: FilaAbpCorte) {
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
+/**
+ * 27/12/2026 (jueces, fútbol): ¿la acción acaba en remate del que saca? Una sola
+ * regla para la lista acción a acción, «¿Es lo de siempre?» y la tarjeta de la
+ * temporada: remate apuntado, tiro directo de falta o gol (el gol es remate
+ * aunque la columna «Remate» se quedara vacía). Nuestro gol al contragolpe en
+ * la hoja de en contra no es remate del rival.
+ */
+export function acabaEnRemate(f: Pick<FilaAbpCorte, "remate" | "final"> & { tiroDirecto?: boolean }) {
+  return f.remate || Boolean(f.tiroDirecto) || esGolDeLaAccion(f);
+}
+
 /** ¿Acaba en gol del que saca? «Gol» a secas; el «Gol RMCF» de la hoja de en contra es nuestro, no del que saca. */
 export function esGolDeLaAccion(f: Pick<FilaAbpCorte, "final"> & { lado?: LadoAbp }) {
   const t = sinTildes(f.final).trim();

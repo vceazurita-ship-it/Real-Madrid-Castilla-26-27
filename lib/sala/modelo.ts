@@ -708,6 +708,26 @@ export function resultadoJusto(tiros: Tiro[]) {
   return { L, X, V };
 }
 
+/**
+ * Los tres porcentajes de una barra (local, empate, visitante) redondeados por
+ * mayor resto, para que sumen 100 (27/12/2026, jueces: salía 8 + 20 + 73 = 101).
+ */
+export function porcentajes3(b: { L: number; X: number; V: number }): { L: string; X: string; V: string } {
+  const ks = ["L", "X", "V"] as const;
+  const total = ks.reduce((a, k) => a + Math.max(0, b[k]), 0) || 1;
+  const crudo = ks.map((k) => (Math.max(0, b[k]) / total) * 100);
+  const ent = crudo.map(Math.floor);
+  let falta = 100 - ent.reduce((a, x) => a + x, 0);
+  [...crudo.keys()].sort((i, j) => crudo[j] - ent[j] - (crudo[i] - ent[i])).forEach((i) => {
+    if (falta > 0) {
+      ent[i]++;
+      falta--;
+    }
+  });
+  const txt = (i: number) => (crudo[i] > 0 && ent[i] === 0 ? "<1 %" : crudo[i] < 100 && ent[i] === 100 ? ">99 %" : `${ent[i]} %`);
+  return { L: txt(0), X: txt(1), V: txt(2) };
+}
+
 /** «64 %», y nunca «100 %» ni «0 %» si no es seguro del todo. */
 export function porcentaje(v: number) {
   if (v >= 0.995 && v < 1) return ">99 %";
@@ -799,7 +819,8 @@ export function alertas(p: Partido, t: number, k: Calibracion = calibracion(p)):
       const eq = l === "L" ? p.local : p.visitante;
       const yo = l === "L" ? c.L : c.V;
       if (!eq.previa) continue;
-      const base = `media de ${eq.previa.pj} partidos`;
+      /* 27/12/2026 (análisis): la previa es su temporada entera (no «sus 5 últimos», que es la base de Duelos y Tendencia): se dice. */
+      const base = `su media de toda la temporada (${eq.previa.pj} partidos)`;
       for (const r of reglas) {
         const media = eq.previa.medias[r.m];
         const v = r.valor(yo);
@@ -812,8 +833,8 @@ export function alertas(p: Partido, t: number, k: Calibracion = calibracion(p)):
       const mio = ppda(yo, l === "L" ? k.ppda.L : k.ppda.V);
       const suPpda = eq.previa.medias.PPDA;
       if (mio != null && suPpda && yo.defensivas >= 8) {
-        if (mio <= suPpda * 0.7) out.push({ clave: `ppda-${l}`, lado: l, tono: tono(l, true), titulo: `${nombre(l)} presiona más arriba que nunca`, texto: `deja dar ${fmt(mio)} pases al rival en su campo antes de cada acción defensiva (PPDA; menos = más presión) frente a ${fmt(suPpda)} de ${base}`, min: t, ventana: "todo el partido", fuerza: suPpda / mio });
-        if (mio >= suPpda * 1.45) out.push({ clave: `ppda-baja-${l}`, lado: l, tono: tono(l, false), titulo: `${nombre(l)} presiona menos de lo normal`, texto: `deja dar ${fmt(mio)} pases al rival en su campo antes de cada acción defensiva (PPDA; más alto = menos presión) frente a ${fmt(suPpda)} de ${base}`, min: t, ventana: "todo el partido", fuerza: mio / suPpda });
+        if (mio <= suPpda * 0.7) out.push({ clave: `ppda-${l}`, lado: l, tono: tono(l, true), titulo: `${nombre(l)} presiona más arriba que nunca`, texto: `deja dar ${fmt(mio)} pases al rival en su campo antes de cada acción defensiva (PPDA; menos = más presión) frente a ${fmt(suPpda)}, ${base}`, min: t, ventana: "todo el partido", fuerza: suPpda / mio });
+        if (mio >= suPpda * 1.45) out.push({ clave: `ppda-baja-${l}`, lado: l, tono: tono(l, false), titulo: `${nombre(l)} presiona menos de lo normal`, texto: `deja dar ${fmt(mio)} pases al rival en su campo antes de cada acción defensiva (PPDA; más alto = menos presión) frente a ${fmt(suPpda)}, ${base}`, min: t, ventana: "todo el partido", fuerza: mio / suPpda });
       }
     }
   }
@@ -1477,19 +1498,24 @@ export function accionesAbp(p: Partido, desde: number, hasta: number, parte?: nu
  * entran, pérdidas en salida que acaban en remate, la presión frente a su
  * media, el primer contacto en los córners en contra y la eficacia.
  */
-export function queTocar(p: Partido, desde: number, hasta: number, parte?: number, k: Calibracion = calibracion(p)): { clave: string; texto: string }[] {
+/** Una consigna de «Qué tocamos». `poca` (27/12/2026, jueces): sale de menos de 15 acciones, tendencia. `gol`: el gol encajado que la sostiene (para «Ver el gol»). */
+export type Consigna = { clave: string; texto: string; poca?: boolean; gol?: FichaGol };
+
+export function queTocar(p: Partido, desde: number, hasta: number, parte?: number, k: Calibracion = calibracion(p)): Consigna[] {
   if (!p.nuestro) return [];
   const yo = p.nuestro;
   const el: Lado = yo === "L" ? "V" : "L";
-  const out: { clave: string; texto: string }[] = [];
+  const out: Consigna[] = [];
   const c = cifrasEntre(p, desde, hasta, parte);
   const ca = carriles(p, el, desde, hasta, parte);
+  const nEl = nombreEquipoCorto((el === "L" ? p.local : p.visitante).nombre);
   const corta = (n: number) => (n < 30 ? ", tendencia" : "");
   if (ca.total >= 6) {
     const m = ca.lista.reduce((a, b) => (b.n > a.n ? b : a));
     if (m.n / ca.total >= 0.45) {
       out.push({
         clave: `carril-${el}`,
+        poca: ca.total < 15,
         texto:
           m.clave === "cen"
             ? `Nos entran por dentro (${m.n} de ${ca.total} pases que entran a nuestro último tercio${corta(ca.total)}): cerrar el pasillo central, pivotes más juntos.`
@@ -1499,17 +1525,44 @@ export function queTocar(p: Partido, desde: number, hasta: number, parte?: numbe
   }
   const tr = transiciones(p, desde, hasta, parte);
   const enSalida = tr.perdidas.filter((x) => x.lado === yo && x.x < 40);
-  if (enSalida.length >= 2) out.push({ clave: "tocar-salida", texto: `${enSalida.length} pérdidas en salida acabaron en remate suyo (${dosD(enSalida.reduce((s2, x) => s2 + x.xG, 0))} de xG): salir en largo cuando aprieten o el pivote más cerca de los centrales.` });
+  if (enSalida.length >= 2) out.push({ clave: "tocar-salida", poca: enSalida.length < 15, texto: `${enSalida.length} pérdidas en salida acabaron en remate suyo (${dosD(enSalida.reduce((s2, x) => s2 + x.xG, 0))} de xG): salir en largo cuando aprieten o el pivote más cerca de los centrales.` });
   const mio = ppda(yo === "L" ? c.L : c.V, yo === "L" ? k.ppda.L : k.ppda.V);
   const media = (yo === "L" ? p.local : p.visitante).previa?.medias.PPDA;
   const uno = (v: number) => v.toFixed(1).replace(".", ",");
-  if (mio != null && media && mio >= media * 1.35) out.push({ clave: `ppda-baja-${yo}`, texto: `Presionamos menos que de costumbre: dejamos dar ${uno(mio)} pases en su campo antes de cada acción defensiva (PPDA) frente a ${uno(media)} de media${(yo === "L" ? p.local : p.visitante).previa?.pj ? ` en ${(yo === "L" ? p.local : p.visitante).previa?.pj} partidos` : ""}: adelantar la primera línea y juntar el bloque.` });
+  if (mio != null && media && mio >= media * 1.35) out.push({ clave: `ppda-baja-${yo}`, texto: `Presionamos menos que de costumbre: dejamos dar ${uno(mio)} pases en su campo antes de cada acción defensiva (PPDA) frente a ${uno(media)} de media${(yo === "L" ? p.local : p.visitante).previa?.pj ? ` en toda la temporada (${(yo === "L" ? p.local : p.visitante).previa?.pj} partidos)` : ""}: adelantar la primera línea y juntar el bloque.` });
   const abpEl = detalleAbp(p, el, desde, hasta, parte);
-  if (abpEl.corners >= 2 && abpEl.cornerContacto / abpEl.corners >= 0.5) out.push({ clave: "tocar-corner", texto: `Ganan el primer contacto en ${abpEl.cornerContacto} de sus ${abpEl.corners} córners: revisar quién ataca el primer palo y las marcas.` });
+  if (abpEl.corners >= 2 && abpEl.cornerContacto / abpEl.corners >= 0.5) out.push({ clave: "tocar-corner", poca: abpEl.corners < 15, texto: `${nEl} gana el primer contacto en ${abpEl.cornerContacto} de sus ${abpEl.corners} córners: revisar quién ataca el primer palo y las marcas.` });
   const nos = yo === "L" ? c.L : c.V;
-  const ataque = nos.tiros >= 8 && nos.goles === 0 && nos.xg >= 0.6 ? { clave: "tocar-ataque", texto: `${nos.tiros} remates y ${dosD(nos.xg)} de xG sin gol: el volumen está; buscar remates de más calidad (pase atrás, segundo palo) en vez de tiros lejanos.` } : null;
+  const ataque = nos.tiros >= 8 && nos.goles === 0 && nos.xg >= 0.6 ? { clave: "tocar-ataque", poca: nos.tiros < 15, texto: `${nos.tiros} remates y ${dosD(nos.xg)} de xG sin gol: el volumen está; buscar remates de más calidad (pase atrás, segundo palo) en vez de tiros lejanos.` } : null;
   /* Hasta 3 de defensa y, si sale, la de ataque siempre (experto de fútbol: con 0-2 también hay que hablar de nuestro ataque). */
   return [...out.slice(0, 3), ...(ataque ? [ataque] : [])];
+}
+
+/**
+ * LOS GOLES QUE ENCAJAMOS, EN CONSIGNA DE SEMANA (27/12/2026, juez de fútbol:
+ * «con el partido acabado, sumar los goles encajados con su origen, con su
+ * “Ver el gol”»). Uno por gol con origen que se entrena; el de propia puerta no.
+ */
+export function consignasDeGoles(p: Partido, fichas: FichaGol[]): Consigna[] {
+  if (!p.nuestro) return [];
+  const out: Consigna[] = [];
+  for (const g of fichas) {
+    if (g.lado === p.nuestro || g.origen === "en propia puerta") continue;
+    const o = g.origen;
+    const orden = /córner/.test(o)
+      ? "córner defensivo: quién ataca el primer palo y las marcas"
+      : /falta/.test(o)
+        ? "falta defensiva: barrera, marcas y el rechace"
+        : /penalti/.test(o)
+          ? "defensa en el área sin entrar al cuerpo: temporizar y no ir al suelo"
+          : /saque de banda/.test(o)
+            ? "saque de banda defensivo: vigilancias y segunda jugada"
+            : /pérdida|robo/.test(o)
+              ? "transición defensiva: los 5 segundos tras pérdida y el balón al suelo"
+              : "repliegue y vigilancias en el último tercio";
+    out.push({ clave: `gol-contra-${g.reloj}-${g.parte}`, texto: `Encajamos el ${reloj(g.reloj, g.parte)} de ${g.goleador}, ${o}: ${orden}.`, gol: g });
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ */

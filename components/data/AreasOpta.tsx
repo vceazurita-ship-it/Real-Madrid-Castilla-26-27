@@ -52,7 +52,7 @@ import { SelloFuente } from "@/components/ui/SelloFuente";
 import { CASTILLA_OPTA } from "@/lib/opta";
 import { casaEquipo } from "@/lib/opta-eventos";
 import type { AreaOpta } from "@/lib/data-analisis/areas-opta";
-import { ponEquipoElegido, useEquipoElegido } from "@/lib/data-analisis/eleccion-compartida";
+import { partidoRematesPedido, ponEquipoElegido, useEquipoElegido } from "@/lib/data-analisis/eleccion-compartida";
 
 export { AREAS_OPTA, AREA_DE_PESTANA, esAreaOpta, type AreaOpta } from "@/lib/data-analisis/areas-opta";
 
@@ -186,7 +186,8 @@ export function PanelAreaOpta({ area }: { area: AreaOpta }) {
       {area === "evolucion" && <Evolucion datos={datos} fijo={CASTILLA_OPTA} />}
       {area === "remates" && (
         <div className="mt-6">
-          <RematesEquipo datos={datos} teamId={CASTILLA_OPTA} titulo="Nuestros remates" />
+          {/* 27/12/2026 (jueces, fútbol): desde «Ver nuestros remates» de las tres claves, con el partido ya elegido. */}
+          <RematesEquipo datos={datos} teamId={CASTILLA_OPTA} titulo="Nuestros remates" partidoInicial={partidoRematesPedido()} />
         </div>
       )}
       {area === "plantilla" && <Jugadores datos={datos} minimo={minimo} setMinimo={setMinimo} />}

@@ -93,6 +93,8 @@ const EXITO_ES: Record<Familia, string> = {
   repliegues: "acaba por detrás del balón",
   area: "le buscan o recibe",
 };
+/* El rótulo de la tarjeta de familia en el móvil (27/12/2026). */
+const F_CORTO: Partial<Record<Familia, string>> = { presion: "Tras pérdida", area: "Al área" };
 /* La cabecera corta de la columna del % en «Los mejores» (3.ª vuelta, 16/12/2026). */
 const EXITO_CORTO: Record<Familia, string> = {
   rupturas: "con pase",
@@ -392,7 +394,7 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
                   <>
                     {resto && <span className="block">{resto}</span>}
                     <span className="mt-1.5 block">Barras = cuántas acciones en cada cuarto de hora, partidas por el mismo color que los puntos (el número, encima; el descuento de la 1.ª, en su último tramo); en oro, la franja con más. Puntos = cada acción en su minuto y a su punta (km/h, eje vertical); más grande, sprint (1 s a 25,2+ km/h).</span>
-                    <span className="mt-1.5 block">El eje empieza en 19,8 km/h porque una acción es una carrera de 1 s o más por encima de esa velocidad: por debajo no hay ninguna.</span>
+                    <span className="mt-1.5 block">El número que corona cada columna, cuántas acciones hubo en ese cuarto de hora; el fondo y el punto llevan el color de cómo acabó cada una; en oro, la franja con más. El eje empieza en 19,8 km/h porque una acción es una carrera de 1 s o más por encima de esa velocidad: por debajo no hay ninguna.</span>
                   </>
                 }
                 accion={
@@ -408,25 +410,8 @@ export function VistaAcciones({ p, abre, otros }: { p: PartidoCondicional; abre:
                 | lee»): la leyenda en una línea ENCIMA del gráfico, qué es el número que
                 | corona cada columna, el fondo y el punto (mismo color), y la franja en oro.
                 */}
-                <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/65">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="font-mono font-bold tabular-nums text-white">10</span> = acciones en el cuarto de hora
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden className="h-3 w-4 rounded-sm bg-white/10" />
-                    <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: tinta(0.55) }} /> fondo = cuántas · punto = cada una, a su punta (km/h)
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden className="h-3 w-4 rounded-sm" style={{ background: `${ORO}33`, boxShadow: `inset 0 0 0 1px ${ORO}` }} /> la franja con más
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    eje desde 19,8
-                    <InfoTip etiqueta="Por qué el eje empieza en 19,8 km/h" lado="abajo">
-                      Sólo cuentan las carreras de 1 s o más a más de 19,8 km/h (alta intensidad, GPS): por debajo de esa velocidad no hay ninguna acción que pintar.
-                    </InfoTip>
-                  </span>
-                </div>
-                <Leyenda prefs={prefs} fam={fam} lista={visibles} corto={corto} enCampo={false} clase="mb-2 mt-0" prefijo="color del fondo y del punto:" />
+                {/* 27/12/2026 (análisis y fútbol: «la leyenda ocupa cinco renglones en el móvil»): sólo los colores del desenlace; «fondo = cuántas», la franja con más y el eje desde 19,8, al ⓘ. */}
+                <Leyenda prefs={prefs} fam={fam} lista={visibles} corto={corto} enCampo={false} clase="mb-2 mt-0" />
                 <Cuando lista={visibles} colorDe={colorDeCuando} sel={selEf} elige={setSel} setEncima={setEncima} corto={corto} />
               </Bloque>
             </div>
@@ -553,7 +538,9 @@ function Familias({ prefs, cambia, medias, valor, linea, todas }: { prefs: Prefs
             <span aria-hidden className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full opacity-25 blur-2xl transition group-hover:opacity-45" style={{ background: f.c }} />
             <span className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">
               <I size={13} aria-hidden className="shrink-0" style={{ color: f.c }} />
-              <span className="truncate">{f.t}</span>
+              {/* 27/12/2026 (los tres jueces: «PRESIÓN TRAS P…», «LLEGADAS AL ÁR…» a 390 px): rótulo corto en el móvil y dos líneas si hace falta. */}
+              <span className="min-w-0 sm:hidden"><span className="line-clamp-2">{F_CORTO[f.k] ?? f.t}</span></span>
+              <span className="hidden min-w-0 sm:block"><span className="line-clamp-2">{f.t}</span></span>
             </span>
             <span className="mt-1.5 flex flex-wrap items-baseline gap-x-1">
               <span className="font-mono text-3xl font-bold leading-none tracking-tight text-white tabular-nums sm:text-4xl">{esPct ? `${Math.round(v)}` : v}</span>
@@ -561,7 +548,7 @@ function Familias({ prefs, cambia, medias, valor, linea, todas }: { prefs: Prefs
             </span>
             {/* 2.ª vuelta (16/12/2026, jueces: «la conclusión en una línea bajo la cifra, “+48 % vs media”; la base en una sola línea de 11 px»). */}
             {m ? <ConclusionTarjeta v={v} m={m} esPct={esPct} /> : null}
-            <span className="mt-0.5 block truncate text-[11px] text-white/55">{una}</span>
+            <span className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-white/55">{una}</span>
             {m && <MiniSerie serie={m.serie} c={f.c} pct={esPct} />}
             {activa && <span aria-hidden className="absolute inset-x-3 bottom-0 h-0.5 rounded-full" style={{ background: f.c }} />}
           </button>
@@ -608,7 +595,9 @@ function Titular({ p, fam, lista, corto, refPresion, refPase = null, fuente, not
   } else {
     if (!lista.length) return null;
     const ok = lista.filter(exito).length;
-    linea = `${fam.t}: ${ok} de ${lista.length} ${EXITO_ES[fam.k]}`;
+    /* 27/12/2026 (análisis y marketing: «“21 de 37 le buscan o recibe” no se entiende»): con pase, la frase entera y su %. */
+    const conPase = fam.k === "rupturas" || fam.k === "desmarques" || fam.k === "area";
+    linea = conPase ? `${ok} de ${lista.length} ${fam.k === "rupturas" ? "rupturas" : fam.k === "area" ? "llegadas al área" : "desmarques"} acabaron con un pase hacia quien rompe (${pctDe(ok, lista.length)} %)` : `${fam.t}: ${ok} de ${lista.length} ${EXITO_ES[fam.k]}`;
     detalle = `${fam.t}: ${ok} de ${lista.length} (${pctDe(ok, lista.length)} %) ${EXITO_ES[fam.k]}. Quién más: ${quienMas(lista, corto, fam.k)}.`;
     barra = { pct: pctDe(ok, lista.length), ref: fam.k === "rupturas" && refPase && !refPase.tendencia ? refPase.media : null, c: fam.c, t: EXITO_ES[fam.k] };
     /* 16/12/2026 (jueces: «el titular de rupturas con una conclusión para el lunes y su métrica»). */

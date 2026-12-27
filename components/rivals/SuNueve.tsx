@@ -22,6 +22,8 @@ import { FONDO_ROTULO, InterruptorNombres, colocaRotulos, type ModoRotulos } fro
 import { useAsoma } from "@/hooks/useAsoma";
 import { Bloque as BloqueKit, ESTADO, Heroe, Pastilla, Segmentos } from "@/components/ui/kit";
 import { useRivalSquads } from "@/hooks/useRivalSquads";
+import { claveDeFila, useOnceProbableRival } from "@/hooks/useOnceProbableRival";
+import { asignaPerfiles } from "@/lib/rivals/perfil-wyscout";
 import { mismoClub } from "@/lib/rivals/mismoClub";
 import { nombreDeRival } from "@/lib/rivals/nombre-jugador";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
@@ -32,6 +34,7 @@ import { leeEventos, leeJugadores } from "@/lib/opta-directo-mapas";
 import { casaEquipo, pistaDe, rematesDe } from "@/lib/opta-eventos";
 import { MAX_PARTIDOS_MAPA } from "@/lib/rivals/por-arriba";
 import {
+  BLOQUES_NUEVE,
   balonesAlNueve,
   centralesPorArriba,
   MINUTOS_NUEVE,
@@ -39,6 +42,7 @@ import {
   perfilNueve,
   planoNueve,
   puestoEn,
+  puntosDelRival,
   rematesDelNueve,
   XG_PENALTI,
   type BalonAlNueve,
@@ -71,12 +75,53 @@ type Eje = "npxg" | "npg";
 type Archivo = { partidos?: { partido?: string; fecha?: string; equipos?: string[] }[] };
 type DocDirecto = { eventos?: TablaOpta; jugadores?: TablaOpta };
 
-export function SuNueve({ equipo }: { equipo: string }) {
+type FilaHoja = Record<string, unknown>;
+const txt = (v: unknown) => String(v ?? "").trim();
+
+/* `plantilla`: sus filas de la hoja de Plantillas rivales, para sacar el 9 de su once probable (27/12/2026). */
+export function SuNueve({ equipo, plantilla = [] }: { equipo: string; plantilla?: FilaHoja[] }) {
   const { caja, abierto } = useAsoma<HTMLDivElement>(2000);
-  return <div ref={caja} id={ID_IDEA} className="min-w-0 scroll-mt-24">{abierto && equipo && <Bloque equipo={equipo} />}</div>;
+  return <div ref={caja} id={ID_IDEA} className="min-w-0 scroll-mt-24">{abierto && equipo && <Bloque equipo={equipo} plantilla={plantilla} />}</div>;
 }
 
-function Bloque({ equipo }: { equipo: string }) {
+/*
+| SU 9 = EL 9 DE SU ONCE PROBABLE (27/12/2026, los tres jueces; ya pedido en la
+| ronda anterior): salía Expósito López (519′), el delantero de Wyscout con más
+| minutos, cuando el 9 del once de Plantillas, Duelos y Ficha es K. Noureddine.
+| Ahora se calcula el mismo once (`onceProbableDelRival`: el marcado o el
+| sugerido) y su delantero centro se casa con Wyscout con su nombre de Opta como
+| alias, como en `lib/rivals/perfil-wyscout.ts` («K. NOUREDDINE» → «Khalid»).
+| Si el 9 del once no está en Wyscout, el bloque no sale.
+*/
+function useNueveDelOnce(equipo: string, plantilla: FilaHoja[], jugadores: FilaJugador[] | null) {
+  const once = useOnceProbableRival(equipo, plantilla);
+  const { docs, cargando: cargandoOpta } = useDocsOpta<[TablaOpta, TablaOpta]>(DOCS_OPTA.equipos, DOCS_OPTA.jugadores);
+  const [tEquipos, tJugadores] = docs;
+  const listo = once.listo && !cargandoOpta && jugadores !== null;
+
+  return useMemo(() => {
+    if (!listo || !jugadores || !plantilla.length) return { listo, nueve: null as PuntoNueve | null, ficha: null as FilaHoja | null };
+    const clave = claveDeFila;
+    const bloque = (f: FilaHoja) => once.colocacion.get(clave(f)) ?? "";
+    const delanteros = plantilla
+      .filter((f) => once.titulares.has(clave(f)) && BLOQUES_NUEVE.includes(bloque(f)))
+      .sort((a, b) => BLOQUES_NUEVE.indexOf(bloque(a)) - BLOQUES_NUEVE.indexOf(bloque(b)) || Number(txt(b.DORSAL) === "9") - Number(txt(a.DORSAL) === "9"));
+    const ficha = delanteros[0] ?? null;
+    if (!ficha) return { listo, nueve: null, ficha: null };
+    /* Su nombre de Opta, como alias para llegar a Wyscout. */
+    const filasEq = aObjetos(tEquipos).map((f) => ({ teamId: String(f.teamId ?? ""), equipo: String(f.equipo ?? "") }));
+    const teamId = filasEq.length ? casaEquipo(equipo, filasEq) : null;
+    const optaSuyos = teamId ? aObjetos(tJugadores).filter((f) => String(f.teamId ?? "") === teamId).map((f) => ({ jugador: String(f.jugador ?? "") })) : [];
+    const deOpta = asignaPerfiles(plantilla, optaSuyos, clave);
+    const wy = asignaPerfiles(plantilla, puntosDelRival(jugadores, equipo), clave, (f) => {
+      const o = deOpta.get(clave(f));
+      return o?.jugador ? [o.jugador] : [];
+    });
+    return { listo, nueve: wy.get(clave(ficha)) ?? null, ficha };
+  }, [listo, jugadores, plantilla, once, equipo, tEquipos, tJugadores]);
+}
+
+function Bloque({ equipo, plantilla }: { equipo: string; plantilla: FilaHoja[] }) {
   const [jugadores, setJugadores] = useState<FilaJugador[] | null>(null);
   const [elegido, setElegido] = useState<{ equipo: string; jugador: string } | null>(null);
   const [eje, setEje] = useState<Eje>("npxg");
@@ -101,18 +146,24 @@ function Bloque({ equipo }: { equipo: string }) {
   const { squads } = useRivalSquads();
   const nombresPlantilla = useMemo(() => squads.find((s) => mismoClub(s.equipo, equipo))?.players.map((p) => p.nombre).filter(Boolean) ?? [], [squads, equipo]);
   const planoBruto = useMemo(() => (jugadores ? planoNueve(jugadores, equipo) : null), [jugadores, equipo]);
+  const delOnce = useNueveDelOnce(equipo, plantilla, jugadores);
   const plano = useMemo(() => {
-    if (!planoBruto || nombresPlantilla.length === 0) return planoBruto;
-
-    const llano = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
-    const casa = (n: string) => nombreDeRival(n, nombresPlantilla) !== n || nombresPlantilla.some((x) => llano(x) === llano(n));
-    const suyos = planoBruto.suyos.filter((p) => casa(p.jugador));
-
-    return suyos.length ? { ...planoBruto, suyos } : planoBruto;
-  }, [planoBruto, nombresPlantilla]);
+    if (!planoBruto) return planoBruto;
+    let base = planoBruto;
+    if (nombresPlantilla.length > 0) {
+      const llano = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+      const casa = (n: string) => nombreDeRival(n, nombresPlantilla) !== n || nombresPlantilla.some((x) => llano(x) === llano(n));
+      const suyos = planoBruto.suyos.filter((p) => casa(p.jugador));
+      if (suyos.length) base = { ...planoBruto, suyos };
+    }
+    /* El 9 del once, el primero (aunque Wyscout le ponga otro puesto o tenga pocos minutos). */
+    const n9 = delOnce.nueve;
+    if (n9) base = { ...base, suyos: [n9, ...base.suyos.filter((p) => p.jugador !== n9.jugador)] };
+    return base;
+  }, [planoBruto, nombresPlantilla, delOnce.nueve]);
   const centrales = useMemo(() => (jugadores ? centralesPorArriba(jugadores) : []), [jugadores]);
 
-  if (!jugadores) {
+  if (!jugadores || (plantilla.length > 0 && !delOnce.listo)) {
     return (
       <div aria-busy="true">
         <BloqueKit titulo="Su 9 · rematador o referencia aérea">
@@ -122,6 +173,8 @@ function Bloque({ equipo }: { equipo: string }) {
     );
   }
   if (!plano) return null;
+  /* Con su once conocido y su 9 sin Wyscout, no se enseña a otro como «su 9» (marketing). */
+  if (delOnce.ficha && !delOnce.nueve) return null;
 
   /* El elegido a mano sólo vale para este rival. */
   const nueve = (elegido?.equipo === equipo && plano.suyos.find((p) => p.jugador === elegido.jugador)) || plano.suyos[0];
@@ -141,7 +194,7 @@ function Bloque({ equipo }: { equipo: string }) {
     return xs.length % 2 ? xs[k] : (xs[k - 1] + xs[k]) / 2;
   })();
   const ganaArriba = nueve.aereosPct >= medianaPct;
-  const titular =
+  const titular0 =
     perfil === "rematador y referencia aérea"
       ? ganaArriba
         ? `${apellido(nueve.jugador)}: remata y gana por arriba`
@@ -153,6 +206,12 @@ function Bloque({ equipo }: { equipo: string }) {
         : perfil === "referencia aérea"
           ? `${apellido(nueve.jugador)}: referencia aérea`
           : `${apellido(nueve.jugador)}: ni remata ni gana arriba más que la media`;
+  const fichaCruda = delOnce.ficha ? txt(delOnce.ficha["NOMBRE DEPORTIVO"]) || txt(delOnce.ficha.JUGADOR) : "";
+  const fichaNombre = fichaCruda === fichaCruda.toUpperCase() ? fichaCruda.toLowerCase().replace(/(^|[\s\-'.])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase()) : fichaCruda;
+  /* El nombre de su ficha («K. Noureddine»), no el de Wyscout («Khalid»). */
+  const esElDelOnce = !!delOnce.nueve && nueve.jugador === delOnce.nueve.jugador && !!fichaNombre;
+  const nombreNueve = esElDelOnce ? fichaNombre : apellido(nueve.jugador);
+  const titular = esElDelOnce ? titular0.replace(apellido(nueve.jugador), fichaNombre) : titular0;
 
   return (
     /*
@@ -171,7 +230,7 @@ function Bloque({ equipo }: { equipo: string }) {
             Wyscout y Opta, esta temporada. {nueve.jugador} ({nueve.minutos}′{nueve.altura ? ` · ${nueve.altura} cm` : ""}): {coma(nueve.aereos)} duelos aéreos ganados por 90 ({Math.round(nueve.aereosPct)} %; {rAer.puesto}.º de {rAer.de}) y {coma(nueve.npxg)} xG sin penaltis por 90 ({rXg.puesto}.º), con {coma(nueve.npg)} goles sin penaltis por 90. Mediana de los delanteros: {coma(plano.medianaAereos)} y {coma(plano.medianaNpxg)}.
           </span>
           <span className="mt-1 block">
-            Duelos aéreos ganados por 90 = duelos aéreos por 90 × % ganados; xG sin penaltis por 90 = (xG − {coma(XG_PENALTI)} por penalti lanzado) / minutos × 90; goles sin penaltis por 90, el de Wyscout. Rayas: mediana de los delanteros de la categoría con {MINUTOS_NUEVE}′ o más (sin los del rival). «Rematador»: xG sin penaltis por 90 en la mediana o por encima; «referencia aérea»: duelos aéreos ganados por 90 en la mediana o por encima. Su 9, el delantero suyo con más minutos (se puede elegir otro). Cabeza: sus remates de Opta sin penaltis. Balones que recibe: pases completados de su equipo que acaban en el área y le llegan a él, en sus últimos partidos con evento a evento. Nuestro central: el del Castilla con más % de duelos aéreos ganados (con volumen; {MINUTOS_NUEVE}′ o más si hay).
+            Duelos aéreos ganados por 90 = duelos aéreos por 90 × % ganados; xG sin penaltis por 90 = (xG − {coma(XG_PENALTI)} por penalti lanzado) / minutos × 90; goles sin penaltis por 90, el de Wyscout. Rayas: mediana de los delanteros de la categoría con {MINUTOS_NUEVE}′ o más (sin los del rival). «Rematador»: xG sin penaltis por 90 en la mediana o por encima; «referencia aérea»: duelos aéreos ganados por 90 en la mediana o por encima. Su 9, el delantero centro de su once probable (el marcado en Plantillas rivales o el sugerido, el mismo de Duelos y de Ficha), casado con Wyscout por su nombre de la hoja y el de Opta; se puede elegir otro. Puesto «x.º de y»: entre los de la categoría y él. Cabeza: sus remates de Opta sin penaltis. Balones que recibe: pases completados de su equipo que acaban en el área y le llegan a él, en sus últimos partidos con evento a evento. Nuestro central: el del Castilla con más % de duelos aéreos ganados (con volumen; {MINUTOS_NUEVE}′ o más si hay).
           </span>
         </>
       }
@@ -203,7 +262,10 @@ function Bloque({ equipo }: { equipo: string }) {
       <div className="mt-3 grid min-w-0 gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <figure className="portada-celda m-0 min-w-0 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[12px] font-semibold text-white/80">Los {plano.categoria.length} delanteros de la categoría con {MINUTOS_NUEVE}′ o más</p>
+            {/* 27/12/2026 (fútbol): «47 delanteros» frente a «Todos (48)» y «de 48»; se dicen las dos partes. */}
+            <p className="text-[12px] font-semibold text-white/80">
+              {plano.categoria.length + plano.suyos.length} delanteros: {plano.categoria.length} de la categoría con {MINUTOS_NUEVE}′ o más y {plano.suyos.length === 1 ? "el suyo" : `${plano.suyos.length} suyos`}
+            </p>
             <Segmentos<Eje> etiqueta="Eje vertical" pequeño valor={eje} onCambia={setEje} opciones={[{ k: "npxg", t: "xG s/p" }, { k: "npg", t: "Goles s/p" }]} />
           </div>
           <Plano plano={plano} nueve={nueve} eje={eje} />
@@ -220,9 +282,9 @@ function Bloque({ equipo }: { equipo: string }) {
               <p className="text-[12px] leading-5 text-white/65">
                 Gana el {Math.round(central.aereosPct)} % de sus duelos aéreos ({coma(central.aereos)} por 90 · {central.minutos}′{central.altura ? ` · ${central.altura} cm` : ""}).{" "}
                 {central.aereosPct >= nueve.aereosPct ? (
-                  <Pastilla color={MEJOR}>Más que {apellido(nueve.jugador)} ({Math.round(nueve.aereosPct)} %)</Pastilla>
+                  <Pastilla color={MEJOR}>Más que {nombreNueve} ({Math.round(nueve.aereosPct)} %)</Pastilla>
                 ) : (
-                  <Pastilla color={NARANJA} titulo="Hay que cortar el centro antes">Menos que {apellido(nueve.jugador)} ({Math.round(nueve.aereosPct)} %): cortar el centro antes</Pastilla>
+                  <Pastilla color={NARANJA} titulo="Hay que cortar el centro antes">Menos que {nombreNueve} ({Math.round(nueve.aereosPct)} %): cortar el centro antes</Pastilla>
                 )}
               </p>
               {centrales.length > 1 && (

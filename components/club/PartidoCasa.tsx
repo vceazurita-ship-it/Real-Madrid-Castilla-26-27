@@ -8,18 +8,23 @@
 
 import { EQUIPOS_CASA, rivalDe, type EquipoCasa, type PartidoCasa } from "@/lib/club/partidos-casa";
 
-/** Un color por equipo (sólo el punto). */
+/*
+| Un color por equipo (sólo el punto). 27/12/2026 (jueces de fútbol): el azul,
+| el verde y el naranja ya eran fases en la barra de cada entreno del
+| calendario (transición ofensiva, ofensiva, transición defensiva); ahora la
+| casa va en rosa, gris pizarra y marrón, que no repite ninguna fase.
+*/
 export const COLOR_CASA: Record<EquipoCasa, string> = {
-  primer: "#338ced",
-  rmc: "#00a888",
-  juvenil: "#e76624",
+  primer: "#EC4899",
+  rmc: "#64748B",
+  juvenil: "#92400E",
 };
 
 /** Lo mismo como clase (leyendas que piden clase): escrito entero para que Tailwind lo encuentre. */
 export const CLASE_CASA: Record<EquipoCasa, string> = {
-  primer: "bg-[#338ced]",
-  rmc: "bg-[#00a888]",
-  juvenil: "bg-[#e76624]",
+  primer: "bg-[#EC4899]",
+  rmc: "bg-[#64748B]",
+  juvenil: "bg-[#92400E]",
 };
 
 /** El marcador con el nuestro primero («4-0» ganado fuera), como el del Castilla en el calendario. */
@@ -41,14 +46,17 @@ const titulo = (p: PartidoCasa) =>
     .filter(Boolean)
     .join(" · ");
 
-/** En la casilla del calendario: compacto. */
+/** En la casilla del calendario: compacto. 27/12/2026 (jueces de fútbol): en dos líneas (equipo y resultado arriba; el rival entero debajo, hasta dos líneas); antes se cortaba «4-0 en Re…». */
 export function PartidoCasaChip({ p }: { p: PartidoCasa }) {
   return (
-    <p title={titulo(p)} className="flex min-w-0 items-center gap-1 rounded-md border border-white/10 bg-white/[0.03] px-1 py-0.5 text-[11px] leading-tight text-white/80">
-      <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: COLOR_CASA[p.equipo] }} />
-      <span className="shrink-0 font-semibold">{cortoCasa(p.equipo)}</span>
-      <span className="min-w-0 truncate">
-        {p.jugado ? <span className="font-mono tabular-nums">{marcadorNuestro(p).split(" ")[0]}</span> : p.hora ? <span className="font-mono tabular-nums">{p.hora}</span> : <span className="text-white/50">¿hora?</span>} {p.enCasa ? "vs" : "en"} {rivalDe(p)}
+    <p title={titulo(p)} className="min-w-0 rounded-md border border-white/10 bg-white/[0.03] px-1 py-0.5 text-[11px] leading-tight text-white/80">
+      <span className="flex min-w-0 items-center gap-1">
+        <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: COLOR_CASA[p.equipo] }} />
+        <span className="shrink-0 font-semibold">{cortoCasa(p.equipo)}</span>
+        {p.jugado ? <span className="font-mono tabular-nums">{marcadorNuestro(p).split(" ")[0]}</span> : p.hora ? <span className="font-mono tabular-nums">{p.hora}</span> : <span className="text-white/50">¿hora?</span>}
+      </span>
+      <span className="line-clamp-2 block break-words">
+        {p.enCasa ? "vs" : "en"} {rivalDe(p)}
       </span>
     </p>
   );

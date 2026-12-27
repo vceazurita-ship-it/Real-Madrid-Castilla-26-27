@@ -142,8 +142,8 @@ export function MenosEsMejor() {
 
 const PUNTO_FUENTE: Record<Fuente, string> = { wyscout: "#8B7CF6", opta: "#14B8A6" };
 
-/** El sello de la fuente: «WY» (Wyscout) u «Opta». El punto ayuda; manda el texto. */
-export function SelloFuente({ fuente, largo = false }: { fuente: Fuente; largo?: boolean }) {
+/** El sello de la fuente: «Wyscout» u «Opta». El punto ayuda; manda el texto. */
+export function SelloFuente({ fuente }: { fuente: Fuente; /** Ya no cambia nada (27/12/2026: siempre «Wyscout»); se deja por las llamadas que lo pasan. */ largo?: boolean }) {
   return (
     <span
       title={fuente === "wyscout" ? "Dato de Wyscout" : "Dato de Opta"}
@@ -151,7 +151,8 @@ export function SelloFuente({ fuente, largo = false }: { fuente: Fuente; largo?:
     >
       <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: PUNTO_FUENTE[fuente] }} />
       {/* `largo` (14/12/2026, jueces de Equipos): «Wyscout» entero en vez de «WY». */}
-      {fuente === "wyscout" ? (largo ? "Wyscout" : "WY") : "Opta"}
+      {/* 27/12/2026 (jueces, /scout-liga): «Wyscout» entero siempre; «WY» no lo lee nadie del cuerpo técnico. */}
+      {fuente === "wyscout" ? "Wyscout" : "Opta"}
     </span>
   );
 }

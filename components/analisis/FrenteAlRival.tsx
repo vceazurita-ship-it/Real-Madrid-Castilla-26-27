@@ -25,7 +25,7 @@ import { COMPARADO, ORO, tinta, useEscudos } from "@/components/data/graficas";
 import { CifraRueda } from "@/components/ui/CifraRueda";
 import { SelectorModoEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { EquipoConEscudo, EscudoEquipo } from "@/components/rivals/EscudoEquipo";
-import { Lamina, TituloConclusion } from "@/components/ui/VistaVisual";
+import { Lamina } from "@/components/ui/VistaVisual";
 import { Desplegable, InfoTip, Segmentos } from "@/components/ui/kit";
 import { useTextosEntrenar } from "@/components/ui/textos-analisis";
 import { useProximoRival } from "@/hooks/useAbpLigas";
@@ -174,7 +174,8 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
         : modo === "grupo"
           ? "la media del grupo"
           : `${rivales.length} rivales`;
-  const juzgadas = filas.filter((f) => f.m.mejorAlto != null && f.nuestro != null && f.rival != null);
+  /* 27/12/2026 (jueces, análisis): un porcentaje con menos de 15 intentos («1 de 1») es tendencia: no cuenta en el marcador. */
+  const juzgadas = filas.filter((f) => f.m.mejorAlto != null && f.nuestro != null && f.rival != null && !f.base?.pocos);
   const ganamos = juzgadas.filter((f) => f.gana === "nuestro");
   const pierde = juzgadas.filter((f) => f.gana === "rival");
   const nNuestros = recorta(base.porEquipo.get(CASTILLA_OPTA) ?? [], periodo).length;
@@ -237,7 +238,8 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
           `${juzgadas[0].gana === "nuestro" ? `Mejor que ${nombreRival}` : juzgadas[0].gana === "rival" ? `Peor que ${nombreRival}` : `Igual que ${nombreRival}`} en la única cifra que se juzga, ${juzgadas[0].m.nombre.toLowerCase()}: ${cifraDe(juzgadas[0], "nuestro")} frente a ${cifraDe(juzgadas[0], "rival")}${
             juzgadas[0].puestoNuestro != null && juzgadas[0].puestoRival != null ? ` (${juzgadas[0].puestoNuestro}.º y ${juzgadas[0].puestoRival}.º de los ${base.grupo.size} del grupo${juzgadas[0].m.mejorAlto === false ? "; aquí, menos es mejor" : ""})` : ""
           }`
-        : `${ganamos.length > pierde.length ? "Salimos mejor" : ganamos.length < pierde.length ? "Sale mejor el rival" : "Igualados"} frente a ${nombreRival}: ${ganamos.length} de ${juzgadas.length} cifras a nuestro favor`;
+        : /* 27/12/2026 (jueces, análisis y marketing): «Sale mejor el rival frente a Europa» no se entendía: «Europa sale mejor: el Castilla gana 2 de 7 cifras». */
+          `${ganamos.length > pierde.length ? `El Castilla sale mejor que ${nombreRival}` : ganamos.length < pierde.length ? `${nombreRival.charAt(0).toLocaleUpperCase("es-ES")}${nombreRival.slice(1)} sale mejor` : `Igualados con ${nombreRival}`}: el Castilla gana ${ganamos.length} de ${juzgadas.length} cifras`;
   const matiz = [
     masNuestra ? `lo más claro, ${masNuestra.m.nombre.toLowerCase()} (${cifraDe(masNuestra, "nuestro")} frente a ${cifraDe(masNuestra, "rival")})` : "",
     masSuya ? `donde más nos saca, ${masSuya.m.nombre.toLowerCase()} (${cifraDe(masSuya, "nuestro")} frente a ${cifraDe(masSuya, "rival")})` : "",
@@ -286,11 +288,29 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
     /* Una sola comparación, la de las barras: con una cifra juzgada, esa cifra; con varias, el marcador. */
     const defensa = area === "abp-def" || area === "banda-def";
     const una = juzgadas.length === 1 ? juzgadas[0] : null;
-    const tituloCorto = !rivales.length
-      ? "Elige con quién comparar"
-      : una
-        ? `${defensa ? "Lo que concede cada uno · " : ""}${una.m.nombre}: Castilla ${cifraDe(una, "nuestro")}, ${nombreRival} ${cifraDe(una, "rival")}`
-        : titulo;
+    /*
+    | 27/12/2026 (jueces, análisis y marketing): con una sola cifra juzgada, el
+    | titular dice el sentido y concluye. En defensa, nuestro puesto y la orden
+    | si estamos en el último cuarto («somos 19.º de 20: apretar el receptor»);
+    | en ataque, si van iguales, la diferencia de volumen («Europa saca más»).
+    */
+    const nGrupoCorto = base.grupo.size;
+    const volumen = filas.find((f) => f.m.mejorAlto == null && f.nuestro != null && f.rival != null && Math.abs(f.nuestro - f.rival) / Math.max(1e-9, Math.max(f.nuestro, f.rival)) >= 0.1);
+    const fraseVolumen =
+      volumen && rivales.length === 1 && volumen.nuestro != null && volumen.rival != null
+        ? `; ${volumen.rival > volumen.nuestro ? nombreRival : "el Castilla"} ${area.startsWith("banda") ? "saca más" : "tiene más"} (${cifraDe(volumen, volumen.rival > volumen.nuestro ? "rival" : "nuestro")} frente a ${cifraDe(volumen, volumen.rival > volumen.nuestro ? "nuestro" : "rival")} por partido)`
+        : "";
+    const ordenDefensa = area === "banda-def" ? "apretar el receptor" : area === "abp-def" ? "reforzar la defensa del saque" : "";
+    const tituloUna = !una
+      ? ""
+      : defensa
+        ? `${una.m.nombre}: Castilla ${cifraDe(una, "nuestro")}${una.puestoNuestro != null ? ` (${una.puestoNuestro}.º de ${nGrupoCorto}${una.m.mejorAlto === false ? "; menos es mejor" : ""})` : ""}, ${nombreRival} ${cifraDe(una, "rival")}${
+            una.puestoNuestro != null && ordenDefensa && una.puestoNuestro > nGrupoCorto * 0.75 ? ` → ${ordenDefensa}` : ""
+          }`
+        : una.gana == null
+          ? `Iguales en ${una.m.nombre.charAt(0).toLocaleLowerCase("es-ES")}${una.m.nombre.slice(1)} (${cifraDe(una, "nuestro")} y ${cifraDe(una, "rival")})${fraseVolumen}`
+          : `${una.m.nombre}: Castilla ${cifraDe(una, "nuestro")}, ${nombreRival} ${cifraDe(una, "rival")}${fraseVolumen}`;
+    const tituloCorto = !rivales.length ? "Elige con quién comparar" : una ? tituloUna : titulo;
     const modos: { k: Modo | "lista"; t: string }[] = [
       ...(idFiltro ? [{ k: "filtro" as const, t: `Filtro: ${nombreCorto(idFiltro)}` }] : []),
       ...(idProximo ? [{ k: "proximo" as const, t: `Próximo: ${nombreCorto(idProximo)}` }] : []),
@@ -442,15 +462,38 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
     );
   }
 
+  /*
+  | 27/12/2026 (jueces, robos, pérdidas y faltas): con dos cifras en el puesto 20.º
+  | de 20, el titular decía «Igualados 2 de 5». Si somos los últimos del grupo en
+  | alguna cifra que se juzga, el titular lo dice. Y la frase de debajo, con
+  | mayúscula y verbo («Ganamos sobre todo en…»); la fuente, la nota de la cifra
+  | igual y la leyenda de las barras, al ⓘ.
+  */
+  const ultimos = rivales.length ? juzgadas.filter((f) => f.puestoNuestro != null && f.puestoNuestro === base.grupo.size) : [];
+  const tituloLargo = ultimos.length
+    ? `${titulo}; últimos del grupo en ${ultimos.map((f) => `${f.m.nombre.charAt(0).toLocaleLowerCase("es-ES")}${f.m.nombre.slice(1)} (${cifraDe(f, "nuestro")})`).join(" y ")}`
+    : titulo;
+  const matizLargo = [
+    masNuestra ? `Ganamos sobre todo en ${masNuestra.m.nombre.charAt(0).toLocaleLowerCase("es-ES")}${masNuestra.m.nombre.slice(1)} (${cifraDe(masNuestra, "nuestro")} frente a ${cifraDe(masNuestra, "rival")})` : "",
+    masSuya ? `${masNuestra ? "donde" : "Donde"} más nos saca, ${masSuya.m.nombre.charAt(0).toLocaleLowerCase("es-ES")}${masSuya.m.nombre.slice(1)} (${cifraDe(masSuya, "nuestro")} frente a ${cifraDe(masSuya, "rival")})` : "",
+  ].filter(Boolean);
+
   return (
     <Lamina>
-      <TituloConclusion
-        pregunta={`¿Y frente al rival? · ${NOMBRE_AREA[area]}`}
-        fuente={`Opta · ${periodo === "temporada" ? "toda la temporada" : `últimos ${periodo} partidos de cada uno`} · ${nNuestros} partidos del Castilla y ${nSuyos} ${rivales.length > 1 ? "de esos rivales" : "del rival"} · por partido · puesto entre los ${base.grupo.size} del grupo`}
-      >
-        {tituloCruce || titulo}
-      </TituloConclusion>
-      {notaBase ? <p className="-mt-2 mb-3 text-[11px] leading-snug text-white/55">{notaBase}</p> : null}
+      <header className="mb-3 min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">¿Y frente al rival? · {NOMBRE_AREA[area]}</p>
+          <InfoTip etiqueta="Cómo se lee: frente al rival">
+            <span className="block space-y-1.5">
+              <span className="block">{fuenteTexto}.</span>
+              {notaBase ? <span className="block">{notaBase}</span> : null}
+              {notaEmpate ? <span className="block">{notaEmpate}</span> : null}
+              <span className="block text-white/60">{leyendaTexto}</span>
+            </span>
+          </InfoTip>
+        </div>
+        <h3 className="mt-0.5 text-base font-bold leading-snug text-white sm:text-lg">{tituloCruce || tituloLargo}</h3>
+      </header>
       {tituloCruce ? (
         <div className="-mt-1.5 mb-3 space-y-1 text-[13px] leading-snug text-white/75">
           <p className="text-[12px] text-white/60">{poblacionCruce}</p>
@@ -470,8 +513,7 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
           </p>
         </div>
       ) : null}
-      {matiz.length && juzgadas.length !== 1 ? <p className="-mt-1.5 mb-3 text-[13px] leading-snug text-white/70">{matiz.join("; ")}.</p> : null}
-      {notaEmpate ? <p className="-mt-1 mb-3 text-[12px] leading-snug text-white/60">{notaEmpate}</p> : null}
+      {matizLargo.length && juzgadas.length !== 1 ? <p className="-mt-1.5 mb-3 text-[13px] leading-snug text-white/70">{matizLargo.join("; ")}.</p> : null}
       {notaCuadre ? (
         <p className="-mt-1 mb-3 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-3 py-2 text-[12px] leading-snug text-white/75">{notaCuadre}</p>
       ) : null}
@@ -583,10 +625,6 @@ function Bloque({ area, rivalFiltro = "", rivalPartido = "", radarPlegado = fals
                   conLectura={area === "abp-of" || area === "abp-def" || area === "banda-of" || area === "banda-def"}
                 />
               ))}
-              <p className="pt-1 text-[11px] leading-snug text-white/45">
-                Barra llena: el que sale mejor en esa cifra; raya blanca: la media del grupo. En la tira, cada punto es un equipo del grupo y a la derecha está el mejor
-                (en lo que es estilo, el que más).{enTotales ? " ▲ más es mejor; ▼ menos es mejor. Si en una cifra alguno no llega a uno por partido, esa fila va en total para los dos («2 en 13»: 2 en 13 partidos)." : ""} Pincha una cifra para ver su evolución partido a partido.
-              </p>
             </div>
           </div>
 
@@ -809,13 +847,19 @@ function FilaMariposa({
   /** 17/12/2026 (estilo visual común): la frase de lectura y las cifras, al `title` y a la etiqueta accesible de la fila, no bajo la barra. */
   lecturaEnTitulo?: boolean;
 }) {
-  const texto = (lado: "nuestro" | "rival") => (cifra ? cifra(lado) : textoFrente(f.m, lado === "nuestro" ? f.nuestro : f.rival));
+  /* 27/12/2026 (jueces, análisis): con menos de 15 intentos, «1 de 1» en vez de «100 %», en gris y sin puesto (lo dice `f.base.pocos`). */
+  const pocos = Boolean(f.base?.pocos);
+  const texto = (lado: "nuestro" | "rival") => {
+    const b = f.base?.[lado];
+    if (pocos && b) return `${b.k} de ${b.n}`;
+    return cifra ? cifra(lado) : textoFrente(f.m, lado === "nuestro" ? f.nuestro : f.rival);
+  };
   const valores = f.grupo.map((g) => g.valor);
   const tope = Math.max(...valores, f.nuestro ?? 0, f.rival ?? 0, 1e-9);
   const ancho = (v: number | null) => `${v == null ? 0 : Math.max(2, (v / tope) * 100)}%`;
   const media = f.media != null ? (f.media / tope) * 100 : null;
-  const opN = f.gana === "rival" ? 0.35 : 1;
-  const opR = f.gana === "nuestro" ? 0.35 : 1;
+  const opN = f.gana === "rival" || f.base?.pocos ? 0.35 : 1;
+  const opR = f.gana === "nuestro" || f.base?.pocos ? 0.35 : 1;
 
   /* La tira: a la derecha el mejor (en lo que menos es mejor, se da la vuelta). */
   const min = Math.min(...valores, f.nuestro ?? Infinity, f.rival ?? Infinity);
@@ -855,16 +899,17 @@ function FilaMariposa({
       className={`block w-full min-w-0 rounded-xl border px-4 py-2 text-left transition sm:px-3 ${activa ? "border-[#C8A96B]/60 bg-[#C8A96B]/[0.07]" : "border-white/[0.07] bg-white/[0.02] hover:border-white/20"}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[15px] font-black tabular-nums" style={{ color: ORO, opacity: f.gana === "rival" ? 0.6 : 1 }}>
+        <span className="text-[15px] font-black tabular-nums" style={pocos ? { color: tinta(0.55) } : { color: ORO, opacity: f.gana === "rival" ? 0.6 : 1 }}>
           {texto("nuestro")}
         </span>
         <span className="min-w-0 truncate text-center text-[12px] font-semibold text-white/80">
           {f.m.nombre}
+          {pocos && <span className="ml-1 font-normal text-white/55">· tendencia</span>}
           {f.m.mejorAlto == null && <span className="ml-1 font-normal text-white/55">· estilo</span>}
           {sentido && f.m.mejorAlto === false && <span className="ml-1 font-normal text-white/55" title="Menos es mejor">▼</span>}
           {sentido && f.m.mejorAlto === true && <span className="ml-1 font-normal text-white/55" title="Más es mejor">▲</span>}
         </span>
-        <span className="text-[15px] font-black tabular-nums" style={{ color: AZUL, opacity: f.gana === "nuestro" ? 0.6 : 1 }}>
+        <span className="text-[15px] font-black tabular-nums" style={pocos ? { color: tinta(0.55) } : { color: AZUL, opacity: f.gana === "nuestro" ? 0.6 : 1 }}>
           {texto("rival")}
         </span>
       </div>

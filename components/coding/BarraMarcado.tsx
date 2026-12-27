@@ -322,7 +322,7 @@ export function BarraMarcado({
             </button>
           )}
 
-          <span className="hidden text-[11px] text-white/55 sm:inline">
+          <span className="hidden text-[11px] text-white/55 sm:pointer-fine:inline">
             Teclado: I inicio · O cierre · Intro, un toque
           </span>
         </span>

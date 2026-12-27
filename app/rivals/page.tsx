@@ -26,6 +26,7 @@ import { Topbar } from "@/components/ui/topbar";
 import { useSaveGuard } from "@/hooks/useSaveGuard";
 import { useLento } from "@/hooks/useLento";
 import { AvisoLento } from "@/components/rivals/AvisoLento";
+import { useRivalRapido } from "@/hooks/useRivalRapido";
 import { useBodyScrollLock } from "@/components/season/useBodyScrollLock";
 import RivalBoardPanel from "@/components/tactics/RivalBoardPanel";
 import RivalVoicePanel from "@/components/voice/RivalVoicePanel";
@@ -124,7 +125,8 @@ import { conRivalEnUrl, mismoNombreRival } from "@/lib/rivals/rival-en-curso";
 import { normalizePlayerName } from "@/lib/playerImages";
 import { nombreDeRival } from "@/lib/rivals/nombre-jugador";
 import { AccesosDelRival } from "@/components/rivals/AccesosDelRival";
-import { ConclusionDelRival, type ClaveDelRival } from "@/components/rivals/ConclusionDelRival";
+import { CHIP_VIDEO, ConclusionDelRival, type ClaveDelRival } from "@/components/rivals/ConclusionDelRival";
+import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { useAmenazaDelRival } from "@/components/rivals/AmenazaDelRival";
 import { ClipsHudlJugador } from "@/components/rivals/ClipsDeHudl";
 import { useDuelosClaveConEstado } from "@/hooks/useDuelosClave";
@@ -798,6 +800,8 @@ export default function RivalPlayersPage() {
 
   /* Si la plantilla tarda más de 8 s se avisa y se deja reintentar (24/10/2026). */
   const lento = useLento(loading);
+  /* El próximo rival sin esperar a la hoja (calendario de BeSoccer), para el estado de carga (27/12/2026). */
+  const rapido = useRivalRapido();
 
   /*
   | El enlace directo se resuelve antes del primer render: así la carga de
@@ -3816,7 +3820,8 @@ export default function RivalPlayersPage() {
         cifra: `${tabla.puesto}.º`,
         unidad: `${tabla.puntos} ${tabla.puntos === 1 ? "pt" : "pts"}`,
         pie: forma.length >= 3 ? `${ganados === 0 ? "ninguna victoria" : `${ganados} ${ganados === 1 ? "victoria" : "victorias"}`} en sus últimos ${forma.length}` : undefined,
-        serie: forma.length >= 2 ? forma.map((r) => ({ v: r.resultado === "G" ? 3 : r.resultado === "E" ? 1 : 0.15, titulo: r.resultado === "G" ? "Ganó" : r.resultado === "E" ? "Empató" : "Perdió" })) : undefined,
+        /* 27/12/2026 (análisis y marketing): las barras grises no decían qué pasó; ahora pastillas V/E/D con su marcador. */
+        forma: forma.length >= 2 ? forma : undefined,
       });
     }
 
@@ -3863,12 +3868,21 @@ export default function RivalPlayersPage() {
         texto: partes.join(" y "),
         fuente: "Wyscout",
         color: chipInk("#34D399"),
+        /*
+        | 27/12/2026 (los tres jueces): «P12 de su puesto» en grande no se
+        | entendía. A la vista, el jugador y la cifra («A. Campeny, central:
+        | duelos aéreos ganados 45,0 %»); el percentil, en pequeño debajo.
+        */
         ...(explotable && pDelExplotable
-          ? {
-              cifra: pDelExplotable,
-              unidad: "de su puesto",
-              pie: `${corto.replace(/\s*·\s*P\d{1,3}\b/, "").replace(/\s*·\s*/g, " · ")} · ${explotable.nombre}, ${explotable.puesto}`,
-            }
+          ? (() => {
+              const trozos = corto.replace(/\s*·\s*P\d{1,3}\b/, "").split(/\s*·\s*/).filter(Boolean);
+              const metrica = (trozos[0] ?? "").toLowerCase();
+              const valor = trozos.slice(1).join(" · ");
+              return {
+                frase: `${explotable.nombre}, ${explotable.puesto}: ${metrica}${valor ? ` ${valor}` : ""}`,
+                fraseDetalle: `${pDelExplotable} de su puesto en la categoría (100 = el mejor) · Wyscout`,
+              };
+            })()
           : {}),
       });
 
@@ -4817,6 +4831,8 @@ export default function RivalPlayersPage() {
               </button>
             )}
 
+            {/* 27/12/2026 (los tres jueces): mientras no llegan las plantillas, ni «Ir a rival… (0)» ni «Añadir jugador». */}
+            {players.length > 0 && (
             <div className={`mt-8 max-w-full flex-wrap items-center gap-2 lg:flex-nowrap ${selectedTeam && !cambiandoEquipo ? "hidden sm:flex" : "flex"}`}>
               {/*
                 Una fila de chips bajos que se desliza (10/11/2026, jueces): antes empujaba «Cómo llega» hacia abajo.
@@ -4948,6 +4964,7 @@ export default function RivalPlayersPage() {
                 <span className="hidden sm:inline">Añadir jugador</span>
               </button>
             </div>
+            )}
 
             {/* Los ya jugados, aparte (28/11/2026): del más reciente al más antiguo, con su jornada. */}
             {anteriores.length > 0 && (
@@ -5009,17 +5026,29 @@ export default function RivalPlayersPage() {
                 /* 16/12/2026 (jueces): en la Ficha, el Plan va junto a la conclusión del rival (justo debajo), con sus goles, su ABP y Duelos. */
                 principales={view === "plantilla" ? [] : ["/match-preparation"]}
                 todoEnMas
+                /*
+                  27/12/2026 (fútbol y marketing): una sola fila de acciones —Informe, Sus goles
+                  en vídeo e Ir a—; antes salían dos «Informe» y dos «Ir a», y la segunda fila
+                  quedaba bajo el aviso flotante de la campana en el móvil.
+                */
                 accion={
-                  <button
-                    type="button"
-                    onClick={() => void abrirInforme()}
-                    disabled={exportando}
-                    title={`Informe de rival de ${selectedTeam}: clasificación, resultados, entrenador, estadio y los partidos que se marquen`}
-                    className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#C8A96B] bg-[#C8A96B] px-3 py-1 text-[13px] font-semibold text-black transition hover:bg-[#d8ba7c] disabled:opacity-50 sm:min-h-0"
-                  >
-                    {exportando ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <FileText size={13} aria-hidden />}
-                    Informe
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void abrirInforme()}
+                      disabled={exportando}
+                      title={`Informe de rival de ${selectedTeam}: clasificación, resultados, entrenador, estadio y los partidos que se marquen`}
+                      className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#C8A96B] bg-[#C8A96B] px-3 py-1 text-[13px] font-semibold text-black transition hover:bg-[#d8ba7c] disabled:opacity-50 sm:min-h-0"
+                    >
+                      {exportando ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <FileText size={13} aria-hidden />}
+                      Informe
+                    </button>
+                    {view === "plantilla" && (
+                      <BotonGolesEnVideo equipo={selectedTeam} lado="favor" etiqueta={`${selectedTeam} · vídeo`} className={CHIP_VIDEO} title={`Los goles de ${selectedTeam}, de seguido o uno a uno`}>
+                        ▶ Sus goles en vídeo
+                      </BotonGolesEnVideo>
+                    )}
+                  </>
                 }
               />
             )}
@@ -5037,6 +5066,7 @@ export default function RivalPlayersPage() {
                     return partido?.jornada && partido.grupo !== JUGADO ? `J${partido.jornada}` : "";
                   })()}
                   claves={clavesDelRival}
+                  sinAcciones
                 />
               )}
               {columnasPerdidas.length > 0 && (
@@ -5057,7 +5087,7 @@ export default function RivalPlayersPage() {
               {/* PLANTILLA + CAMPOGRAMA */}
 
               {loading ? (
-                <RivalsSkeleton />
+                <RivalsSkeleton rival={rapido.equipo} escudo={rapido.equipo ? escudoDe(rapido.equipo) : undefined} />
               ) : (
                 /* El campograma manda: es donde se lee la plantilla de un
                    golpe. El listado se queda en una sola columna, como índice
@@ -5800,23 +5830,7 @@ export default function RivalPlayersPage() {
                             club, así que está siempre que haya equipo elegido.
                           */}
 
-                          {selectedTeam && (
-                            <button
-                              type="button"
-                              data-export-hide
-                              onClick={() => void abrirInforme()}
-                              disabled={exportando}
-                              title={`Informe de rival de ${equipoDelOnce} — clasificación, resultados, entrenador, estadio y los partidos que se marquen. Se eligen antes, y el documento se retoca antes de exportar`}
-                              className="ml-auto flex items-center gap-1.5 rounded-full border border-[#C8A96B] bg-[#C8A96B] px-3 py-1 font-semibold text-black transition hover:bg-[#d8ba7c] disabled:opacity-50"
-                            >
-                              {exportando ? (
-                                <Loader2 size={11} className="animate-spin" />
-                              ) : (
-                                <FileText size={13} />
-                              )}
-                              Informe
-                            </button>
-                          )}
+                          {/* 27/12/2026 (fútbol y marketing): el «Informe» de aquí repetía el de la fila de acciones de arriba; queda sólo aquél. */}
 
                           {/*
                             Lo que se descarga, junto (21/10/2026): seis botones del mismo
@@ -8108,9 +8122,20 @@ function EditableDateField({
   );
 }
 
-function RivalsSkeleton() {
+/*
+| 27/12/2026 (los tres jueces): en escritorio, en frío, la Ficha se quedaba en
+| tarjetas blancas sin texto. Ahora dice qué está llegando y de quién (el
+| próximo rival del calendario de BeSoccer, que no espera a la hoja); a los 8 s
+| sale además el aviso con «Reintentar» (AvisoLento, arriba).
+*/
+function RivalsSkeleton({ rival = "", escudo }: { rival?: string; escudo?: string }) {
   return (
-    <div className="mt-6 grid min-w-0 gap-5 lg:grid-cols-[minmax(230px,1fr)_minmax(0,3fr)]">
+    <>
+    <div role="status" aria-live="polite" className="mt-6 flex min-w-0 items-center gap-2 text-sm text-white/70">
+      {rival && <EscudoEquipo nombre={rival} escudo={escudo} lado={22} segunModo />}
+      <span className="min-w-0">{rival ? `Cargando la plantilla de ${rival}…` : "Cargando las plantillas rivales…"}</span>
+    </div>
+    <div className="mt-3 grid min-w-0 gap-5 lg:grid-cols-[minmax(230px,1fr)_minmax(0,3fr)]">
       <div className="space-y-5">
         {Array.from({ length: 3 }).map((_, index) => (
           <div
@@ -8122,6 +8147,7 @@ function RivalsSkeleton() {
 
       <div className="h-[700px] animate-pulse rounded-2xl border border-white/10 bg-white/[0.03]" />
     </div>
+    </>
   );
 }
 

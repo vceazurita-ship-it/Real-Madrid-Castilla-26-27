@@ -12,7 +12,7 @@
 | se lee en las frases.
 */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Clapperboard, ClipboardList, Copy, Film, Gauge, ListVideo, Pause, Play, RotateCcw, Target, Users, Volume2, VolumeX } from "lucide-react";
 
@@ -68,12 +68,8 @@ function jugadaDelGol(g: Gol) {
   };
 }
 
-/* 16/12/2026 (expertos): el recuento de goles de la jornada, a favor y en contra, para el desplegable. */
-const recuento = (p: PartidoIndice) => {
-  const a = p.goles?.nuestros ?? 0;
-  const c = p.goles?.suyos ?? 0;
-  return [a ? `${a} a favor` : "", c ? `${c} en contra` : ""].filter(Boolean).join(", ");
-};
+/* 27/12/2026 (los tres jueces: «a 390 px se corta en “1 en co…”»): la opción corta, «J17 · Huesca 3-1»; el recuento ya lo dan las pastillas de los goles. */
+const opcionCorta = (p: PartidoIndice) => `J${p.jornada ?? "?"} · ${p.rival} ${p.goles?.nuestros ?? 0}-${p.goles?.suyos ?? 0}`;
 /** Verde si ganamos, rojo si perdimos, oro si empate. */
 const colorResultado = (p: PartidoIndice) => {
   const a = p.goles?.nuestros ?? 0;
@@ -167,7 +163,7 @@ export function GolExplicado({ partidos }: { partidos: PartidoIndice[] }) {
       {/* 15/12/2026 (expertos): partido y gol en una sola franja, para que el reproductor suba. */}
       {/* 16/12/2026 (expertos): un desplegable con el resultado y el recuento, y los goles como fichas. */}
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <SelectorJornada partidos={conGoles} valor={partido} cambia={(p) => { setPartido(p); setI(0); }} color={colorResultado} etiqueta={(p) => `J${p.jornada ?? "?"} · ${p.rival} (${p.goles?.nuestros ?? 0}-${p.goles?.suyos ?? 0}) · ${recuento(p)}`} />
+        <SelectorJornada partidos={conGoles} valor={partido} cambia={(p) => { setPartido(p); setI(0); }} color={colorResultado} etiqueta={opcionCorta} />
         {fichas.length > 0 && <span className="mx-1 hidden h-5 w-px bg-white/15 sm:block" />}
         {fichas.map((f, k) => (
           <button key={f.k} type="button" onClick={() => setI(k)} title={f.solo ? `${f.solo.penalti ? "De penalti" : "Gol"}: sólo vídeo (sin 2D del GPS)` : undefined} className={`rounded-full border px-3 py-1 text-left text-sm ${actual === f ? "border-white/40 bg-white/10" : "border-white/15 hover:border-white/30"}`}>
@@ -177,10 +173,6 @@ export function GolExplicado({ partidos }: { partidos: PartidoIndice[] }) {
             {f.solo && <span className="ml-1 text-xs text-white/55">· {f.solo.penalti ? "penalti, " : ""}vídeo</span>}
           </button>
         ))}
-        <Link href="/analisis-goles" className={`${ENLACE} ml-auto`} title="Franjas, local y visitante y tipología de todos los goles de la temporada">
-          <ListVideo size={13} className="text-[#C8A96B]" aria-hidden />
-          Todos los goles
-        </Link>
       </div>
       {cargando && !doc ? (
         <p className="text-white/60">Leyendo los goles…</p>
@@ -188,11 +180,14 @@ export function GolExplicado({ partidos }: { partidos: PartidoIndice[] }) {
         <p className="text-white/60">Este partido aún no tiene los goles preparados: se crean la próxima vez que se procese en el Condicional.</p>
       ) : (
         <>
-          {meta && <EnlacesDelGol p={meta} g={actual} />}
+          {/* 27/12/2026 (análisis, 390 px: «selector, goles y seis botones empujan titular y vídeo a media pantalla»): los enlaces, debajo del reproductor. */}
           {actual.gol && doc ? (
-            <Explicador key={`${partido}-${actual.k}`} doc={doc} g={actual.gol} fecha={meta?.fecha ?? doc.fecha} otroGol={otroGol} />
+            <Explicador key={`${partido}-${actual.k}`} doc={doc} g={actual.gol} fecha={meta?.fecha ?? doc.fecha} otroGol={otroGol} pie={meta ? <EnlacesDelGol p={meta} g={actual} /> : null} />
           ) : actual.solo ? (
-            <SoloVideo key={`${partido}-${actual.k}`} partido={partido} rival={meta?.rival ?? doc?.rival ?? ""} fecha={meta?.fecha ?? doc?.fecha ?? ""} g={actual.solo} />
+            <>
+              <SoloVideo key={`${partido}-${actual.k}`} partido={partido} rival={meta?.rival ?? doc?.rival ?? ""} fecha={meta?.fecha ?? doc?.fecha ?? ""} g={actual.solo} />
+              {meta && <EnlacesDelGol p={meta} g={actual} />}
+            </>
           ) : null}
         </>
       )}
@@ -256,6 +251,10 @@ function EnlacesDelGol({ p, g }: { p: PartidoIndice; g: { parte: number; segundo
         <Target size={13} className="text-[#C8A96B]" aria-hidden />
         ABP del {p.rival}
       </Link>
+      <Link href="/analisis-goles" className={ENLACE} title="Franjas, local y visitante y tipología de todos los goles de la temporada">
+        <ListVideo size={13} className="text-[#C8A96B]" aria-hidden />
+        Todos los goles
+      </Link>
     </nav>
   );
 }
@@ -271,7 +270,7 @@ function enMedio(ps: (Punto | null)[], f: number): Punto | null {
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 }
 
-function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: string; otroGol: (d: number) => void }) {
+function Explicador({ doc, g, fecha, otroGol, pie }: { doc: DocGoles; g: Gol; fecha: string; otroGol: (d: number) => void; pie?: ReactNode }) {
   /* 13/12/2026: «Para entrenar», sólo con «Qué entrenar» encendido en Ajustes. */
   const verEntrenar = useTextosEntrenar();
   const ex = useMemo(() => {
@@ -463,6 +462,31 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
     </li>
   );
 
+  /* Las fichas de los nuestros en la lámina, para apartar de ellas los rótulos de las acciones. */
+  const RF = 18;
+  const centros = Object.values(pos)
+    .map((ps) => enMedio(ps, n))
+    .filter((p): p is Punto => Boolean(p))
+    .map((p) => P(p[0], p[1]));
+  const anchoLam = medio ? H : W;
+  const rotulos = hechos
+    .map((e, k) => ({ e, k }))
+    .filter(({ e }) => t - e[0] < 3)
+    .map(({ e, k }) => {
+      const col = e[4] === 1 ? "#7FB3F0" : "#FF8A8A";
+      const [x1, y1] = P(e[1]!, e[2]!);
+      const texto = `${tipoEs(e[3])}${e[4] === 1 ? (e[5] && doc.jugadores[e[5]] ? ` · ${doc.jugadores[e[5]].nombre.split(" ").slice(-1)[0]}` : e[9] ? ` · ${e[9].split(" ").slice(-1)[0]}` : "") : e[9] ? ` · ${e[9].split(" ").slice(-1)[0]} (${doc.rival})` : ` · ${doc.rival}`}`;
+      const haciaDentro = x1 > anchoLam * 0.6;
+      const fs = 18 * K;
+      const largo = texto.length * fs * 0.56;
+      const x = haciaDentro ? x1 - 10 : x1 + 10;
+      const izq = haciaDentro ? x - largo : x;
+      const choca = (y: number) => centros.some(([cx, cy]) => cx + RF * K * 1.2 > izq && cx - RF * K * 1.2 < izq + largo && cy + RF * K * 1.2 > y - fs && cy - RF * K * 1.2 < y + 4);
+      const candidatos = [y1 < 40 * K ? y1 + 28 * K : y1 - 10, y1 + 28 * K, y1 - 10 - 2 * RF * K, y1 + 28 * K + 2 * RF * K].filter((y) => y > fs - 16 && y < (medio ? ((H + 40) * 9) / 16 - 24 : H + 16));
+      const y = candidatos.find((c) => !choca(c)) ?? candidatos[0] ?? y1 - 10;
+      return { k, x, y, ancla: haciaDentro ? ("end" as const) : ("start" as const), col, texto };
+    });
+
   const campo2d = (
     <div className="relative overflow-hidden">
       <Cesped etiqueta={`Gol del ${g.minuto + 1}′ explicado`} mitad={medio ? (g.aFavor ? "derecha" : "izquierda") : undefined} altoMax={medio ? "78vh" : undefined}>
@@ -485,14 +509,6 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
                 </>
               )}
               <circle cx={x1} cy={y1} r={6 * K} fill={col} />
-              {/* 25/12/2026 (marketing: «pase · Ruiz» no salía en el relato): el nombre de los dos equipos, el rival marcado como tal. */}
-              {/* 25/12/2026 (ronda 2: «pase · Ruiz (Huesca)» se salía por la derecha): cerca de la banda derecha, el rótulo va hacia dentro. */}
-              {reciente && (
-                <text x={x1 > (medio ? H : W) * 0.6 ? x1 - 10 : x1 + 10} y={y1 < 40 * K ? y1 + 28 * K : y1 - 10} textAnchor={x1 > (medio ? H : W) * 0.6 ? "end" : "start"} fontSize={18 * K} fontWeight={800} fill={col} stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
-                  {tipoEs(e[3])}
-                  {e[4] === 1 ? (e[5] && doc.jugadores[e[5]] ? ` · ${doc.jugadores[e[5]].nombre.split(" ").slice(-1)[0]}` : e[9] ? ` · ${e[9].split(" ").slice(-1)[0]}` : "") : e[9] ? ` · ${e[9].split(" ").slice(-1)[0]} (${doc.rival})` : ` · ${doc.rival}`}
-                </text>
-              )}
             </g>
           );
         })}
@@ -511,7 +527,8 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
           estela.push([cx0, cy0]);
           vEst.push(lec.vel[k]?.[ni] ?? null);
           const nt = notaDe.get(k);
-          const col = nt ? COLOR_ETQ[nt.etiqueta] : "rgba(244,241,234,0.55)";
+          /* 27/12/2026 (fútbol y marketing: «las grises, apagadas y con el dorsal diminuto»): sin nota, ficha blanca opaca. */
+          const col = nt ? COLOR_ETQ[nt.etiqueta] : "#FFFFFF";
           const J = doc.jugadores[k];
           const v = lec.vel[k]?.[ni] ?? null;
           const marcado = sel === k;
@@ -523,8 +540,8 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
           return (
             <g key={k} opacity={sel && !marcado ? 0.45 : 1} onClick={() => setSel((x) => (x === k ? null : k))} style={{ cursor: "pointer" }}>
               {estela.length > 1 && <EstelaVel pts={estela} vs={vEst} ancho={marcado ? 6 : 4} />}
-              <circle cx={cx0} cy={cy0} r={(marcado ? 20 : 16) * K} fill={col} stroke={marcado ? AMARILLO : "#0B0F14"} strokeWidth={marcado ? 4 : 2.5} />
-              <text x={cx0} y={cy0 + 5.5 * K} textAnchor="middle" fontSize={14 * K} fontWeight={800} fill="#0B0F14">
+              <circle cx={cx0} cy={cy0} r={(marcado ? RF + 4 : RF) * K} fill={col} stroke={marcado ? AMARILLO : "#0B0F14"} strokeWidth={marcado ? 4 : 2.5} />
+              <text x={cx0} y={cy0 + 6.5 * K} textAnchor="middle" fontSize={18 * K} fontWeight={900} fill="#0B0F14">
                 {J?.dorsal ?? ""}
               </text>
               {/* Nombre sólo del que importa (elegido, el que marca al que remata, los mejorables): antes se pisaban todos. */}
@@ -544,6 +561,16 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
           );
         })}
         {b && <circle cx={P(b[0], b[1])[0]} cy={P(b[0], b[1])[1]} r={9 * Math.sqrt(K)} fill="#FFD84D" stroke="#0B0F14" strokeWidth={2} />}
+        {/*
+        | 27/12/2026 (los tres jueces: «la ficha del 7 tapa “pase · Ruiz (Huesca)”»): los rótulos de las
+        | acciones, en una capa por encima de las fichas, y apartados si hay una ficha debajo.
+        | (25/12: el nombre de los dos equipos, el rival marcado como tal; cerca de la banda derecha, hacia dentro.)
+        */}
+        {rotulos.map((r) => (
+          <text key={r.k} x={r.x} y={r.y} textAnchor={r.ancla} fontSize={18 * K} fontWeight={800} fill={r.col} stroke="#0B0F14" strokeWidth={4} paintOrder="stroke" pointerEvents="none">
+            {r.texto}
+          </text>
+        ))}
       </Cesped>
       {frase && !verVideo && (
         <div className="pointer-events-none absolute inset-x-4 bottom-4 rounded-xl bg-black/70 px-4 py-2.5 text-center text-[15px] font-semibold leading-snug text-white backdrop-blur sm:text-lg">{frase.texto}</div>
@@ -725,6 +752,7 @@ function Explicador({ doc, g, fecha, otroGol }: { doc: DocGoles; g: Gol; fecha: 
             </li>
           ))}
         </ol>
+        {pie}
       </div>
 
       <aside className="min-w-0 space-y-3">

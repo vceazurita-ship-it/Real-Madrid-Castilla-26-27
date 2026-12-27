@@ -299,11 +299,18 @@ function TuDia() {
 
   const colaFoco = colaDelFoco(tareasHoy, atrasadas);
 
-  /* «Buenas tardes · te quedan 2 de hoy y 1 atrasada · envíos pendientes: 1». */
+  /* «Buenas tardes · te quedan 2 de hoy · envíos pendientes: 1».
+     27/12/2026 (marketing: «8 atrasadas» salía tres veces): la cuenta de
+     atrasadas sólo en su fila; con el día despejado, el titular dice lo que
+     toca («Lo siguiente: detallar la sesión del martes 29 · informe previa el
+     jueves»). */
+  const primerEnvio = envios[0];
   const resumen = [
     pendientesHoy ? `te ${pendientesHoy === 1 ? "queda 1" : `quedan ${pendientesHoy}`} de hoy` : tareasHoy.length ? "lo de hoy está hecho" : "",
-    atrasadas.length ? `${atrasadas.length} ${atrasadas.length === 1 ? "atrasada" : "atrasadas"}` : "",
-    envios.length ? `${envios.length} ${envios.length === 1 ? "envío" : "envíos"} por mandar` : "",
+    !tareasHoy.length && siguiente ? `Lo siguiente: ${textoDesde(siguiente.texto, siguiente.fecha, hoy)}` : "",
+    primerEnvio
+      ? `${primerEnvio.id === "informe-post" ? "informe post" : "informe previa"} ${primerEnvio.fecha === hoy ? "hoy" : `el ${rotuloDia(primerEnvio.fecha).split(" ")[0].toLowerCase()}`}${envios.length > 1 ? ` (+${envios.length - 1})` : ""}`
+      : "",
   ].filter(Boolean);
 
   return (
@@ -330,9 +337,10 @@ function TuDia() {
               onClick={() => setFoco(true)}
               /* 17/12/2026 (estilo visual común): neutro; el oro de la portada es «Ficha del rival». */
               className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.03] px-4 text-sm font-semibold text-white/85 transition hover:-translate-y-px hover:bg-white/[0.07]"
-              title="Las pendientes, una a una: H hecha · S saltar · P mañana"
+              title={`Las ${colaFoco.length} pendientes, una a una: H hecha · S saltar · P mañana`}
             >
-              <Target className="h-4 w-4 text-[#C8A96B]" aria-hidden /> Modo foco · <span className="font-mono tabular-nums">{colaFoco.length}</span>
+              <Target className="h-4 w-4 text-[#C8A96B]" aria-hidden /> Modo foco
+              <span className="sr-only"> · {colaFoco.length} pendientes</span>
             </button>
           )}
           {tareasHoy.length > 0 && (
@@ -382,13 +390,15 @@ function TuDia() {
       ) : (
         <p className="portada-celda relative mt-4 px-3 py-3 text-[14px] text-white/75">
           {deHoy?.tipo === "libre" ? "Día libre en el microciclo." : "Hoy está despejado."}
-          {siguiente && (
+          {/* 25/12/2026 (fútbol): «mañana» es la del día de la tarea, así que se dice cuál. 27/12/2026: el qué ya va en el titular; aquí, cuándo toca. */}
+          {siguiente && saludo ? (
+            <span className="text-white/60"> Lo siguiente toca el {rotuloDia(siguiente.fecha).replace(/^./, (c) => c.toLowerCase())}.</span>
+          ) : siguiente ? (
             <>
-              {/* 25/12/2026 (fútbol): un viernes salía «Detallar la sesión de mañana · Lunes 28/12»; «mañana» es la del día de la tarea, así que se dice cuál. */}
               {" "}Lo siguiente: <span className="font-semibold text-white/90">{textoDesde(siguiente.texto, siguiente.fecha, hoy)}</span>
               <span className="text-white/55"> · {rotuloDia(siguiente.fecha)}</span>
             </>
-          )}
+          ) : null}
         </p>
       )}
 
@@ -410,6 +420,21 @@ function TuDia() {
         for (const t of atrasadas) porDia.set(t.fecha, [...(porDia.get(t.fecha) ?? []), t]);
         const dias = [...porDia.entries()].sort(([a], [b]) => a.localeCompare(b));
         const cuenta = dias.map(([f, l]) => `${dia(f)} · ${l.length}`).join(", ");
+        /* Las tres más antiguas siempre; plegado, sólo ésas (agrupadas por su día). */
+        const TOPE = 3;
+        const restantes = Math.max(0, atrasadas.length - TOPE);
+        const visibles: [string, TareaDelDia[]][] = verAtrasadas
+          ? dias
+          : (() => {
+              const out: [string, TareaDelDia[]][] = [];
+              let quedan = TOPE;
+              for (const [f, l] of dias) {
+                if (quedan <= 0) break;
+                out.push([f, l.slice(0, quedan)]);
+                quedan -= Math.min(quedan, l.length);
+              }
+              return out;
+            })();
 
         /*
         | 20/11/2026 (ronda 7, los tres jueces): el desglose salía en rosa
@@ -424,6 +449,7 @@ function TuDia() {
             <button
               type="button"
               onClick={() => setVerAtrasadas((v) => !v)}
+              disabled={restantes === 0}
               aria-expanded={verAtrasadas}
               className="flex min-h-11 w-full min-w-0 items-center gap-2 px-3 py-2 text-left"
             >
@@ -444,14 +470,14 @@ function TuDia() {
                 <span className="sr-only">{cuenta}</span>
               </span>
               <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold" style={{ color: "var(--rmcf-gold-ink)" }}>
-                {verAtrasadas ? "Plegar" : "Verlas"}
-                <ChevronRight className={`h-4 w-4 transition-transform ${verAtrasadas ? "rotate-90" : ""}`} aria-hidden />
+                {restantes === 0 ? null : verAtrasadas ? "Plegar" : `Ver ${restantes} más`}
+                {restantes > 0 ? <ChevronRight className={`h-4 w-4 transition-transform ${verAtrasadas ? "rotate-90" : ""}`} aria-hidden /> : null}
               </span>
             </button>
 
-            {verAtrasadas ? (
-              <div className="border-t border-white/[0.08] px-3 pb-2.5 pt-1.5">
-                {dias.map(([f, lista]) => (
+            {/* 27/12/2026 (análisis, sigue de la ronda anterior): las 3 más antiguas, a la vista con su «Hecha»; el resto, tras «Verlas». */}
+            <div className="border-t border-white/[0.08] px-3 pb-2.5 pt-1.5">
+                {visibles.map(([f, lista]) => (
                   <div key={f} className="mt-1.5 first:mt-0">
                     <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-white/65">
                       {dia(f)} · {lista.length}
@@ -491,8 +517,7 @@ function TuDia() {
                 >
                   Pasarlas a hoy
                 </button>
-              </div>
-            ) : null}
+            </div>
           </div>
         );
       })()}

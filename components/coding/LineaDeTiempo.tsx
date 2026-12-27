@@ -202,6 +202,13 @@ export function LineaDeTiempo({
     [clips],
   );
 
+  /* 27/12/2026 (jueces de partido: «0 cortes» bajo una cabecera que dice «1 corte»): los vídeos enteros
+     de jugador no son acciones y no van en la pista, pero se nombran al lado para que las cuentas cuadren. */
+  const enteros = clips.length - acciones.length;
+  const rotuloCortes = `${acciones.length} ${acciones.length === 1 ? "corte" : "cortes"}${cortesDeEsteVideo || enteros > 0 ? " en este vídeo" : ""}${
+    enteros > 0 ? ` · ${enteros} ${enteros === 1 ? "vídeo entero de jugador" : "vídeos enteros de jugador"}, aparte` : ""
+  }`;
+
   const filas = useMemo(() => {
     if (modo === "una" || acciones.length === 0) {
       return [{ id: "todo", nombre: "", color: "", clips: acciones }];
@@ -610,7 +617,7 @@ export function LineaDeTiempo({
               ? formateaMs(encima)
               : lupa > 1
                 ? `${formateaMs(ventana.desde)} – ${formateaMs(ventana.desde + ventana.tramo)}`
-                : `${acciones.length} ${acciones.length === 1 ? "corte" : "cortes"}${cortesDeEsteVideo ? " en este vídeo" : ""}`}
+                : rotuloCortes}
         </span>
 
         <span>{formateaMs(duracionMs)}</span>

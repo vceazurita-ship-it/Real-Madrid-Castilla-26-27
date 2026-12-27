@@ -1828,17 +1828,31 @@ export default function MatchPreparation() {
       });
     const nuestro = proyeccionJuego?.nuestroFuerte;
     const VERBO: Record<string, string> = {
-      TouchOpBox: "Entrar al área con gente",
+      TouchOpBox: "Entrar al área con tres o cuatro y llegada de segunda línea",
       ShtIncBl: "Terminar las jugadas",
       ExpG: "Rematar desde dentro del área",
       PosWonA3rd: "Presionar arriba tras pérdida",
       wContra: "Correr al robo",
     };
     /* 14/12/2026 (2.ª vuelta, análisis): también con su enlace y el rival elegido, como las otras. */
+    /* 27/12/2026 (los tres jueces): «26,5 · por partido» no decía de qué. La unidad, la media del grupo y lo que concede el rival. */
+    const UNIDAD_NUESTRA: Record<string, string> = {
+      TouchOpBox: "toques en el área rival por partido",
+      ShtIncBl: "remates por partido",
+      ExpG: "goles esperados (xG) por partido",
+      PosWonA3rd: "balones recuperados en su último tercio por partido",
+      wContra: "contraataques por partido",
+    };
     if (nuestro)
       ideas.push({
         titulo: "Con balón · lo nuestro",
         texto: VERBO[nuestro.clave] ?? "Explotar lo nuestro",
+        ...(nuestro.cifra && UNIDAD_NUESTRA[nuestro.clave]
+          ? {
+              cifra: nuestro.cifra,
+              unidad: `${UNIDAD_NUESTRA[nuestro.clave]} · media ${nuestro.media}${nuestro.delRival && rivalActivo?.EQUIPO ? `; el ${rivalActivo.EQUIPO} concede ${nuestro.delRival}` : ""}`,
+            }
+          : {}),
         base: nuestro.frase,
         enlaces: rivalActivo?.EQUIPO
           ? [
@@ -1906,7 +1920,14 @@ export default function MatchPreparation() {
         /* 17/12/2026 (2.ª vuelta, fútbol): la orden con todos los nuestros del duelo, la misma función que Duelos. */
         texto: ordenDelDuelo(duelo.nuestros, duelo.consigna),
         cifra: v == null ? undefined : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}`,
-        unidad: v == null ? undefined : `diferencia de percentil en el duelo · ${v < 0 ? "ventaja suya" : "ventaja nuestra"}`,
+        /* 27/12/2026 (análisis): «−23 diferencia de percentil» en palabras: quién supera a quién, en qué momento y con qué minutos. */
+        unidad: (() => {
+          if (v == null) return undefined;
+          const nuestros = duelo.quienes || duelo.nuestros.join(" y ");
+          const suyos = duelo.suyos.map((n) => n.replace(/\s*\(.*\)\s*$/, "")).join(" y ");
+          const quien = v < 0 ? `${suyos} supera a ${nuestros}` : `${nuestros} supera a ${suyos}`;
+          return `${quien} ${momento}${duelo.minutaje ? ` · ${duelo.minutaje}` : ""}`;
+        })(),
         base: `${duelo.titulo}, ${momento}: ${duelo.nuestros.join(" y ")} contra ${duelo.suyos.join(" y ")}${firma}.${duelo.base ? ` ${duelo.base.replace(/^Base, /, "").replace(/^m/, "M")}.` : ""}`,
         /* 20/11/2026 (jueces de fútbol): también la ficha de nuestro jugador y la del suyo (con sus cortes), no sólo el duelo. */
         enlaces: [
@@ -1924,11 +1945,12 @@ export default function MatchPreparation() {
     /* 4 · Lo suyo que hay que parar (17/11/2026, ronda 19, jueces de fútbol): ninguno de los tres frenaba su amenaza principal. */
     if (amenaza.length > 0 && rivalActivo?.EQUIPO) {
       const [primero, segundo] = amenaza;
-      const ordenes = [primero, segundo].filter(Boolean).map((p) => p!.orden);
+      /* 27/12/2026 (marketing): una frase a la vista («Marcar a Noureddine: 21 % de los goles esperados de su equipo»); la otra orden, al ⓘ. */
+      const pctXg = primero.clave === "xg" ? /hace el (\d+) %/.exec(primero.dato)?.[1] : undefined;
       ideas.push({
         titulo: "Lo suyo que hay que parar",
-        texto: ordenes.join("; ").replace(/^./, (c) => c.toUpperCase()),
-        base: amenaza.map((p) => `${p.dato}.`).join(" "),
+        texto: pctXg && primero.jugador ? `Marcar a ${primero.jugador} en el área: ${pctXg} % de los goles esperados de su equipo` : primero.orden.replace(/^./, (c) => c.toUpperCase()),
+        base: `${amenaza.map((p) => `${p.dato}.`).join(" ")} Qué hacemos: ${[primero, segundo].filter(Boolean).map((p) => p!.orden).join("; ")}.`,
         ...(primero.barras?.[0]
           ? {
               cifra: primero.barras[0].valor.toLocaleString("es-ES", { maximumFractionDigits: 1 }),
@@ -2684,7 +2706,7 @@ export default function MatchPreparation() {
             {/* 07/12/2026 (el analista): si Wyscout u Opta aún no tienen nuestro último partido, se dice.
                 14/12/2026 (jueces de fútbol, análisis y marketing): sólo al analista; el cuerpo técnico no ve lo que falta. */}
             {/* 14/12/2026 (2.ª vuelta, los tres jueces): ni la franja ámbar ni «pendiente»; una línea gris de hasta dónde llega cada fuente. */}
-            <PendienteFuente comoSello className="mt-2 max-w-3xl" />
+            <PendienteFuente comoSello prefijo="Nuestros partidos: " className="mt-2 max-w-3xl" />
 
             {/* 17/12/2026 (estilo visual común, marketing): la hilera de accesos del rival, en «Ir a ▾» junto a la línea de qué es. */}
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -3394,7 +3416,12 @@ export default function MatchPreparation() {
               {/* El juego que se espera con Opta y Wyscout; el del balón parado va en /scout-rival-abp. */}
               {rivalActivo.EQUIPO && (
                 <div id="proyeccion" className="mp-no-print scroll-mt-56 print:hidden">
-                  <PanelProyeccion tipo="juego" equipo={String(rivalActivo.EQUIPO)} jornada={jornadaDelPlan} />
+                  <PanelProyeccion
+                    tipo="juego"
+                    equipo={String(rivalActivo.EQUIPO)}
+                    jornada={jornadaDelPlan}
+                    yaEnElPlan={{ salida: tresIdeas.some((i) => i.titulo === "Sin balón · su salida"), presion: tresIdeas.some((i) => i.unidad?.startsWith("PPDA")) }}
+                  />
                   {/* 14/12/2026 (2.ª vuelta, análisis y marketing): plegados, para recortar la página; dentro, lo mismo de antes. */}
                   <details className="group mt-4 rounded-2xl border border-white/10 bg-white/[0.02] p-3">
                     {/* 17/12/2026 (estilo visual común): el rótulo corto; el detalle, en su ⓘ. */}

@@ -113,7 +113,7 @@ export function InfoTip({ children, etiqueta = "Cómo se lee", lado = "abajo" }:
 
 export function Bloque({ titulo, frase, info, accion, children, id, className = "" }: { titulo: string; frase?: ReactNode; info?: ReactNode; accion?: ReactNode; children: ReactNode; id?: string; className?: string }) {
   return (
-    <section id={id} className={`scroll-mt-28 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5 ${className}`}>
+    <section id={id} className={`min-w-0 scroll-mt-28 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5 ${className}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">{titulo}</h3>
         {info && <InfoTip etiqueta={`Cómo se lee: ${titulo}`}>{info}</InfoTip>}
@@ -142,11 +142,12 @@ export function Micro({ serie, media, alto = 30, ancho = 120, etiqueta }: { seri
   const y = (v: number) => alto - ((v - min) / span) * (alto - 2);
   return (
     <svg width={ancho} height={alto} viewBox={`0 0 ${ancho} ${alto}`} className="block max-w-full" role="img" aria-label={etiqueta ?? "La temporada, partido a partido"}>
+      {/* 27/12/2026 (/match-plans): un 0 con color propio (una derrota) se pinta como un tope de 3 px, para que no parezca que falta la barra. */}
       {/* 16/12/2026 (3.ª vuelta, análisis: «en “Sin vs con” las barras negativas no se entienden»): con valores negativos, cada barra sale de la raya del cero (hacia abajo, las negativas). */}
       {min < 0 && <line x1={0} x2={ancho} y1={y(0)} y2={y(0)} stroke={tinta(0.35)} strokeWidth={1} />}
       {serie.map((s, i) =>
         s.v == null ? null : (
-          <rect key={i} x={i * w + 1} y={min < 0 ? Math.min(y(s.v), y(0)) : y(s.v)} width={Math.max(1.5, w - 2)} height={min < 0 ? Math.max(1, Math.abs(y(0) - y(s.v))) : alto - y(s.v)} rx={1} fill={s.color ?? (s.actual ? ORO_CP : tinta(0.22))}>
+          <rect key={i} x={i * w + 1} y={min < 0 ? Math.min(y(s.v), y(0)) : s.v === 0 && s.color ? alto - 3 : y(s.v)} width={Math.max(1.5, w - 2)} height={min < 0 ? Math.max(1, Math.abs(y(0) - y(s.v))) : s.v === 0 && s.color ? 3 : alto - y(s.v)} rx={1} fill={s.color ?? (s.actual ? ORO_CP : tinta(0.22))}>
             {s.titulo && <title>{s.titulo}</title>}
           </rect>
         ),
@@ -157,10 +158,12 @@ export function Micro({ serie, media, alto = 30, ancho = 120, etiqueta }: { seri
 }
 
 /** Cambio frente a la referencia, en una pastilla. `sentido` null = carga (neutro); "mas"/"menos" = colorea bueno/malo. */
-export function Delta({ pct, puntos, sentido = null, sufijo }: { pct?: number | null; puntos?: number | null; sentido?: "mas" | "menos" | null; sufijo?: string }) {
+/** `decimales` (27/12/2026, /game-model): 1 para «−7,3 pt»; por defecto, entero. */
+export function Delta({ pct, puntos, sentido = null, sufijo, decimales = 0 }: { pct?: number | null; puntos?: number | null; sentido?: "mas" | "menos" | null; sufijo?: string; decimales?: number }) {
   const v = pct ?? puntos;
   if (v == null || !Number.isFinite(v)) return null;
-  const r = Math.round(v);
+  const f = 10 ** decimales;
+  const r = Math.round(v * f) / f;
   const bueno = sentido && r !== 0 ? (sentido === "mas" ? r > 0 : r < 0) : null;
   const color = bueno == null ? tinta(0.7) : bueno ? ESTADO.bien : ESTADO.alto;
   return (
@@ -169,7 +172,7 @@ export function Delta({ pct, puntos, sentido = null, sufijo }: { pct?: number | 
         {r > 0 ? "▲" : r < 0 ? "▼" : "="}
       </span>
       {r > 0 ? "+" : r < 0 ? "−" : ""}
-      {Math.abs(r)}
+      {Math.abs(r).toLocaleString("es-ES", { minimumFractionDigits: decimales, maximumFractionDigits: decimales })}
       {pct != null ? " %" : " pt"}
       {sufijo ? <span className="font-sans font-normal text-white/55">{sufijo}</span> : null}
     </span>
@@ -200,8 +203,8 @@ export function Heroe({
 }) {
   return (
     <div className="relative flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4">
-      <div className="flex items-center gap-1">
-        <span className="truncate font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">{etiqueta}</span>
+      <div className="flex items-start gap-1">
+        <span className="line-clamp-2 min-w-0 break-words font-mono text-[10px] font-bold uppercase leading-tight tracking-[0.08em] text-white/50 sm:tracking-[0.2em]">{etiqueta}</span>
         {info && <InfoTip etiqueta={`Cómo se lee: ${etiqueta}`}>{info}</InfoTip>}
       </div>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -214,7 +217,7 @@ export function Heroe({
           <Micro serie={serie} media={media} ancho={160} />
         </div>
       )}
-      {pie && <p className="truncate text-[11px] text-white/50">{pie}</p>}
+      {pie && <p className="line-clamp-2 break-words text-[11px] leading-snug text-white/50">{pie}</p>}
     </div>
   );
 }
@@ -282,14 +285,19 @@ export function Segmentos<T extends string>({ valor, onCambia, opciones, etiquet
  * Barra de % frente a su referencia (100 %), con la banda «en su nivel» sombreada.
  * La escala va de 0 a `tope` % (por defecto 200): lo que pasa del tope se marca con una flecha.
  */
-export function BarraBanda({ pct, color, bajo = 80, alto = 120, tope = 200, alto_px = 8, titulo }: { pct: number | null; color: string; bajo?: number; alto?: number; tope?: number; alto_px?: number; titulo?: string }) {
+/** `raya` (27/12/2026, /identidad-posicional): color de la raya de referencia (100); con él va a 2 px, visible en modo día. */
+export function BarraBanda({ pct, color, bajo = 80, alto = 120, tope = 200, alto_px = 8, titulo, raya }: { pct: number | null; color: string; bajo?: number; alto?: number; tope?: number; alto_px?: number; titulo?: string; raya?: string }) {
   if (pct == null) return <div className="h-2" />;
   const x = (v: number) => `${(Math.min(v, tope) / tope) * 100}%`;
   return (
     <div className="relative w-full rounded-full bg-white/[0.06]" style={{ height: alto_px }} title={titulo}>
       <div className="absolute inset-y-0 rounded-full bg-white/[0.08]" style={{ left: x(bajo), width: `calc(${x(alto)} - ${x(bajo)})` }} />
       <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: x(pct), background: color }} />
-      <div className="absolute -inset-y-0.5 w-px bg-white/60" style={{ left: x(100) }} />
+      {raya ? (
+        <div className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full" style={{ left: x(100), background: raya }} />
+      ) : (
+        <div className="absolute -inset-y-0.5 w-px bg-white/60" style={{ left: x(100) }} />
+      )}
       {pct > tope && <span className="absolute -right-1 -top-1 text-[10px] leading-none text-white/70">›</span>}
     </div>
   );

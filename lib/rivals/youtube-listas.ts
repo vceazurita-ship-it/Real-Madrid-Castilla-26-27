@@ -131,7 +131,13 @@ export function parecido(nombreLista: string, equipo: string) {
       (palabra) => palabra.length >= 5 && pegado.includes(palabra),
     ).length;
 
-    return sueltos ? (sueltos / del.length) * 0.7 : 0;
+    if (sueltos) return (sueltos / del.length) * 0.7;
+
+    /* 27/12/2026: y al revés, «nastic» dentro de «gimnastic». */
+    const delPegado = del.join("");
+    const alReves = dela.filter((palabra) => palabra.length >= 5 && delPegado.includes(palabra)).length;
+
+    return alReves ? 0.7 : 0;
   }
 
   return aciertos / del.length;
@@ -155,7 +161,13 @@ export function buscaLista(listas: ListaCanal[], equipo: string, jornadasDelEqui
 
   for (const lista of listas) {
     const porNombre = parecido(lista.nombre, equipo);
-    const porJornada = suyas.has(jornadaDeLista(lista.nombre)) ? 0.6 : 0;
+    /*
+    | 27/12/2026: la jornada sólo vale si el nombre no dice OTRO equipo. «J17
+    | Huesca» se daba por la lista del CE Europa porque su J17 casaba, y la
+    | ficha enseñaba a los del Huesca con nombres del Europa (casados por dorsal).
+    */
+    const otroEquipo = porNombre === 0 && palabrasClave(lista.nombre.replace(/\bJ(?:ORNADA)?\s*\d{1,2}\b/gi, " ")).length > 0;
+    const porJornada = suyas.has(jornadaDeLista(lista.nombre)) && !otroEquipo ? 0.6 : 0;
     const punto = Math.max(porNombre, porJornada);
 
     /* A igual parecido gana la de la jornada más reciente: «J10 Cartagena»
@@ -215,6 +227,8 @@ export type JugadorPlantilla = {
   minutosWyscout?: number;
   /** De dónde salen partidos, titularidades y minutos: «Opta» (como /rivals) o «BeSoccer» de reserva (17/12/2026). Se dice una vez, en el ⓘ. */
   fuenteTemporada?: string;
+  /** Sin percentil de Wyscout, su cifra de Opta en una línea: «21 % de los goles esperados de su equipo · 1.133′ (Opta)» (27/12/2026). */
+  cifraOpta?: string;
 };
 
 /** Una cifra de Wyscout lista para la tarjeta: «Acciones de ataque exitosas 2,7 · P91», con la base entera aparte. */
@@ -483,6 +497,39 @@ function casiDelTitulo(titulo: string, plantilla: JugadorPlantilla[]) {
   return hallados.size === 1 ? [...hallados][0] : null;
 }
 
+/* Lo que puede seguir al dorsal sin ser un nombre: «8 · gol», «Nº 9 ABP». */
+const TRAS_DORSAL_NO_NOMBRE = new Set([
+  "gol", "goles", "abp", "corner", "corners", "falta", "faltas", "penalti", "penaltis", "banda", "saque", "remate", "remates",
+  "centro", "centros", "pase", "pases", "duelo", "duelos", "robo", "robos", "perdida", "perdidas", "presion", "salida",
+  "ataque", "defensa", "transicion", "parte", "jornada", "resumen", "clip", "clips", "corte", "cortes", "vs", "contra",
+]);
+
+/**
+ * ¿El nombre que sigue al dorsal en el título es de otro? (27/12/2026)
+ *
+ * Las palabras justo detrás del número —«3 IVAN RGUEZ», «HUESCA 8 DOUGLAS»,
+ * «Nº19 DIEGO I.»— son el nombre de quien lleva ese dorsal en el vídeo. Si
+ * ninguna de ellas es (o casi es) una palabra del nombre del jugador que lleva
+ * ese número en nuestra plantilla, el número es de otro equipo o de otro
+ * jugador y no vale para asignar. Sin nada detrás («ALGECIRAS CF Nº 19»), o
+ * con un tema («8 · gol»), no contradice.
+ */
+function nombreTrasDorsalContradice(titulo: string, dorsal: string, jugador: JugadorPlantilla) {
+  const tras = new RegExp(`(?:^|\\D)0*${dorsal}(?!\\d)\\s*([^·|:(),/\\-–\\d]*)`).exec(titulo)?.[1] ?? "";
+  const palabras = desnuda(tras)
+    .split(" ")
+    .filter((p) => p.length >= 3 && !TRAS_DORSAL_NO_NOMBRE.has(p))
+    .slice(0, 2);
+
+  if (!palabras.length) return false;
+
+  const suyas = [jugador.nombre, jugador.hoja].flatMap((n) => desnuda(n ?? "").split(" ")).filter((p) => p.length >= 3);
+
+  if (!suyas.length) return false;
+
+  return !palabras.some((p) => suyas.some((s) => casiIgual(p, s) || (p.length >= 4 && s.startsWith(p)) || (s.length >= 4 && p.startsWith(s))));
+}
+
 /**
  * Busca en el título a alguno de los jugadores de la plantilla.
  *
@@ -570,7 +617,17 @@ export function jugadorDelTitulo(
     ? plantilla.filter((jugador) => jugador.dorsal && String(Number(jugador.dorsal)) === dorsal)
     : [];
 
-  const porDorsal = delDorsal.length === 1 ? delDorsal[0] : null;
+  const delNumero = delDorsal.length === 1 ? delDorsal[0] : null;
+
+  /*
+  | 27/12/2026 (los tres jueces): el dorsal SOLO no decide si el título trae
+  | detrás un nombre que no es el suyo. «3 IVAN RGUEZ» (del Huesca) salía como
+  | Marcel Sgró del CE Europa porque los dos llevan el 3. Si el nombre que sigue
+  | al número no casa con el dueño de ese dorsal, el corte no se asigna por
+  | dorsal: o lo reclama un nombre entero, o se queda sin dueño.
+  */
+  const contradice = delNumero ? nombreTrasDorsalContradice(titulo, dorsal, delNumero) : false;
+  const porDorsal = contradice ? null : delNumero;
 
   if (encontrados.length === 0) {
     /* 28/11/2026: sin nombre exacto, el nombre con una letra cambiada; si no, el dorsal. Con el dorsal repetido en la hoja (el 3 de Sotillos y Ale Díez), decide el nombre. */
@@ -588,6 +645,9 @@ export function jugadorDelTitulo(
     /* Un nombre y apellido enteros de OTRO jugador siguen mandando sobre el dorsal. */
     if (esDelDorsal || !hayOtroEntero) return porDorsal;
   }
+
+  /* El dorsal dice uno y el nombre no es el suyo: sólo un nombre y apellido enteros deciden; un trozo, no. */
+  if (contradice && !encontrados.some((item) => item.completo && item.texto.includes(" "))) return null;
 
   encontrados.sort(
     (a, b) =>

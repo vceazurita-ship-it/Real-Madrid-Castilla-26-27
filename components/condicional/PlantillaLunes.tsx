@@ -256,18 +256,39 @@ function MapaNivel({ filas, nc, abre }: { filas: FilaLunes[]; nc: Map<string, st
   const yHi = Math.ceil(Math.max(SEMAFORO.alto + 15, ...xs.map((p) => p.y + 5)) / 10) * 10;
   const sx = (v: number) => izq + ((v - xLo) / (xHi - xLo)) * (W - izq - 10);
   const sy = (v: number) => H - abajo - ((v - yLo) / (yHi - yLo)) * (H - abajo - 10);
-  /* Etiquetas sin pisarse: de arriba abajo, cada una sube hasta que no choca con otra ya puesta. */
-  const puestas: { x: number; y: number; w: number }[] = [];
-  const pts = xs
-    .map((p) => ({ ...p, cx: sx(p.x), cy: sy(p.y) }))
+  /*
+  | Etiquetas sin pisarse (27/12/2026, fútbol: «Ciria tapada por el punto de Martín;
+  | “Aguado” pisa “en su nivel”»): cada una prueba arriba, a la derecha, a la izquierda
+  | y debajo (y luego más arriba) hasta no chocar con otra etiqueta, con ningún punto ni
+  | con el rótulo «en su nivel».
+  */
+  type Caja = { x0: number; x1: number; y0: number; y1: number };
+  const choca = (a: Caja, b: Caja) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  const base = xs.map((p) => ({ ...p, cx: sx(p.x), cy: sy(p.y) }));
+  const ocupadas: Caja[] = [
+    ...base.map((p) => ({ x0: p.cx - 7, x1: p.cx + 7, y0: p.cy - 7, y1: p.cy + 7 })),
+    { x0: sx(SEMAFORO.alto) - 6 - 52, x1: sx(SEMAFORO.alto) - 4, y0: sy(SEMAFORO.bajo) - 16, y1: sy(SEMAFORO.bajo) - 3 },
+  ];
+  const pts = base
     .sort((a, b) => a.cy - b.cy)
     .map((p) => {
       const nombre = nc.get(p.f.j.nombre) ?? p.f.j.nombre;
       const w = nombre.length * 6 + 6;
-      let ly = p.cy - 8;
-      for (let i = 0; i < 10 && puestas.some((q) => Math.abs(q.x - p.cx) < (q.w + w) / 2 && Math.abs(q.y - ly) < 11); i++) ly -= 11;
-      puestas.push({ x: p.cx, y: ly, w });
-      return { ...p, nombre, ly };
+      const sitios: { lx: number; ly: number; ancla: "middle" | "start" | "end" }[] = [
+        { lx: p.cx, ly: p.cy - 9, ancla: "middle" },
+        { lx: p.cx + 9, ly: p.cy + 4, ancla: "start" },
+        { lx: p.cx - 9, ly: p.cy + 4, ancla: "end" },
+        { lx: p.cx, ly: p.cy + 18, ancla: "middle" },
+        ...Array.from({ length: 8 }, (_, i) => ({ lx: p.cx, ly: p.cy - 20 - i * 11, ancla: "middle" as const })),
+      ];
+      const caja = (s: (typeof sitios)[number]): Caja => {
+        const x0 = s.ancla === "middle" ? s.lx - w / 2 : s.ancla === "start" ? s.lx : s.lx - w;
+        return { x0, x1: x0 + w, y0: s.ly - 10, y1: s.ly + 2 };
+      };
+      const dentro = (c: Caja) => c.x0 >= 0 && c.x1 <= W && c.y0 >= 0 && c.y1 <= H;
+      const sitio = sitios.find((s) => dentro(caja(s)) && !ocupadas.some((o) => choca(o, caja(s)))) ?? sitios[0];
+      ocupadas.push(caja(sitio));
+      return { ...p, nombre, ...sitio };
     });
   const marcas = (lo: number, hi: number) => Array.from({ length: Math.floor((hi - lo) / 20) + 1 }, (_, i) => lo + i * 20).filter((v) => v % 20 === 0);
   const declarado = JSON.stringify({ titulo: "Metros y HSR del partido en % de su media", columnas: ["Metros %", "HSR %"], filas: xs.map((p) => ({ nombre: nc.get(p.f.j.nombre) ?? p.f.j.nombre, valores: [Math.round(p.x), Math.round(p.y)] })) });
@@ -299,9 +320,9 @@ function MapaNivel({ filas, nc, abre }: { filas: FilaLunes[]; nc: Map<string, st
         {pts.map((p) => (
           <g key={p.f.j.id} onClick={() => abre(p.f.j.id)} style={{ cursor: "pointer" }}>
             <title>{`${p.f.j.nombre}: metros ${Math.round(p.x)} %, HSR ${Math.round(p.y)} % de su media · ${decisionLarga(p.f)} Toca para verle.`}</title>
-            {Math.abs(p.ly - (p.cy - 8)) > 2 && <line x1={p.cx} y1={p.cy - 5} x2={p.cx} y2={p.ly + 2} stroke={tinta(0.25)} />}
+            {p.ly < p.cy - 15 && <line x1={p.cx} y1={p.cy - 5} x2={p.cx} y2={p.ly + 2} stroke={tinta(0.25)} />}
             <circle cx={p.cx} cy={p.cy} r={6} fill={COLOR_ESTADO[p.f.d.estado]} stroke={tinta(0.85)} strokeWidth={1} />
-            <text x={p.cx} y={p.ly} fontSize={11} textAnchor="middle" fill={tinta(0.85)}>
+            <text x={p.lx} y={p.ly} fontSize={11} textAnchor={p.ancla} fill={tinta(0.85)}>
               {p.nombre}
             </text>
           </g>

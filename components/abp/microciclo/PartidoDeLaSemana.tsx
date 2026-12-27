@@ -12,13 +12,53 @@
  */
 
 import Link from "next/link";
-import { ArrowRight, CalendarClock, ChevronDown, ClipboardList, Film, Flag, LayoutTemplate, Play, Sparkles, Swords } from "lucide-react";
+import { ArrowRight, CalendarClock, Clock, ChevronDown, ClipboardList, Film, Flag, LayoutTemplate, Play, Sparkles, Swords } from "lucide-react";
 
 import { Anillo, ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 import { EscudoEquipo } from "@/components/rivals/EscudoEquipo";
 import { BotonGolesEnVideo, EnlaceComoSonSusGoles } from "@/components/rivals/BotonGolesEnVideo";
 import type { PartidoNuestro } from "@/lib/castilla/calendario";
 import { esSinPartido } from "@/lib/abp/ventana";
+import { useAbpLigas } from "@/hooks/useAbpLigas";
+import { METRICA, equipoQueCasa, posicionEn, tablaDe } from "@/lib/abp-ligas/modelo";
+import { mismoClub } from "@/lib/rivals/mismoClub";
+
+const coma = (v: number) => v.toFixed(1).replace(".", ",");
+
+/*
+| 27/12/2026 (jueces, fútbol; pendiente de la ronda anterior): bajo el nombre del
+| rival, lo que hace a balón parado, con la misma fuente que el laboratorio y la
+| comparativa de ligas (Wyscout, su grupo): cuántos córners en contra le acaban
+| en remate y cuántas jugadas de ABP remata por partido, con su puesto. Sin el
+| equipo en la tabla, no se pinta nada.
+*/
+function LineaAbpRival({ nombre }: { nombre: string }) {
+  const { datos } = useAbpLigas();
+  const liga = datos?.ligas.find((l) => equipoQueCasa(l, "Castilla")) ?? null;
+  const equipo = liga ? (liga.equipos.find((e) => mismoClub(e, nombre)) ?? "") : "";
+
+  if (!liga || !equipo) return null;
+
+  const tabla = tablaDe(liga);
+  const concede = posicionEn(tabla, equipo, METRICA.corPctC);
+  const remata = posicionEn(tabla, equipo, METRICA.abpRemF);
+  const partidos = tabla.find((f) => f.equipo === equipo)?.partidos ?? 0;
+
+  const partes = [
+    concede.valor != null && concede.puesto != null ? `concede remate en ${coma(concede.valor / 10)} de cada 10 córners (${concede.puesto}.º de ${concede.de})` : "",
+    remata.valor != null && remata.puesto != null ? `remata ${coma(remata.valor)} jugadas de ABP por partido (${remata.puesto}.º de ${remata.de})` : "",
+  ].filter(Boolean);
+
+  if (!partes.length) return null;
+
+  return (
+    <p className="mt-1 text-[11.5px] leading-snug text-white/65" title="Puesto: el 1.º es el que menos concede o el que más remata. Wyscout, su grupo de liga.">
+      <span className="font-semibold text-white/80">A balón parado: </span>
+      {partes.join(" · ")}
+      <span className="text-white/45"> · Wyscout{partidos > 0 ? `, ${partidos} partidos` : ""}</span>
+    </p>
+  );
+}
 
 const FECHA = new Intl.DateTimeFormat("es-ES", {
   weekday: "long",
@@ -66,9 +106,12 @@ export function PartidoDeLaSemana({
   enlaces,
   onVerPost,
   onProponer,
+  onPonerMinutos,
   pieza,
   sinTiempo = 0,
 }: {
+  /** 27/12/2026 (jueces): con tareas sin minutos, la acción principal es ponérselos (antes que el boceto). */
+  onPonerMinutos?: () => void;
   partido: PartidoNuestro | null;
   anterior: { rival: string; cuando: string } | null;
   /** El rival escrito en el plan, para cuando el calendario no lo tiene. */
@@ -183,6 +226,8 @@ export function PartidoDeLaSemana({
             </p>
           )}
 
+          {nombre && <LineaAbpRival nombre={nombre} />}
+
           {anterior && (
             /* 27/11/2026 (jueces): en el móvil la bandera se quedaba sola en una línea; ahora va pegada al texto. */
             <p className="mt-1 flex min-w-0 items-start gap-1 text-[11px] text-white/60">
@@ -279,7 +324,25 @@ export function PartidoDeLaSemana({
           </>
         )}
 
-        {vacia && onProponer && (
+        {/* 27/12/2026 (jueces, fútbol y marketing): con tareas puestas sin minutos, primero rellenarlas; el boceto, después y en secundario. */}
+        {vacia && sinTiempo > 0 && onPonerMinutos ? (
+          <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onPonerMinutos}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#C8A96B] px-3.5 py-2 text-[13px] font-semibold text-[#0B0F14] transition hover:brightness-110"
+            >
+              <Clock size={14} aria-hidden />
+              {sinTiempo === 1 ? "Poner minutos a 1 tarea" : `Poner minutos a ${sinTiempo} tareas`}
+            </button>
+            {onProponer && (
+              <button type="button" onClick={onProponer} className={`${enlaceClase} min-h-10`}>
+                <Sparkles size={13} aria-hidden />
+                Proponer boceto
+              </button>
+            )}
+          </div>
+        ) : vacia && onProponer ? (
           <button
             type="button"
             onClick={onProponer}
@@ -288,7 +351,7 @@ export function PartidoDeLaSemana({
             <Sparkles size={14} aria-hidden />
             Proponer boceto
           </button>
-        )}
+        ) : null}
       </div>
 
       {/* ------------------------- A UN TOQUE ------------------------- */}

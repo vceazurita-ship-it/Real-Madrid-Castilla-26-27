@@ -255,6 +255,19 @@ export function SuPeorEscenario({ j, jc, todos, partido }: { j: JugadorResumen; 
           );
         })}
       </div>
+      {/* 27/12/2026 (análisis y marketing: «las marcas y la P no se entienden sin el ⓘ»): leyenda de una línea. */}
+      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-white/60">
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="h-2.5 w-4 rounded-sm" style={{ background: ORO_CP }} /> hoy
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="h-3 w-0 border-l-2 border-dashed" style={{ borderColor: tinta(0.55) }} /> mediana de los {linea}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="h-3 w-1 rounded-full" style={{ background: tinta(0.95) }} /> su pico
+        </span>
+        <span>P = percentil frente a {barras.find((x) => x.pu)?.pu?.n ?? "las"} apariciones de los {linea}</span>
+      </p>
     </Bloque>
   );
 }

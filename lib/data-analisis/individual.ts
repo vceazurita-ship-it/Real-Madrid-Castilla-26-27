@@ -847,7 +847,8 @@ export const METRICAS_JUGADOR: MetricaJugador[] = [
     unidad: "decimal",
     mejorAlto: true,
     puestos: ["POR"],
-    comoLeer: "Las veces que acaba sin encajar, por noventa minutos jugados.",
+    /* 27/12/2026 (jueces, /scout-liga): Wyscout da el total de la temporada, no una tasa, aunque la columna diga «en los 90». */
+    comoLeer: "Las veces que acaba un partido sin encajar: el total de la temporada (no es por 90′).",
   },
 
   /* ---------------------------- DISCIPLINA ------------------------ */

@@ -212,22 +212,17 @@ export function JugadaQueRompe() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2">
-        {(
-          [
-            ["nosotros", "Nosotros (última jornada)"],
-            ["rival", `Próximo rival${plan.rival ? ` · ${plan.rival}` : ""}`],
-          ] as [Modo, string][]
-        ).map(([m, t]) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => setModo(m)}
-            className={`rounded-full border px-3.5 py-1.5 text-sm ${modo === m ? "border-white/40 bg-white/10 text-white" : "border-white/15 text-white/65 hover:border-white/30"}`}
-          >
-            {t}
-          </button>
-        ))}
+      {/* 27/12/2026 (análisis): «Nosotros / Próximo rival» con Segmentos del kit, en una sola fila a 390 px. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <Segmentos
+          etiqueta="De quién son las jugadas"
+          valor={modo}
+          onCambia={(m) => setModo(m)}
+          opciones={[
+            { k: "nosotros" as Modo, t: <span title="La última jornada del Castilla">Nosotros</span> },
+            { k: "rival" as Modo, t: `Próximo rival${plan.rival ? ` · ${plan.rival}` : ""}` },
+          ]}
+        />
       </div>
       <Criterio modo={modo} />
       {cargando && !archivo ? (
@@ -480,16 +475,26 @@ function Calculo({
   */
   const fichaAmenaza = modo === "rival" && amenaza ? amenazaDe(amenaza) : null;
   const ordenMas = fichaAmenaza ? ordenCompleta(fichaAmenaza) : null;
+  /*
+  | 27/12/2026 (análisis y marketing: «tres líneas de conclusión y dos órdenes con flecha»): el titular
+  | de una línea y, debajo, UNA línea con lo que pesa y todas las órdenes tras una sola flecha; el
+  | «7 de 40 con remate» de los tres, al rótulo de «Los 3».
+  */
+  const ordenCarril = fichaAmenaza?.arranque ? ordenContra(fichaAmenaza.arranque.carril) : null;
+  const lineaOrden = ordenMas ? `${ordenMas.hechos} → ${[ordenCarril, ordenMas.orden].filter(Boolean).join(" y ")}` : null;
   const conclusion = amenaza && huellaAmenaza && amenaza.total > 0
     ? modo === "rival" && fichaAmenaza
-      ? `${corto(amenaza.jugador)} es su amenaza: ${fraseAmenaza(fichaAmenaza, amenaza.partidos)}${fichaAmenaza.arranque ? ` → ${ordenContra(fichaAmenaza.arranque.carril)}` : ""}`
+      ? `${corto(amenaza.jugador)} es su amenaza: ${fraseAmenaza(fichaAmenaza, amenaza.partidos)}${ordenCarril && !lineaOrden ? ` → ${ordenCarril}` : ""}`
       : `${corto(amenaza.jugador)} rompe más (${amenaza.total} de ${todasLista.length}${huellaAmenaza.arranque ? `, ${huellaAmenaza.arranque.veces} por ${carrilTexto(huellaAmenaza.arranque.carril)}` : ""}); ${conRemate} de ${todasLista.length} acaban en remate`
     : null;
   /* El orden de la lista, a la vista: por amenaza (xT suyo), de más a menos. */
-  const gruposOrd = grupos!.map((g) => ({ ...g, jugadas: [...g.jugadas].sort((a, b) => b.xtSuyo - a.xtSuyo) }));
+  const gruposTodos = grupos!.map((g) => ({ ...g, jugadas: [...g.jugadas].sort((a, b) => b.xtSuyo - a.xtSuyo) }));
   /* El campo de conjunto: abre en el jugador del titular (rival); «Todos» enseña las de todos. */
   const filtroActivo = modo === "rival" ? (filtroCampo ?? (calculo?.pedido && calculo.pedido.total > 0 ? calculo.pedido.jugadorId : null) ?? amenaza?.jugadorId ?? "todos") : "todos";
   const enCampo = filtroActivo === "todos" ? todasLista : todasLista.filter((j) => j.jugadorId === filtroActivo);
+  /* 27/12/2026 (análisis: «la lista tiene desplazamiento propio y Campeny no se ve»): la lista sigue al jugador elegido en los Segmentos. */
+  const gruposOrd = filtroActivo === "todos" ? gruposTodos : gruposTodos.filter((g) => g.jugadorId === filtroActivo);
+  const delElegido = filtroActivo !== "todos" ? gruposOrd[0] ?? null : null;
   return (
     <div className="space-y-4">
       {conclusion && (
@@ -509,12 +514,11 @@ function Calculo({
               </>
             )}
           </InfoTip>
-          {modo === "rival" && <span className="text-xs text-white/60">{conRemate} de las {todasLista.length} de sus {nJugadores} amenazas acaban en remate</span>}
           {todasLista.length <= TENDENCIA_JUGADAS * 2 && <Pastilla color="#8A8F98">tendencia · {todasLista.length} jugadas</Pastilla>}
         </div>
-        {ordenMas && (
+        {ordenMas && lineaOrden && (
           <p className="text-sm leading-snug text-white/80">
-            {ordenMas.hechos} <b className="text-white">→ {ordenMas.orden}</b>
+            {ordenMas.hechos} <b className="text-white">{lineaOrden.slice(ordenMas.hechos.length + 1)}</b>
           </p>
         )}
         </div>
@@ -531,15 +535,10 @@ function Calculo({
             valor={filtroActivo}
             onCambia={setFiltroCampo}
             opciones={[
-              { k: "todos", t: modo === "rival" ? `Los ${nJugadores}` : "Todos", n: todasLista.length },
+              modo === "rival" ? { k: "todos", t: `Los ${nJugadores} · ${conRemate} de ${todasLista.length} con remate` } : { k: "todos", t: "Todos", n: todasLista.length },
               ...grupos!.filter((g) => g.total > 0).map((g) => ({ k: g.jugadorId, t: `${g.dorsal ? `${g.dorsal} ` : ""}${corto(g.jugador)}`, n: g.total })),
             ]}
           />
-          {filtroActivo !== "todos" && (
-            <button type="button" onClick={() => setFiltroCampo("todos")} className="min-h-[34px] rounded-lg px-2 text-xs font-semibold text-white/70 underline decoration-white/25 underline-offset-2 hover:text-white">
-              Ver las {todasLista.length}{modo === "rival" ? ` de los ${nJugadores}` : ""}
-            </button>
-          )}
         </div>
       )}
       <Conjunto lista={enCampo} total={todasLista.length} elegida={jugada} elige={elige} />
@@ -579,8 +578,8 @@ function Calculo({
           </p>
         )}
         <p className="text-[11px] text-white/50">
-          {nJugadores} {nJugadores === 1 ? "jugador" : "jugadores"}
-          {nJugadores > 5 ? " · desliza para ver todos" : ""} · ordenadas por
+          {delElegido ? corto(delElegido.jugador) : `${nJugadores} ${nJugadores === 1 ? "jugador" : "jugadores"}`}
+          {!delElegido && nJugadores > 5 ? " · desliza para ver todos" : ""} · sus jugadas, ordenadas por
           amenaza (xT, lo que la jugada sube la probabilidad de gol)
         </p>
         <p className="text-[11px] text-white/55">⚽ gol · ◎ remate · ▸ pisa el área · · sin remate</p>

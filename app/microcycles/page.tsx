@@ -30,7 +30,7 @@ import { enlaza, nombreVisible, planDeRegistro, propuestasDeLaSesion, sesionDeFe
 import type { LucideIcon } from "lucide-react";
 import { nombreCorto as nombreCortoEquipo } from "@/lib/abp/informe-graficos";
 import { esFilaDePartido, etiquetaMicro, fechaIsoDeHoja, rivalDelMicro, separaSemanas, tipoDeTareaUnificado } from "@/lib/microciclo/cuenta";
-import { carenciaDelMicro, FASES_CANON, filasDeCarencia, textoBaseCarencia } from "@/lib/microciclo/carencia";
+import { carenciaDelMicro, FASES_CANON, fasesEnContenido, filasDeCarencia, textoBaseCarencia, textoSoloContenido } from "@/lib/microciclo/carencia";
 import { fechasDePartido, mdDelCalendario, microDeHoy as microDeHoyComun } from "@/lib/microciclo/semana-de-hoy";
 import { useCalendario } from "@/hooks/useCalendario";
 import { comoNuestro, horaDelCalendarioLocal } from "@/lib/castilla/calendario";
@@ -1026,6 +1026,9 @@ export default function Page() {
         cog: sum(set.map((r) => r.cargaCog)),
         intensidad: avg(set.map((r) => r.intensidad).filter((n) => n > 0)),
         diversidad: new Set(noComp.map((r) => r.tipo).filter(Boolean)).size,
+        /* 27/12/2026 (jueces de fútbol): los minutos del carrusel dicen su base («en 2 de 4 entrenos»). */
+        diasEntreno: new Set(noComp.map((r) => fechaIso(r.fecha) || r.md).filter(Boolean)).size,
+        diasMedidos: new Set(noComp.filter((r) => r.tiempo > 0).map((r) => fechaIso(r.fecha) || r.md).filter(Boolean)).size,
         desde: fecha.length
           ? new Date(Math.min(...fecha.map((d) => d.getTime())))
           : null,
@@ -1322,11 +1325,11 @@ export default function Page() {
       1
     );
 
-    /* Sólo los ejes con dato (10/11/2026): sin minutos, «Intensidad 0» con «Exig. cog. 9» no dice nada. */
+    /* Sólo los ejes con dato (10/11/2026): sin minutos, «Intensidad 0» con «Exigencia mental 9» no dice nada. */
     return [
       { metric: "Evaluación", value: metrics.eval, raw: metrics.eval },
       { metric: "Intensidad", value: metrics.intensidad, raw: metrics.intensidad },
-      { metric: "Exig. cog.", value: metrics.exigCog, raw: metrics.exigCog },
+      { metric: "Exigencia mental", value: metrics.exigCog, raw: metrics.exigCog },
       {
         metric: "Fís./tarea",
         value: scale(loadTarea, maxPorMicro("carga")),
@@ -1356,7 +1359,7 @@ export default function Page() {
     const base: Record<string, string> = {
       "Evaluación": `Evaluación: media de ${metrics.evaluadas} tarea${metrics.evaluadas === 1 ? "" : "s"} valorada${metrics.evaluadas === 1 ? "" : "s"}`,
       "Intensidad": `Intensidad: media (1-10) de las ${metrics.tareasEntreno} tareas de entreno`,
-      "Exig. cog.": `Exig. cog.: demanda cognitiva media (1-10) de las ${metrics.tareasEntreno} tareas de entreno`,
+      "Exigencia mental": `Exigencia mental (antes «Exig. cog.»): demanda cognitiva media de las ${metrics.tareasEntreno} tareas de entreno, sobre 10 (1 = tarea casi automática, 10 = decidir sin parar: normas, incertidumbre y dificultad altas)`,
       "Fís./tarea": "Fís./tarea: 10 = el micro con más carga física por tarea",
       "Cog./tarea": "Cog./tarea: 10 = el micro con más carga cognitiva por tarea",
       "Diversidad": "Diversidad: 10 = el micro con más tipos de tarea",
@@ -1367,7 +1370,7 @@ export default function Page() {
 
   /*
   | LA MEDIA DE LA TEMPORADA EN CADA BARRA DEL PERFIL (16/11/2026, segunda
-  | vuelta): «Exig. cog. 9» sola no tenía referencia. Por eje, la media de los
+  | vuelta): «Exigencia mental 9» sola no tenía referencia. Por eje, la media de los
   | micros que tienen ese dato (sin el elegido), y cuántos son.
   */
   const mediaPerfil = useMemo(() => {
@@ -1378,12 +1381,12 @@ export default function Page() {
       return {
         "Evaluación": avg(s.map((r) => r.evaluacion).filter((n) => n > 0)),
         "Intensidad": avg(s.map((r) => r.intensidad).filter((n) => n > 0)),
-        "Exig. cog.": avg(s.map((r) => r.exigCog).filter((n) => n > 0)),
+        "Exigencia mental": avg(s.map((r) => r.exigCog).filter((n) => n > 0)),
         "Diversidad": s.length ? Math.min((new Set(s.map((r) => r.tipo).filter(Boolean)).size / maxDiv) * 10, 10) : 0,
       } as Record<string, number>;
     });
     const salida: Record<string, { media: number; n: number; de: number }> = {};
-    for (const eje of ["Evaluación", "Intensidad", "Exig. cog.", "Diversidad"]) {
+    for (const eje of ["Evaluación", "Intensidad", "Exigencia mental", "Diversidad"]) {
       const v = porMicro.map((p) => p[eje]).filter((n) => n > 0);
       if (v.length >= 3) salida[eje] = { media: avg(v), n: v.length, de: porMicro.length };
     }
@@ -1532,8 +1535,10 @@ export default function Page() {
           )
         : null;
     const baseFaltan = carencia && carencia.media !== null ? { media: carencia.media, micros: carencia.micros } : null;
+    /* 27/12/2026 (jueces de fútbol): la fase que falta por la columna FASE pero que el contenido principal nombra (TAD, «tras pérdida»…) no se da por no trabajada. */
+    const enContenido = micro !== "ALL" && faltan.length ? fasesEnContenido(filasDeCarencia(rows), Number(micro), faltan) : [];
 
-    return { datos, global, sinFase, total: work.length, conFase, enAnillo: datos.reduce((s, d) => s + d.valor, 0), faltan, baseFaltan, principal: lista[0] ?? null };
+    return { datos, global, sinFase, total: work.length, conFase, enAnillo: datos.reduce((s, d) => s + d.valor, 0), faltan, baseFaltan, enContenido, principal: lista[0] ?? null };
   }, [work, rows, micro]);
 
   const tipoMetrics = useMemo(() => groupBy("tipo", work), [work]);
@@ -2154,10 +2159,20 @@ export default function Page() {
   | (0 de 15 tareas; un micro tiene de media 3,2)» y, si ya se jugó, cómo
   | acabó el partido. El recuento baja a la línea de debajo.
   */
+  /* 27/12/2026 (jueces): sin carga ni valoración la rejilla de cifras sólo tendría «Tareas de entreno»; no se pinta. */
+  const soloTareas = !hayCarga && !(metrics.eval > 0) && micro !== "ALL";
+
   const titularConclusion = (() => {
     /* 10/12/2026 (jueces): también con el partido por jugar (la semana en curso), dicho «de momento». */
     if (!selectedMicroStat || !titular || !repartoFases.faltan.length) return "";
-    const corto = faltanCorto(repartoFases.faltan);
+    /* 27/12/2026 (jueces de fútbol): si la fase sólo sale en el contenido principal, se dice así y no «no trabajamos». */
+    const soloEnContenido = repartoFases.enContenido;
+    const sinNada = repartoFases.faltan.filter((f) => !soloEnContenido.some((e) => e.fase === f));
+
+    if (!sinNada.length && soloEnContenido.length) {
+      return `Micro ${etiquetaMicro(selectedMicroStat.micro)}: ${soloEnContenido.map((e) => `${e.fase}, ${textoSoloContenido(e, repartoFases.total)}`).join("; ")}`;
+    }
+    const corto = faltanCorto(sinNada);
 
     if (!corto) return "";
     const nuestro = partidoDelMicro ? comoNuestro(partidoDelMicro.p) : null;
@@ -2173,7 +2188,7 @@ export default function Page() {
 
   const baseConclusion =
     titularConclusion && repartoFases.faltan.length
-      ? `0 de ${repartoFases.total} tareas en ${faltanCorto(repartoFases.faltan)}${repartoFases.baseFaltan ? ` (${textoBaseCarencia(repartoFases.baseFaltan)})` : ""}`
+      ? `0 de ${repartoFases.total} tareas con fase ${faltanCorto(repartoFases.faltan)}${repartoFases.baseFaltan ? ` (${textoBaseCarencia(repartoFases.baseFaltan)})` : ""}`
       : "";
 
   const yAxisWidth = isMobile ? 120 : isNarrow ? 160 : 220;
@@ -2257,6 +2272,7 @@ export default function Page() {
                       {titularConclusion && titularSemana ? `${titularSemana.replace(/^Micro [^·]+· /, "")} · ` : ""}
                       {titular.replace(/^Micro [^:]+: /, "")}
                       {noHechasDelMicro > 0 ? ` · ${noHechasDelMicro} ${noHechasDelMicro === 1 ? "no se hizo" : "no se hicieron"}` : ""}
+                      {soloTareas && microDelta && microDelta.tareas !== 0 && frenteA ? ` · ${microDelta.tareas > 0 ? "+" : "−"}${Math.abs(microDelta.tareas)} frente a ${frenteA}` : ""}
                     </p>
                   ) : null}
                 </div>
@@ -2479,14 +2495,16 @@ export default function Page() {
                         <p className="mt-3 text-[11px] text-white/50">
                           {m.entreno === 0
                             ? "Sólo el partido · sin tareas de entreno"
-                            : `${m.entreno} tarea${m.entreno === 1 ? "" : "s"} de entreno${m.tiempoEntreno > 0 ? ` · ${fmtMin(m.tiempoEntreno)}` : ""}`}
+                            : `${m.entreno} tarea${m.entreno === 1 ? "" : "s"} de entreno${m.tiempoEntreno > 0 ? ` · ${fmtMin(m.tiempoEntreno)}${m.diasMedidos < m.diasEntreno ? ` en ${m.diasMedidos} de ${m.diasEntreno} entrenos` : ""}` : ""}`}
                         </p>
 
-                        <div className="mt-2 h-1.5 rounded-full bg-white/10">
+                        {/* 27/12/2026 (jueces de fútbol): con días sin medir, la barra de carga va rayada (no es la carga entera de la semana). */}
+                        <div className="mt-2 h-1.5 rounded-full bg-white/10" title={m.diasMedidos < m.diasEntreno ? `Carga de ${m.diasMedidos} de ${m.diasEntreno} entrenos: faltan minutos` : undefined}>
                           <div
                             className="h-full rounded-full bg-[#C8A96B]"
                             style={{
                               width: `${(m.load / maxMicroLoad) * 100}%`,
+                              ...(m.diasMedidos < m.diasEntreno ? { backgroundImage: "repeating-linear-gradient(135deg, rgba(0,0,0,0.35) 0 3px, transparent 3px 6px)" } : {}),
                             }}
                           />
                         </div>
@@ -2514,7 +2532,8 @@ export default function Page() {
                 </div>
               )}
 
-              <div className={`grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4 ${loading ? "hidden" : ""}`}>
+              {/* 27/12/2026 (jueces): sin carga ni valoración, «Tareas de entreno» quedaba sola con cinco huecos y repetía la cifra del titular; su cambio pasa al subtítulo. */}
+              <div className={`grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4 ${loading || soloTareas ? "hidden" : ""}`}>
                 <StatCard
                   icon={ListChecks}
                   title="Tareas de entreno"
@@ -2864,7 +2883,8 @@ export default function Page() {
               <div className="mt-8 flex flex-col gap-6">
                 {diasDelMicro.length > 0 && (
                   <Panel
-                    className="order-3"
+                    /* 27/12/2026 (jueces de fútbol): con el partido por jugar, lo que se va a entrenar va lo primero. */
+                    className={partidoPorJugar ? "order-first" : "order-3"}
                     title="La semana en sesión"
                     /* 27/11/2026 (jueces): el análisis de entrenamiento sólo se promete si algún día de la semana lo tiene. */
                     subtitle={
@@ -2874,12 +2894,25 @@ export default function Page() {
                     }
                   >
                     {/* Una lista de días, de arriba abajo (10/11/2026): en dos columnas quedaba el martes a un lado y el miércoles suelto. */}
-                    <div className="grid min-w-0 grid-cols-1 gap-4">
+                    {/* 27/12/2026 (jueces): en escritorio, un día por columna (martes a viernes) con el color de su fase principal; en el móvil, uno debajo de otro. */}
+                    <div className={`grid min-w-0 grid-cols-1 gap-4 ${diasDelMicro.length >= 2 ? "lg:grid-cols-2" : ""} ${diasDelMicro.length >= 5 ? "xl:grid-cols-5" : diasDelMicro.length === 4 ? "xl:grid-cols-4" : diasDelMicro.length === 3 ? "xl:grid-cols-3" : ""}`}>
                       {diasDelMicro.map((d) => {
                         const equipos = sesionDeFecha(almacenEquipos?.sesiones, d.fecha);
+                        const cuentaFases = new Map<string, number>();
+                        for (const r of rows) {
+                          if (String(r.micro) !== micro || fechaIso(r.fecha) !== d.fecha || esFilaDePartido(r)) continue;
+                          const f = String(r.fase ?? "").trim();
+                          if (f) cuentaFases.set(f, (cuentaFases.get(f) ?? 0) + 1);
+                        }
+                        const fasePrincipal = [...cuentaFases.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
 
                         return (
-                          <div key={d.fecha} className="min-w-0 space-y-1.5">
+                          <div
+                            key={d.fecha}
+                            className="min-w-0 space-y-1.5 rounded-xl border border-white/10 bg-white/[0.02] p-2.5"
+                            style={fasePrincipal ? { borderTop: `3px solid ${colorDeFase(fasePrincipal, 0)}` } : undefined}
+                            title={fasePrincipal ? `Fase con más tareas: ${fasePrincipal}` : undefined}
+                          >
                             <p className="text-sm font-semibold">
                               {new Date(`${d.fecha}T12:00:00`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "short" })}
                               {/* 17/12/2026 (estilo común): el MD y la cuenta en Geist Mono, en tinta (el oro sobre fondo claro no se leía). */}
@@ -3364,14 +3397,16 @@ export default function Page() {
                     title={
                       /* 27/11/2026 (jueces): título corto («Sin defensa ni transiciones esta semana»); la cuenta y la media, al subtítulo. */
                       repartoFases.faltan.length
-                        ? `Sin ${faltanCorto(repartoFases.faltan)} ${micro !== "ALL" ? "esta semana" : "en el periodo"}`
+                        ? repartoFases.enContenido.length === repartoFases.faltan.length
+                          ? `${faltanCorto(repartoFases.faltan).replace(/^./, (c) => c.toUpperCase())}: sólo en el contenido`
+                          : `Sin ${faltanCorto(repartoFases.faltan.filter((f) => !repartoFases.enContenido.some((e) => e.fase === f)))} ${micro !== "ALL" ? "esta semana" : "en el periodo"}`
                         : repartoFases.principal
                           ? `Más peso: ${repartoFases.principal[0]} (${fmt1(repartoFases.principal[1])} de ${repartoFases.total} tareas)`
                           : "Reparto por fase de juego"
                     }
                     subtitle={`${
                       repartoFases.faltan.length
-                        ? `0 de ${repartoFases.total} tareas en ${repartoFases.faltan.join(", ")}${repartoFases.baseFaltan ? ` (${textoBaseCarencia(repartoFases.baseFaltan)})` : ""} · `
+                        ? `0 de ${repartoFases.total} tareas con fase ${repartoFases.faltan.join(", ")}${repartoFases.baseFaltan ? ` (${textoBaseCarencia(repartoFases.baseFaltan)})` : ""}${repartoFases.enContenido.map((e) => `; ${e.fase} ${textoSoloContenido(e, repartoFases.total)}`).join("")} · `
                         : ""
                     }${
                       repartoFases.global > 0

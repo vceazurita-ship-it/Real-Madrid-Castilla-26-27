@@ -24,7 +24,7 @@ import { mismoJugador } from "@/lib/fichajes";
 import { PLAYER_PHOTO_FALLBACK } from "@/lib/playerImages";
 import { descargaEnMarcha, encargaDescarga } from "@/lib/trabajos/descargas";
 import { EnlacesJugador, IrAJugador, NombreJugador } from "@/components/individual/EnlacesJugador";
-import { Anillo, ESTADO, FilaConFundido, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
+import { Anillo, Bloque, ESTADO, FilaConFundido, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
 
 import {
   AlertTriangle,
@@ -181,6 +181,15 @@ function getSeasonWeek(fecha: string) {
   );
 
   return Math.floor(diffDays / 7) + 1;
+}
+
+/** «14/12»: el lunes de la semana de temporada `week` (27/12/2026, para la lectura semanal). */
+function lunesCorto(week: number, referencia: string) {
+  const d = new Date(referencia);
+  const año = d.getMonth() >= SEASON_START_MONTH ? d.getFullYear() : d.getFullYear() - 1;
+  const inicio = lunesDeTemporada(año);
+  inicio.setDate(inicio.getDate() + (week - 1) * 7);
+  return `${inicio.getDate()}/${inicio.getMonth() + 1}`;
 }
 
 /** «lun 2 – dom 8 nov»: la semana de temporada `week`; la fecha de un registro da el año. */
@@ -881,7 +890,18 @@ export default function DashboardSeguimiento() {
       percentage: number;
     }[] = [];
 
-    for (let w = weeks[0]; w <= weeks[weeks.length - 1]; w++) {
+    /* 27/12/2026 (fútbol: «enseñar la semana en curso aunque lleve 0 registros: hoy no sale y
+       /calendar sí la cuenta»): sin filtro de mes o semana, la serie llega hasta hoy; la semana
+       de hoy entra con 0 desde el miércoles (lunes y martes manda aún la que acaba de cerrar). */
+    let ultima = weeks[weeks.length - 1];
+    if (!filters.month && !filters.week) {
+      const local = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}T12:00:00`;
+      const deHoy = getSeasonWeek(local);
+      const dia = ((hoy.getDay() + 6) % 7) + 1;
+      ultima = Math.max(ultima, dia <= 2 ? deHoy - 1 : deHoy);
+    }
+
+    for (let w = weeks[0]; w <= ultima; w++) {
       out.push({
         week: `S${w}`,
         desde: inicioDeSemana(w, filteredTracking[0].FECHA),
@@ -894,7 +914,7 @@ export default function DashboardSeguimiento() {
     }
 
     return out;
-  }, [filteredTracking, totalSessions]);
+  }, [filteredTracking, totalSessions, filters.month, filters.week, hoy]);
 
   /* 30/10/2026: qué día de la semana es hoy (1 = lunes), para no comparar
      una semana a medias con una entera. */
@@ -955,16 +975,11 @@ export default function DashboardSeguimiento() {
     }.`;
   })();
 
-  const weeklyDelta = useMemo(() => {
-    if (weeklyData.length < 3) return null;
-    /* La última semana va a medias: se compara la anterior con la otra. */
-    if (weeklyData[weeklyData.length - 1].week === semanaAbierta) return null;
-
-    const last = weeklyData[weeklyData.length - 1].value;
-    const prev = weeklyData[weeklyData.length - 2].value;
-
-    return last - prev;
-  }, [weeklyData, semanaAbierta]);
+  /* La última semana cerrada y la de antes (27/12/2026: la abierta, que ahora sale aunque lleve 0,
+     se salta y se comparan las dos cerradas anteriores). */
+  const cerradasFin = weeklyData.length && weeklyData[weeklyData.length - 1].week === semanaAbierta ? weeklyData.slice(0, -1) : weeklyData;
+  const ultimaCerrada = weeklyData.length >= 3 && cerradasFin.length >= 2 ? cerradasFin[cerradasFin.length - 1] : null;
+  const weeklyDelta = ultimaCerrada ? ultimaCerrada.value - cerradasFin[cerradasFin.length - 2].value : null;
 
   const monthlyData = useMemo(() => {
     const map: Record<number, number> = {};
@@ -1131,16 +1146,21 @@ export default function DashboardSeguimiento() {
       });
     }
 
-    if (weeklyDelta !== null) {
-      const verb =
-        weeklyDelta > 0 ? "sube" : weeklyDelta < 0 ? "baja" : "se mantiene";
+    /* 27/12/2026 (los tres jueces: «“se mantiene 0 seguimientos” está mal construida y esconde la
+       caída»): la semana con su fecha, sus registros, la anterior y la media; en color de aviso si
+       queda por debajo de la media. */
+    if (weeklyDelta !== null && ultimaCerrada) {
+      const n = ultimaCerrada.value;
+      const regs = n === 1 ? "registro" : "registros";
+      const frente =
+        weeklyDelta === 0
+          ? "igual que la anterior"
+          : `${cm(Math.abs(weeklyDelta))} ${weeklyDelta > 0 ? "más" : "menos"} que la anterior`;
 
       out.push({
         icon: TrendingUp,
-        tone: weeklyDelta >= 0 ? "text-emerald-400" : "text-rose-400",
-        text: `La última semana ${verb} ${cm(Math.abs(
-          weeklyDelta
-        ))} seguimientos respecto a la anterior (media semanal: ${cm(weeklyMean)}).`,
+        tone: weeklyMean && n < weeklyMean ? "text-amber-400" : "text-emerald-400",
+        text: `La semana del ${lunesCorto(Number(ultimaCerrada.week.slice(1)), filteredTracking[0]?.FECHA ?? hoy.toISOString())} cerró con ${n} ${regs}, ${frente}; la media de la temporada es ${cm(weeklyMean)}.`,
       });
     }
 
@@ -1233,9 +1253,9 @@ export default function DashboardSeguimiento() {
         .filter((x, _i, todos) => x.falta && (!(aCero.length > 0 && aCeroIds.has(x.p.id)) || !todos.some((y) => y.falta && !aCeroIds.has(y.p.id))))
         .map((x) => ({ id: x.p.id, nombre: nombreVisible(x.p.nombre), /* 17/11/2026 (ronda 20): la etiqueta dice su base: «0 de 1 · su único registro». */
         /* 27/11/2026 (fútbol y marketing, ronda 9): «Todos: 0 de 3» no se entendía; la etiqueta dice qué cuenta. */
-        detalle: x.ultimos.length === 1
-          ? `su único registro, sin objetivo ${menor.name.toLowerCase()}`
-          : `ninguno de sus ${x.ultimos.length} últimos registros con objetivo ${menor.name.toLowerCase()}` }));
+        /* 27/12/2026 (fútbol: «las seis tarjetas repiten la misma frase»): la frase va una vez en el
+           titular; en la fila, sólo la base corta. */
+        detalle: x.ultimos.length === 1 ? "su único registro" : `sus ${x.ultimos.length} últimos` }));
 
       const repetidos = sinObjetivo.filter((x) => aCeroIds.has(x.id)).length;
       out.push({
@@ -1246,7 +1266,7 @@ export default function DashboardSeguimiento() {
         text: `${menor.name} sólo aparece en el ${cm(menor.percentage)} % de los seguimientos, frente al ${cm(mayor.percentage)} % de ${mayor.name.toLowerCase()}: en el próximo registro de cada jugador, anota también un objetivo ${menor.name.toLowerCase()}.`,
         jugadores: sinObjetivo.length ? sinObjetivo : undefined,
         tituloJugadores: sinObjetivo.length
-          ? `${sinObjetivo.length} ${sinObjetivo.length === 1 ? "jugador" : "jugadores"} sin objetivo ${menor.name.toLowerCase()} en sus últimos registros`
+          ? `${sinObjetivo.length} ${sinObjetivo.length === 1 ? "jugador" : "jugadores"} sin objetivo ${menor.name.toLowerCase()} en ninguno de sus últimos registros`
           : undefined,
         baseJugadores: sinObjetivo.length
           ? `hasta sus 3 últimos registros${repetidos > 0 ? " · también están en el aviso de arriba" : aCero.length > 0 ? ` · sin contar a los ${aCero.length} sin seguimiento del aviso de arriba` : ""}`
@@ -1263,6 +1283,8 @@ export default function DashboardSeguimiento() {
     strategyData,
     momentData,
     weeklyDelta,
+    ultimaCerrada,
+    hoy,
     weeklyMean,
     plantillaEnFoco,
     focusData,
@@ -1414,22 +1436,33 @@ export default function DashboardSeguimiento() {
               <div className="hidden md:block h-px flex-1 bg-gradient-to-r from-[#C8A96B]/30 via-white/10 to-transparent" />
             </div>
 
+            {/* 27/12/2026 (marketing: «el título no da la cifra»): titular de una línea con la cobertura de 14 días. */}
+            {!loading && squadSize > 0 && (
+              <p className="mt-3 text-base font-semibold leading-snug text-white sm:text-lg">
+                <span className="font-mono tabular-nums">{cubiertos14} de {squadSize}</span> seguidos en {DIAS_SIN_SEGUIMIENTO} días
+              </p>
+            )}
+
             {/* 16/11/2026 (jueces): lo que pide trabajo, lo primero; cada
                 nombre abre su ficha y lleva a registrar el seguimiento. */}
             {!loading && insights[0]?.jugadores && insights[0].jugadores.length > 0 && (
               /* 17/12/2026 (estilo visual común; análisis: «se repite en /individual y /calendar»): plegado,
                  con la cifra en una Pastilla en la línea de resumen; la lista entera, al abrirlo. */
-              <details role="status" className="group mt-6 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
-                <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 [&::-webkit-details-marker]:hidden">
-                  <span className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">A quién toca seguir</span>
-                  <Pastilla color={ESTADO.alto}>
-                    <span className="font-mono tabular-nums">{insights[0].jugadores.length}</span> sin seguimiento en {DIAS_SIN_SEGUIMIENTO} días
-                  </Pastilla>
-                  <span aria-hidden className="ml-auto text-xs text-white/55 transition group-open:rotate-180">▾</span>
-                </summary>
-                <p className="mt-2 text-sm text-white/80">{insights[0].text}</p>
-                <JugadoresDeLectura jugadores={insights[0].jugadores} />
-              </details>
+              /* 27/12/2026 (marketing: «“A quién toca seguir” sale plegado»): abierto, con los 3 más atrasados
+                 a la vista y su «Registrar»; el resto, tras «Ver los N». La orden, al ⓘ. */
+              <div role="status" className="mt-6">
+                <Bloque
+                  titulo="A quién toca seguir"
+                  info={insights[0].text}
+                  accion={
+                    <Pastilla color={ESTADO.alto}>
+                      <span className="font-mono tabular-nums">{insights[0].jugadores.length}</span> sin seguimiento en {DIAS_SIN_SEGUIMIENTO} días
+                    </Pastilla>
+                  }
+                >
+                  <JugadoresDeLectura jugadores={insights[0].jugadores} tope={3} />
+                </Bloque>
+              </div>
             )}
 
             {/* 27/11/2026 (ronda 9): lo primero tras el aviso, el gráfico de la evolución semanal con su lectura (antes, bajo las tarjetas y los filtros). */}
@@ -1437,6 +1470,15 @@ export default function DashboardSeguimiento() {
               <div className="mt-6">
                   <Panel
                     title="Evolución semanal"
+                    /* 27/12/2026 (análisis y fútbol: «el primer gráfico no tiene titular con cifra»). */
+                    frase={
+                      ultimaCerrada && weeklyMean ? (
+                        <>
+                          <span className="font-mono tabular-nums">{ultimaCerrada.value}</span> {ultimaCerrada.value === 1 ? "registro" : "registros"} en la última semana cerrada, frente a{" "}
+                          <span className="font-mono tabular-nums">{cm(weeklyMean)}</span> de media
+                        </>
+                      ) : undefined
+                    }
                     subtitle={
                       weeklyData.length < 3
                         ? "Seguimientos por semana"
@@ -1751,7 +1793,8 @@ export default function DashboardSeguimiento() {
 
                 <StatCard
                   icon={Target}
-                  title={`Individualización · ${filters.month || filters.week ? "periodo elegido" : "temporada"}`}
+                  /* 27/12/2026 (fútbol y marketing: «INDIVIDUALIZACIÓN» se salía de la tarjeta en el móvil). */
+                  title={`Individuales · ${filters.month || filters.week ? "periodo elegido" : "temporada"}`}
                   value={`${cm(individualShare)} %`}
                   /* 30/10/2026: es la MODALIDAD (individual frente a grupal), no
                      el foco del objetivo; podía coincidir con «Defensivo». */
@@ -1976,14 +2019,20 @@ export default function DashboardSeguimiento() {
                   {/* 16/11/2026 (jueces): el segundo anillo pasa a ser el
                       cruce estrategia × momento, con su conclusión en el
                       título; el total de cada momento va en su cabecera. */}
+                  {/* 27/12/2026 (análisis: «el título dice 399 y la tabla suma 396; “Post” dice 240 y su total 237»):
+                      título, cabeceras y totales, sólo con los registros que llevan los dos datos. */}
+                  {(() => {
+                    const colTotal = (m: string) => estrategiaMomento.filas.reduce((a, fila) => a + (fila.celdas.find((c) => c.momento === m)?.n ?? 0), 0);
+                    const ambos = estrategiaMomento.filas.reduce((a, fila) => a + fila.celdas.reduce((b, c) => b + c.n, 0), 0);
+                    return (
                   <Panel
                     title={
                       estrategiaMomento.mayor.n > 0
                         ? /* 10/12/2026 (marketing): la conclusión con su peso, no sólo la cuenta. */
-                          `Lo más repetido: ${estrategiaMomento.mayor.estrategia.toLowerCase()} ${estrategiaMomento.mayor.momento.toLowerCase()}, ${estrategiaMomento.mayor.n} de los ${conMomento} registros con momento${conMomento > 0 ? ` (${Math.round((estrategiaMomento.mayor.n / conMomento) * 100)} %)` : ""}`
+                          `Lo más repetido: ${estrategiaMomento.mayor.estrategia.toLowerCase()} ${estrategiaMomento.mayor.momento.toLowerCase()}, ${estrategiaMomento.mayor.n} de los ${ambos} registros con estrategia y momento${ambos > 0 ? ` (${Math.round((estrategiaMomento.mayor.n / ambos) * 100)} %)` : ""}`
                         : "Estrategia según el momento"
                     }
-                    subtitle={`Qué recurso se usa en cada momento · registros con los dos datos anotados${conMomento < totalSessions ? ` · ${conMomento} de ${totalSessions} con momento` : ""} · pulsa una fila o una columna para filtrar`}
+                    subtitle={`Qué recurso se usa en cada momento · cada celda cuenta los registros con esa estrategia y ese momento (0 = ninguno con ese par); cabeceras y totales, sólo los ${ambos} que anotan los dos datos${ambos < totalSessions ? ` de ${totalSessions}` : ""}${conMomento < totalSessions ? ` · ${conMomento} con momento` : ""} · pulsa una fila o una columna para filtrar`}
                   >
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[420px] border-separate border-spacing-1 text-sm">
@@ -2002,7 +2051,7 @@ export default function DashboardSeguimiento() {
                                 >
                                   {m.name.toLowerCase()}
                                   <span className="block text-xs font-semibold normal-case tracking-normal text-white/80">
-                                    {m.value} · {cm(m.percentage)} %
+                                    {ambos > 0 ? `${cm(+((colTotal(m.name) / ambos) * 100).toFixed(1))} %` : ""}
                                   </span>
                                 </button>
                               </th>
@@ -2024,7 +2073,6 @@ export default function DashboardSeguimiento() {
                                   }`}
                                 >
                                   {f.estrategia.charAt(0) + f.estrategia.slice(1).toLowerCase()}
-                                  <span className="ml-1 text-white/45">{f.total}</span>
                                 </button>
                               </th>
                               {f.celdas.map((c) => (
@@ -2049,19 +2097,20 @@ export default function DashboardSeguimiento() {
                             <th scope="row" className="pr-2 text-left text-[11px] font-semibold uppercase tracking-wide text-white/60">total</th>
                             {momentData.map((m) => (
                               <td key={m.name} className="px-2 py-2 text-center font-semibold tabular-nums text-white/85">
-                                {estrategiaMomento.filas.reduce((a, fila) => a + (fila.celdas.find((c) => c.momento === m.name)?.n ?? 0), 0)}
+                                {colTotal(m.name)}
                               </td>
                             ))}
                             <td className="px-2 py-2 text-center font-bold tabular-nums text-white">
-                              {estrategiaMomento.filas.reduce((a, fila) => a + fila.celdas.reduce((b, c) => b + c.n, 0), 0)}
+                              {ambos}
                             </td>
                           </tr>
                         </tbody>
                       </table>
                     </div>
-                    {/* 14/12/2026 (2.ª vuelta, marketing): qué es un cero. */}
-                    <p className="mt-2 text-xs text-white/60">Cada celda cuenta registros con esa estrategia y ese momento; 0 = no hay registros con ese par. La cifra pequeña junto a cada estrategia y bajo cada momento cuenta también los registros que no anotan el otro dato; los totales, sólo los que llevan los dos.</p>
+                    {/* 14/12/2026 (2.ª vuelta, marketing): qué es un cero. 27/12/2026: la nota, al ⓘ. */}
                   </Panel>
+                    );
+                  })()}
                 </div>
 
                 {untrackedPlayers.length > 0 && (
@@ -2820,7 +2869,7 @@ export default function DashboardSeguimiento() {
 /* ------------------------------------------------------------------ */
 
 /** Los jugadores que nombra una lectura: su ficha y, a un toque, su calendario y registrar (16/11/2026). */
-function JugadoresDeLectura({ jugadores }: { jugadores: { id: string; nombre: string; detalle: string }[] }) {
+function JugadoresDeLectura({ jugadores, tope = 6 }: { jugadores: { id: string; nombre: string; detalle: string }[]; tope?: number }) {
   /* 20/11/2026 (ronda 4, dos jueces): con muchos, el mismo chip diez veces.
      Si todos llevan la misma etiqueta, se dice una vez; y pasados seis, el
      resto se pliega tras «ver los N». */
@@ -2852,7 +2901,7 @@ function JugadoresDeLectura({ jugadores }: { jugadores: { id: string; nombre: st
       </span>
     </li>
   );
-  const TOPE = 6;
+  const TOPE = tope;
 
   return (
     <div className="mt-2 min-w-0">
@@ -2891,11 +2940,14 @@ function Panel({
   title,
   subtitle,
   action,
+  frase,
   children,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   action?: ReactNode;
+  /** 27/12/2026: titular de una línea con la cifra, bajo el rótulo (como `Bloque`). */
+  frase?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -2907,6 +2959,7 @@ function Panel({
         {subtitle && <InfoTip etiqueta={typeof title === "string" ? `Cómo se lee: ${title}` : "Cómo se lee"}>{subtitle}</InfoTip>}
         {action && <div className="ml-auto flex items-center gap-2">{action}</div>}
       </div>
+      {frase && <p className="-mt-1 mb-3 text-base font-semibold leading-snug text-white sm:text-lg">{frase}</p>}
 
       {children}
     </section>
@@ -2968,15 +3021,26 @@ function BarrasSemanalesCompletas({
   onSelect: (week: string) => void;
 }) {
   const semanaEnCurso = "";
-  const maximo = Math.max(...datos.map((d) => d.value), media, 1);
-  /* 27/11/2026 (análisis, ronda 10): una semana atípica (el pico grupal de 69)
-     aplastaba al resto. Si pasa de 1,6 veces la segunda, el eje se corta: la
-     barra llega arriba con una marca de corte y su cifra real encima. */
-  const segunda = [...datos.map((d) => d.value)].sort((a, b) => b - a)[1] ?? 0;
-  const corta = datos.length >= 3 && segunda > 0 && maximo >= segunda * 1.6 && maximo >= media * 1.5;
-  const tope = corta ? Math.max(segunda * 1.25, media * 1.3, 1) : maximo;
+  /* 27/12/2026 (análisis y fútbol: «en el móvil sólo se ven 8 semanas, pero la escala sigue siendo la
+     del pico de 69, que no está»): el tope, el corte del eje, el «pico» y su leyenda se calculan dos
+     veces: con todas las semanas (desde sm) y con las 8 que se ven en el móvil. */
+  const escalaDe = (ds: typeof datos) => {
+    const maximo = Math.max(...ds.map((d) => d.value), media, 1);
+    /* 27/11/2026 (análisis, ronda 10): una semana atípica (el pico grupal de 69)
+       aplastaba al resto. Si pasa de 1,6 veces la segunda, el eje se corta: la
+       barra llega arriba con una marca de corte y su cifra real encima. */
+    const segunda = [...ds.map((d) => d.value)].sort((a, b) => b - a)[1] ?? 0;
+    const corta = ds.length >= 3 && segunda > 0 && maximo >= segunda * 1.6 && maximo >= media * 1.5;
+    const tope = corta ? Math.max(segunda * 1.25, media * 1.3, 1) : maximo;
+    return { maximo, corta, tope };
+  };
+  const E = escalaDe(datos);
+  const primeraMovil = Math.max(0, datos.length - 8);
+  const M = escalaDe(datos.slice(primeraMovil));
   const alto = 220;
   const rayado = "repeating-linear-gradient(135deg, rgb(var(--rmcf-ink-rgb) / 0.22) 0 4px, transparent 4px 8px)";
+  /* Clase según se vea en las dos vistas, sólo en escritorio o sólo en el móvil. */
+  const segun = (escritorio: boolean, movil: boolean) => (escritorio && movil ? "" : escritorio ? "max-sm:hidden" : movil ? "sm:hidden" : "hidden");
 
   return (
     <div className="pt-2">
@@ -2985,26 +3049,32 @@ function BarrasSemanalesCompletas({
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#6E7F99]" />Grupales</span>
         {media > 0 && <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-white/50" />Media {String(media).replace(".", ",")}</span>}
         {semanaEnCurso && datos.some((d) => d.week === semanaEnCurso) && <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-white/30" style={{ background: rayado }} />En curso (fuera de la media)</span>}
-        {corta && <span className="inline-flex items-center gap-1.5"><span className="h-2 w-3 border-y-2" style={{ borderColor: "rgb(var(--rmcf-ink-rgb) / 0.7)" }} />Eje cortado en la semana pico</span>}
+        {(E.corta || M.corta) && <span className={`inline-flex items-center gap-1.5 ${segun(E.corta, M.corta)}`}><span className="h-2 w-3 border-y-2" style={{ borderColor: "rgb(var(--rmcf-ink-rgb) / 0.7)" }} />Eje cortado en la semana pico</span>}
       </div>
       <div className="overflow-x-auto pb-1">
         {/* 01/12/2026 (S23): en el móvil, las últimas 8 semanas a todo el ancho; el resto desde sm. */}
         <div className="relative flex items-end gap-1 sm:min-w-[var(--ancho-barras)] sm:gap-1.5" style={{ height: alto + 58, ["--ancho-barras" as string]: `${datos.length * 26}px` }}>
           {media > 0 && (
-            <div className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-white/40" style={{ bottom: 22 + (media / tope) * alto }} aria-hidden />
+            <div
+              className="pointer-events-none absolute inset-x-0 bottom-[var(--raya-m)] border-t-2 border-dashed border-white/40 sm:bottom-[var(--raya)]"
+              style={{ ["--raya" as string]: `${22 + (media / E.tope) * alto}px`, ["--raya-m" as string]: `${22 + (media / M.tope) * alto}px` }}
+              aria-hidden
+            />
           )}
           {datos.map((d, i) => {
             const enCurso = d.week === semanaEnCurso;
+            const enMovil = i >= primeraMovil;
             /* 20/11/2026 (ronda 4, jueces): la semana atípica, marcada en el propio gráfico. */
-            const pico = media > 0 && d.value === maximo && d.value >= media * 1.5;
-            const cortada = corta && d.value > tope;
+            const picoE = media > 0 && d.value === E.maximo && d.value >= media * 1.5;
+            const picoM = enMovil && media > 0 && d.value === M.maximo && d.value >= media * 1.5;
+            const cortadaE = E.corta && d.value > E.tope;
+            const cortadaM = enMovil && M.corta && d.value > M.tope;
             const elegida = activa === d.week;
             const atenuada = Boolean(activa) && !elegida;
             const lunes = d.desde.split(" – ")[0].replace(/^lun /, "");
             /* La barra cortada llega al techo y conserva el reparto individual/grupal. */
-            const escala = cortada ? alto / Math.max(1, d.value) : alto / tope;
-            const hInd = d.individual * escala;
-            const hGru = d.grupal * escala;
+            const escalaE = cortadaE ? alto / Math.max(1, d.value) : alto / E.tope;
+            const escalaM = cortadaM ? alto / Math.max(1, d.value) : alto / M.tope;
 
             return (
               <button
@@ -3013,35 +3083,41 @@ function BarrasSemanalesCompletas({
                 onClick={() => onSelect(d.week)}
                 aria-pressed={elegida}
                 title={`Semana del ${lunes}${enCurso ? " (en curso)" : ""}: ${d.value} registros (${d.individual} individuales, ${d.grupal} grupales) · ${d.jugadores} jugadores distintos`}
-                className={`group flex min-w-[22px] flex-1 flex-col items-center justify-end transition ${atenuada ? "opacity-40" : ""} ${i < datos.length - 8 ? "max-sm:hidden" : ""}`}
+                className={`group flex min-w-[22px] flex-1 flex-col items-center justify-end transition ${atenuada ? "opacity-40" : ""} ${enMovil ? "" : "max-sm:hidden"}`}
                 style={{ height: alto + 58 }}
               >
                 <span className="mb-0.5 text-[11px] font-bold tabular-nums text-white/85">
                   {d.value}
                   {/* 27/11/2026 (marketing, ronda 10): la explicación del pico, aquí y no en el titular. */}
-                  {pico && (
+                  {(picoE || picoM) && (
                     /* 10/12/2026 (marketing): sólo «pico» (el texto largo pisaba las barras de al lado); el porqué va bajo el gráfico. */
-                    <span className="block text-[11px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]" title={`${d.grupal} grupales, ${d.individual} individuales`}>
+                    <span className={`block text-[11px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] ${segun(picoE, picoM)}`} title={`${d.grupal} grupales, ${d.individual} individuales`}>
                       pico
                     </span>
                   )}
                 </span>
                 <span className={`flex w-full max-w-[48px] flex-col overflow-hidden rounded-t-md ${elegida ? "ring-2 ring-[#C8A96B]" : ""}`}>
-                  {cortada && (
+                  {(cortadaE || cortadaM) && (
                     <span
                       aria-hidden
                       title="Eje cortado: la barra pasa del techo del gráfico"
-                      className="block h-[7px] w-full border-y-2"
+                      className={`block h-[7px] w-full border-y-2 ${segun(cortadaE, cortadaM)}`}
                       style={{ borderColor: "rgb(var(--rmcf-ink-rgb) / 0.7)", background: "rgb(var(--rmcf-ink-rgb) / 0.08)" }}
                     />
                   )}
-                  <span className="block w-full bg-[#6E7F99]" style={{ height: hGru, backgroundImage: enCurso ? rayado : undefined }} />
-                  <span className="block w-full" style={{ height: hInd, background: GOLD, backgroundImage: enCurso ? rayado : undefined }} />
+                  <span
+                    className="block h-[var(--hm)] w-full bg-[#6E7F99] sm:h-[var(--he)]"
+                    style={{ ["--he" as string]: `${d.grupal * escalaE}px`, ["--hm" as string]: `${d.grupal * escalaM}px`, backgroundImage: enCurso ? rayado : undefined }}
+                  />
+                  <span
+                    className="block h-[var(--hm)] w-full sm:h-[var(--he)]"
+                    style={{ ["--he" as string]: `${d.individual * escalaE}px`, ["--hm" as string]: `${d.individual * escalaM}px`, background: GOLD, backgroundImage: enCurso ? rayado : undefined }}
+                  />
                 </span>
                 {/* 20/11/2026 (ronda 4, juez de fútbol): el mes en el primer lunes de cada mes (y en la primera barra). */}
                 <span className="mt-1 h-[18px] whitespace-nowrap text-[11px] tabular-nums text-white/55">
                   {lunes.replace(/ \p{L}+$/u, "")}
-                  {(i === 0 || Number(lunes.match(/\d+/)?.[0] ?? 99) <= 7) && (
+                  {(i === 0 || i === primeraMovil || Number(lunes.match(/\d+/)?.[0] ?? 99) <= 7) && (
                     <span className="ml-0.5 font-semibold text-white/75">{/ \p{L}+$/u.test(lunes) ? lunes.replace(/^\d+ /, "") : d.desde.split(" ").at(-1)}</span>
                   )}
                 </span>
@@ -3098,14 +3174,18 @@ function StatCard({
   return (
     <div className="relative flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4">
       <div className="flex min-w-0 items-center gap-1">
-        <span className="min-w-0 font-mono text-[10px] font-bold uppercase leading-snug tracking-[0.16em] text-white/55">{title}</span>
+        <span className="min-w-0 break-words font-mono text-[10px] font-bold uppercase leading-snug tracking-[0.1em] text-white/55 sm:tracking-[0.16em]">{title}</span>
         {base && hint && <InfoTip etiqueta={`Cómo se lee: ${title}`}>{hint}</InfoTip>}
       </div>
 
       <div className="flex min-w-0 items-center justify-between gap-2">
-        <span className="min-w-0 font-mono text-3xl font-bold leading-none tabular-nums tracking-tight text-white">{value}</span>
+        <span className="min-w-0 whitespace-nowrap font-mono text-3xl font-bold leading-none tabular-nums tracking-tight text-white">{value}</span>
+        {/* 27/12/2026 (análisis y marketing: «16,7 y 37,3 se repiten en el anillo y en el texto»): el anillo,
+            sin cifra dentro (ya va en la tarjeta) y fuera por debajo de 640 px. */}
         {typeof progress === "number" && (
-          <Anillo pct={progress} color={ORO_CP} tam={44} grosor={5} dentro={<span className="text-[10px]">{cm(progress)}</span>} etiqueta={`${cm(progress)} %`} />
+          <span className="shrink-0 max-sm:hidden">
+            <Anillo pct={progress} color={ORO_CP} tam={40} grosor={5} dentro={null} etiqueta={`${cm(progress)} %`} />
+          </span>
         )}
       </div>
 

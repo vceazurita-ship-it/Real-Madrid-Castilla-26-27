@@ -38,7 +38,7 @@ import { nombreCorto } from "@/lib/abp/informe-graficos";
 import { useCalendario } from "@/hooks/useCalendario";
 import { useSemanaDeHoy } from "@/hooks/useSemanaDeHoy";
 import { comoNuestro, horaDelCalendarioLocal, soloDia } from "@/lib/castilla/calendario";
-import { mdParaMedia, mediasDeCargaPorMd, type DiaConCarga } from "@/lib/microciclo/carga-md";
+import { diasDeCarga, mdParaMedia, mediasDeCargaPorMd, textoMediaMd, type TareaDeCarga } from "@/lib/microciclo/carga-md";
 
 /** Nombre con el que sale el Castilla en la lista de escudos de BeSoccer. */
 const NOSOTROS = "RM Castilla";
@@ -683,40 +683,38 @@ export default function MicroCalendar() {
   | la temporada (3 días o más). Lo visual antes que el calendario.
   */
   const cargaDias = useMemo(() => {
-    const todos: { key: string; md: string; ua: number }[] = [];
+    /* 27/12/2026 (jueces de fútbol): los días y su MD salen de lib/microciclo/carga-md.ts (`diasDeCarga`), los mismos que en Crear o editar microciclo; la media, sólo con lo ya pasado. */
+    const tareasHechas: TareaDeCarga[] = [];
 
     for (const key of sessionDays) {
       const tareas = tasksByDay.get(key) ?? [];
       const entreno = hechasDe(key, tareas.filter((t) => !esFilaDePartido(filaDeCuenta(t))));
-      const ua = entreno.reduce((s, t) => s + (Number(t["Carga Ponderada"]) || 0), 0);
 
-      if (ua <= 0) continue;
-
-      /* 20/11/2026 (jueces): el MD del calendario, el mismo que la casilla (el 10/11 salía como MD-3 de la hoja y era MD+2). */
-      todos.push({ key, md: (mdDelCalendario(key, fechasPartido) || String(entreno[0]?.MD ?? "")).trim().toUpperCase().replace(/\s+/g, ""), ua: Math.round(ua) });
+      for (const t of entreno) tareasHechas.push({ fecha: key, md: String(t.MD ?? ""), ua: Number(t["Carga Ponderada"]) || 0 });
     }
 
-    const suma = new Map<string, { ua: number; n: number }>();
-
-    for (const d of todos) {
-      if (!d.md) continue;
-
-      const s = suma.get(d.md) ?? { ua: 0, n: 0 };
-
-      s.ua += d.ua;
-      s.n += 1;
-      suma.set(d.md, s);
+    const todos: { key: string; md: string; ua: number; sinMinutos?: boolean }[] = diasDeCarga(tareasHechas, fechasPartido).map((d) => ({ key: d.fecha, md: d.md, ua: d.ua }));
+    /* 27/12/2026 (jueces de fútbol): los entrenos hechos sin minutos en la hoja también salen, como hueco rayado (antes el gráfico saltaba del 5 al 15 sin decirlo). Misma regla que «hecha» en la casilla. */
+    const conCarga = new Set(todos.map((d) => d.key));
+    for (const key of sessionDays) {
+      if (conCarga.has(key)) continue;
+      const tareas = tasksByDay.get(key) ?? [];
+      const entreno = tareas.filter((t) => !esFilaDePartido(filaDeCuenta(t)));
+      if (!entreno.length || !estadoDe(key, 0, !tareas.every((t) => t._plan)).hecha) continue;
+      todos.push({ key, md: mdDelCalendario(key, fechasPartido) || mdParaMedia(String(entreno[0]?.MD ?? "")), ua: 0, sinMinutos: true });
     }
+    const medias = mediasDeCargaPorMd(diasDeCarga(tareasHechas, fechasPartido), hoyComun || undefined);
+    const media = new Map([...medias.entries()].map(([md, m]) => [md, m.ua]));
+    const delMes = todos
+      .filter((d) => {
+        const f = parseDateKey(d.key);
 
-    const media = new Map([...suma.entries()].filter(([, s]) => s.n >= 3).map(([md, s]) => [md, Math.round(s.ua / s.n)]));
-    const delMes = todos.filter((d) => {
-      const f = parseDateKey(d.key);
+        return f.getMonth() === active.month && f.getFullYear() === active.year;
+      })
+      .sort((a, b) => a.key.localeCompare(b.key));
 
-      return f.getMonth() === active.month && f.getFullYear() === active.year;
-    });
-
-    return { delMes, media };
-  }, [sessionDays, tasksByDay, active, fechasPartido, hechasDe]);
+    return { delMes, media, medias };
+  }, [sessionDays, tasksByDay, active, fechasPartido, hechasDe, hoyComun, estadoDe]);
 
   /* El mes anterior, en los mismos días (del 1 al último con registros de este mes). */
   const mesPrevio = useMemo(() => {
@@ -793,15 +791,9 @@ export default function MicroCalendar() {
     | lib/microciclo/carga-md.ts, con la misma población: lo apuntado en la
     | hoja hasta hoy (sin el partido).
     */
-    const mediaDe = (etiqueta: string, antesDe: string) => {
-      const dias: DiaConCarga[] = [];
-      tasksByDay.forEach((tareas, key) => {
-        const entreno = tareas.filter((t) => !esFilaDePartido(filaDeCuenta(t)));
-        const md = String(entreno[0]?.MD ?? "");
-        const c = entreno.reduce((s, t) => s + (Number(t["Carga Ponderada"]) || 0), 0);
-        dias.push({ fecha: key, md, ua: c });
-      });
-      const m = mediasDeCargaPorMd(dias, hoyComun && hoyComun < antesDe ? hoyComun : antesDe).get(mdParaMedia(etiqueta));
+    /* 27/12/2026 (jueces de fútbol): la misma media que la casilla y el editor (cargaDias, lib/microciclo/carga-md.ts). */
+    const mediaDe = (etiqueta: string) => {
+      const m = cargaDias.medias.get(mdParaMedia(etiqueta));
       return m ? { ua: m.ua, dias: m.n } : null;
     };
     /* 20/11/2026 (fútbol, ronda 5): sólo los días que vienen; el 20/11 citaba aún el jueves 19 (MD-1). */
@@ -812,7 +804,7 @@ export default function MicroCalendar() {
     ]
       .filter((x): x is { fecha: string; md: string } => x !== null)
       .map((x) => {
-        const m = mediaDe(x.md, x.fecha);
+        const m = mediaDe(x.md);
         return m ? `el ${corto(x.fecha)} (${x.md}) sin pasar de ${m.ua} UA, la media de ${m.dias} ${x.md} de la temporada` : "";
       })
       .filter(Boolean);
@@ -891,8 +883,23 @@ export default function MicroCalendar() {
   | lectura) y la explicación con sus cifras pasa al pie del gráfico.
   */
   const frasesCarga = lecturaCarga.split(/(?<=\.)\s+(?=[A-ZÁÉÍÓÚ])/).filter(Boolean);
-  const ordenCarga = frasesCarga.length > 1 ? frasesCarga.slice(1).join(" ") : frasesCarga[0] ?? lecturaCognitiva;
-  const porqueCarga = [frasesCarga.length > 1 ? frasesCarga[0] : "", ordenCarga === lecturaCognitiva ? "" : lecturaCognitiva].filter(Boolean).join(" ");
+  /*
+  | 27/12/2026 (jueces de fútbol): «subir la carga del día más cargado de la
+  | semana que viene» salía con 6 de 12 entrenos medidos. Con entrenos hechos
+  | sin minutos en la hoja no se da orden: se dice qué falta y el gráfico
+  | enseña esos días rayados, que abren su casilla.
+  */
+  const sinMedir = Math.max(0, monthStats.hechosVista - monthStats.hechos);
+  const ordenCarga =
+    sinMedir > 0 && (lecturaCarga || lecturaCognitiva)
+      ? `${monthStats.hechos} de ${monthStats.hechosVista} entrenos medidos: completar minutos antes de comparar`
+      : frasesCarga.length > 1
+        ? frasesCarga.slice(1).join(" ")
+        : frasesCarga[0] ?? lecturaCognitiva;
+  const porqueCarga =
+    sinMedir > 0 && (lecturaCarga || lecturaCognitiva)
+      ? [frasesCarga[0] ?? "", lecturaCognitiva].filter(Boolean).join(" ")
+      : [frasesCarga.length > 1 ? frasesCarga[0] : "", ordenCarga === lecturaCognitiva ? "" : lecturaCognitiva].filter(Boolean).join(" ");
 
   /*
   | EL TITULAR CON EL DATO (11/11/2026). Antes repetía la tarjeta ENTRENOS
@@ -1139,7 +1146,7 @@ export default function MicroCalendar() {
             etiqueta="Volumen"
             valor={formatMinutes(monthStats.minutos)}
             /* 17/12/2026 (jueces de fútbol): la base, para que «2h 46'» case con los entrenos del mes. */
-            pie={`en ${monthStats.hechos} de ${monthStats.sesiones} entrenos (los que tienen minutos)`}
+            pie={`${monthStats.hechos} de ${monthStats.sesiones} entrenos con minutos`}
             info={`Minutos de entreno en ${MONTHS[active.month].toLowerCase()}, sin los partidos. Sólo suman los ${monthStats.hechos} entrenos con minutos en la hoja de los ${monthStats.sesiones} del mes.`}
           />
           {/* Las dos cargas son puntos sin unidad: se dice de qué salen
@@ -1300,7 +1307,8 @@ export default function MicroCalendar() {
           accentClass: theme === NEUTRAL_THEME ? undefined : theme.cell,
           onClick: () => setSelectedKey(key),
           badges: (
-            <div className="flex min-w-0 items-center gap-1">
+            /* 27/12/2026 (jueces): flex-wrap, las pastillas ya no pisan la casilla de al lado. */
+            <div className="flex min-w-0 flex-wrap items-center justify-end gap-1">
               {md ? (
                 <span
                   className="whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase"
@@ -1332,7 +1340,7 @@ export default function MicroCalendar() {
               {totalMinutes === 0 && !esDiaDePartido(dayTasks) && estadoDia.hecha && (
                 /* 17/12/2026 (estilo visual común; jueces de fútbol): pastilla gris «sin minutos» en vez de texto verde sobre claro. */
                 <Pastilla color={ESTADO.neutro} titulo="Sesión hecha: tiene equipos en Jugadores sesión; la hoja aún no tiene sus minutos">
-                  hecha · sin min.
+                  hecha
                 </Pastilla>
               )}
               {totalMinutes === 0 && !esDiaDePartido(dayTasks) && !estadoDia.hecha && (
@@ -1414,8 +1422,8 @@ export default function MicroCalendar() {
               | guarda minutos previstos: no se inventan.
               */}
               {soloPlan && !partido && md && cargaDias.media.get(md.toUpperCase().replace(/\s+/g, "")) ? (
-                <p className="text-[11px] leading-tight text-white/60" title={`Media de la temporada en los ${md.toUpperCase()} hechos (carga ponderada, sin el partido)`}>
-                  {hechasDelDia.length} {hechasDelDia.length === 1 ? "tarea" : "tareas"} · ≈ {cargaDias.media.get(md.toUpperCase().replace(/\s+/g, ""))} UA, la media de un {md.toUpperCase()}
+                <p className="text-[11px] leading-tight text-white/60" title={`Media de la temporada en los ${md.toUpperCase()} ya hechos (carga ponderada, sin el partido; la misma cifra que Crear o editar microciclo)`}>
+                  {hechasDelDia.length} {hechasDelDia.length === 1 ? "tarea" : "tareas"} · {textoMediaMd(md, cargaDias.medias.get(mdParaMedia(md)))}
                 </p>
               ) : null}
               {noHechas.length ? (
@@ -1713,7 +1721,7 @@ function BarrasCargaMes({
   orden?: string;
   /** Ronda 7: pinchar la fila de un entreno abre su día (con sus enlaces a Jugadores sesión y al análisis). */
   onElige?: (key: string) => void;
-  dias: { key: string; md: string; ua: number }[];
+  dias: { key: string; md: string; ua: number; sinMinutos?: boolean }[];
   media: Map<string, number>;
   mes: string;
   comparacion: { antes: number; ahora: number; mesAntes: string; base: string; nAntes?: number; nAhora?: number } | null;
@@ -1735,7 +1743,7 @@ function BarrasCargaMes({
       info={
         <span className="block space-y-1.5">
           {orden ? <span className="block font-semibold">{titulo}.</span> : null}
-          <span className="block">Una barra por entreno hecho (UA = minutos × intensidad). Encima, sus UA; debajo, el día y su MD (MD-5 = cinco días antes del partido, MD+2 = dos después); la raya es la media de ese MD en la temporada.</span>
+          <span className="block">Una barra por entreno hecho (UA = minutos × intensidad); rayado y sin cifra, el entreno hecho que aún no tiene minutos en la hoja. Encima, sus UA; debajo, el día y su MD (MD-5 = cinco días antes del partido, MD+2 = dos después); la raya es la media de ese MD en la temporada.</span>
           {pie ? <span className="block">{pie}</span> : null}
         </span>
       }
@@ -1753,17 +1761,30 @@ function BarrasCargaMes({
             const m = media.get(d.md);
 
             return (
-              <div key={d.key} className="flex min-w-[30px] flex-1 flex-col items-center gap-1" title={`${d.key.slice(8, 10)}/${d.key.slice(5, 7)} · ${d.md || "sin MD"} · ${d.ua} UA${m ? ` (media del ${d.md}: ${m})` : ""}`}>
-                <span className="font-mono text-[11px] font-semibold leading-none tabular-nums text-white/75">{d.ua}</span>
+              <button
+                type="button"
+                key={d.key}
+                onClick={() => onElige?.(d.key)}
+                className="flex min-w-[30px] flex-1 flex-col items-center gap-1 rounded-md hover:bg-white/5"
+                title={`${d.key.slice(8, 10)}/${d.key.slice(5, 7)} · ${d.md || "sin MD"} · ${d.sinMinutos ? "hecho, sin minutos en la hoja" : `${d.ua} UA`}${m ? ` (media del ${d.md}: ${m})` : ""}`}
+              >
+                <span className="font-mono text-[11px] font-semibold leading-none tabular-nums text-white/75">{d.sinMinutos ? "·" : d.ua}</span>
                 <div className="relative h-20 w-full">
-                  <span className="absolute inset-x-0 bottom-0 rounded-t-[3px]" style={{ height: `${(100 * d.ua) / max}%`, background: colorBarra(d.md) }} />
+                  {d.sinMinutos ? (
+                    <span
+                      className="absolute inset-x-0 bottom-0 rounded-t-[3px] border border-dashed border-white/25"
+                      style={{ height: m ? `${(100 * m) / max}%` : "40%", backgroundImage: "repeating-linear-gradient(135deg, rgb(var(--rmcf-ink-rgb) / .18) 0 3px, transparent 3px 6px)" }}
+                    />
+                  ) : (
+                    <span className="absolute inset-x-0 bottom-0 rounded-t-[3px]" style={{ height: `${(100 * d.ua) / max}%`, background: colorBarra(d.md) }} />
+                  )}
                   {m ? <span className="absolute inset-x-[-2px] h-0.5 rounded-full" style={{ bottom: `${(100 * m) / max}%`, background: "rgb(var(--rmcf-ink-rgb) / .85)" }} /> : null}
                 </div>
                 <span className="whitespace-nowrap text-center text-[11px] leading-tight tabular-nums text-white/65">
                   {Number(d.key.slice(8, 10))}
                   {d.md ? <span className="block text-[10px] text-white/55">{d.md}</span> : null}
                 </span>
-              </div>
+              </button>
             );
           })}
         </div>
@@ -1778,10 +1799,14 @@ function BarrasCargaMes({
                     {Number(d.key.slice(8, 10))}/{Number(d.key.slice(5, 7))} · {d.md || "sin MD"}
                   </span>
                   <span className="relative h-3 rounded-sm bg-white/5">
-                    <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: `${(100 * d.ua) / max}%`, background: colorBarra(d.md) }} />
+                    {d.sinMinutos ? (
+                      <span className="absolute inset-y-0 left-0 rounded-sm border border-dashed border-white/25" style={{ width: m ? `${(100 * m) / max}%` : "40%", backgroundImage: "repeating-linear-gradient(135deg, rgb(var(--rmcf-ink-rgb) / .18) 0 3px, transparent 3px 6px)" }} />
+                    ) : (
+                      <span className="absolute inset-y-0 left-0 rounded-sm" style={{ width: `${(100 * d.ua) / max}%`, background: colorBarra(d.md) }} />
+                    )}
                     {m ? <span className="absolute inset-y-[-2px] w-0.5 rounded-full" style={{ left: `${(100 * m) / max}%`, background: "rgb(var(--rmcf-ink-rgb) / .85)" }} /> : null}
                   </span>
-                  <span className="text-right font-mono font-semibold tabular-nums text-white/80">{d.ua} UA</span>
+                  <span className="text-right font-mono font-semibold tabular-nums text-white/80">{d.sinMinutos ? <span className="font-sans text-[11px] font-normal text-white/55">sin min.</span> : `${d.ua} UA`}</span>
                 </button>
               </li>
             );
@@ -1819,6 +1844,12 @@ function BarrasCargaMes({
               <span className="h-0.5 w-3 rounded-full" style={{ background: "rgb(var(--rmcf-ink-rgb) / .85)" }} aria-hidden />
               media de su MD
             </span>
+            {dias.some((d) => d.sinMinutos) ? (
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2.5 w-2.5 rounded-sm border border-dashed border-white/25" style={{ backgroundImage: "repeating-linear-gradient(135deg, rgb(var(--rmcf-ink-rgb) / .3) 0 2px, transparent 2px 4px)" }} aria-hidden />
+                hecho, sin minutos
+              </span>
+            ) : null}
             {dias.some((d) => !d.md) ? (
               <span className="inline-flex items-center gap-1">
                 <span className="h-2.5 w-2.5 rounded-sm" style={{ background: "rgb(var(--rmcf-ink-rgb) / .35)" }} aria-hidden />
@@ -1826,6 +1857,19 @@ function BarrasCargaMes({
               </span>
             ) : null}
           </p>
+          {/* 27/12/2026 (jueces de fútbol): los días que faltan por medir, con enlace a su casilla. */}
+          {dias.some((d) => d.sinMinutos) ? (
+            <p className="flex flex-wrap items-center gap-1 text-[11px] text-white/60">
+              <span>Sin minutos:</span>
+              {dias
+                .filter((d) => d.sinMinutos)
+                .map((d) => (
+                  <button key={d.key} type="button" onClick={() => onElige?.(d.key)} className="rounded-md border border-white/10 bg-white/[0.03] px-1.5 py-0.5 font-mono tabular-nums text-white/80 hover:border-[#C8A96B]/60">
+                    {Number(d.key.slice(8, 10))}/{Number(d.key.slice(5, 7))}
+                  </button>
+                ))}
+            </p>
+          ) : null}
         </div>
       </div>
     </Bloque>

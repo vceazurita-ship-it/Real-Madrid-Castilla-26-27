@@ -15,7 +15,7 @@ import { Trash2 } from "lucide-react";
 import { Button, Dialog, TextArea, sePuedeDescartar } from "@/components/abp/ui";
 import { Explicativo, useTextosExplicativos } from "@/components/ui/textos-analisis";
 import { porqueDe } from "@/lib/abp/semana-revision";
-import { criterioDe } from "@/lib/abp/criterios";
+import { criterioDe, criteriosDe } from "@/lib/abp/criterios";
 import { chipInk } from "@/lib/theme";
 import {
   ASPECTOS_POR_GRUPO,
@@ -668,7 +668,13 @@ export function TrabajoDialog({
               <span className="font-semibold" style={{ color: "var(--rmcf-gold-ink)" }}>
                 {borrador.objetivo?.trim() ? "Cambiar por · " : "Usar · "}
               </span>
-              {sugerido}
+              {/* 27/12/2026 (jueces): un criterio por aspecto y lado, cada uno con su nombre. */}
+              {criteriosDe(borrador.aspectos, lados, borrador.medio).map((item) => (
+                <span key={`${item.etiqueta}-${item.texto}`} className="block">
+                  {item.etiqueta ? <span className="font-semibold text-white/70">{item.etiqueta}: </span> : null}
+                  {item.texto}
+                </span>
+              ))}
             </button>
           )}
         </div>

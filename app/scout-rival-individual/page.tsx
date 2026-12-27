@@ -66,6 +66,10 @@ import { conTildes } from "@/lib/rivals/tildes";
 import { comoNombre } from "@/lib/duelos-onces";
 import { rotuloDePuesto } from "@/lib/rivals/lineas-puesto";
 import { useRivalPerfiles } from "@/hooks/useRivalPerfiles";
+import { useDocsOpta } from "@/hooks/useDocsOpta";
+import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
+import { casaEquipo } from "@/lib/opta-eventos";
+import { repartoXg } from "@/lib/rivals/reparto-xg";
 import { asignaPerfiles, type PerfilWyscout, type RasgoWyscout } from "@/lib/rivals/perfil-wyscout";
 import { MINUTOS_TENDENCIA, cifraConUnidad, deCadaDiez, enQue, lecturaDelPuesto, nombreDelRasgo } from "@/lib/rivals/metricas-del-puesto";
 
@@ -444,18 +448,6 @@ export default function ScoutRivalIndividual() {
     }
   }, [dorsalesRepetidos, equipo]);
 
-  const perfilesRival = useRivalPerfiles(equipo);
-
-  const perfilPorFicha = useMemo(() => {
-    if (!perfilesRival) return new Map<string, PerfilWyscout>();
-
-    const delEquipo = Object.entries(filasDe)
-      .filter(([k]) => k.startsWith(`${equipo}|`))
-      .map(([k, fila]) => ({ JUGADOR: fila.JUGADOR, "NOMBRE DEPORTIVO": fila["NOMBRE DEPORTIVO"], __k: k }));
-
-    return asignaPerfiles(delEquipo, perfilesRival.perfiles, (f) => f.__k);
-  }, [perfilesRival, filasDe, equipo]);
-
   /*
   | TITULARIDADES DE OPTA, COMO /rivals (17/12/2026, 2.ª vuelta del estilo
   | común, fútbol): «titular en 15 de 16 en BeSoccer» chocaba con la base de
@@ -471,6 +463,42 @@ export default function ScoutRivalIndividual() {
     [filasDe, equipo],
   );
   const minutosOpta = useMinutosOpta(equipo, fichasParaOpta, claveOpta);
+
+  /*
+  | SU CIFRA DE OPTA SIN PERCENTIL (27/12/2026, análisis y fútbol): K.
+  | Noureddine salía sin cifras. Su parte de los goles esperados del equipo
+  | (Opta, la misma cuenta de «Cómo nos hacen daño»), si llega al 8 %.
+  */
+  const { docs: docsXg } = useDocsOpta<[TablaOpta, TablaOpta]>(DOCS_OPTA.equipos, DOCS_OPTA.jugadoresPartidos);
+  const xgPorFicha = useMemo(() => {
+    const [tEquipos, tJugPartidos] = docsXg;
+    const mapa = new Map<string, string>();
+    if (!equipo || !tEquipos || !tJugPartidos) return mapa;
+    const id = casaEquipo(equipo, aObjetos(tEquipos).map((f) => ({ teamId: String(f.teamId ?? ""), equipo: String(f.equipo ?? "") })));
+    const reparto = id && id !== CASTILLA_OPTA ? repartoXg(aObjetos(tJugPartidos), id, 30) : null;
+    if (!reparto) return mapa;
+    for (const [k, r] of asignaPerfiles(fichasParaOpta, reparto.jugadores, claveOpta)) {
+      if (r.pct >= 8 && r.minutos >= 270) mapa.set(k, `${Math.round(r.pct)} % de los goles esperados de su equipo · ${Math.round(r.minutos).toLocaleString("es-ES")}′ (Opta)`);
+    }
+    return mapa;
+  }, [docsXg, equipo, fichasParaOpta]);
+
+  const perfilesRival = useRivalPerfiles(equipo);
+
+  const perfilPorFicha = useMemo(() => {
+    if (!perfilesRival) return new Map<string, PerfilWyscout>();
+
+    const delEquipo = Object.entries(filasDe)
+      .filter(([k]) => k.startsWith(`${equipo}|`))
+      .map(([k, fila]) => ({ JUGADOR: fila.JUGADOR, "NOMBRE DEPORTIVO": fila["NOMBRE DEPORTIVO"], __k: k }));
+
+    /* Con su nombre de Opta como alias (27/12/2026): «K. NOUREDDINE» de la hoja llega a «Khalid» de Wyscout, como en el PDF del once. */
+    return asignaPerfiles(delEquipo, perfilesRival.perfiles, (f) => f.__k, (f) => {
+      const o = minutosOpta.porFicha.get(f.__k);
+      return o?.jugador ? [o.jugador] : [];
+    });
+  }, [perfilesRival, filasDe, equipo, minutosOpta]);
+
 
   /*
   | EL MISMO ONCE QUE PLANTILLAS RIVALES Y DUELOS (17/11/2026, ronda 21): el
@@ -579,6 +607,7 @@ export default function ScoutRivalIndividual() {
         titularidades: conOpta ? deOpta!.titular : temporada?.titular,
         minutos: conOpta ? deOpta!.minutos : temporada?.minutos,
         fuenteTemporada: conOpta ? "Opta" : temporada?.partidos ? "BeSoccer" : "",
+        cifraOpta: xgPorFicha.get(`${equipo}|${jugador.nombre}`),
         clave: clavesDe[`${equipo}|${jugador.nombre}`],
         amarillas: temporada?.amarillas,
         goles: temporada?.goles,
@@ -597,7 +626,7 @@ export default function ScoutRivalIndividual() {
         titular,
         };
       }),
-    [squads, equipo, etiquetasDe, clavesDe, once, colocacion, filasDe, statsDoc, dorsalesRepetidos, perfilPorFicha, minutosOpta],
+    [squads, equipo, etiquetasDe, clavesDe, once, colocacion, filasDe, statsDoc, dorsalesRepetidos, perfilPorFicha, minutosOpta, xgPorFicha],
   );
 
   const titulares = useMemo(() => plantilla.filter((j) => j.titular), [plantilla]);
@@ -766,6 +795,7 @@ export default function ScoutRivalIndividual() {
                 jornada={jornada || undefined}
                 onReparto={alRepartir}
                 onIrALista={() => setVista("lista")}
+                golesArriba={vista === "clips" && titulares.length > 0}
               />
             ) : (loading || !ordenListo) && !lento ? (
               <EsqueletoPantalla titulo="las plantillas rivales" cifras={0} paneles={1} />

@@ -12,7 +12,8 @@ import { fichaRivalPath, playerKey } from "@/lib/rivals/once";
 import { BANDAS, TIPOS_ACCION, type PorDondeAtaca as Datos } from "@/lib/rivals/por-donde-ataca";
 import { nombrePropio } from "@/lib/rivals/dano";
 import { conTildes } from "@/lib/rivals/tildes";
-import { Bloque, ORO_CP } from "@/components/ui/kit";
+import { Bloque, ESTADO, ORO_CP, Pastilla } from "@/components/ui/kit";
+import { useOnceProbableRival } from "@/hooks/useOnceProbableRival";
 
 /*
 | «Por dónde ataca» (13/11/2026): sus centros, regates, pases al área y
@@ -69,6 +70,13 @@ export function PorDondeAtaca({
   }, [equipo]);
 
   const datos = estado.equipo === equipo ? estado.datos : null;
+  /*
+  | 27/12/2026 (fútbol): «la carga Adria Padillo (extremo derecho)», que no está
+  | en su once, y Enol Coto «(defensa)». En el bloque entero, el puesto es el de
+  | su once probable («carrilero derecho») y quien no es titular lleva «fuera de
+  | su once». En la versión compacta (Scout colectivo) no se pide el once.
+  */
+  const once = useOnceProbableRival(equipo, plantilla, !compacto);
 
   /* Cada nombre de Wyscout, su ficha: la plantilla entera a la vez, uno a uno. */
   const enlaces = useMemo(() => {
@@ -76,8 +84,10 @@ export function PorDondeAtaca({
     const puestos = new Map<string, string>();
     /* El nombre de su ficha (27/11/2026, ronda 10, fútbol): «Jeremy José», no el «Jeremy Jorge» de Wyscout. */
     const vistos = new Map<string, string>();
+    /* Los de Wyscout que no están en su once probable (sólo si se conoce el once). */
+    const fuera = new Set<string>();
 
-    if (!datos?.nombres?.length || !plantilla.length) return { mapa, puestos, vistos };
+    if (!datos?.nombres?.length || !plantilla.length) return { mapa, puestos, vistos, fuera };
 
     const asignados = asignaPerfiles(
       plantilla,
@@ -91,15 +101,20 @@ export function PorDondeAtaca({
       if (casado) {
         mapa.set(casado.jugador, fichaRivalPath(String(ficha.NOMBRE_EQUIPO ?? equipo), playerKey(ficha)));
         /* El puesto de su plantilla, el mismo de todas las pantallas (`puestoDelRival`, 16/11/2026). */
-        const origen = puestoDelRival(String(ficha["POSICIÓN"] ?? "")).origen;
-        if (origen) puestos.set(casado.jugador, origen);
+        const clave = playerKey(ficha);
+        const conOnce = once.titulares.size >= 7;
+        const titular = conOnce && once.titulares.has(clave);
+        const p = puestoDelRival(String(ficha["POSICIÓN"] ?? ""), titular ? once.colocacion.get(clave) ?? null : null);
+        const enSuOnce = p.enElOnce || p.origen;
+        if (enSuOnce) puestos.set(casado.jugador, enSuOnce);
+        if (conOnce && !titular) fuera.add(casado.jugador);
         const suyo = String(ficha["NOMBRE DEPORTIVO"] ?? "").trim() || String(ficha.JUGADOR ?? "").trim();
         if (suyo) vistos.set(casado.jugador, conTildes(nombrePropio(suyo)));
       }
     }
 
-    return { mapa, puestos, vistos };
-  }, [datos, plantilla, equipo]);
+    return { mapa, puestos, vistos, fuera };
+  }, [datos, plantilla, equipo, once]);
 
   if (!datos) return null;
 
@@ -176,6 +191,12 @@ export function PorDondeAtaca({
         {puesto && <>{" "}<span className="text-[12px] font-normal text-white/60">({puesto})</span></>}
       </>
     );
+    const fueraDelOnce = enlaces.fuera.has(jugador) ? (
+      <>
+        {" "}
+        <Pastilla color={ESTADO.neutro} titulo="No está en su once probable (el de Plantillas rivales y Duelos)">fuera de su once</Pastilla>
+      </>
+    ) : null;
 
     return (
       <>
@@ -186,6 +207,7 @@ export function PorDondeAtaca({
         ) : (
           <span className={clase}>{texto}</span>
         )}
+        {fueraDelOnce}
         {conVideo && <>{" "}{botonVideo(jugador)}</>}
       </>
     );
@@ -219,7 +241,9 @@ export function PorDondeAtaca({
         )}
       </span>
       <span className="mt-1 block">
-        Wyscout, temporada. Sus {datos.contados} jugadores de campo con minutos esta temporada. El lado sale del puesto principal en Wyscout (laterales, carrileros y extremos a su banda; el resto, al centro); los centros, del lado desde el que se centra. El % es sobre el total del equipo. Pincha un nombre para abrir su ficha.
+        {/* 27/12/2026 (análisis y fútbol): «por fuera, la izquierda» aquí y «cerrar la derecha antes del centro» en la orden de los centros; se dice qué mide cada una. */}
+        Aquí cada acción va a la banda del puesto de quien la hace (centros, regates, pases al área y progresivas); la orden de «Sus centros» cuenta sólo los centros y desde qué lado sale cada uno, así que pueden señalar bandas distintas. Izquierda y derecha son siempre las suyas (su izquierda es nuestra derecha).
+        {" "}Wyscout, temporada. Sus {datos.contados} jugadores de campo con minutos esta temporada. El lado sale del puesto principal en Wyscout (laterales, carrileros y extremos a su banda; el resto, al centro); los centros, del lado desde el que se centra. El % es sobre el total del equipo. Pincha un nombre para abrir su ficha.
         {/* 20/11/2026 (jueces de fútbol, /rivals y Área): 207 aquí y 208 en las barras del equipo. Son dos descargas de Wyscout distintas. */}
         {total.centros > 0 &&
           ` Sus ${total.centros} centros son la suma jugador a jugador; se rehacen con el «por 90» de cada uno y sus minutos, y el redondeo puede separarlos en uno o dos de la cifra del equipo en Wyscout (la de las barras de centros).`}

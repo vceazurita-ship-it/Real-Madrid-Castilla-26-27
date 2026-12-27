@@ -1186,6 +1186,14 @@ export default function AbpMicrocicloPage() {
 
   const entradas = useMemo(() => trabajosDelPlan(plan), [plan]);
   const totales = useMemo(() => totalesDe(entradas), [entradas]);
+  /* 27/12/2026 (jueces): las tareas puestas sin minutos y sus días («jueves y viernes»). */
+  const sinTiempoSemana = entradas.filter(({ trabajo }) => !(trabajo.minutos > 0));
+  const sinTiempoDias = [...new Set(sinTiempoSemana.map(({ dia }) => dia))];
+  const diasSinTiempo = (() => {
+    const nombres = sinTiempoDias.map((dia) => DIAS.find((item) => item.key === dia)?.label.toLowerCase() ?? dia);
+
+    return nombres.length <= 1 ? (nombres[0] ?? "") : `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
+  })();
 
   /* Con qué comparar las cargas: la media de los demás micros guardados que
      las llevan puestas. Una cifra suelta no lleva a ninguna decisión. */
@@ -2081,7 +2089,15 @@ export default function AbpMicrocicloPage() {
               onProponer={claveActiva && !semanaCerrada ? () => setBocetoAbierto(true) : undefined}
               pieza={pieza}
               /* 14/12/2026 (jueces, tercera vuelta, análisis): las tareas puestas sin minutos, junto a la barra del objetivo. */
-              sinTiempo={entradas.filter(({ trabajo }) => !(trabajo.minutos > 0)).length}
+              sinTiempo={sinTiempoSemana.length}
+              onPonerMinutos={
+                sinTiempoSemana.length
+                  ? () => {
+                      setVista("semana");
+                      setEditor({ trabajo: sinTiempoSemana[0].trabajo, dia: sinTiempoSemana[0].dia, origen: sinTiempoSemana[0].dia });
+                    }
+                  : undefined
+              }
             />
           )}
 
@@ -2103,8 +2119,10 @@ export default function AbpMicrocicloPage() {
                   etiqueta="Vistas del microciclo de balón parado"
                   valor={vista}
                   onCambia={setVista}
+                  /* 27/12/2026 (marketing): a 390 px «Competición» salía cortada: las tres, a ancho igual. */
+                  repartidas
                   opciones={[
-                    { clave: "semana", label: "La semana", icono: PestanaCalendarRange },
+                    { clave: "semana", label: "La semana", corto: "Semana", icono: PestanaCalendarRange },
                     { clave: "reparto", label: "Reparto", icono: PestanaPieChart },
                     { clave: "competicion", label: "Competición", icono: PestanaTrophy },
                   ]}
@@ -2147,7 +2165,10 @@ export default function AbpMicrocicloPage() {
                   titulo="La semana"
                   /* 17/12/2026 (2.ª vuelta, análisis): sin minutos, «tareas sin minutos» ya lo dice la Pastilla de la tarjeta del partido; aquí, el día que más lleva o qué falta. */
                   frase={
-                    totales.minutos > 0
+                    /* 27/12/2026 (marketing): con tareas sin tiempo y el objetivo sin cubrir, el titular lleva la orden: «Faltan 60′ de balón parado: jueves y viernes tienen tarea sin tiempo». */
+                    sinTiempoSemana.length > 0 && totales.minutos < objetivoSemana.minimo
+                      ? `Faltan ${Math.round(objetivoSemana.minimo - totales.minutos)}′ de balón parado: ${diasSinTiempo} ${sinTiempoDias.length === 1 ? "tiene" : "tienen"} tarea sin tiempo`
+                      : totales.minutos > 0
                       ? `${Math.round(totales.minutos)}′ de balón parado en ${entradas.length} ${entradas.length === 1 ? "tarea" : "tareas"} · objetivo ${objetivoSemana.minimo}-${objetivoSemana.maximo}′`
                       : entradas.length
                         ? `${entradas.length} ${entradas.length === 1 ? "tarea" : "tareas"} en la semana · objetivo ${objetivoSemana.minimo}-${objetivoSemana.maximo}′`
@@ -2172,6 +2193,17 @@ export default function AbpMicrocicloPage() {
                     </>
                   }
                   accion={
+                    <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
+                    {/* 27/12/2026 (jueces): mientras haya tareas sin minutos, el acceso a ponérselos va delante. */}
+                    {sinTiempoSemana.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setEditor({ trabajo: sinTiempoSemana[0].trabajo, dia: sinTiempoSemana[0].dia, origen: sinTiempoSemana[0].dia })}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-amber-400/45 bg-amber-400/10 px-3 py-1.5 text-[12.5px] font-semibold text-white/90 transition hover:bg-amber-400/20"
+                      >
+                        {sinTiempoSemana.length === 1 ? "Poner minutos a 1 tarea" : `Poner minutos a ${sinTiempoSemana.length} tareas`}
+                      </button>
+                    )}
                     <Segmentos
                       etiqueta="Cómo se ven los bloques"
                       valor={vistaSemana}
@@ -2183,6 +2215,7 @@ export default function AbpMicrocicloPage() {
                         { k: "compacta" as const, t: "Compacta" },
                       ]}
                     />
+                    </span>
                   }
                 >
                   {/* De qué partido viene y a cuál va: en la tarjeta del partido
@@ -2226,12 +2259,15 @@ export default function AbpMicrocicloPage() {
                   | del objetivo por día de sesión (el de la semana entre los días de
                   | entreno). Las mismas cuentas que el pie de cada columna.
                   */}
+                  {/* 27/12/2026 (jueces, análisis y marketing): con 0′ en toda la semana el gráfico eran cajas rayadas y ceros; sale cuando hay algún minuto. */}
+                  {totales.minutos > 0 && (
                   <MinutosPorDia
                     orden={ordenDias}
                     dias={planVisto.dias}
                     etiquetas={etiquetasDia}
                     banda={objetivoSemana.diasEntreno > 0 ? [objetivoSemana.minimo / objetivoSemana.diasEntreno, objetivoSemana.maximo / objetivoSemana.diasEntreno] : null}
                   />
+                  )}
                   <SemanaGrid
                     dias={planVisto.dias}
                     orden={ordenDias}
@@ -2252,6 +2288,19 @@ export default function AbpMicrocicloPage() {
                     onDuplicar={duplicaEnDia}
                     onBorrar={quitaDesdeLaSemana}
                     /* 14/12/2026 (marketing): el criterio propuesto, con un toque y sin abrir la tarea. */
+                    /* 27/12/2026 (jueces): minutos de un toque en la ficha que no los tiene. */
+                    onPonMinutos={(dia, trabajo, minutos) =>
+                      mutaPlan((actual) => ({
+                        ...actual,
+                        dias: {
+                          ...actual.dias,
+                          [dia]: {
+                            ...actual.dias[dia],
+                            trabajos: actual.dias[dia].trabajos.map((item) => (item.id === trabajo.id ? { ...item, minutos } : item)),
+                          },
+                        },
+                      }))
+                    }
                     onAceptaCriterio={(dia, trabajo, criterio) =>
                       mutaPlan((actual) => ({
                         ...actual,

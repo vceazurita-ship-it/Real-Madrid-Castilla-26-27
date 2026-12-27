@@ -342,7 +342,8 @@ export default function WeekPanel({
                     className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/15 px-3 text-[13px] font-medium text-white/80 transition hover:bg-white/[0.06] hover:text-white"
                   >
                     <LineChart size={15} className="text-[#C8A96B]" aria-hidden />
-                    {`Análisis del partido J${partido.jornada}`}
+                    {/* 27/12/2026 (fútbol y marketing): «J9 · post», el análisis del partido con su fecha y rival ya elegidos. */}
+                    {`J${partido.jornada} · post · análisis del partido`}
                   </Link>
                   <Link
                     href="/collective_history"

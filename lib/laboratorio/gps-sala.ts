@@ -264,7 +264,7 @@ export function lecturaGol(doc: DocGoles, g: Gol, ex: Explicacion): LecturaGol {
     /* 25/12/2026 (expertos): antes «Vigilancias 5» frente a «0 vigilaban» del relato; ahora la misma cifra y el mismo momento. */
     if (pase) {
       const n = porDetras(pase);
-      if (n != null && ex.detrasPase) cifras.push({ etiqueta: "Pase clave · por detrás del balón", valor: `${n} de ${ex.detrasPase.base}`, nota: `${baseCampo(ex.detrasPase.base)}: los que quedan para la pérdida` });
+      if (n != null && ex.detrasPase) cifras.push({ etiqueta: "Cubriendo por si se pierde", valor: `${n} de ${ex.detrasPase.base}`, nota: `${ex.detrasPase.base >= 10 ? "jugadores de campo" : baseCampo(ex.detrasPase.base)}, por detrás del balón en el último pase` });
     }
     if (enArea.length) momentos.push({ t, dur: 3.5, cifra: String(enArea.length), nombre: "En el área", nota: enArea.map(apellido).join(" · ") });
     else if (desde) momentos.push({ t, dur: 3.5, cifra: desde, nombre: "Remate", nota: "sin nadie de los nuestros en el área" });
@@ -472,7 +472,7 @@ export function lecturaReplica(doc: DocReplica, pos: Record<string, Record<strin
   const a5 = md(alturas[5]);
   /* 16/12/2026 (expertos): se confundía con «Altura de la línea» (los 4 más retrasados): aquí sólo los 2 centrales. */
   if (a4 != null) cifras.push({ clave: "altura", num: a4, etiqueta: "Altura de los 2 centrales", valor: `${Math.round(a4)} m`, nota: `defensa organizada${a5 != null ? ` · tras perder ${Math.round(a5)} m` : ""}`, info: "Media de los dos defensas más centrados, medida desde nuestra portería. Más alta = bloque más adelantado: ni bien ni mal por sí sola. La «altura de la línea» del panel mide a los 4 más retrasados.", sentido: "↑ más alta = bloque más adelantado (ni bien ni mal por sí sola)" });
-  if (repliegues.length) cifras.push({ clave: "repliegue", num: md(repliegues)!, etiqueta: "Repliegue tras perder", valor: `${md(repliegues)!.toFixed(1).replace(".", ",")} s`, nota: `hasta tener 8 por detrás · mediana de ${repliegues.length} pérdidas`, info: `Segundos desde la pérdida hasta tener 8 de los de campo por detrás del balón (máximo 15 s). Mediana de las ${repliegues.length} pérdidas en que faltaban; en otras ${yaColocados} ya estaban colocados al perderla y no cuentan.`, sentido: "↓ menos es mejor" });
+  if (repliegues.length) cifras.push({ clave: "repliegue", num: md(repliegues)!, etiqueta: "Repliegue tras perder", valor: `${md(repliegues)!.toFixed(1).replace(".", ",")} s`, nota: `hasta tener 8 por detrás · mediana de ${repliegues.length} de ${perdidas} pérdidas: las que no tenían 8 por detrás y los tuvieron en 15 s`, info: `Segundos desde la pérdida hasta tener 8 de los de campo por detrás del balón (máximo 15 s). De las ${perdidas} pérdidas, cuentan las ${repliegues.length} en que faltaba gente y se llegó a 8; en ${yaColocados} ya estaban colocados al perderla${perdidas - yaColocados - repliegues.length > 0 ? ` y en ${perdidas - yaColocados - repliegues.length} no se llegó a 8 en 15 s (se recuperó antes, se paró el juego o no volvieron)` : ""}, y esas no cuentan.`, sentido: "↓ menos es mejor" });
   /*
   | 16/12/2026 (expertos): no es la «presión tras perder» del Condicional y no
   | debe llamarse igual. Aquí, una foto a los 3 s: 2 o más a menos de 5 m del

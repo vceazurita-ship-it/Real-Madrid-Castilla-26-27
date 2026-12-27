@@ -19,14 +19,13 @@
  */
 
 import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
-import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import Link from "next/link";
 import { useState } from "react";
 
 import { NombreEquipo, Panel, S, useEscudoSala, type EnlaceJugador } from "@/components/sala/piezas";
 import type { DuelosInforme, VeredictoDuelo } from "@/lib/informe-partido/modelo";
 import { DUELOS } from "@/lib/duelos";
-import { ZONA_DUELO, alMinuto, duelosEnVivo, enElCampo, huella, type DueloVivo, type Habitual, type Huella } from "@/lib/sala/historial";
+import { ZONA_DUELO, alMinuto, duelosEnVivo, enElCampo, huella, type DueloVivo, type EnCampo, type Habitual, type Huella } from "@/lib/sala/historial";
 import { nombreEquipoCorto, relojEn, type Lado, type Partido } from "@/lib/sala/modelo";
 import { BLOQUES } from "@/lib/sala/pases";
 import { ESTERIL_POSESION, EVENTO_PASES_TRAMO, dominioEsteril, mediaPorTramo, type PasesTramo } from "@/lib/sala/esteril";
@@ -53,7 +52,7 @@ export type Conclusion = {
   /** 14/12/2026 (marketing): la base («media de sus 5 últimos partidos de Opta»), que se dice una vez en el panel. */
   base?: string;
   /** 14/12/2026 (3.ª vuelta, análisis y marketing): los jugadores que cita (para su ficha y su seguimiento). */
-  jugadores?: { lado: Lado; nombre: string }[];
+  jugadores?: { lado: Lado; nombre: string; /** Lo que se pinta (con dorsal si el apellido se repite). */ rotulo?: string }[];
   /** Habla de ellos (su ataque o su tendencia): lleva a sus goles en vídeo. */
   deEllos?: boolean;
 };
@@ -141,7 +140,8 @@ export function duelosCruzados(p: Partido, t: number, yo: Habitual | null, el: H
       const pr = previstos?.lista.find((x) => x.clave === def.clave) ?? null;
       const rival: Lado = p.nuestro === "L" ? "V" : "L";
       const nos: Lado = p.nuestro === "L" ? "L" : "V";
-      const lista = (nombres: string[], lado: Lado) => nombres.map((n) => enElCampo(p, lado, n, t)).filter((x): x is string => !!x);
+      /* 27/12/2026: sin repetir jugador (dos nombres de /duelos podían caer en el mismo de Opta). */
+      const lista = (nombres: string[], lado: Lado) => nombres.map((n) => enElCampo(p, lado, n, t)).filter((x): x is EnCampo => !!x).filter((x, i, a) => a.findIndex((y) => y.nombre === x.nombre) === i);
       const quien = pr ? { nuestros: lista(pr.nuestros, nos), suyos: lista(pr.suyos, rival) } : null;
       return [{ def, v, pr, quien, cruzado: veredictoCruzado(def.clave, pr?.veredicto ?? null, v) }];
     });
@@ -149,6 +149,21 @@ export function duelosCruzados(p: Partido, t: number, yo: Habitual | null, el: H
 }
 export type DueloCruzado = ReturnType<typeof duelosCruzados>[number];
 
+
+/** Los que juegan el duelo: el nombre y, en gris, la nota del cambio («entró por Yáñez, 75′»). */
+function Quienes({ lista }: { lista: EnCampo[] }) {
+  return (
+    <>
+      {lista.map((j, i) => (
+        <span key={j.nombre}>
+          {i > 0 ? " y " : ""}
+          {j.rotulo}
+          {j.nota ? <span style={{ color: S.tenue }}> ({j.nota})</span> : null}
+        </span>
+      ))}
+    </>
+  );
+}
 
 export function DuelosVivo({ p, lista, cargando, fallo, fuenteSuya, href, cargandoPrevios = false }: { p: Partido; lista: DueloCruzado[]; cargando: boolean; fallo: boolean; fuenteSuya?: string; href?: string; cargandoPrevios?: boolean }) {
   const rival = nombreEquipoCorto((p.nuestro === "L" ? p.visitante : p.local).nombre);
@@ -192,9 +207,9 @@ export function DuelosVivo({ p, lista, cargando, fallo, fuenteSuya, href, cargan
                       {/* 30/11/2026: los que lo juegan de verdad a este minuto (cambios incluidos), con su equipo. */}
                       {q && (q.nuestros.length > 0 || q.suyos.length > 0) && (
                         <p className="text-[14px]" style={{ color: S.suave }}>
-                          {q.nuestros.length > 0 && <>{q.nuestros.join(" y ")} ({nuestroN})</>}
+                          {q.nuestros.length > 0 && <><Quienes lista={q.nuestros} /> ({nuestroN})</>}
                           {q.nuestros.length > 0 && q.suyos.length > 0 && <span style={{ color: S.tenue }}> contra </span>}
-                          {q.suyos.length > 0 && <>{q.suyos.join(" y ")} ({rival})</>}
+                          {q.suyos.length > 0 && <><Quienes lista={q.suyos} /> ({rival})</>}
                         </p>
                       )}
                       <p className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -487,7 +502,8 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
       poca,
       base,
       deEllos: d.def.zona === "defensa",
-      jugadores: d.quien ? [...d.quien.nuestros.map((n) => ({ lado: p.nuestro as Lado, nombre: n })), ...d.quien.suyos.map((n) => ({ lado: (p.nuestro === "L" ? "V" : "L") as Lado, nombre: n }))] : undefined,
+      /* 27/12/2026 (análisis): el nombre de Opta, sin la nota del cambio (antes la frase entera iba a la ficha y no casaba). */
+      jugadores: d.quien ? [...d.quien.nuestros.map((n) => ({ lado: p.nuestro as Lado, nombre: n.nombre, rotulo: n.rotulo })), ...d.quien.suyos.map((n) => ({ lado: (p.nuestro === "L" ? "V" : "L") as Lado, nombre: n.nombre, rotulo: n.rotulo }))] : undefined,
     });
   }
   if (tend) {
@@ -528,16 +544,24 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
   }
   /* Lo malo primero (es lo que se corrige), y de cada fuente como mucho dos. */
   salida.sort((a, b) => Number(a.tono === "bien") - Number(b.tono === "bien") || b.peso - a.peso);
-  const cuenta: Record<string, number> = {};
   /* 11/12/2026 (fútbol): los duelos, antes que las tendencias (antes salían mezclados). */
   const ORDEN = { Duelo: 0, Tendencia: 1, Plan: 2 } as const;
-  return salida
-    .filter((c) => (cuenta[c.de] = (cuenta[c.de] ?? 0) + 1) <= 2)
-    .slice(0, 6)
-    .sort((a, b) => ORDEN[a.de] - ORDEN[b.de] || Number(a.tono === "bien") - Number(b.tono === "bien") || b.peso - a.peso);
+  /*
+   * 27/12/2026 (fútbol y marketing: «la leyenda promete verde y no sale ninguno»): de cada fuente, la peor
+   * y, si la hay, la mejor «a mantener»; si no hay buena, las dos peores.
+   */
+  const elegidas: typeof salida = [];
+  for (const de of ["Duelo", "Tendencia", "Plan"] as const) {
+    const suyas = salida.filter((c) => c.de === de);
+    const mal = suyas.filter((c) => c.tono === "mal");
+    const bien = suyas.filter((c) => c.tono === "bien" && !c.poca);
+    const dos = mal.length && bien.length ? [mal[0], bien[0]] : suyas.slice(0, 2);
+    elegidas.push(...dos);
+  }
+  return elegidas.slice(0, 6).sort((a, b) => ORDEN[a.de] - ORDEN[b.de] || Number(a.tono === "bien") - Number(b.tono === "bien") || b.peso - a.peso);
 }
 
-export function EnUnaMirada({ lista, cargando, planHref = "", rival = "", partido = "", enlace, golesRivalHref = "" }: { lista: Conclusion[]; cargando: boolean; /** El plan de partido con el rival ya elegido: cierra cada duelo. */ planHref?: string; /** 14/12/2026 (2.ª vuelta, análisis): sus goles en vídeo, con el rival ya elegido. */ rival?: string; /** El id de Opta del partido, para los goles del partido. */ partido?: string; /** 14/12/2026 (3.ª vuelta): ficha y seguimiento del jugador citado (por nombre). */ enlace?: EnlaceJugador; /** Los goles del rival en vídeo, con el equipo ya elegido. */ golesRivalHref?: string }) {
+export function EnUnaMirada({ lista, cargando, planHref = "", rival = "", partido: _partido = "", enlace, golesRivalHref = "" }: { lista: Conclusion[]; cargando: boolean; /** El plan de partido con el rival ya elegido: cierra cada duelo. */ planHref?: string; /** 14/12/2026 (2.ª vuelta, análisis): sus goles en vídeo, con el rival ya elegido. */ rival?: string; /** El id de Opta del partido, para los goles del partido. */ partido?: string; /** 14/12/2026 (3.ª vuelta): ficha y seguimiento del jugador citado (por nombre). */ enlace?: EnlaceJugador; /** Los goles del rival en vídeo, con el equipo ya elegido. */ golesRivalHref?: string }) {
   /* 14/12/2026 (3.ª vuelta, análisis y marketing a 390 px): dos tarjetas y «ver las demás». Antes del return (regla de los hooks). */
   const [todas, setTodas] = useState(false);
   if (!lista.length && !cargando) return null;
@@ -545,17 +569,16 @@ export function EnUnaMirada({ lista, cargando, planHref = "", rival = "", partid
   const bases = [...new Set(lista.map((c) => c.base).filter((b): b is string => Boolean(b)))];
   const rivalCorto = rival ? nombreEquipoCorto(rival) : "";
   const enlaceCls = "text-[13px] font-semibold underline-offset-2 hover:underline";
+  /* 27/12/2026 (fútbol): la leyenda sólo nombra los colores que salen. */
+  const colores = [lista.some((c) => !c.poca && c.tono === "mal") ? "naranja, a corregir" : "", lista.some((c) => !c.poca && c.tono === "bien") ? "verde, a mantener" : "", lista.some((c) => c.poca) ? `gris, tendencia (menos de ${POCAS_ACCIONES} acciones: «posible»)` : ""].filter(Boolean);
   return (
     <Panel
       id="sala-mirada"
       titulo="En una mirada"
-      detalle={
-        /* 11/12/2026 (fútbol: «el método ocupa cinco líneas en el móvil antes del primer dato»): una línea; la fórmula, al tocar «esperado» y en la ayuda. */
+      /* 27/12/2026 (análisis y fútbol): la leyenda (cuatro líneas, seis en el móvil), al ⓘ del kit. */
+      info={
         <>
-          Naranja, a corregir; verde, a mantener; gris, tendencia (menos de {POCAS_ACCIONES} acciones: «posible»). Cada línea lleva a su bloque.{bases.length ? ` «Suele» y «esperado»: ${bases.join("; ")}.` : ""}{" "}
-          <abbr title="Esperado = la media de lo que suele hacer ese equipo y lo que suele conceder el otro en sus últimos partidos de Opta, llevada a este minuto y sin saques." className="cursor-help underline decoration-dotted underline-offset-2">
-            ¿Qué es «esperado»?
-          </abbr>
+          {colores.length ? `${colores.join("; ").replace(/^./, (x) => x.toUpperCase())}. ` : ""}Cada línea lleva a su bloque.{bases.length ? ` «Suele» y «esperado»: ${bases.join("; ")}.` : ""} Esperado = la media de lo que suele hacer ese equipo y lo que suele conceder el otro en sus últimos partidos de Opta, llevada a este minuto y sin saques.
         </>
       }
     >
@@ -565,7 +588,12 @@ export function EnUnaMirada({ lista, cargando, planHref = "", rival = "", partid
         <>
         <ul className="grid gap-1.5 md:grid-cols-2">
           {lista.map((c, i) => {
-            const fichas = (c.jugadores ?? []).map((j) => ({ ...j, e: enlace?.(j.lado, j.nombre) ?? null })).filter((j) => j.e);
+            /* 27/12/2026 (fútbol y marketing): sin fichas repetidas (por su ruta) y como mucho dos, sólo con el nombre. */
+            const fichas = (c.jugadores ?? [])
+              .map((j) => ({ ...j, e: enlace?.(j.lado, j.nombre) ?? null }))
+              .filter((j) => j.e)
+              .filter((j, k, a) => a.findIndex((x) => x.e!.ficha === j.e!.ficha) === k)
+              .slice(0, 2);
             return (
             <li key={i} className={`min-w-0 rounded-xl ${i >= 2 && !todas ? "hidden md:block" : ""}`} style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${c.poca ? S.tenue : c.tono === "bien" ? BIEN : MAL}` }}>
               <a href={`#${c.ancla}`} className="block px-3 pt-2 text-[16px] leading-snug" style={{ color: S.texto }}>
@@ -595,8 +623,8 @@ export function EnUnaMirada({ lista, cargando, planHref = "", rival = "", partid
                 {/* 14/12/2026 (3.ª vuelta, análisis y marketing): la ficha y el seguimiento de los jugadores que cita, por nombre. */}
                 {fichas.map((j) => (
                   <span key={`${j.lado}${j.nombre}`} className="inline-flex flex-wrap gap-x-1.5">
-                    <Link href={j.e!.ficha} className={enlaceCls} style={{ color: S.oro }}>
-                      Ficha de {j.nombre} ›
+                    <Link href={j.e!.ficha} className={enlaceCls} style={{ color: S.oro }} title={`Ficha de ${j.nombre}`}>
+                      {j.rotulo ?? j.nombre} ›
                     </Link>
                     {j.e!.seguimiento ? (
                       <Link href={j.e!.seguimiento} className={enlaceCls} style={{ color: S.suave }}>
@@ -611,12 +639,7 @@ export function EnUnaMirada({ lista, cargando, planHref = "", rival = "", partid
                     Goles de {rivalCorto} en vídeo ›
                   </Link>
                 ) : null}
-                {/* 14/12/2026 (2.ª vuelta, análisis): los goles del partido en vídeo, en el pop-up de siempre. */}
-                {i === 0 && rival && partido ? (
-                  <BotonGolesEnVideo equipo={rival} lado="favor" partido={partido} className={enlaceCls}>
-                    <span style={{ color: S.oro }}>▶ Los goles del partido en vídeo</span>
-                  </BotonGolesEnVideo>
-                ) : null}
+                {/* 27/12/2026 (análisis): fuera «▶ Los goles del partido en vídeo» de la primera tarjeta: no habla de goles y cada gol ya tiene su botón en el marcador. */}
               </span>
             </li>
             );

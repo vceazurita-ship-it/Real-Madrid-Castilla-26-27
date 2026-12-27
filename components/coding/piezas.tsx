@@ -184,6 +184,8 @@ export function PanelJugadores({
   activo,
   cuentas,
   onElegir,
+  puestoDe,
+  dorsalDe,
 }: {
   jugadores: JugadorCoding[];
   teclas: Record<string, string>;
@@ -191,6 +193,10 @@ export function PanelJugadores({
   /** Clips por jugador, para ver de un vistazo quién lleva trabajo hecho. */
   cuentas: Record<string, number>;
   onElegir: (id: string) => void;
+  /** 27/12/2026: el puesto de Wyscout (donde juega de verdad), como en Clips del rival; sin él, el de la hoja. */
+  puestoDe?: (jugador: JugadorCoding) => string | undefined;
+  /** El dorsal que se enseña (en un rival, sin los repetidos de la hoja). */
+  dorsalDe?: (jugador: JugadorCoding) => number | undefined;
 }) {
   const [busca, setBusca] = useState("");
 
@@ -244,20 +250,24 @@ export function PanelJugadores({
         const seleccionado = jugador.id === activo;
         const tecla = teclas[jugador.id] ?? "";
         const clips = cuentas[jugador.id] ?? 0;
-        /* La tecla a la vista sólo en los diez primeros de la convocatoria. */
-        const teclaVisible = tecla && jugadores.indexOf(jugador) < 10 ? tecla : "";
+        /* La tecla a la vista sólo si es una letra o una cifra: del undécimo en adelante tocan signos sueltos (ñ , . -),
+           que se leían como etiquetas vacías; siguen en el title. (27/12/2026: ya no por el orden, que ahora pone
+           primero las amenazas.) */
+        const teclaVisible = /^[0-9a-z]$/i.test(tecla) ? tecla : "";
+        const dorsal = dorsalDe ? dorsalDe(jugador) : jugador.dorsal;
         /* El puesto con su nombre: «6» es el rol, y se leía como dorsal. */
-        const puesto = jugador.posicion
-          ? (demarcacion(demarcacionDePosicion(jugador.posicion))?.nombre.replace(/ \(\d+\)$/, "") ??
-            jugador.posicion)
-          : "";
+        const puesto =
+          puestoDe?.(jugador) ||
+          (jugador.posicion
+            ? (demarcacion(demarcacionDePosicion(jugador.posicion))?.nombre.replace(/ \(\d+\)$/, "") ?? jugador.posicion)
+            : "");
 
         return (
           <li key={jugador.id}>
             <button
               type="button"
               onClick={() => onElegir(jugador.id)}
-              title={tecla && !teclaVisible ? `Tecla: ${tecla}` : undefined}
+              title={tecla ? `Tecla: ${tecla}` : "Sin tecla libre: se elige con el ratón o desde la barra de marcar"}
               className={`flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition ${
                 seleccionado
                   ? "border-[#C8A96B] bg-[#C8A96B]/[0.12]"
@@ -265,24 +275,17 @@ export function PanelJugadores({
               }`}
             >
               {/*
-              | Sin tecla libre —una convocatoria larga agota las del teclado—
-              | no se pinta una tecla con una raya dentro, que se lee como «la
-              | tecla guion»: se deja el hueco en blanco para que se vea que a
-              | éste se le elige con el ratón, el dedo o desde la barra.
+              | 27/12/2026 (los tres jueces: la tecla se leía como dorsal —el 9 era
+              | Ribeiro, que lleva el 7—): el DORSAL grande a la izquierda y la
+              | tecla, pequeña y con aspecto de tecla, a la derecha y sólo con
+              | teclado (en una pantalla táctil no sirve).
               */}
-              {teclaVisible ? (
-                <Tecla activa={seleccionado}>{teclaVisible}</Tecla>
-              ) : tecla ? null : (
-                <span
-                  title="Sin tecla libre: se elige con el ratón o desde la barra de marcar"
-                  aria-label="Sin tecla"
-                  className={`inline-flex h-6 min-w-[1.5rem] items-center justify-center rounded-md border border-dashed text-[10px] ${
-                    seleccionado ? "border-[#C8A96B]/60 text-[#C8A96B]" : "border-white/10 text-white/25"
-                  }`}
-                >
-                  ·
-                </span>
-              )}
+              <span
+                aria-label={dorsal != null ? `Dorsal ${dorsal}` : undefined}
+                className={`w-7 shrink-0 text-center font-mono text-base font-bold tabular-nums ${seleccionado ? "text-white" : "text-white/80"}`}
+              >
+                {dorsal ?? ""}
+              </span>
 
               {jugador.foto ? (
                 <Image
@@ -295,7 +298,7 @@ export function PanelJugadores({
                 />
               ) : (
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[10px] font-semibold text-white/40">
-                  {jugador.dorsal ?? jugador.nombre.slice(0, 1)}
+                  {jugador.nombre.slice(0, 1)}
                 </span>
               )}
 
@@ -329,6 +332,12 @@ export function PanelJugadores({
                   {clips}
                 </span>
               )}
+
+              {teclaVisible ? (
+                <span className="hidden shrink-0 sm:pointer-fine:inline-flex" aria-label={`Tecla ${teclaVisible}`}>
+                  <Tecla activa={seleccionado}>{teclaVisible}</Tecla>
+                </span>
+              ) : null}
             </button>
           </li>
         );

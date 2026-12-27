@@ -653,7 +653,8 @@ function Reproductor({ s, doc, nombres, mueve, grande, setGrande }: { s: Secuenc
         <span className="hidden text-xs text-white/40 lg:inline">← → jugada · espacio pausa</span>
       </div>
       {/* 16/12/2026 (jueces, móvil): los cuatro datos de la jugada debajo del campo, sin bajar a la ficha. */}
-      <div className={`mt-2 grid grid-cols-4 gap-1.5 text-center ${grande ? "" : "sm:hidden"}`}>
+      {/* 27/12/2026 (análisis y marketing: «salen dos veces seguidas»): sólo en grande, donde la ficha no se ve. */}
+      {grande && <div className="mt-2 grid grid-cols-4 gap-1.5 text-center">
         {[
           ["Carga alta", fmt(s.equipo.hmldMin, 1), "m/min"],
           ["Ritmo", fmt(s.equipo.mMin), "m/min"],
@@ -668,7 +669,7 @@ function Reproductor({ s, doc, nombres, mueve, grande, setGrande }: { s: Secuenc
             </p>
           </div>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -676,6 +677,15 @@ function Reproductor({ s, doc, nombres, mueve, grande, setGrande }: { s: Secuenc
 /* --------------------------------- la vista --------------------------------- */
 
 type Orden = "exigentes" | "peores" | "tiempo";
+/*
+| 27/12/2026 (análisis y fútbol: «la más exigente dura 3,1 s y sale ×2,1 su mejor minuto»):
+| las jugadas de menos de MIN_EXIGENTE s siguen en la lista, pero no encabezan «Más
+| exigentes» ni entran en sus rótulos; y «× su mejor minuto» sólo con MIN_VECES s o más.
+*/
+const MIN_EXIGENTE = 8;
+const MIN_VECES = 30;
+const larga = (x: { dura: number }) => x.dura >= MIN_EXIGENTE;
+const porExigencia = (a: { dura: number; equipo: { hmldMin: number } }, b: { dura: number; equipo: { hmldMin: number } }) => Number(larga(b)) - Number(larga(a)) || b.equipo.hmldMin - a.equipo.hmldMin;
 type Mapa = "viva" | "carreras" | "bloque";
 
 /*
@@ -751,7 +761,7 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
   const todas = doc.secuencias;
   const lista = useMemo(() => {
     const l = todas.filter((s) => fases.has(s.fase) && (conDudosas || !s.dudosa) && (!desenlace || s.desenlace === desenlace) && (!jugador || s.pos[jugador]));
-    if (orden === "exigentes") l.sort((a, b) => b.equipo.hmldMin - a.equipo.hmldMin);
+    if (orden === "exigentes") l.sort(porExigencia);
     else if (orden === "peores") l.sort((a, b) => (PESO_MALO[a.desenlace] ?? 9) - (PESO_MALO[b.desenlace] ?? 9) || a.seg - b.seg);
     else l.sort((a, b) => a.seg - b.seg);
     return l;
@@ -770,7 +780,7 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
   const visibles = useMemo(() => new Set(lista.map((x) => x.i)), [lista]);
   /* El gancho: la frase de arriba, con su cifra. */
   const malas = lista.filter(malo).length;
-  const top = [...lista].sort((a, b) => b.equipo.hmldMin - a.equipo.hmldMin)[0];
+  const top = lista.filter(larga).sort((a, b) => b.equipo.hmldMin - a.equipo.hmldMin)[0];
   const faseTxt = fases.size === 1 ? NOMBRE[[...fases][0]] : `${fases.size} fases`;
   /* Por dorsal y sin los que quedan fuera de las cuentas (GPS no fiable) (04/12/2026, expertos). */
   const fuera = new Set(p.jugadores.filter((j) => j.jugo && !j.fiable).map((j) => j.playerId));
@@ -840,7 +850,8 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
   const fisica = (() => {
     const td = todas.filter((x) => x.fase === "transDef" && !x.dudosa);
     if (td.length < 4) return null;
-    const caras = [...td].sort((a, b) => b.equipo.hmldMin - a.equipo.hmldMin).slice(0, Math.min(8, td.length));
+    const caras = td.filter(larga).sort((a, b) => b.equipo.hmldMin - a.equipo.hmldMin).slice(0, 8);
+    if (!caras.length) return null;
     const p1 = caras.filter((x) => x.parte === 1).length;
     const media = (xs: Secuencia[]) => (xs.length ? xs.reduce((a, x) => a + x.equipo.hmldMin, 0) / xs.length : null);
     const remate = td.filter((x) => x.desenlace === "remateContra" || x.desenlace === "golContra");
@@ -873,9 +884,9 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
   /* 16/12/2026 (jueces: «"Las 8 primeras de 56" no dice nada»): el título de la galería, con su conclusión. */
   const enVista = lista.slice(0, cuantas);
   const malasVista = enVista.filter(malo).length;
-  const tituloGaleria = `${orden === "exigentes" ? `Las ${enVista.length} más exigentes` : orden === "peores" ? `Las ${enVista.length} de peor final` : `${enVista.length} jugadas por minuto`}${lista.length > enVista.length ? ` de ${lista.length}` : ""}: ${malasVista ? `${malasVista} acabaron mal` : "ninguna acabó mal"}`;
+  const tituloGaleria = `${orden === "exigentes" ? `Las ${enVista.length} más exigentes` : orden === "peores" ? `Las ${enVista.length} de peor final` : `${enVista.length} jugadas por minuto`}${lista.length > enVista.length ? ` de ${lista.length}` : ""}: ${malasVista ? `${malasVista} ${malasVista === 1 ? "acabó" : "acabaron"} mal` : "ninguna acabó mal"}`;
   /* 16/12/2026 (jueces: «“Las 10 más caras →” con su conclusión»). */
-  const caras10 = [...lista].sort((a, b) => b.equipo.hmldMin - a.equipo.hmldMin).slice(0, 10);
+  const caras10 = lista.filter(larga).sort((a, b) => b.equipo.hmldMin - a.equipo.hmldMin).slice(0, 10);
   const malas10 = caras10.filter(malo);
   const reparto10 = Object.entries(malas10.reduce<Record<string, number>>((a, x) => ((a[textoFin(x)] = (a[textoFin(x)] ?? 0) + 1), a), {})).sort((a, b) => b[1] - a[1]);
   const textoCaras = caras10.length
@@ -934,7 +945,7 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
               </span>
             ) : null}
             <span className="mt-1.5 block">
-              Tarjetas: la cifra es el coste, la carga alta media (HMLD por jugador de campo y minuto) de las jugadas de ese momento, dudosas fuera; el anillo, el % que acabó mal. La barra de debajo, la carga alta de todo el tiempo de esa fase (no sólo las jugadas de 4 s o más) hoy, con la banda del rango y la marca de la media {textoRefEquipo(resumenMomentos.find((m) => m.ref)?.ref ?? null) || "de los otros partidos"}. Toca una para verlas.
+              Tarjetas: la cifra es la carga alta (HMLD por jugador de campo y minuto) de todo el tiempo de esa fase, la misma que Equipo (no la media de las jugadas, que da otra cifra); el anillo, el % de sus jugadas que acabó mal, dudosas fuera. La barra de debajo, esa cifra con la banda del rango y la marca de la media {textoRefEquipo(resumenMomentos.find((m) => m.ref)?.ref ?? null) || "de los otros partidos"}. Toca una para verlas. «Más exigentes» y «Las más caras» dejan atrás las jugadas de menos de {MIN_EXIGENTE} s (siguen en la lista): en unos segundos cualquier ritmo sale altísimo.
             </span>
             {notaDudosas ? <span className="mt-1.5 block">{notaDudosas}.</span> : null}
             {notaPresion ? <span className="mt-1.5 block">{notaPresion}.</span> : null}
@@ -958,7 +969,7 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
           </span>
         </div>
         <p className="mt-1 text-lg font-semibold leading-snug text-white sm:text-xl">
-          {faseTxt}: {malas ? `${malas} de ${lista.length} acabaron mal (${Math.round((100 * malas) / Math.max(1, lista.length))} %)` : `ninguna de las ${lista.length} acabó mal`}
+          {faseTxt}: {malas ? `${malas} de ${lista.length} ${malas === 1 ? "acabó" : "acabaron"} mal (${Math.round((100 * malas) / Math.max(1, lista.length))} %)` : `ninguna de las ${lista.length} acabó mal`}
         </p>
         {resumenMomentos.length > 0 && (
           <div className="mt-3 grid grid-cols-1 gap-2 min-[480px]:grid-cols-3">
@@ -984,9 +995,14 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
                     {NOMBRE[m.f]} · {m.n}
                   </span>
                   <span className="mt-1.5 flex items-center gap-3">
-                    <Anillo pct={pctMal} color={ESTADO.mal} tam={54} grosor={6} dentro={<span className="text-xs">{pctMal} %</span>} etiqueta={`${m.malas} de ${m.n} acabaron mal`} />
+                    <span className="flex shrink-0 flex-col items-center">
+                      <Anillo pct={pctMal} color={ESTADO.mal} tam={54} grosor={6} dentro={<span className="text-xs">{pctMal} %</span>} etiqueta={`${m.malas} de ${m.n} ${m.malas === 1 ? "acabó" : "acabaron"} mal`} />
+                      <span className="mt-0.5 whitespace-nowrap text-[11px] text-white/65">acaban mal · {m.malas} de {m.n}</span>
+                    </span>
+                    {/* 27/12/2026 (análisis y fútbol: «48,0 aquí y 50,0 en Equipo; la conclusión se invierte»): la cifra de todo el tiempo de la fase, la misma que Equipo. */}
                     <span className="min-w-0">
-                      <span className="block font-mono text-3xl font-bold leading-none tabular-nums text-white">{fmt(m.coste, 1)}</span>
+                      <span className="block font-mono text-3xl font-bold leading-none tabular-nums text-white">{fmt(m.hoyFase ?? m.coste, 1)}</span>
+                      <span className="mt-0.5 block text-[11px] leading-tight text-white/65">m/min de carga alta</span>
                     </span>
                   </span>
                   {m.hoyFase != null && m.ref ? (
@@ -1344,7 +1360,7 @@ function Ficha({ s, doc, p, nombres, abre, pos, de, todos }: { s: Secuencia; doc
   /* 16/12/2026 (jueces): el ritmo de los que más cargan en la jugada frente al de su mejor minuto de la temporada: ritmo con ritmo (m/min), no 10 s contra 60. Rediseño visual: en su columna «× su mejor minuto». */
   const veces = (id: string, c: [number, number, number, number, number]) => {
     const mx = maxJugador(todos, doc.jugadores[id]?.id ?? id, (j) => j.pico.m1);
-    if (!mx || !(mx.v > 0) || !(s.dura > 0)) return null;
+    if (!mx || !(mx.v > 0) || !(s.dura >= MIN_VECES)) return null;
     const ritmo = (c[0] / s.dura) * 60;
     return { k: ritmo / mx.v, ritmo, mx };
   };
@@ -1437,7 +1453,7 @@ function Ficha({ s, doc, p, nombres, abre, pos, de, todos }: { s: Secuencia; doc
             <span>Quién más carga</span>
             <span />
             <span className="text-right" title="Metros de carga alta (HMLD) en la jugada">m alta</span>
-            <span className="text-right" title="Su ritmo en la jugada (m/min) frente al de su mejor minuto de la temporada">× su mejor minuto</span>
+            <span className="text-right" title={`Su ritmo en la jugada (m/min) frente al de su mejor minuto de la temporada; sólo en jugadas de ${MIN_VECES} s o más (en unos segundos el múltiplo no dice nada)`}>{s.dura >= MIN_VECES ? "× su mejor minuto" : ""}</span>
           </div>
           <ul className="space-y-1">
             {top.map(([id, c]) => {
@@ -1454,9 +1470,9 @@ function Ficha({ s, doc, p, nombres, abre, pos, de, todos }: { s: Secuencia; doc
                   <span
                     className="justify-self-end rounded-md border px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-white"
                     style={v ? { borderColor: `${v.k >= 1 ? ESTADO.alto : ESTADO.neutro}66`, background: `${v.k >= 1 ? ESTADO.alto : ESTADO.neutro}1F` } : { borderColor: "transparent" }}
-                    title={v ? `${fmt(c[0])} m en ${fmt(s.dura)} s = ${fmt(v.ritmo)} m/min; su mejor minuto de la temporada, ${fmt(v.mx.v)} m/min${v.mx.jornada != null ? ` (J${v.mx.jornada})` : ""}. Unos segundos siempre salen más rápidos que un minuto entero: dice cuánto apretó, no que bata su pico.` : "Sin su mejor minuto de la temporada"}
+                    title={v ? `${fmt(c[0])} m en ${fmt(s.dura)} s = ${fmt(v.ritmo)} m/min; su mejor minuto de la temporada, ${fmt(v.mx.v)} m/min${v.mx.jornada != null ? ` (J${v.mx.jornada})` : ""}. Unos segundos siempre salen más rápidos que un minuto entero: dice cuánto apretó, no que bata su pico.` : undefined}
                   >
-                    {v ? `×${fmt(v.k, 1)}` : "—"}
+                    {v ? `×${fmt(v.k, 1)}` : ""}
                   </span>
                 </li>
               );

@@ -16,6 +16,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { MEJOR, PEOR } from "@/components/data/graficas";
+import { InfoTip } from "@/components/ui/kit";
 import { EscudoDeTira } from "@/components/rivals/EscudoEquipo";
 import { useAsoma } from "@/hooks/useAsoma";
 import { competicionPrincipal } from "@/lib/data-analisis/equipo";
@@ -111,7 +112,17 @@ function Bloque({ equipo }: { equipo: string }) {
   }
   if (!datos) return null;
 
-  const { partidos, resumen, reciente, cambio } = datos;
+  const { partidos, resumen, reciente } = datos;
+  /*
+  | 27/12/2026 (análisis y fútbol): decía «Desde su 17.º partido juega con línea
+  | de 5» y «En sus últimos 3, con 3 centrales» con el 16.º en 4-2-3-1. Un
+  | cambio sólo se afirma con una racha de 3 partidos o más; si no, «Alterna»
+  | con la cuenta de la temporada y la de sus últimos 3.
+  */
+  const racha = datos.cambio ? partidos.length - partidos.indexOf(datos.cambio) : 0;
+  const cambio = racha >= ULTIMOS ? datos.cambio : null;
+  const ultimos = partidos.slice(-ULTIMOS);
+  const enUltimos = reciente ? ultimos.filter((p) => p.linea === reciente).length : 0;
   const activa: Linea = elegida ?? reciente ?? "4";
   const otra: Linea = activa === "3" ? "4" : "3";
   const pocos = Math.min(resumen["3"].partidos, resumen["4"].partidos) < 3;
@@ -130,9 +141,11 @@ function Bloque({ equipo }: { equipo: string }) {
 
   const titular = cambio
     ? `Desde su ${cambio.orden}.º partido juega con ${SUB[cambio.linea]}`
-    : `Alterna: ${resumen["3"].partidos} con línea de 5 y ${resumen["4"].partidos} con línea de 4`;
+    : reciente
+      ? `Alterna: ${SUB[reciente]} en ${resumen[reciente].partidos} de ${partidos.length} y en ${enUltimos} de sus últimos ${ultimos.length}`
+      : `Alterna: ${resumen["3"].partidos} con línea de 5 y ${resumen["4"].partidos} con línea de 4`;
   const frase =
-    `En sus últimos ${Math.min(ULTIMOS, partidos.length)} partidos, ${NOMBRE[reciente ?? activa].toLowerCase()}: se prepara contra esa columna` +
+    `${enUltimos === ultimos.length ? `En sus últimos ${ultimos.length} partidos` : `En ${enUltimos} de sus últimos ${ultimos.length} partidos`}, ${NOMBRE[reciente ?? activa].toLowerCase()}: se prepara contra esa columna` +
     (dif.length
       ? `. Con ${SUB[activa]}, ${dif.map((d) => `${d.corto}, ${dec(d.a, d.d)} (con ${SUB[otra]}, ${dec(d.b, d.d)})`).join(" y ")}.`
       : `; con ${SUB[activa]} las cifras se parecen a las de ${SUB[otra]}.`);
@@ -242,10 +255,14 @@ function Bloque({ equipo }: { equipo: string }) {
         </p>
       )}
 
-      <p className="mt-2 text-[11px] leading-5 text-white/55">
-        El sistema de cada partido es el de más tiempo según Wyscout («Seleccionar esquema»): si empieza por 3 o por 5, con 3 centrales; si empieza por 4, con 4 defensas.
-        Medias por partido de su liga esta temporada. Centros que le hacen: los centros del otro equipo en ese partido. ▲/▼: mejor o peor para él entre las dos columnas.
-        Por defecto se resalta el sistema de sus últimos {ULTIMOS} partidos; pinchar una columna la resalta. Con menos de 3 partidos en una de las dos, «tendencia».
+      {/* 27/12/2026 (fútbol): la nota de método, al ⓘ (antes, un párrafo a la vista). */}
+      <p className="mt-2 flex items-center gap-1 text-[12px] text-white/55">
+        Cómo se cuenta
+        <InfoTip etiqueta="Cómo se cuenta: línea de 5 o de 4">
+          El sistema de cada partido es el de más tiempo según Wyscout («Seleccionar esquema»): si empieza por 3 o por 5, con 3 centrales; si empieza por 4, con 4 defensas.
+          Medias por partido de su liga esta temporada. Centros que le hacen: los centros del otro equipo en ese partido. ▲/▼: mejor o peor para él entre las dos columnas.
+          Por defecto se resalta el sistema de más partidos de sus últimos {ULTIMOS}; pinchar una columna la resalta. «Desde su n.º partido» sólo con una racha de {ULTIMOS} o más; si no, «Alterna». Con menos de 3 partidos en una de las dos, «tendencia».
+        </InfoTip>
       </p>
     </section>
   );

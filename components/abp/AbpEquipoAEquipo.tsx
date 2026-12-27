@@ -1441,7 +1441,8 @@ function Portada({ ctx }: { ctx: Ctx }) {
         <p className="text-[12px] text-white/55">Mediana {fmt(ctx, "goles", goles.med)}{balance != null ? ` · balance ${balance > 0 ? "+" : ""}${balance} entre a favor y en contra` : ""}</p>
         {mejor.k !== peor.k && (
           <p className="mt-3 text-[13.5px] leading-snug text-white/85">
-            Lo mejor, {nombreM(mejor.k)}: <b style={{ color: colorPercentil(mejor.p) }}>{mejor.puesto}.º</b>. Lo peor, {nombreM(peor.k)}: <b style={{ color: colorPercentil(peor.p) }}>{peor.puesto}.º</b>
+            {/* 27/12/2026 (jueces, fútbol): un puesto por debajo de la mediana no es «lo mejor». */}
+            {mejor.p >= 50 ? "Lo mejor" : "Lo menos malo"}, {nombreM(mejor.k)}: <b style={{ color: colorPercentil(mejor.p) }}>{mejor.puesto}.º</b>. Lo peor, {nombreM(peor.k)}: <b style={{ color: colorPercentil(peor.p) }}>{peor.puesto}.º</b>
             {favor ? "" : " (en contra, primero es el que menos concede)"}.
           </p>
         )}
@@ -1451,14 +1452,20 @@ function Portada({ ctx }: { ctx: Ctx }) {
           const cal = filas.find((x) => x.k === "xGRemate");
           const conv = filas.find((x) => x.k === "conversion");
           if (!vol || !cal || !conv) return null;
+          /*
+          | 27/12/2026 (jueces, fútbol): decía «Remata poco (14.º)» cuando lo peor
+          | era la calidad (xG y de remate a gol, 20.º). Manda la métrica con peor
+          | percentil: si es el volumen, volumen; si es la calidad, calidad.
+          */
           const malaCalidad = Math.min(cal.p, conv.p) < 35;
+          const peorEsVolumen = vol.p < 35 && vol.p <= Math.min(cal.p, conv.p);
           const texto = favor
-            ? vol.p < 35
+            ? peorEsVolumen
               ? `Remata poco (${vol.puesto}.º): más gente y más llegada al área en cada saque`
               : malaCalidad
-                ? `Llega a rematar (${vol.puesto}.º) pero desde mal sitio o sin acierto (xG por remate ${cal.puesto}.º): trabajar el primer contacto y el ataque al hueco`
+                ? `Remata desde mal sitio o sin acierto (xG por remate ${cal.puesto}.º, de remate a gol ${conv.puesto}.º): trabajar el primer contacto y el ataque al hueco`
                 : `Remata y con calidad: mantener la rutina y variar el lanzamiento`
-            : vol.p < 35
+            : peorEsVolumen
               ? `Le rematan mucho (${vol.puesto}.º): ganar el primer contacto y vigilar el rechace`
               : malaCalidad
                 ? `Le rematan desde buen sitio (xG por remate ${cal.puesto}.º): cerrar el área pequeña y el punto de penalti`

@@ -126,13 +126,15 @@ import { CamposCognitivos } from "@/components/registro/CamposCognitivos";
 import { propuestaCognitiva } from "@/lib/registro/propuesta";
 import type { RegistroTarea } from "@/lib/abp/registro";
 import { comaDecimal, cuentaMicros, esFilaDePartido, rivalDelMicro, type CuentaMicro, type FilaCuenta } from "@/lib/microciclo/cuenta";
-import { carenciaDelMicro, filasDeCarencia, nombreCarencia, textoBaseCarencia } from "@/lib/microciclo/carencia";
-import { mediasDeCargaPorMd, type DiaConCarga } from "@/lib/microciclo/carga-md";
+import { carenciaDelMicro, fasesEnContenido, filasDeCarencia, nombreCarencia, textoBaseCarencia } from "@/lib/microciclo/carencia";
+import { diasDeCarga, mediasDeCargaPorMd, textoMediaMd, type TareaDeCarga } from "@/lib/microciclo/carga-md";
+import { fechasDePartido } from "@/lib/microciclo/semana-de-hoy";
+import { estadoDelDia } from "@/lib/sesion-dia/estado-dia";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { loadRegistro, type RegistroDataset } from "@/lib/abp/registro";
 import { DiaConectado } from "@/components/sesion-dia/DiaConectado";
-import { EnlacesDelRival } from "@/components/rivals/EnlacesDelRival";
+import { EnlacesDelRival, enlacesDelRival, useJornadasRivales } from "@/components/rivals/EnlacesDelRival";
 import { Bloque, Desplegable, ESTADO, Heroe, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
 import { FASES_CANON } from "@/lib/microciclo/carencia";
 import { nombreCorto } from "@/lib/abp/informe-graficos";
@@ -296,11 +298,8 @@ function BarrasSemana({
         <div className="min-w-0 flex-1">
           <div className="relative h-28 border-b border-l border-white/15">
             {media > 0 ? (
-              <div className="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-white/45" style={{ bottom: alto(media) }} aria-hidden>
-                <span className="absolute -top-5 right-0 whitespace-nowrap rounded bg-[#11161C] px-1 font-mono text-[12px] tabular-nums text-white/75">
-                  media día de entreno ≈ {media} UA
-                </span>
-              </div>
+              /* 27/12/2026 (jueces): el rótulo tapaba la cifra del martes en el móvil; en el gráfico sólo la raya, su cifra va a la leyenda. */
+              <div className="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-white/45" style={{ bottom: alto(media) }} aria-hidden />
             ) : null}
 
             <ul className="absolute inset-0 flex items-end gap-1.5 px-1">
@@ -320,7 +319,8 @@ function BarrasSemana({
                     <span className="font-mono text-[12px] font-semibold tabular-nums text-white/80">{f.ua}</span>
                     {/* 17/12/2026 (estilo visual común): oro por encima de la media, gris tinta por debajo (antes ámbar y verde inventados). */}
                     <span
-                      className={`block w-full max-w-[40px] rounded-t-md ${sobre ? "" : "bg-white/25"}`}
+                      /* 27/12/2026 (jueces): bg-white/30 (la /25 no se traducía en modo día y la barra no se veía). */
+                      className={`block w-full max-w-[40px] rounded-t-md ${sobre ? "" : "bg-white/30"}`}
                       style={{ height: alto(f.ua), background: sobre ? ORO_CP : undefined }}
                     />
                   </>
@@ -368,7 +368,10 @@ function BarrasSemana({
             <span className="h-2.5 w-2.5 rounded-sm" style={{ background: ORO_CP }} aria-hidden /> por encima de la media
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-sm bg-white/25" aria-hidden /> por debajo
+            <span className="h-2.5 w-2.5 rounded-sm bg-white/30" aria-hidden /> por debajo
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-3 border-t border-dashed border-white/45" aria-hidden /> raya = media de un día, <span className="font-mono tabular-nums">≈ {media} UA</span>
           </span>
           <span className="font-mono tabular-nums text-white/50">base: {diasBase} días</span>
         </p>
@@ -608,7 +611,8 @@ function TiraDias({
                 <p className="mt-0.5 text-[13px] tabular-nums text-white/70">
                   {/* 27/11/2026 (jueces): «19 de 19» y «media de 20 MD-1» no son la misma población; se dice cuál es cada una. */}
                   {/* 27/11/2026 (marketing, ronda 9): la base, una vez debajo de la rejilla; aquí sólo la cifra y cuántos días. */}
-                  <span className="font-mono">≈ {carga.ua} UA</span> <span className="text-white/50">· {carga.n} {mdCarga}</span>
+                  {/* 27/12/2026: el mismo texto que /micro_calendar («≈ 162 UA · media de 20 MD-1»). */}
+                  <span className="font-mono">{textoMediaMd(mdCarga, carga)}</span>
                   {carga.n < 5 ? (
                     <span className="ml-1.5 align-middle">
                       <Pastilla color={ESTADO.neutro} titulo={`Sólo ${carga.n} días de base`}>tendencia</Pastilla>
@@ -1032,7 +1036,8 @@ function rivalLargo(rival: string) {
 | en 6») que no se leía de un golpe. El número sigue siendo el de
 | lib/microciclo/cuenta.ts, como en Microciclos.
 */
-function etiquetaMicroHoja(uno: { micro: number; rival: string; tareas: number; temporada?: string }, todas: RegistroTarea[]) {
+/* 27/12/2026 (marketing): `corto` = «M24 · Jaén · 16 tareas · 5 días» para el desplegable del paso C (a 390 px cortaba «val. 6…»; la valoración ya sale en la ficha de debajo). */
+function etiquetaMicroHoja(uno: { micro: number; rival: string; tareas: number; temporada?: string }, todas: RegistroTarea[], corto = false) {
   const semanas = cuentaMicros(filasDeCuenta(todas, uno.temporada)).filter((c) => Math.floor(c.micro + 1e-9) === uno.micro);
 
   const trozo = (c: CuentaMicro) => {
@@ -1043,7 +1048,7 @@ function etiquetaMicroHoja(uno: { micro: number; rival: string; tareas: number; 
         : `${c.tareasEntreno} ${c.tareasEntreno === 1 ? "tarea" : "tareas"}`,
       c.entrenos > 0 ? `${c.entrenos} ${c.entrenos === 1 ? "día" : "días"}` : "",
       /* 17/11/2026 (jueces): con menos de la mitad valoradas, la valoración es provisional y se dice con su base. */
-      c.valoradas
+      c.valoradas && !corto
         ? c.valoradas * 2 < c.tareasEntreno
           ? `val. provisional ${comaDecimal(c.valoracion)} · ${c.valoradas} de ${c.tareasEntreno}`
           : `val. ${comaDecimal(c.valoracion)}`
@@ -1053,9 +1058,11 @@ function etiquetaMicroHoja(uno: { micro: number; rival: string; tareas: number; 
     return [c.etiqueta, ...partes].join(" · ");
   };
 
-  if (!semanas.length) return `Micro ${uno.micro}${uno.rival ? ` · ${rivalLegible(uno.rival)}` : ""}`;
+  const pre = corto ? "M" : "Micro ";
 
-  return `Micro ${semanas.map(trozo).join(" y ")}`;
+  if (!semanas.length) return `${pre}${uno.micro}${uno.rival ? ` · ${rivalLegible(uno.rival)}` : ""}`;
+
+  return `${pre}${semanas.map(trozo).join(" y ")}`;
 }
 
 function EligeMicro({
@@ -1319,12 +1326,13 @@ function ResumenOrigen({
   */
   const faltaDefensa = useMemo(() => {
     if (!micro) return [] as string[];
-    const c = carenciaDelMicro(
-      filasDeCarencia(todas.map((t) => ({ ...t, tipo: t.tipoTarea }))),
-      micro,
-    );
+    const filas = filasDeCarencia(todas.map((t) => ({ ...t, tipo: t.tipoTarea })));
+    const c = carenciaDelMicro(filas, micro);
+    const sinFase = (c?.faltan ?? []).filter((n) => n !== "organización ofensiva");
+    /* 27/12/2026 (jueces de fútbol): lo que ya sale en el contenido principal (TAD…) no se marca como falta. */
+    const enContenido = fasesEnContenido(filas, micro, sinFase);
 
-    return (c?.faltan ?? []).filter((n) => n !== "organización ofensiva");
+    return sinFase.filter((n) => !enContenido.some((e) => e.fase === n));
   }, [micro, todas]);
 
   if (!datos) return null;
@@ -1568,6 +1576,9 @@ function ResumenOrigen({
 /* ------------------------------------------------------------------ */
 /*  LA PÁGINA                                                          */
 /* ------------------------------------------------------------------ */
+
+/** Sin fechas: sólo hace falta el almacén de equipos entero (qué tareas no se hicieron). */
+const SIN_FECHAS_CARGA: string[] = [];
 
 export default function EditorMicrocicloPage() {
   const [registro, setRegistro] = useState<RegistroDataset | null>(null);
@@ -1866,14 +1877,17 @@ export default function EditorMicrocicloPage() {
     /* 14/12/2026 (jueces): las mismas filas que /microcycles (2B aparte, sin filas vacías). */
     const filas = filasDeCarencia(registro.tareas.map((t) => ({ ...t, tipo: t.tipoTarea })));
     const c = carenciaDelMicro(filas, ultimoMicro);
-    const faltan = (c?.faltan ?? []).filter((n) => n !== "organización ofensiva");
+    const sinFase = (c?.faltan ?? []).filter((n) => n !== "organización ofensiva");
+    /* 27/12/2026 (jueces de fútbol): la fase que el contenido principal sí nombra (TAD, «tras pérdida»…) no es carencia: el viernes del M27 llevaba «Ritmo de juego, finalización y TAD». */
+    const enContenido = fasesEnContenido(filas, ultimoMicro, sinFase);
+    const faltan = sinFase.filter((n) => !enContenido.some((e) => e.fase === n));
 
     if (!c || !faltan.length) return null;
 
     const conFases = faltan.length === c.faltan.length ? c : carenciaDelMicro(filas, ultimoMicro, faltan);
     const base = textoBaseCarencia(conFases);
 
-    return `M${ultimoMicro}: 0 de ${c.total} tareas en ${nombreCarencia(faltan)}${base ? ` · ${base} (Registro de tareas)` : ""}. Proponlas en el MD-4 o el MD-3.`;
+    return { fases: faltan, texto: `M${ultimoMicro}: 0 de ${c.total} tareas en ${nombreCarencia(faltan)}${base ? ` · ${base} (Registro de tareas)` : ""}. Proponlas en el MD-4 o el MD-3.` };
   }, [registro, ultimoMicro]);
 
   /* Los ejercicios ya hechos, para rellenar una tarea entera con dos letras (02/11/2026). */
@@ -2134,38 +2148,38 @@ export default function EditorMicrocicloPage() {
   | media de los días con carga apuntada. Sin 3 días con carga, ese MD no
   | lleva cifra.
   */
+  /*
+  | 27/12/2026 (jueces de fútbol): aquí MD-1 daba ≈ 171 UA y en /micro_calendar
+  | ≈ 162. Ahora las dos pantallas arman los días con lib/microciclo/carga-md.ts
+  | (`diasDeCarga`): el MD del calendario (el día después del partido es MD+1),
+  | sólo las tareas hechas (fuera las que «no se hicieron» según los equipos de
+  | Jugadores sesión) y sólo los días ya pasados.
+  */
+  const fechasPartidoCal = useMemo(() => fechasDePartido(calendario.map((p) => String(p?.cuando ?? ""))), [calendario]);
+  const { almacen: almacenParaCarga } = useDiasConectados(SIN_FECHAS_CARGA, { entreno: false });
+  /* 27/12/2026: los dos accesos del rival que salen fuera del «Ir a» (sus goles y su ABP). */
+  const jornadasRivales = useJornadasRivales();
   const cargaMd = useMemo(() => {
-    const porDia = new Map<string, DiaConCarga>();
-    /* 05/12/2026 (jueces): el día siguiente a un partido cuenta como MD+1, para que la barra del MD+1 tenga su propia media. */
-    const partidos = new Set<string>();
+    const todas = registro?.tareas ?? [];
+    const porFecha = new Map<string, typeof todas>();
 
-    for (const t of registro?.tareas ?? []) {
-      if (esFilaDePartido({ md: t.md, fase: t.fase, tipo: t.tipoTarea, contenidoPrincipal: t.contenidoPrincipal })) {
-        const f = fechaIsoDeHoja(t.fecha);
-        if (f) partidos.add(f);
-      }
-    }
-    const despuesDePartido = (fecha: string) => {
-      if (!fecha) return false;
-      const antes = new Date(Date.parse(`${fecha}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-      return partidos.has(antes);
-    };
-
-    for (const t of registro?.tareas ?? []) {
-      if (!t.md.trim() || !(t.carga > 0)) continue;
+    for (const t of todas) {
+      if (!(t.carga > 0)) continue;
       if (esFilaDePartido({ md: t.md, fase: t.fase, tipo: t.tipoTarea, contenidoPrincipal: t.contenidoPrincipal })) continue;
-
       const fecha = fechaIsoDeHoja(t.fecha);
-      const clave = `${t.micro}|${fecha || t.fecha}`;
-      const uno = porDia.get(clave) ?? { fecha, md: despuesDePartido(fecha) ? "MD+1" : normalizaMd(t.md), ua: 0 };
-
-      uno.ua += t.carga;
-      porDia.set(clave, uno);
+      if (!fecha) continue;
+      porFecha.set(fecha, [...(porFecha.get(fecha) ?? []), t]);
     }
 
-    /* 27/11/2026 (fútbol, ronda 9): la misma regla que /micro_calendar (lib/microciclo/carga-md.ts): sólo días ya pasados. */
-    return mediasDeCargaPorMd(porDia.values(), hoy || undefined);
-  }, [registro, hoy]);
+    const lista: TareaDeCarga[] = [];
+
+    porFecha.forEach((ts, fecha) => {
+      const no = hoy ? estadoDelDia(fecha, hoy, todas, almacenParaCarga).noHechas : new Set<string>();
+      for (const t of ts) if (!no.has(String(t.tarea ?? "").trim())) lista.push({ fecha, md: t.md, ua: t.carga });
+    });
+
+    return mediasDeCargaPorMd(diasDeCarga(lista, fechasPartidoCal), hoy || undefined);
+  }, [registro, hoy, fechasPartidoCal, almacenParaCarga]);
 
   /* La carga de la semana con los días marcados de entreno, a la media de su MD. */
   const cargaSemana = useMemo(() => {
@@ -2189,14 +2203,23 @@ export default function EditorMicrocicloPage() {
 
     if (!entrena.length) return null;
 
-    const lista = entrena.length === 1 ? entrena[0] : `${entrena.slice(0, -1).join(", ")} y ${entrena[entrena.length - 1]}`;
+    /* 27/12/2026 (marketing): «de MD-4 a MD-1» si son seguidos; si no, la lista. */
+    const nums = entrena.map((md) => /^MD-(\d+)$/i.exec(md.trim())?.[1]).map((n) => (n ? Number(n) : NaN));
+    const seguidos = entrena.length >= 3 && nums.every((n) => Number.isFinite(n)) && nums.every((n, i) => i === 0 || nums[i - 1] - n === 1);
+    const lista = seguidos
+      ? `de ${entrena[0]} a ${entrena[entrena.length - 1]}`
+      : entrena.length === 1
+        ? entrena[0]
+        : `${entrena.slice(0, -1).join(", ")} y ${entrena[entrena.length - 1]}`;
 
-    const base = usoMd.dias
-      ? `de las ${usoMd.base} semanas de liga de ${usoMd.dias} días`
-      : `de las ${usoMd.base} semanas de liga`;
+    const semanas = usoMd.dias ? `semanas de liga de ${usoMd.dias} días` : "semanas de liga";
+    /* La cifra real: en cuántas de esas semanas se entrenaron todos los días propuestos (el que menos). */
+    const minimo = Math.min(...entrena.map((md) => usoMd.veces.get(normalizaMd(md)) ?? 0));
 
     /* 20/11/2026 (fútbol, ronda 5): sin jerga de analista; el porqué de los días libres va a la ayuda. */
-    return `Entrenar ${lista}: se entrenan en la mitad o más ${base}.`;
+    return minimo >= usoMd.base
+      ? `Entrena ${lista}: así fue en las ${usoMd.base} ${semanas}.`
+      : `Entrena ${lista}: así fue en al menos ${minimo} de las ${usoMd.base} ${semanas}.`;
   }, [usoMd, diasPlan]);
 
   /* El día siguiente al partido anterior: en pantalla se lee MD+1, como en la portada. */
@@ -3475,7 +3498,8 @@ export default function EditorMicrocicloPage() {
                 */}
                 <Bloque
                   id="paso1-rival"
-                  titulo={`A · El rival: ${proximo.rival}`}
+                  /* 27/12/2026 (marketing): el título dice lo que el bloque enseña: qué corregir; sin carencia, el rival con sus goles y su ABP a la vista. */
+                  titulo={carenciaAnterior ? `A · Qué corregir: ${nombreCarencia(carenciaAnterior.fases)}` : `A · El rival: ${proximo.rival}`}
                   info="Lo que corrige la semana sale del Registro de tareas: las fases que le faltaron al último micro, con la media de los micros anteriores (la misma cuenta que /microcycles). En «Ir a» están su plan de partido, su balón parado, sus goles, su ficha, el informe del micro anterior, Duelos y el calendario, con el rival ya elegido."
                   accion={
                     <Desplegable
@@ -3519,12 +3543,25 @@ export default function EditorMicrocicloPage() {
                     </Desplegable>
                   }
                 >
+                  {/* 27/12/2026 (fútbol): en el móvil, el texto debajo de la pastilla (antes, una columna estrecha de seis líneas). */}
                   {carenciaAnterior ? (
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <div className="flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
                       <Pastilla color={ESTADO.medio}>Corrige la semana</Pastilla>
-                      <p className="min-w-0 flex-1 text-[13px] text-white/80">{carenciaAnterior}</p>
+                      <p className="min-w-0 flex-1 text-[13px] text-white/80">{carenciaAnterior.texto}</p>
                     </div>
                   ) : null}
+                  {/* 27/12/2026 (marketing): sus goles y su balón parado, fuera del «Ir a», con el rival ya elegido. */}
+                  <div className={`flex min-w-0 flex-wrap items-center gap-2 ${carenciaAnterior ? "mt-3" : ""}`}>
+                    <span className="text-[12px] text-white/55">{proximo.rival}:</span>
+                    {enlacesDelRival(jornadasRivales, proximo.rival, proximo.cuando.slice(0, 10))
+                      .filter((e) => e.texto === "Sus goles en vídeo" || e.texto === "Su balón parado")
+                      .map((e) => (
+                        <Link key={e.texto} href={e.href} title={e.title} className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 text-[12px] font-semibold text-white/85 hover:border-[#C8A96B]/60">
+                          <e.Icono size={14} aria-hidden />
+                          {e.texto === "Sus goles en vídeo" ? "Sus goles" : "Su ABP"}
+                        </Link>
+                      ))}
+                  </div>
                 </Bloque>
                 {/*
                 | 17/12/2026 (estilo visual común): el bloque B con el kit. La frase
@@ -3586,7 +3623,7 @@ export default function EditorMicrocicloPage() {
                       {
                         value: "ultimo",
                         label: ultimoConTareas
-                          ? `${etiquetaMicroHoja(microsDeLaHoja.find((uno) => uno.micro === ultimoConTareas) ?? { micro: ultimoConTareas, rival: "", tareas: 1 }, registro?.tareas ?? [])} ${ultimoConTareas === ultimoCerrado ? "(el último)" : "(el último con estos días)"}`
+                          ? `${etiquetaMicroHoja(microsDeLaHoja.find((uno) => uno.micro === ultimoConTareas) ?? { micro: ultimoConTareas, rival: "", tareas: 1 }, registro?.tareas ?? [], true)} ${ultimoConTareas === ultimoCerrado ? "(el último)" : "(el último con estos días)"}`
                           : "El último (no hay ninguno con tareas)",
                       },
                       { value: "", label: "Semana en blanco" },
@@ -3596,7 +3633,7 @@ export default function EditorMicrocicloPage() {
                         .filter((uno, i) => verTodosOrigen || i < 4 || String(uno.micro) === partirDe)
                         .map((uno) => ({
                           value: String(uno.micro),
-                          label: etiquetaMicroHoja(uno, registro?.tareas ?? []),
+                          label: etiquetaMicroHoja(uno, registro?.tareas ?? [], true),
                         })),
                       ...(!verTodosOrigen && microsDeLaHoja.filter((uno) => uno.tareas > 0 && uno.micro !== ultimoConTareas).length > 4
                         ? [{ value: "__todos", label: "Ver todos los microciclos…" }]

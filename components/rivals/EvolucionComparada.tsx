@@ -117,8 +117,8 @@ function Bloque({ equipo }: { equipo: string }) {
       <Leyenda rival={nombreRival} />
 
       <div className="mt-3 grid min-w-0 gap-3 md:grid-cols-2">
-        <Grafico titulo="xG a favor por partido" nota="más es mejor" serie={favor} rival={nombreRival} />
-        <Grafico titulo="xG en contra por partido" nota="menos es mejor" serie={contra} rival={nombreRival} />
+        <Grafico titulo="xG a favor por partido · media acumulada" nota="más es mejor" serie={favor} rival={nombreRival} />
+        <Grafico titulo="xG en contra por partido · media acumulada" nota="menos es mejor" serie={contra} rival={nombreRival} />
       </div>
     </BloqueKit>
   );

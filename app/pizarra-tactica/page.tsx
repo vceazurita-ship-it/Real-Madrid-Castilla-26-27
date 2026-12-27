@@ -998,10 +998,17 @@ function BoardEditor({
     const semana = doc.semanaOnces;
 
     void fichasDeSuOnceMarcado(partido.rival)
-      .then(async (marcadas) => {
+      .then(async (marcadasONulo) => {
         const tablero = new Set((docVivo.current.scenes[0]?.tokens ?? []).filter((t) => t.kind === "away").map((t) => t.id));
 
-        if (!vivo || !marcadas) return;
+        if (!vivo) return;
+        /*
+        | 27/12/2026 (jueces): sin once marcado en Plantillas se salía aquí y el
+        | tablero rellenado solo no se comparaba nunca con el once probable: el
+        | del CE Europa seguía con Tito y Teto Martín mientras Ficha y Duelos
+        | daban a Gori Gracia y Mascaró. Sin marcado, se compara con el motor.
+        */
+        const marcadas = marcadasONulo ?? new Set<string>();
 
         /*
         | 17/11/2026 (ronda 20, fútbol): con UN solo cambio (Olmedo marcado,

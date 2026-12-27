@@ -26,7 +26,7 @@ import { Clapperboard, Play } from "lucide-react";
 
 import { EnlaceComoSonSusGoles, ModalGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import type { LadoGoles, Tipo } from "@/components/rivals/GolesDelRivalEnVideo";
-import { cargaResumenesRfef, mismoEquipo, urlResumen } from "@/lib/rivals/resumen-de-partido";
+import { alRenovarResumenes, cargaResumenesRfef, mismoEquipo, urlResumen } from "@/lib/rivals/resumen-de-partido";
 import type { ResumenRfef } from "@/lib/rivals/resumenes-rfef";
 import { trackModuleVisit } from "@/lib/module-usage";
 
@@ -87,9 +87,14 @@ export function VideosDelRival({
       setResumenes(lista);
       setConResumenes(true);
     });
+    /* 27/12/2026 (fútbol y marketing): si la copia del aparato era vieja, se repinta al llegar la nueva. */
+    const quita = alRenovarResumenes((lista) => {
+      if (!cancelado) setResumenes(lista);
+    });
 
     return () => {
       cancelado = true;
+      quita();
     };
   }, []);
 
@@ -104,6 +109,18 @@ export function VideosDelRival({
   const contrario = ultimo ? (mismoEquipo(ultimo.local, rival) ? ultimo.visitante : ultimo.local) : "";
   const noEsElUltimo = Boolean(ultimo && ultimoJugado?.rival && !mismoEquipo(contrario, ultimoJugado.rival));
   const rotuloUltimo = noEsElUltimo ? "Último con vídeo" : "Su último partido";
+
+  /* 27/12/2026 (fútbol): si el resumen guardado no es el de su último jugado, se vuelve a pedir la lista saltándose la copia (una vez por pestaña). */
+  useEffect(() => {
+    if (!noEsElUltimo) return;
+    let cancelado = false;
+    cargaResumenesRfef({ forzar: true }).then((lista) => {
+      if (!cancelado && lista.length) setResumenes(lista);
+    });
+    return () => {
+      cancelado = true;
+    };
+  }, [noEsElUltimo]);
   /*
   | 17/12/2026 (estilo visual común, fútbol: «dice “2-0 con CF Rayo
   | Majadahonda” y perdió 0-2»): el resultado, leído desde el rival y con su

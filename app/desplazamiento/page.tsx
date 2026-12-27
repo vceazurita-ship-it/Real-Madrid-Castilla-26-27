@@ -37,7 +37,7 @@ import { useSemanaDeHoy } from "@/hooks/useSemanaDeHoy";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { EnlaceComoSonSusGoles, ModalGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
-import { Desplegable, InfoTip, Pastilla, ESTADO, ORO_CP } from "@/components/ui/kit";
+import { Desplegable, InfoTip, Pastilla, Segmentos, ESTADO, ORO_CP } from "@/components/ui/kit";
 import {
   Binoculars,
   Clapperboard,
@@ -438,13 +438,14 @@ function LineaDelDia({ viaje, propuesta = false, faltaSalida = "", sinTrayecto =
           {propuesta ? <Pastilla color={ESTADO.neutro}>propuesta</Pastilla> : null}
           <InfoTip etiqueta="Cómo se lee la línea del día">
             Cada cita con hora, de la primera a la última, en su sitio del reloj; el partido, en oro.
-            {propuesta ? " En cursiva y con el punto discontinuo: propuesta por la hora del partido, sin confirmar por el cuerpo técnico. Se guarda en cuanto se cambie una cita." : ""}
-            {sinTrayecto ? " En gris mientras falte el tiempo de viaje al estadio: sin él no se sabe la hora de salida y el horario no está cerrado." : ""}
+            {propuesta ? " Con el punto discontinuo: propuesta por la hora del partido, sin confirmar por el cuerpo técnico. Se guarda en cuanto se cambie una cita." : ""}
+            {sinTrayecto ? " Puntos en gris mientras falte el tiempo de viaje al estadio: sin él no se sabe la hora de salida y el horario no está cerrado." : ""}
           </InfoTip>
         </div>
       )}
       {/* 01/12/2026 (S23): en el móvil, lista vertical (la rejilla 2+2+1 dejaba una cita huérfana). */}
-      <ol className={`relative flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-2 sm:pt-5 ${gris ? "opacity-60 grayscale" : ""}`}>
+      {/* 27/12/2026 (jueces de fútbol): las horas, siempre en tinta (antes, gris muy claro y cursiva); lo provisional lo dicen la pastilla y los puntos. */}
+      <ol className="relative flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-2 sm:pt-5">
         <span aria-hidden className="absolute bottom-2 left-[5px] top-2 w-0.5 rounded-full bg-white/15 sm:hidden" />
         <span aria-hidden className="absolute left-2 right-2 top-[26px] hidden h-0.5 rounded-full bg-white/15 sm:block" />
         {citas.map((c) => {
@@ -452,9 +453,9 @@ function LineaDelDia({ viaje, propuesta = false, faltaSalida = "", sinTrayecto =
 
           return (
             <li key={c.id} className="relative flex min-w-0 flex-1 items-baseline gap-2.5 text-left sm:flex-col sm:items-center sm:gap-0 sm:text-center" title={`${aHora(c.minuto)} · ${c.texto} (${Math.round((100 * (c.minuto - desde)) / tramo)} % del día)${propuesta ? " · propuesta" : ""}`}>
-              <span className={`relative z-10 h-3 w-3 shrink-0 self-center rounded-full border-2 sm:self-auto ${propuesta && !partido ? "border-dashed" : ""} ${partido ? "border-[#C8A96B] bg-[#C8A96B]" : "border-white/50 bg-[#0B0F14]"}`} />
-              <span className={`w-11 shrink-0 font-mono text-[14px] font-semibold tabular-nums sm:mt-1.5 sm:w-auto sm:text-[13px] ${partido ? "text-[#C8A96B]" : "text-white"}`}>{aHora(c.minuto)}</span>
-              <span className={`min-w-0 text-[14px] leading-snug sm:mt-0.5 sm:text-[12px] sm:leading-tight ${partido ? "font-semibold text-white" : "text-white/70"} ${propuesta && !partido ? "italic" : ""}`}>{c.texto}</span>
+              <span className={`relative z-10 h-3 w-3 shrink-0 self-center rounded-full border-2 sm:self-auto ${propuesta && !partido ? "border-dashed" : ""} ${partido && !gris ? "border-[#C8A96B] bg-[#C8A96B]" : partido ? "border-white/50 bg-white/40" : "border-white/50 bg-[#0B0F14]"}`} />
+              <span className="w-11 shrink-0 font-mono text-[14px] font-semibold tabular-nums text-white sm:mt-1.5 sm:w-auto sm:text-[13px]">{aHora(c.minuto)}</span>
+              <span className={`min-w-0 text-[14px] leading-snug sm:mt-0.5 sm:text-[12px] sm:leading-tight ${partido ? "font-semibold text-white" : "text-white/85"}`}>{c.texto}</span>
             </li>
           );
         })}
@@ -720,15 +721,43 @@ function ListaPendiente({
   if (!abierta && graves.length === 0 && leves.length === 0) {
     if (porCompletar === 0) return null;
 
+    /*
+    | 27/12/2026 (jueces de fútbol): «6 datos por poner» era lo que bloquea el
+    | viaje y quedaba en una pastilla cerrada. Ahora cada dato es un botón que
+    | lleva a su campo, con el tiempo de viaje el primero (de él sale la hora de
+    | salida de Valdebebas).
+    */
+    const esTiempo = (t: string) => /tiempo de viaje|duraci[oó]n del viaje/i.test(t);
+    const tareasOrden = [...tareas].sort((a, b) => Number(esTiempo(b.nombre)) - Number(esTiempo(a.nombre)));
+
     return (
-      <div id="viaje-estado" className="mt-3 flex scroll-mt-20 flex-wrap items-center gap-1">
-        {/* 17/12/2026 (estilo visual común): la cuenta, como `Pastilla` (texto en tinta); cuáles faltan, al ⓘ. */}
-        <button type="button" onClick={() => onAbierta(true)} aria-expanded={false} title={`Falta: ${nombresFalta.join(", ")}`} className="max-w-full rounded-full transition hover:brightness-110">
-          <Pastilla color={ORO_CP}>{porCompletar === 1 ? "1 dato por poner" : `${porCompletar} datos por poner`}</Pastilla>
-        </button>
-        {/* 27/11/2026 (marketing, ronda 9): cuáles, con su aviso de que es trabajo de quien monta el viaje (el resto del cuerpo técnico no lo ve). */}
+      <div id="viaje-estado" className="mt-3 flex min-w-0 scroll-mt-20 flex-wrap items-center gap-1.5">
+        <Pastilla color={ORO_CP}>{porCompletar === 1 ? "1 dato por poner" : `${porCompletar} datos por poner`}</Pastilla>
+        {tareasOrden.map((p) => (
+          <button
+            key={p.clave}
+            type="button"
+            onClick={() => (onCampo ? onCampo(p) : onIr(p.seccion))}
+            className={`inline-flex min-h-[32px] items-center rounded-full border px-2.5 text-[12px] transition hover:bg-[#C8A96B]/10 hover:text-white ${esTiempo(p.nombre) ? "border-[#C8A96B]/70 font-semibold text-white" : "border-white/15 text-white/80"}`}
+          >
+            {p.nombre.charAt(0).toUpperCase() + p.nombre.slice(1)}
+            <span aria-hidden className="ml-1 text-[var(--rmcf-gold-ink)]">+</span>
+          </button>
+        ))}
+        {extras.map((extra) => (
+          <button
+            key={extra.clave}
+            type="button"
+            onClick={() => (extra.accion ? extra.accion() : onIr(extra.seccion))}
+            className="inline-flex min-h-[32px] items-center rounded-full border border-white/15 px-2.5 text-[12px] text-white/80 transition hover:bg-[#C8A96B]/10 hover:text-white"
+          >
+            {extra.corto ? extra.corto.charAt(0).toUpperCase() + extra.corto.slice(1) : extra.texto}
+            <span aria-hidden className="ml-1 text-[var(--rmcf-gold-ink)]">+</span>
+          </button>
+        ))}
+        {/* 27/11/2026 (marketing, ronda 9): el aviso de que es trabajo de quien monta el viaje (el resto del cuerpo técnico no lo ve). */}
         <InfoTip etiqueta="Qué datos faltan">
-          Sólo lo ves tú, como administrador: {nombresFalta.join(", ")}. Pulsa la pastilla para rellenarlos.
+          Sólo lo ves tú, como administrador: {nombresFalta.join(", ")}. Cada botón abre su campo.
         </InfoTip>
       </div>
     );
@@ -2605,8 +2634,9 @@ export default function DesplazamientoPage() {
       !enCasa && viaje.conHotel && viaje.hotel.nombre.trim()
         ? { que: "Hotel", valor: [viaje.hotel.nombre, viaje.hotel.entrada].filter((x) => x.trim()).join(" · ") }
         : null,
-      /* 11/11/2026: las horas de cada día (de la primera a la última cita), para leerlo sin bajar. */
-      citas > 0
+      /* 11/11/2026: las horas de cada día (de la primera a la última cita), para leerlo sin bajar.
+         27/12/2026 (jueces de fútbol): con un solo día, la línea del día de debajo ya lo dice cita a cita; «Horario propuesto» como texto aparte, fuera. */
+      citas > 0 && dias.filter((d) => d.citas.some(tieneHora)).length > 1
         ? {
             que: guardado ? "Horario" : "Horario propuesto",
             valor:
@@ -3019,7 +3049,8 @@ export default function DesplazamientoPage() {
                               setAbiertas((a) => ({ ...a, ...Object.fromEntries(claves.map((clave) => [clave, !alguna])) }))
                             }
                             aria-expanded={alguna}
-                            className="shrink-0 rounded-full border border-[#C8A96B]/45 px-3 py-1 text-[13px] font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/10"
+                            /* 27/12/2026 (jueces de fútbol): «Editar», secundario (tinta, no oro). */
+                            className="shrink-0 rounded-full border border-white/15 px-3 py-1 text-[13px] font-semibold text-white/80 transition hover:bg-white/[0.06] hover:text-white"
                           >
                             {alguna ? "Plegar" : "Editar"}
                           </button>
@@ -3775,7 +3806,8 @@ export default function DesplazamientoPage() {
                             setZoom(100);
                             setPantallaCompleta(true);
                           }}
-                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C8A96B] px-4 py-3 text-[15px] font-semibold text-[#0B0F14] transition hover:brightness-110"
+                          /* 27/12/2026 (jueces de fútbol): un solo botón en oro por pantalla (el de sacar los documentos); éste, secundario. */
+                          className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-[15px] font-semibold text-white transition hover:bg-white/[0.08]"
                         >
                           <Maximize2 size={16} aria-hidden />
                           Ver {vista === "dossier" ? "el dossier" : "el horario"} a pantalla completa
@@ -3783,19 +3815,16 @@ export default function DesplazamientoPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          tone={vista === "dossier" ? "primary" : "ghost"}
-                          onClick={() => setVista("dossier")}
-                        >
-                          {rotuloDossier}
-                        </Button>
-
-                        <Button
-                          tone={vista === "horario" ? "primary" : "ghost"}
-                          onClick={() => setVista("horario")}
-                        >
-                          {rotuloHorario}
-                        </Button>
+                        {/* 27/12/2026 (jueces de fútbol): Dossier / Horario es un selector (Segmentos del kit), no dos botones en oro. */}
+                        <Segmentos
+                          etiqueta="Qué documento se ve"
+                          valor={vista}
+                          onCambia={(v) => setVista(v)}
+                          opciones={[
+                            { k: "dossier" as const, t: rotuloDossier },
+                            { k: "horario" as const, t: rotuloHorario },
+                          ]}
+                        />
 
                         <span className="hidden sm:contents">
                           <Button
@@ -3808,11 +3837,8 @@ export default function DesplazamientoPage() {
                             Ver a pantalla completa
                           </Button>
                         </span>
-                        {/* 20/11/2026 (marketing, ronda 5): en escritorio, sacar los documentos pegado a su vista previa. */}
+                        {/* 27/12/2026 (jueces de fútbol): el segundo «Sacar los documentos» se quita; el de la cabecera es el único en oro. */}
                         <span className="hidden xl:contents">
-                          <Button tone="primary" icon={Download} onClick={pulsaSacar} title={motivoSacar || undefined}>
-                            {rotuloSacar}
-                          </Button>
                           <Button onClick={() => setVistaAlLado((v) => !v)} title={vistaAlLado ? "La hoja a todo el ancho, encima del editor" : "La hoja fija a la derecha mientras se edita"}>
                             {vistaAlLado ? "A todo el ancho" : "Al lado del editor"}
                           </Button>

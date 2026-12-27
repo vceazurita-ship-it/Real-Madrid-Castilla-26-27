@@ -95,7 +95,8 @@ export function useMinutosOpta<T extends FichaHoja>(equipo: string, plantilla: T
   const { docs } = useDocsOpta<[TablaOpta, TablaOpta, TablaOpta]>(DOCS_OPTA.equipos, DOCS_OPTA.jugadoresPartidos, DOCS_OPTA.partidos);
   const [tEquipos, tJugPartidos, tPartidos] = docs;
   return useMemo(() => {
-    const porFicha = new Map<string, { minutos: number; partidos: number; titular: number }>();
+    /* `jugador`: su nombre en Opta, para casar Wyscout con él como alias («Khalid Noureddine» → «Khalid», 27/12/2026). */
+    const porFicha = new Map<string, { minutos: number; partidos: number; titular: number; jugador: string }>();
     /* 07/12/2026: por el nombre de Opta (normalizado), para quien no casa con su ficha por nombre pero sí por el de Wyscout. */
     const porNombre = new Map<string, { minutos: number; partidos: number; titular: number }>();
     if (!equipo || !tEquipos || !tJugPartidos || !tPartidos) return { porFicha, porNombre, ultimo: "", hay: false };
@@ -103,7 +104,7 @@ export function useMinutosOpta<T extends FichaHoja>(equipo: string, plantilla: T
     const teamId = casaEquipo(equipo, equipos);
     if (!teamId || teamId === CASTILLA_OPTA) return { porFicha, porNombre, ultimo: "", hay: false };
     const { lista, ultimo } = minutosTemporada(teamId, aObjetos(tPartidos), aObjetos(tJugPartidos));
-    for (const [clave, m] of asignaPerfiles(plantilla, lista, claveDe)) porFicha.set(clave, { minutos: m.minutos, partidos: m.partidos, titular: m.titular });
+    for (const [clave, m] of asignaPerfiles(plantilla, lista, claveDe)) porFicha.set(clave, { minutos: m.minutos, partidos: m.partidos, titular: m.titular, jugador: m.jugador });
     for (const m of lista) porNombre.set(normalizePlayerName(m.jugador).toLowerCase(), { minutos: m.minutos, partidos: m.partidos, titular: m.titular });
     return { porFicha, porNombre, ultimo, hay: lista.length > 0 };
   }, [equipo, tEquipos, tJugPartidos, tPartidos, plantilla, claveDe]);

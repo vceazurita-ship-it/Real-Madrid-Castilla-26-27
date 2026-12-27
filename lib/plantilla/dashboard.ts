@@ -248,8 +248,16 @@ export function construyeJugadores<F extends FichaPlantilla>(
     /* La misma cuenta que /individual (`minutosDeValoraciones`). */
     const minutosValoraciones = cuentaValoraciones.porJugador.get(ficha.id)?.minutos ?? 0;
 
-    const minutos = wy ? wy.minutos : minutosValoraciones;
-    const posibles = wy ? posiblesWyscout : posiblesValoraciones;
+    /* 27/12/2026 (fútbol): si Valoraciones, que anota 90′ por partido completo y
+       sin añadido, le da más de un partido entero por encima de Wyscout, a Wyscout
+       le faltan partidos suyos (Javi Navarro: 102′ en Wyscout, 450′ en Valoraciones):
+       manda Valoraciones, con su asterisco. */
+    /* Margen: un partido, más uno por cada partido que Valoraciones tenga y Wyscout aún no. */
+    const margen = 90 * (1 + Math.max(0, partidos.length - (partidosDeWyscout || partidos.length)));
+    const wyCorto = wy != null && minutosValoraciones - wy.minutos > margen;
+    const minutosDeWy = wy != null && !wyCorto;
+    const minutos = minutosDeWy ? wy.minutos : minutosValoraciones;
+    const posibles = minutosDeWy ? posiblesWyscout : posiblesValoraciones;
     const puesto: Puesto = wy && wy.minutos > 0 ? puestoDe(wy.posicion) : puestoDeLaHoja(ficha.posicionHoja);
 
     const entradas: RatedEntry[] = partidos.flatMap((p) => {
@@ -285,7 +293,7 @@ export function construyeJugadores<F extends FichaPlantilla>(
       wy,
       puesto,
       minutos,
-      fuenteMinutos: wy ? "wyscout" : "valoraciones",
+      fuenteMinutos: minutosDeWy ? "wyscout" : "valoraciones",
       pct: posibles > 0 ? Math.min(100, Math.round((minutos / posibles) * 100)) : null,
       posibles,
       partidos: wy ? wy.partidos : jugadas.length,
@@ -316,8 +324,10 @@ export type TipoAviso = "pocos" | "sinJugar" | "carga" | "amarillas" | "nota";
 export type Aviso<F extends FichaPlantilla = FichaPlantilla> = {
   tipo: TipoAviso;
   jugador: JugadorDash<F>;
-  /** La cifra que lo dispara, ya escrita. */
+  /** La cifra que lo dispara, ya escrita (corta, cabe en una línea). */
   cifra: string;
+  /** 27/12/2026 (jueces): lo que no cabe en la línea (su media, cuántas notas, tendencia), al ⓘ. */
+  mas?: string;
 };
 
 export const AVISOS: Record<TipoAviso, { titulo: string; regla: string; accion: string }> = {
@@ -364,7 +374,11 @@ export function avisosDe<F extends FichaPlantilla>(lista: JugadorDash<F>[], part
       const fuente = j.fuenteMinutos === "wyscout" ? "Wyscout" : "Valoraciones";
       if (j.pct < 25) avisos.push({ tipo: "pocos", jugador: j, cifra: `${j.minutos}′ de ${posibles} (${j.pct} %) · ${fuente}` });
       /* 10/11/2026: «999′ de 990 (100 %)» no se sostenía: el añadido se dice. */
-      if (j.pct >= 90) avisos.push({ tipo: "carga", jugador: j, cifra: j.minutos > posibles ? `${j.minutos}′ (con el añadido; ${posibles}′ a 90 por partido) · ${fuente}` : `${j.minutos}′ de ${posibles} (${j.pct} %) · ${fuente}` });
+      if (j.pct >= 90) avisos.push(
+          j.minutos > posibles
+            ? { tipo: "carga", jugador: j, cifra: `${j.minutos}′ de ${posibles} (con añadido) · ${fuente}`, mas: `Pasa de los ${posibles}′ posibles (90 por partido) porque ${fuente} cuenta también el añadido.` }
+            : { tipo: "carga", jugador: j, cifra: `${j.minutos}′ de ${posibles} (${j.pct} %) · ${fuente}` },
+        );
     }
 
     const ultimas = j.apariciones.slice(-3);
@@ -403,14 +417,17 @@ export function avisosDe<F extends FichaPlantilla>(lista: JugadorDash<F>[], part
       avisos.push({
         tipo: "nota",
         jugador: j,
+        /* 27/11/2026 (análisis, ronda 10): la base en el propio aviso (3 contra 3,
+           de cuántos valorados) y «tendencia» con menos de 8 notas.
+           27/12/2026 (los tres jueces: salía cortado): a la vista, «de 7,7 a 6,5 ·
+           últ. 3 / 3 ant.»; la media de temporada y las notas, al ⓘ. */
         cifra:
-          /* 27/11/2026 (análisis, ronda 10): la base en el propio aviso (3 contra 3,
-             de cuántos valorados) y «tendencia» con menos de 8 notas. */
-          (antesN.length && ultimasN.length
-            ? `de ${coma1(media(antesN))} a ${coma1(media(ultimasN))} · últimos 3 partidos frente a los 3 anteriores`
-            : `${coma1(j.notas.trend)} puntos`) +
-          ` · su media de temporada, ${coma1(mediaTemporada)} · ${notas.length} con nota` +
-          (tendencia ? (notas.length < 8 ? " · tendencia" : " · tendencia: dentro de su variación habitual") : ""),
+          (antesN.length && ultimasN.length ? `de ${coma1(media(antesN))} a ${coma1(media(ultimasN))} · últ. 3 / 3 ant.` : `${coma1(j.notas.trend)} puntos`) +
+          (tendencia ? " · tendencia" : ""),
+        mas:
+          (antesN.length && ultimasN.length ? "Media de sus 3 últimas notas frente a la de las 3 anteriores. " : "") +
+          `Su media de temporada, ${coma1(mediaTemporada)}, con ${notas.length} notas.` +
+          (tendencia ? (notas.length < 8 ? " Tendencia: menos de 8 notas." : " Tendencia: la bajada cabe en su variación habitual.") : ""),
       });
     }
   }

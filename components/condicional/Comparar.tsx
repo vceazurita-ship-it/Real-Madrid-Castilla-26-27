@@ -266,6 +266,8 @@ const METRICAS: Metrica[] = [
   { k: "dec", t: "Frenadas", u: "por 90′", dec: 1, valor: (s) => (s.dec / s.min) * 90, abs: (s) => `${fmt(s.dec)}` },
   { k: "vmax", t: "Velocidad punta", u: "km/h", dec: 1, valor: (s) => (s.vmaxN ? s.vmaxSuma / s.vmaxN : null) },
 ];
+/* Cada acción, a su familia de la pestaña Acciones (?vista=acciones&tipo=…). */
+const TIPO_ACC: Record<ClaveAcc, string> = { R: "rupturas", D: "desmarques", C: "conducciones", P: "repliegues", Q: "presion", TP: "presion" };
 const ACC_T: Record<ClaveAcc, string> = { R: "Rupturas", D: "Desmarques (suma de rupturas, apoyos y desmarques laterales)", C: "Conducciones", P: "Repliegues", Q: "Presiones", TP: "Presión tras pérdida" };
 
 const difPct = (a: number | null, b: number | null) => (a == null || b == null || !Number.isFinite(a) || !Number.isFinite(b) || b === 0 ? null : ((a - b) / b) * 100);
@@ -720,25 +722,32 @@ function Titular({ nombre, min, filas, texto, tendencia, decision, normal }: { n
   const corto = min != null && min < MIN_MOMENTO_FIRME;
   const metros = filas.find((x) => x.k.k === "mMin");
   const top = filas.filter((x) => INTENSAS.includes(x.k.k) && x.d != null).sort((x, y) => Math.abs(y.d!) - Math.abs(x.d!))[0];
-  const chips = corto ? [] : [top, metros].filter((x): x is FilaKpi => Boolean(x && x.d != null));
+  /*
+  | 27/12/2026 (marketing: «“Aguado Sprints −23 % Metros =0 %” es una etiqueta, no una
+  | frase»): una frase con verbo, «Aguado corrió lo de siempre, con un 23 % menos de
+  | sprints»; las cifras, al pasar el ratón y en el ⓘ.
+  */
+  const pctTxt = (d: number) => `un ${Math.abs(Math.round(d))} % ${d > 0 ? "más" : "menos"}`;
+  const quienCorre = metros?.d == null ? null : Math.abs(metros.d) < 5 ? "corrió lo de siempre" : `corrió ${pctTxt(metros.d)}`;
+  const conTop = top && top.d != null && Math.abs(top.d) >= 5 ? `con ${pctTxt(top.d)} de ${sinParentesis(top.k.frase)}` : null;
+  const fraseCorta = [quienCorre, conTop].filter(Boolean).join(", ");
+  const tituloCifras = [top, metros].filter((x): x is FilaKpi => Boolean(x && x.d != null)).map((x) => `${mayus(x.k.frase)}: ${fmt(x.va, x.k.dec)} frente a ${fmt(x.vb, x.k.dec)} ${x.k.u}`).join(" · ");
   return (
     <section aria-label="Conclusión" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border border-[#C8A96B]/30 bg-[#C8A96B]/[0.07] px-3 py-2.5 sm:px-4">
-      <span className="min-w-0 truncate text-base font-bold text-white sm:text-lg">{nombre}</span>
       {corto ? (
-        <span className="font-mono text-sm tabular-nums text-white/75">{fmt(min)}′ · sin %</span>
+        <>
+          <span className="min-w-0 truncate text-base font-bold text-white sm:text-lg">{nombre}</span>
+          <span className="font-mono text-sm tabular-nums text-white/75">{fmt(min)}′ · sin %</span>
+        </>
       ) : (
-        chips.map((x) => (
-          <span key={x.k.k} className="inline-flex items-center gap-1.5 text-sm font-semibold text-white/85 sm:text-base" title={`${mayus(x.k.frase)}: ${fmt(x.va, x.k.dec)} frente a ${fmt(x.vb, x.k.dec)} ${x.k.u}`}>
-            {x.k.c}
-            <Delta pct={x.d} />
-          </span>
-        ))
+        <span className="min-w-0 text-base font-semibold leading-snug text-white sm:text-lg" title={tituloCifras || undefined}>
+          <b>{nombre}</b>
+          {fraseCorta ? ` ${fraseCorta}` : ""}
+          {decision || normal ? ":" : ""}
+        </span>
       )}
       {decision && (
         <>
-          <span aria-hidden className="text-white/45">
-            →
-          </span>
           <Pastilla color={COLOR_ESTADO[decision.estado]} fuerte titulo={`${TEXTO_ESTADO[decision.estado]}: MD+1 ${decision.md1.toLowerCase()}, MD+2 ${decision.md2.toLowerCase()}`}>
             {textoDecision(decision)}
           </Pastilla>
@@ -746,9 +755,6 @@ function Titular({ nombre, min, filas, texto, tendencia, decision, normal }: { n
       )}
       {normal && (
         <>
-          <span aria-hidden className="text-white/45">
-            →
-          </span>
           <Pastilla color={normal.fuera ? ESTADO.alto : ESTADO.bien} fuerte titulo={`Lo normal: la mitad central de los otros ${normal.r.n}, de ${fmt(normal.r.p25, normal.top.k.dec)} a ${fmt(normal.r.p75, normal.top.k.dec)} ${normal.top.k.u}`}>
             {normal.top.k.c} {normal.fuera ? "fuera de lo normal" : "en lo normal"}
           </Pastilla>
@@ -1187,16 +1193,22 @@ function Comparacion({ a, b, quien, frente, equipo = false, sinLectura = false, 
       : [];
   const masSepara = cortoMom || !(conMuestra(sA) && conMuestra(sB)) ? null : filasMet.map((x) => ({ ...x, d: difPct(x.va, x.vb) })).filter((x) => x.d != null).sort((x, y) => Math.abs(y.d!) - Math.abs(x.d!))[0];
   /* Acciones por 90′, ordenadas por diferencia (las que no llegan a 10 entre los dos, al final). */
+  /* 27/12/2026 (análisis y marketing: «B 1217′ en Métrica y 1216′ en Acciones»): los mismos minutos que «Métrica a métrica» (el total de momentos). */
+  const minAccA = listo ? (a.per!.momentos.total?.min ?? a.per!.minAcc) : 0;
+  const minAccB = listo ? (b.per!.momentos.total?.min ?? b.per!.minAcc) : 0;
   const filasAcc = listo
     ? ACC.map((k) => {
         const ka = a.per!.acciones[k];
         const kb = b.per!.acciones[k];
-        const va = a.per!.minAcc ? (ka / a.per!.minAcc) * 90 : null;
-        const vb = b.per!.minAcc ? (kb / b.per!.minAcc) * 90 : null;
+        const va = minAccA ? (ka / minAccA) * 90 : null;
+        const vb = minAccB ? (kb / minAccB) * 90 : null;
         return { k, ka, kb, va, vb, d: difPct(va, vb), sinPct: ka + kb < MIN_ACCIONES, tend: Math.min(ka, kb) < MIN_ACC_FIRME };
       }).sort((x, y) => Number(x.sinPct) - Number(y.sinPct) || Number(x.tend) - Number(y.tend) || Math.abs(y.d ?? 0) - Math.abs(x.d ?? 0))
     : [];
-  const accTop = filasAcc.find((x) => !x.sinPct && x.d != null);
+  /* 27/12/2026 (análisis y fútbol: «Presiones +115 % con 5 acciones»): el titular sólo con acciones de MIN_ACC_FIRME o más en los dos lados; si ninguna llega, en recuentos y sin %. */
+  const accTop = filasAcc.find((x) => !x.sinPct && !x.tend && x.d != null);
+  const accMas = [...filasAcc].sort((x, y) => y.ka - x.ka)[0];
+  const todasTend = filasAcc.length > 0 && filasAcc.every((x) => x.tend || x.sinPct);
   /* El momento que más se separa (m/min, firme: 10′ o más en los dos lados), para la cabecera plegada de «Los 10 momentos». */
   const momTop = listo
     ? MOMENTOS.filter((x) => x.k !== "total")
@@ -1284,18 +1296,25 @@ function Comparacion({ a, b, quien, frente, equipo = false, sinLectura = false, 
               accTop ? (
                 <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span>{`${sinParentesis(ACC_T[accTop.k])}, la que más se separa: ${signoPct(accTop.d!)}`}</span>
-                  {(accTop.tend || tendenciaB) && <Pastilla color={ESTADO.neutro}>{`tendencia · ${fmt(accTop.ka)} y ${fmt(accTop.kb)} acciones`}</Pastilla>}
+                  {tendenciaB && <Pastilla color={ESTADO.neutro}>tendencia</Pastilla>}
+                </span>
+              ) : accMas ? (
+                <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span>{`${fmt(accMas.ka) || "0"} ${sinParentesis(ACC_T[accMas.k]).toLowerCase()} en ${fmt(minAccA)}′ (B, ${fmt(accMas.vb, 1)} por 90′)`}</span>
+                  <Pastilla color={ESTADO.neutro} titulo={`Ninguna acción llega a ${MIN_ACC_FIRME} en los dos lados: todo es tendencia, sin porcentaje en el titular`}>
+                    tendencia
+                  </Pastilla>
                 </span>
               ) : undefined
             }
             accion={
               <span className="font-mono text-[11px] tabular-nums text-white/50">
-                A {fmt(a.per!.minAcc)}′ · B {fmt(b.per!.minAcc)}′
+                A {fmt(minAccA)}′ · B {fmt(minAccB)}′
               </span>
             }
             info={
               <>
-                Ordenadas por cuánto se separan. Al pasar por cada fila, cuántas hizo cada uno{b.media && nB > 1 ? " (B, sumadas sus jornadas)" : ""}. Debajo de cada nombre, su base: cuántas hizo cada uno y en cuántos minutos («A 3 en 99′»). Si uno de los dos tiene menos de {MIN_ACC_FIRME}, el % va en una pastilla gris con «tendencia» (no es un hallazgo); con menos de {MIN_ACCIONES}, sin porcentaje (al final). Desmarques: suma de rupturas, apoyos y desmarques laterales. Minutos: A {fmt(a.per!.minAcc)}′ · B {fmt(b.per!.minAcc)}′{baseB ? ` (${baseB})` : ""}.{tendenciaB ? ` Tendencia: B es la ${baseB}.` : ""}
+                Ordenadas por cuánto se separan. Al pasar por cada fila, cuántas hizo cada uno{b.media && nB > 1 ? " (B, sumadas sus jornadas)" : ""}. Debajo de cada nombre, su base: cuántas hizo cada uno y en cuántos minutos («A 3 en 99′»). Si uno de los dos tiene menos de {MIN_ACC_FIRME}, el % va en una pastilla gris con «tendencia» (no es un hallazgo); con menos de {MIN_ACCIONES}, sin porcentaje (al final). Desmarques: suma de rupturas, apoyos y desmarques laterales. Minutos: A {fmt(minAccA)}′ · B {fmt(minAccB)}′{baseB ? ` (${baseB})` : ""}, los mismos que «Métrica a métrica». El titular sólo da un % si la acción llega a {MIN_ACC_FIRME} en los dos lados.{todasTend ? " Aquí ninguna llega: todo es tendencia (dicho una vez, arriba)." : ""} Toca una acción para verla en vídeo.{tendenciaB ? ` Tendencia: B es la ${baseB}.` : ""}
               </>
             }
           >
@@ -1312,10 +1331,12 @@ function Comparacion({ a, b, quien, frente, equipo = false, sinLectura = false, 
                       va={x.va}
                       vb={x.vb}
                       titulo={`${ACC_T[x.k]}: ${fmt(x.ka) || "0"} frente a ${fmt(x.kb) || "0"} (A ${fmt(x.va, 1)} · B ${fmt(x.vb, 1)} por 90′)`}
-                      base={`A ${fmt(x.ka) || "0"} en ${fmt(a.per!.minAcc)}′ · B ${fmt(x.kb) || "0"} en ${fmt(b.per!.minAcc)}′`}
+                      base={`A ${fmt(x.ka) || "0"} en ${fmt(minAccA)}′ · B ${fmt(x.kb) || "0"} en ${fmt(minAccB)}′`}
                       sinPct={x.sinPct}
                       tendencia={x.tend && !x.sinPct}
+                      rotuloTendencia={!todasTend}
                       tenue={tendenciaB}
+                      enlace={a.jugadas ? { partido: a.jugadas.partido, params: { vista: "acciones", jugador: a.jugadas.quien, tipo: TIPO_ACC[x.k] } } : undefined}
                     />
                   ))}
                 </ul>
@@ -1438,16 +1459,24 @@ function CabezaDif() {
 | dos cifras. En el móvil, el nombre en su propia línea.
 */
 /* `base`: la cuenta de cada lado («A 3 en 99′ · B 11 en 826′»); `tendencia`: pocas acciones, el % en una pastilla gris con «tendencia» (segunda vuelta visual, 16/12/2026). */
-function FilaDif({ t, u, dec, va, vb, tenue = false, sinPct = false, titulo, base, tendencia = false }: { t: string; u: string; dec: number; va: number | null; vb: number | null; tenue?: boolean; sinPct?: boolean; titulo?: string; base?: string; tendencia?: boolean }) {
+function FilaDif({ t, u, dec, va, vb, tenue = false, sinPct = false, titulo, base, tendencia = false, rotuloTendencia = true, enlace }: { t: string; u: string; dec: number; va: number | null; vb: number | null; tenue?: boolean; sinPct?: boolean; titulo?: string; base?: string; tendencia?: boolean; rotuloTendencia?: boolean; enlace?: { partido: string; params: Record<string, string> } }) {
   const d = difPct(va, vb);
   const ver = !sinPct && d != null;
   const w = ver ? (Math.min(TOPE_DIF, Math.abs(d)) / TOPE_DIF) * 50 : 0;
   const pasa = ver && Math.abs(d) > TOPE_DIF;
   return (
     <li className="grid min-w-0 grid-cols-[2.8rem_minmax(0,1fr)_2.8rem_5.6rem] items-center gap-x-1.5 gap-y-0.5 text-xs sm:grid-cols-[10rem_3.2rem_minmax(0,1fr)_3.2rem_6rem]" style={tenue ? { opacity: 0.6 } : undefined} title={titulo ?? `${t}: A ${fmt(va, dec)} · B ${fmt(vb, dec)} ${u}`}>
-      <span className="col-span-4 min-w-0 truncate text-white/75 sm:col-span-1">
-        {t} <span className="text-white/40">{u}</span>
-        {base && <span className="block truncate font-mono text-[10px] tabular-nums text-white/45">{base}</span>}
+      {/* 27/12/2026 (los tres jueces: «la base se corta, “A 9 en 98′ · B 185 en 121…”»): sin truncate, en dos líneas si hace falta. */}
+      <span className="col-span-4 min-w-0 break-words text-white/75 sm:col-span-1">
+        {enlace ? (
+          <EnlaceVista partido={enlace.partido} params={enlace.params} className="underline decoration-white/25 underline-offset-2 hover:text-white hover:decoration-[#C8A96B]" title={`${t}: verlas en vídeo, en Acciones`}>
+            {t}
+          </EnlaceVista>
+        ) : (
+          t
+        )}{" "}
+        <span className="text-white/40">{u}</span>
+        {base && <span className="block font-mono text-[10px] leading-snug tabular-nums text-white/45">{base}</span>}
       </span>
       <span className="text-right font-mono font-semibold tabular-nums text-white">{fmt(va, dec)}</span>
       <span className={`${PISTA} relative block h-3 rounded-full bg-white/[0.05]`}>
@@ -1467,7 +1496,7 @@ function FilaDif({ t, u, dec, va, vb, tenue = false, sinPct = false, titulo, bas
             {signoPct(d)}
           </Pastilla>
         ) : null}
-        {tendencia || sinPct ? <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-white/45">tendencia</span> : null}
+        {rotuloTendencia && (tendencia || sinPct) ? <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-white/45">tendencia</span> : null}
       </span>
     </li>
   );

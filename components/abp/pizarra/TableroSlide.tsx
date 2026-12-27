@@ -846,11 +846,13 @@ function Hueco({
          aparte) y los huecos vacíos no salen; en la tableta, zona de toque 32 px de lámina más por lado. */
       data-hueco-vacio=""
       className="group/hueco absolute flex flex-col items-center justify-end gap-1 pointer-coarse:before:absolute pointer-coarse:before:-inset-8 pointer-coarse:before:content-['']"
+      /* 27/12/2026 (fútbol y marketing): «+» y sigla casi ilegibles con el tablero encogido: aro de 64 y sigla a 21 px,
+         sin pasar de los 72 de ancho (las filas van a 76). Sólo pantalla: el hueco no sale en soloVer ni en lo exportado. */
       style={{
         left: x - 36,
-        top: y - CHAPA_H - 62,
+        top: y - CHAPA_H - 72,
         width: 72,
-        height: CHAPA_H + 62,
+        height: CHAPA_H + 72,
         zIndex: profundidad(x, y),
         pointerEvents: inerte ? "none" : undefined,
       }}
@@ -859,12 +861,12 @@ function Hueco({
         aria-hidden
         className="flex items-center justify-center rounded-full border-2 border-dashed transition group-hover/hueco:border-solid"
         style={{
-          width: 52,
-          height: 52,
-          borderColor: "rgba(200,169,107,.7)",
-          backgroundColor: "rgba(15,32,54,.5)",
+          width: 64,
+          height: 64,
+          borderColor: "rgba(200,169,107,.85)",
+          backgroundColor: "rgba(15,32,54,.6)",
           color: "rgba(228,206,155,.95)",
-          fontSize: 30,
+          fontSize: 38,
           fontWeight: 600,
           lineHeight: 1,
         }}
@@ -875,17 +877,17 @@ function Hueco({
       <span
         className="flex items-center justify-center rounded-md border border-dashed transition group-hover/hueco:border-solid"
         style={{
-          minWidth: 54,
+          minWidth: 60,
           height: CHAPA_H,
           padding: "0 6px",
-          borderColor: "rgba(200,169,107,.65)",
+          borderColor: "rgba(200,169,107,.8)",
           backgroundColor: "rgba(15,32,54,.78)",
           boxShadow: "0 4px 10px rgba(0,0,0,.35)",
         }}
       >
         <span
-          className="text-[15px] font-bold leading-none tracking-[0.04em]"
-          style={{ color: "rgba(228,206,155,.95)" }}
+          className="text-[21px] font-bold leading-none tracking-[0.04em]"
+          style={{ color: "rgba(240,224,186,1)" }}
         >
           {code}
         </span>
@@ -3461,13 +3463,15 @@ export function TableroSlide({
                   {origenConsignas}
                 </p>
               ) : null}
+              {/* 27/12/2026 (fútbol): consignas de otra semana, atenuadas, para que nadie proyecte las de otro partido (sólo la página pasa origenConsignas; lo exportado no). */}
               <div
                 ref={notasDentroRef}
-                style={
-                  encogeNotas < 1
+                style={{
+                  ...(encogeNotas < 1
                     ? { transform: `scale(${encogeNotas})`, transformOrigin: "top left", width: `${100 / encogeNotas}%` }
-                    : undefined
-                }
+                    : {}),
+                  ...(origenConsignas ? { opacity: 0.4 } : {}),
+                }}
               >
                 {lineas.map((linea, indice) =>
                   linea.tipo === "guion" ? (

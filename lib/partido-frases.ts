@@ -26,10 +26,19 @@ export function nombreCorto(n: string) {
  * «Ganamos 1-0 con menos goles esperados (0,5 – 0,7)». Con una diferencia de
  * menos de 0,15, «parejos».
  */
-export function titularPartido(gf: number, gc: number, xgNos: number, xgEllos: number) {
+/*
+| 27/12/2026 (jueces de Análisis de datos, fútbol): con `donde`, el marcador va
+| en el orden del acta, local primero, como la cabecera: «Ganamos 1-3 en Huesca
+| con más goles esperados (1,8 – 0,6)». Sin él, como siempre (portada, directo).
+*/
+export function titularPartido(gf: number, gc: number, xgNos: number, xgEllos: number, donde?: { enCasa: boolean | null; rival: string }) {
   const res = gf > gc ? "Ganamos" : gf < gc ? "Perdimos" : "Empatamos";
   const dif = xgNos - xgEllos;
   const como = Math.abs(dif) < 0.15 ? "con goles esperados parejos" : dif > 0 ? "con más goles esperados" : "con menos goles esperados";
+  if (donde && donde.enCasa != null) {
+    const marcador = donde.enCasa ? `${gf}-${gc} en casa` : `${gc}-${gf} en ${nombreCorto(donde.rival)}`;
+    return `${res} ${marcador} ${como} (${d1(xgNos)} – ${d1(xgEllos)})`;
+  }
   return `${res} ${gf}-${gc} ${como} (${d1(xgNos)} – ${d1(xgEllos)})`;
 }
 

@@ -18,6 +18,7 @@ import { nombreEquipo } from "@/lib/equipos";
 import { frenteAEquipoMedio } from "@/lib/equipo-medio";
 import { EscudoEquipo } from "@/components/rivals/EscudoEquipo";
 import { useEscudos } from "@/hooks/useEscudos";
+import { useEscudoDe } from "@/components/data/visual/EtiquetaEquipo";
 import { cn } from "@/lib/utils";
 import { useAhora, useCalendario } from "@/hooks/useCalendario";
 import { proximoPartido, type PartidoCastilla } from "@/lib/castilla/calendario";
@@ -185,6 +186,15 @@ function marcadorNuestro(match: Match) {
 
 const diaMes = new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "2-digit" });
 
+/** «sáb, 3 ene · 12:00» (la hora sólo si BeSoccer ya la da; 00:00 es «sin hora»). */
+function fechaProximo(cuando: string) {
+  const d = new Date(`${cuando.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return "";
+  const dia = d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" });
+  const hora = cuando.slice(11, 16);
+  return hora && hora !== "00:00" ? `${dia} · ${hora}` : dia;
+}
+
 function formatDate(match: Match) {
   return match.date
     ? dateFormatter.format(match.date)
@@ -314,7 +324,8 @@ function unePartidos(deLaHoja: Match[], calendario: PartidoCastilla[]) {
 
 const OUTCOME = {
   W: {
-    short: "V",
+    /* 27/12/2026 (jueces, fútbol): las mismas letras que Clasificación: G-E-P. */
+    short: "G",
     label: "Victoria",
     /* 17/12/2026 (estilo común): el color va en el punto de la Pastilla; el texto, en tinta. */
     color: "#1B9E77",
@@ -329,7 +340,7 @@ const OUTCOME = {
     stripe: "bg-amber-400/70",
   },
   L: {
-    short: "D",
+    short: "P",
     label: "Derrota",
     color: "#D9534F",
     chip: "border-rose-400/25 bg-rose-400/10 text-rose-300",
@@ -397,7 +408,10 @@ export default function Page() {
   const [reloadKey, setReloadKey] = useState(0);
 
   /* Los escudos de los rivales, para el marcador de cada tarjeta. */
-  const escudoDe = useEscudos();
+  const escudoRival = useEscudos();
+  /* 27/12/2026 (jueces, marketing): CD Teruel y Juventud de Torremolinos salían sin escudo; si las estadísticas de rivales no lo traen, el buscador de Análisis de goles (lista de escudos de la categoría). */
+  const escudoCategoria = useEscudoDe();
+  const escudoDe = useCallback((equipo: string) => escudoRival(equipo) ?? escudoCategoria(equipo) ?? undefined, [escudoRival, escudoCategoria]);
 
   useEffect(() => {
     let cancelado = false;
@@ -471,6 +485,11 @@ export default function Page() {
   }, [matches]);
 
   /* 16/11/2026 (fútbol): «Solo con vídeo» sólo sale si de verdad deja alguno fuera. */
+  /* 27/12/2026: el último partido de liga con marcador, de todos (no del filtro), para la fila de arriba. */
+  const ultimoJugado = useMemo(
+    () => matches.filter((m) => m.outcome !== null && m.esLiga).sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0))[0] ?? null,
+    [matches],
+  );
   const algunoSinVideo = useMemo(() => matches.some((m) => !m.link && !m.enCoding), [matches]);
   const soloConVideo = onlyWithVideo && algunoSinVideo;
 
@@ -653,7 +672,8 @@ export default function Page() {
               | plan del próximo partido es el único botón oro de la pantalla, y
               | el sello de fechas va en la misma fila.
               */}
-              <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,320px)_minmax(0,1fr)] sm:items-end">
+              {/* 27/12/2026 (jueces, fútbol): en escritorio la fila deja de tener un hueco: el Heroe, el último partido (marcador, post y goles) y el próximo (rival, fecha y plan). */}
+              <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)_minmax(0,1fr)]">
                 {metrics.played > 0 ? (
                   (() => {
                     const ptsDe = (m: Match) => (m.outcome === "W" ? 3 : m.outcome === "D" ? 1 : 0);
@@ -689,15 +709,58 @@ export default function Page() {
                     );
                   })()
                 ) : null}
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                {ultimoJugado ? (
+                  (() => {
+                    const m = ultimoJugado;
+                    const d = m.date ? diaClave(m.date) : "";
+                    const tok = m.outcome ? OUTCOME[m.outcome] : null;
+                    return (
+                      <div className="flex min-w-0 flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4">
+                        <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">Último partido · {m.microciclo}</span>
+                        <span className="flex min-w-0 items-center gap-2">
+                          <EscudoEquipo nombre={m.opponent} escudo={escudoDe(m.opponent)} lado={22} />
+                          <span className="min-w-0 truncate text-sm font-semibold text-white">{m.home} {m.homeGoals ?? ""}-{m.awayGoals ?? ""} {m.away}</span>
+                        </span>
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          {tok ? <Pastilla color={tok.color}>{tok.label}</Pastilla> : null}
+                          <span className="font-mono text-xs tabular-nums text-white/55">{formatDate(m)}</span>
+                        </span>
+                        {d ? (
+                          <span className="mt-auto flex flex-wrap gap-1.5 text-[13px] font-semibold">
+                            <Link href={urlPostDelPartido(d, m.opponent)} className={`${BOTON_TARJETA} border-[#C8A96B]/50 text-white`}>
+                              Post del partido
+                            </Link>
+                            {(m.homeGoals ?? 0) + (m.awayGoals ?? 0) > 0 ? (
+                              <BotonGolesEnVideo equipo={m.opponent} fecha={d} className={BOTON_TARJETA} title="Los goles de este partido en vídeo, de los dos equipos">
+                                ▶ Goles
+                              </BotonGolesEnVideo>
+                            ) : null}
+                          </span>
+                        ) : null}
+                      </div>
+                    );
+                  })()
+                ) : null}
+                <div className="flex min-w-0 flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4">
                   {proximoRival ? (
-                    <Link
-                      href={conRivalEnUrl("/match-preparation", { equipo: proximoRival.rival })}
-                      className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full bg-[#C8A96B] px-4 text-sm font-semibold text-black transition hover:brightness-110 sm:min-h-9"
-                    >
-                      <span className="truncate">Plan del próximo partido · J{proximoRival.jornada} {proximoRival.rival}</span>
-                      <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
-                    </Link>
+                    <>
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">Próximo partido · J{proximoRival.jornada}</span>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <EscudoEquipo nombre={proximoRival.rival} escudo={escudoDe(proximoRival.rival)} lado={22} />
+                        <span className="min-w-0 truncate text-sm font-semibold text-white">{proximoRival.rival}</span>
+                      </span>
+                      <span className="font-mono text-xs tabular-nums text-white/55">
+                        {proximoRival.lado === "casa" ? "En casa" : "Fuera"}
+                        {proximoRival.cuando ? ` · ${fechaProximo(proximoRival.cuando)}` : ""}
+                      </span>
+                      <Link
+                        href={conRivalEnUrl("/match-preparation", { equipo: proximoRival.rival })}
+                        className="mt-auto inline-flex min-h-11 max-w-full items-center gap-2 self-start rounded-full bg-[#C8A96B] px-4 text-sm font-semibold text-black transition hover:brightness-110 sm:min-h-9"
+                      >
+                        <span className="truncate">Plan del próximo partido</span>
+                        <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
+                      </Link>
+                    </>
                   ) : null}
 
                   {/* 16/11/2026 (marketing): sin «Jornada completa», que repetía «Datos hasta la J·». */}
@@ -1312,6 +1375,11 @@ function MatchCard({
   const principal = useOrdenadorPrincipal();
   const conFila = Boolean(dia) && match.outcome !== null;
   const enlacesVideo = dia ? enlacesDelDia(dia) : null;
+  const videoPartido = enlacesVideo?.hudl
+    ? { url: enlacesVideo.hudl.url, titulo: `El partido en Hudl: ${enlacesVideo.partido}` }
+    : enlacesVideo?.resumen
+      ? { url: enlacesVideo.resumen.url, titulo: `Resumen en YouTube · ${enlacesVideo.resumen.canal}` }
+      : null;
   const deVideo = conFila
     ? (match.enCoding ? 1 : 0) +
       (enlacesVideo?.hudl || (match.esLiga && match.outcome !== null) ? 1 : 0) +
@@ -1445,13 +1513,22 @@ function MatchCard({
           | y no puede ir dentro del menú); Coding, robos, pérdidas, faltas, el
           | vídeo y el rival, en el «⋯» del kit, en el mismo orden de siempre.
           */}
+          {/* 27/12/2026 (jueces, fútbol y marketing): la pantalla es «Vídeos de partidos»: «▶ Partido» primero, con el primer vídeo que haya (Hudl y, sin él, el resumen de la RFEF); el resto sigue en «⋯». */}
+          {videoPartido ? (
+            <a href={videoPartido.url} target="_blank" rel="noopener noreferrer" className={BOTON_TARJETA} title={videoPartido.titulo}>
+              ▶ Partido
+            </a>
+          ) : null}
           <Link href={urlPostDelPartido(dia, match.opponent)} className={`${BOTON_TARJETA} border-[#C8A96B]/50 text-white`} title={`El post del partido contra ${match.opponent} en Análisis de datos, con el partido ya elegido`}>
             Post del partido
           </Link>
           {/* 18/11/2026: los goles de ESE partido (los dos equipos), en el pop-up de la portada. */}
-          <BotonGolesEnVideo equipo={match.opponent} fecha={dia} className={BOTON_TARJETA} title="Los goles de este partido en vídeo, de los dos equipos">
-            ▶ Goles
-          </BotonGolesEnVideo>
+          {/* 27/12/2026 (jueces, fútbol): en un 0-0 no hay goles que ver; el botón sólo sale con algún gol. */}
+          {(match.homeGoals ?? 0) + (match.awayGoals ?? 0) > 0 ? (
+            <BotonGolesEnVideo equipo={match.opponent} fecha={dia} className={BOTON_TARJETA} title="Los goles de este partido en vídeo, de los dos equipos">
+              ▶ Goles
+            </BotonGolesEnVideo>
+          ) : null}
           {(() => {
             const del = { fecha: dia, rival: match.opponent };
             const analisis = [

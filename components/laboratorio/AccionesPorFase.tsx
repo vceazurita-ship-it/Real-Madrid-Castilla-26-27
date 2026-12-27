@@ -36,6 +36,17 @@ const colorFin = (f: number, k: FinAccion) => (conBalon(f) ? COLOR_CON : COLOR_S
 /** Lo «decisivo» de cada lado: remate o gol, y el cambio de dueño en juego. */
 const remata = (a: Accion) => a.fin === "gol" || a.fin === "tiro";
 
+/** «4 córners, 2 faltas y 24 de banda, puerta u otros saques»: con qué se reanudan las de balón parado. */
+function repartoSaque(acciones: Accion[]): string {
+  const n = (k: NonNullable<Accion["saque"]>) => acciones.filter((a) => a.saque === k).length;
+  const c = n("corner");
+  const f = n("falta");
+  const o = n("otro");
+  if (!c && !f && !o) return "";
+  const trozos = [c ? `${c} ${c === 1 ? "córner" : "córners"}` : "", f ? `${f} ${f === 1 ? "falta" : "faltas"}` : "", o ? `${o} de banda, puerta u otros saques` : ""].filter(Boolean);
+  return trozos.length > 1 ? `${trozos.slice(0, -1).join(", ")} y ${trozos[trozos.length - 1]}` : trozos[0];
+}
+
 type Fila = { fase: number; n: number; porFin: Map<FinAccion, number>; acciones: Accion[] };
 
 function cuenta(acciones: Accion[]): Fila[] {
@@ -100,13 +111,22 @@ export function AccionesPorFase({
           {acciones.length} acciones de este partido ({minutos}′ con la réplica). Acción: un tramo seguido de balón en juego en la misma fase, de 4 s o más (3 s en las transiciones), como las secuencias del Condicional; el tramo más corto entra si lleva remate o gol. Todo remate y todo gol de Opta va a una acción de su equipo (la que lo contiene o, con el balón parado, la última suya), así que los remates y goles cuadran con el partido; una acción con dos remates cuenta una vez como «acaba en remate» y dos en los remates. La barra: a la izquierda, las que acaban en remate o gol; a la derecha, las que acaban en pérdida (con balón) o en robo nuestro (sin balón); en medio, el resto. Las rayas: la mediana de {nombres || "los anteriores"} para el remate y para la pérdida o el robo. Abre una fase para ver cada final y cada acción.
         </InfoTip>
       </div>
-      <p className="mt-1.5 text-base font-semibold leading-snug text-white sm:text-lg">
-        {con.length > 0 ? `Con balón, ${conRemate} de ${con.length} acciones acaban en remate (${pct(conRemate, con.length)} %): ${enTotal(remCon, golCon)}` : ""}
-        {con.length > 0 && sin.length > 0 ? ". " : ""}
-        {sin.length > 0 ? `Sin balón, el rival remata en ${sinRemate} de ${sin.length}: ${enTotal(remSin, golSin)}.` : ""}
+      {/* 27/12/2026 (análisis y marketing: «mezcla acciones y remates»): una sola unidad por lado, remates y goles sobre sus acciones; cuántas acciones acaban en remate, al ⓘ. */}
+      <p className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-base font-semibold leading-snug text-white sm:text-lg">
+        <span className="min-w-0">
+          {con.length > 0 ? `Con balón: ${enTotal(remCon, golCon)} en ${con.length} acciones` : ""}
+          {con.length > 0 && sin.length > 0 ? " · " : ""}
+          {sin.length > 0 ? `sin balón, el rival: ${enTotal(remSin, golSin)} en ${sin.length}` : ""}
+        </span>
+        <InfoTip etiqueta="Acciones que acaban en remate">
+          {con.length > 0 ? `Con balón, ${conRemate} de ${con.length} acciones acaban en remate (${pct(conRemate, con.length)} %); una acción puede llevar más de un remate, por eso los remates pasan de las acciones con remate. ` : ""}
+          {sin.length > 0 ? `Sin balón, el rival remata en ${sinRemate} de ${sin.length} (${pct(sinRemate, sin.length)} %).` : ""}
+        </InfoTip>
       </p>
       {con.length > 0 && peorCon && peorCon.p > 0 ? (
-        <p className="mt-0.5 text-[13px] leading-snug text-white/70">Donde más se pierde: {faseEnFrase(peorCon.f.fase)} ({peorCon.p} de {peorCon.f.n}, {pct(peorCon.p, peorCon.f.n)} %).</p>
+        <p className="mt-0.5 text-[13px] leading-snug text-white/70">
+          Donde más se pierde: {faseEnFrase(peorCon.f.fase)} ({peorCon.p} de {peorCon.f.n}, {pct(peorCon.p, peorCon.f.n)} %){repartoSaque(peorCon.f.acciones) ? `; de las ${peorCon.f.n}: ${repartoSaque(peorCon.f.acciones)}` : ""}.
+        </p>
       ) : null}
       <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-white/60">
         <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-3 rounded-sm" style={{ background: "#2FBF71" }} aria-hidden />remate o gol (nuestro / suyo, en rojo)</span>

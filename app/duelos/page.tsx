@@ -1,5 +1,6 @@
 "use client";
-import { PendienteFuente } from "@/components/ui/PendienteFuente";
+import { useFuentesAlDia } from "@/components/ui/PendienteFuente";
+import { NOMBRE_FUENTE_DATOS, type FuenteDatos } from "@/lib/fuentes-al-dia";
 
 /**
  * Duelos (06/10/2026): nuestro once contra el once probable del rival.
@@ -751,8 +752,7 @@ export default function DuelosPage() {
               <Swords className="h-7 w-7 text-[#C8A96B]" />
               <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Duelos</h1>
             </div>
-            {/* 07/12/2026 (el analista): si Wyscout aún no tiene nuestro último partido, se dice. */}
-            <PendienteFuente fuente="wyscout" className="mt-3 max-w-3xl" />
+            {/* 07/12/2026 (el analista): si Wyscout aún no tiene nuestro último partido, se dice. 27/12/2026 (jueces): como sello en el ⓘ de «Cómo se cuenta», no como aviso a la vista. */}
             {/* 17/12/2026 (estilo visual común, jueces): una línea de qué es; el recuento en pastillas y todo el método en un solo ⓘ (antes, dos «Cómo se cuenta»). */}
             <p className="mt-3 max-w-3xl text-sm text-white/55">Nuestro once contra su once probable, duelo a duelo.</p>
             {!cargando && equipoVisto && pintados.length > 0 && (
@@ -778,6 +778,13 @@ export default function DuelosPage() {
                     <span className="mt-1.5 block">
                       Tendencia: menos de 450′ de Wyscout en un lado; el duelo no se destaca y va en «Con pocos minutos». Minutos y puesto de cada rival: Wyscout y su ficha, los mismos de Ficha del rival. Cada jugador se mide contra los de su puesto en la categoría (Wyscout, esta temporada).
                     </span>
+                    <SelloFuentes />
+                    {/* 27/12/2026 (análisis y fútbol): «Fuera de la lectura», al ⓘ: era un párrafo suelto al final. */}
+                    {fueraDeLectura.length > 0 && (
+                      <span className="mt-1.5 block">
+                        Fuera de la lectura: {fueraDeLectura.map((d) => `${nombresDe(d.nuestros)} y ${nombresDe(d.suyos)} (${motivoSinLectura(d)})`).join("; ")}.
+                      </span>
+                    )}
                   </InfoTip>
                 </span>
               </div>
@@ -900,7 +907,13 @@ export default function DuelosPage() {
                     <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">
-                          Qué hacemos · {buscamos ? (tres.length === 1 ? "el que buscamos" : "el que buscamos y los que vigilamos") : tres.length === 1 ? "el duelo que más pesa" : `los ${tres.length} duelos que más pesan`}
+                          {/* 27/12/2026 (marketing): sin ninguno que vigilar, «Qué buscamos»; «los que vigilamos» sólo si los hay. */}
+                          {(() => {
+                            const vigilados = tres.filter((d) => d !== buscamos && ((sentidoDeLaConsigna(d) === "sin" ? d.sinBalon : d.conBalon) ?? 0) < 0).length;
+                            if (buscamos && vigilados === 0) return "Qué buscamos";
+                            if (buscamos) return `Qué hacemos · ${tres.length === 1 ? "el que buscamos" : vigilados === 1 ? "lo que buscamos y el que vigilamos" : "lo que buscamos y los que vigilamos"}`;
+                            return `Qué hacemos · ${tres.length === 1 ? "el duelo que más pesa" : `los ${tres.length} duelos que más pesan`}`;
+                          })()}
                         </h3>
                         <InfoTip etiqueta="Cómo se lee: Qué hacemos">
                           El número es la diferencia de percentil con su par: positivo, ventaja nuestra; negativo, ventaja suya. «El que decide» es el mismo que abre el Plan de partido. Se destacan {tres.length} de {pintados.length - tendencias.size}.
@@ -1067,7 +1080,8 @@ export default function DuelosPage() {
                   {/* En el móvil, la lista antes que el campo (17/11/2026, ronda 20): a 390 px las etiquetas del campo no se leen. */}
                   <div className="order-first grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:order-none xl:grid-cols-1">
                     {modo !== "suyo" && <Claves titulo="Dónde les podemos hacer daño · con balón nuestro" equipo={equipoVisto} huecoDe={huecoDe} lista={atacar} pocos={atacarTodos.filter((d) => !fiable(d))} contraria={vigilar} sentido="con" color={MEJOR} vacio="Con balón, ningún duelo con minutos suficientes claramente a favor." onElige={eligeYMuestra} />}
-                    {modo !== "nuestro" && <Claves titulo="Dónde nos pueden hacer daño · con balón suyo" equipo={equipoVisto} huecoDe={huecoDe} lista={vigilar} pocos={vigilarTodos.filter((d) => !fiable(d))} contraria={atacar} sentido="sin" color={PEOR} vacio="Sin balón, ningún duelo con minutos suficientes claramente en contra." onElige={eligeYMuestra} />}
+                    {/* 27/12/2026 (marketing): sin ninguno en contra, la tarjeta vacía no sale. */}
+                    {modo !== "nuestro" && (vigilar.length > 0 || vigilarTodos.some((d) => !fiable(d))) && <Claves titulo="Dónde nos pueden hacer daño · con balón suyo" equipo={equipoVisto} huecoDe={huecoDe} lista={vigilar} pocos={vigilarTodos.filter((d) => !fiable(d))} contraria={atacar} sentido="sin" color={PEOR} vacio="Sin balón, ningún duelo con minutos suficientes claramente en contra." onElige={eligeYMuestra} />}
                   </div>
                 </div>
 
@@ -1163,13 +1177,7 @@ export default function DuelosPage() {
                   </p>
                 )}
 
-                {fueraDeLectura.length > 0 && (
-                  <p className="mt-6 text-xs text-white/40">
-                    {/* 14/12/2026 (3.ª vuelta, fútbol): el motivo de verdad, no «minutos insuficientes» para quien lleva 1034′. */}
-                    Fuera de la lectura:{" "}
-                    {fueraDeLectura.map((d) => `${nombresDe(d.nuestros)} y ${nombresDe(d.suyos)} (${motivoSinLectura(d)})`).join("; ")}.
-                  </p>
-                )}
+                {/* «Fuera de la lectura» va en el ⓘ de «Cómo se cuenta» (27/12/2026). */}
 
                 <Explicativo>
                 <p className="mt-8 border-t border-white/[0.06] pt-4 text-xs leading-relaxed text-white/55">
@@ -1316,28 +1324,40 @@ function Campo({
     */
     const circulos = rotulos.map((r) => r.p);
     const puestos: { x: number; y: number; w: number }[] = [];
-    const salida = new Map<string, { dx: number; dy: number }>();
+    const salida = new Map<string, { dx: number; dy: number; texto?: string }>();
+    /*
+    | 27/12/2026 (los tres jueces): «Cestero» quedaba junto al 7 de Ribeiro y
+    | «Javi Navarro» se salía por la izquierda: el rótulo se apartaba de lado y
+    | acababa al lado de otra ficha. Ahora va SIEMPRE pegado a la suya: debajo o
+    | encima (un escalón más como mucho); si no cabe, el nombre se acorta; y no
+    | sale del campo por los lados.
+    */
+    const anchoDe = (t: string) => t.length * 13 + 18;
+    const dentro = (x: number, w: number) => Math.max(-20 + w / 2, Math.min(W + 20 - w / 2, x)) - x;
     for (const r of rotulos) {
-      /* 14/12/2026 (3.ª vuelta, fútbol y marketing): se seguían pisando Mario Rivas y Sergio, y Fornos y Gazzaniga; se mide más ancho y con más aire. */
-      const w = apellidoDe(r.j!).length * 13 + 18;
-      const base = r.nuestro ? 44 : -28;
-      const paso = r.nuestro ? 22 : -22;
-      const choca = (x: number, y: number) =>
+      const nombre = apellidoDe(r.j!);
+      const corto = nombre.length > 7 ? `${nombre.slice(0, 6)}.` : nombre;
+      const lados = r.nuestro ? [44, -28] : [-28, 44];
+      const alturas = [lados[0], lados[1], lados[0] + (lados[0] > 0 ? 22 : -22), lados[1] + (lados[1] > 0 ? 22 : -22)];
+      const choca = (x: number, y: number, w: number) =>
         puestos.some((o) => Math.abs(o.x - x) < (o.w + w) / 2 && Math.abs(o.y - y) < 26) ||
         circulos.some((c) => c !== r.p && Math.abs(c.x - x) < w / 2 + 19 && y - 16 < c.y + 19 && y + 4 > c.y - 19);
-      let elegido = { dx: 0, dy: base };
-      /* 14/12/2026 (2.ª vuelta): más sitios que probar (siete alturas y dos apartados más de lado). */
-      buscar: for (const dx of [0, -(w / 2 + 14), w / 2 + 14, -(w + 10), w + 10]) {
-        for (let vez = 0; vez < 7; vez++) {
-          const dy = base + vez * paso;
-          if (!choca(r.p.x + dx, r.p.y + dy)) {
-            elegido = { dx, dy };
-            break buscar;
-          }
+      let elegido: { dx: number; dy: number; texto?: string; w: number } | null = null;
+      for (const texto of corto === nombre ? [nombre] : [nombre, corto]) {
+        const w = anchoDe(texto);
+        const dx = dentro(r.p.x, w);
+        const dy = alturas.find((a) => !choca(r.p.x + dx, r.p.y + a, w));
+        if (dy !== undefined) {
+          elegido = { dx, dy, texto: texto === nombre ? undefined : texto, w };
+          break;
         }
       }
-      puestos.push({ x: r.p.x + elegido.dx, y: r.p.y + elegido.dy, w });
-      salida.set(r.key, elegido);
+      if (!elegido) {
+        const w = anchoDe(corto);
+        elegido = { dx: dentro(r.p.x, w), dy: lados[0], texto: corto === nombre ? undefined : corto, w };
+      }
+      puestos.push({ x: r.p.x + elegido.dx, y: r.p.y + elegido.dy, w: elegido.w });
+      salida.set(r.key, { dx: elegido.dx, dy: elegido.dy, texto: elegido.texto });
     }
     return salida;
   })();
@@ -1373,7 +1393,7 @@ function Campo({
             onClick={() => router.push(fichaDe(j, nuestro, equipo))}
           >
             <title>{nuestro ? `La ficha de ${j.nombre}` : `Los vídeos y la ficha de ${j.nombre}`}</title>
-            {apellidoDe(j)}
+            {desplaza.get(key)?.texto ?? apellidoDe(j)}
           </text>
         )}
       </g>
@@ -1463,33 +1483,42 @@ function Campo({
         </div>
       </div>
     )}
-    {/* En el móvil, sólo el número en la ficha y debajo las parejas con su cifra (16/11/2026, ronda 17). */}
+    {/*
+    | En el móvil, sólo el número en la ficha y debajo las parejas con su cifra (16/11/2026, ronda 17).
+    | 27/12/2026 (los tres jueces): a 390 px los nombres se partían palabra a palabra y el minutaje
+    | se montaba encima. Ahora cada pareja en tres renglones a todo el ancho (nombres, saldo y
+    | minutos), y la lista va después del campo y plegada: lo primero es el campo.
+    */}
     {estrecho && (
-      <ul className="order-first mb-3 space-y-1.5 text-[13px] text-white/80">
-        {duelos
-          .filter((d) => d.veredicto !== "sin-datos")
-          .map((d) => (
-            <li key={d.def.clave}>
-              <button type="button" onClick={() => onElige(d.def.clave)} className="flex w-full items-baseline justify-between gap-2 text-left">
-                <span className="min-w-0">
-                  <b style={{ color: ORO }}>{d.nuestros.map((j) => apellidoDe(j)).join(" y ")}</b> <span className="text-white/55">vs</span> {d.suyos.map((j) => apellidoDe(j)).join(" y ")}
-                </span>
-                {/* Las dos cifras de cada momento, las mismas de «Qué hacemos» y de las tarjetas (16/11/2026, ronda 17). */}
-                <span className="shrink-0 text-right tabular-nums">
-                  {tendencias.has(d.def.clave) ? (
-                    <span className="text-white/55">tendencia</span>
-                  ) : (
-                    <>
-                      <b style={{ color: (d.conBalon ?? 0) >= 0 ? MEJOR : PEOR }}>{firmaN(d.conBalon)}</b> <span className="text-white/50">con balón</span> · <b style={{ color: (d.sinBalon ?? 0) >= 0 ? MEJOR : PEOR }}>{firmaN(d.sinBalon)}</b> <span className="text-white/50">sin él</span>
-                    </>
-                  )}
-                  {/* 14/12/2026 (2.ª vuelta, análisis): el minutaje en la misma línea. */}
-                  <span className="block text-[12px] text-white/55">{minutajeDe(d)}</span>
-                </span>
-              </button>
-            </li>
-          ))}
-      </ul>
+      <details className="order-last mt-3 min-w-0 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-[13px] text-white/80">
+        <summary className="cursor-pointer select-none font-semibold text-white/85">
+          Las {duelos.filter((d) => d.veredicto !== "sin-datos").length} parejas, una a una
+        </summary>
+        <ul className="mt-2 space-y-2.5">
+          {duelos
+            .filter((d) => d.veredicto !== "sin-datos")
+            .map((d) => (
+              <li key={d.def.clave} className="min-w-0 border-t border-white/[0.06] pt-2 first:border-t-0 first:pt-0">
+                <button type="button" onClick={() => onElige(d.def.clave)} className="block w-full min-w-0 text-left">
+                  <span className="block min-w-0 break-words">
+                    <b style={{ color: ORO }}>{d.nuestros.map((j) => apellidoDe(j)).join(" y ")}</b> <span className="text-white/55">vs</span> {d.suyos.map((j) => apellidoDe(j)).join(" y ")}
+                  </span>
+                  {/* Las dos cifras de cada momento, las mismas de «Qué hacemos» y de las tarjetas (16/11/2026, ronda 17). */}
+                  <span className="mt-0.5 block tabular-nums">
+                    {tendencias.has(d.def.clave) ? (
+                      <span className="text-white/55">tendencia, poca muestra</span>
+                    ) : (
+                      <>
+                        <b style={{ color: (d.conBalon ?? 0) >= 0 ? MEJOR : PEOR }}>{firmaN(d.conBalon)}</b> <span className="text-white/50">con balón</span> · <b style={{ color: (d.sinBalon ?? 0) >= 0 ? MEJOR : PEOR }}>{firmaN(d.sinBalon)}</b> <span className="text-white/50">sin él</span>
+                      </>
+                    )}
+                  </span>
+                  <span className="mt-0.5 block break-words text-[12px] text-white/55">{minutajeDe(d)}</span>
+                </button>
+              </li>
+            ))}
+        </ul>
+      </details>
     )}
     {estrecho && (
       <p className="mt-1.5 min-h-[1.25rem] text-[13px] text-white/70" aria-live="polite">
@@ -2524,4 +2553,25 @@ function Tarjeta({
       )}
     </div>
   );
+}
+
+/*
+| EL SELLO DE LAS FUENTES (27/12/2026, marketing): en vez del aviso ámbar
+| «Pendiente del análisis de Wyscout», una línea en el ⓘ con hasta dónde
+| llega cada fuente en nuestros partidos: «Wyscout hasta el 12/12 · Opta hasta J17».
+*/
+function SelloFuentes() {
+  const f = useFuentesAlDia();
+  if (!f?.ultimo) return null;
+  const ultimo = f.ultimo;
+  const hasta = (x: FuenteDatos) => {
+    if (!f.pendientes.includes(x)) return ultimo.jornada ? `J${ultimo.jornada}` : ultimo.rival;
+    const dia = f.hasta[x];
+    if (!dia) return "";
+    const [, m, d] = dia.slice(0, 10).split("-");
+    return `el ${Number(d)}/${Number(m)}`;
+  };
+  const partes = (["wyscout", "opta"] as FuenteDatos[]).map((x) => (hasta(x) ? `${NOMBRE_FUENTE_DATOS[x]} hasta ${hasta(x)}` : "")).filter(Boolean);
+  if (!partes.length) return null;
+  return <span className="mt-1.5 block">Nuestros partidos: {partes.join(" · ")}.</span>;
 }

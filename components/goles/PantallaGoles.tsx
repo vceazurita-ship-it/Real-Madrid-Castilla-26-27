@@ -113,7 +113,10 @@ function GraficaFranjas({
   filas,
   alVideo,
   conLeyenda = true,
+  propia,
 }: {
+  /** 27/12/2026 (jueces, partido y visual): los goles en propia puerta de cada lado (BeSoccer), a la vista junto al total: el campo de Opta no los cuenta (no son remates). */
+  propia?: { favor: number; contra: number };
   /** 17/12/2026 (estilo común): sin la leyenda de texto bajo el gráfico (va al ⓘ del Bloque: `leyendaFranjas`). */
   conLeyenda?: boolean;
   filas: { franja: Franja; gf: number; gc: number; ligaPP: number; ligaContraPP: number; partidos: number }[];
@@ -183,7 +186,7 @@ function GraficaFranjas({
   return (
     <div className="min-w-0">
       <p className="mb-5 text-[11px] uppercase tracking-[0.16em]" style={{ color: ORO }}>
-        Goles a favor <span className="normal-case tracking-normal text-white/55">· {totalF} en {partidosBase} {partidosBase === 1 ? "partido" : "partidos"}</span>
+        Goles a favor <span className="normal-case tracking-normal text-white/55">· {totalF} en {partidosBase} {partidosBase === 1 ? "partido" : "partidos"}{propia?.favor ? ` · ${totalF - propia.favor} de remate y ${propia.favor} en propia puerta` : ""}</span>
       </p>
       {fila(true)}
       <div className="my-1 flex gap-1 border-y border-white/10 py-1.5 sm:gap-2">
@@ -198,8 +201,14 @@ function GraficaFranjas({
       </div>
       {fila(false)}
       <p className="mt-5 text-[11px] uppercase tracking-[0.16em]" style={{ color: PEOR }}>
-        Goles en contra <span className="normal-case tracking-normal text-white/55">· {totalC} en {partidosBase} {partidosBase === 1 ? "partido" : "partidos"}</span>
+        Goles en contra <span className="normal-case tracking-normal text-white/55">· {totalC} en {partidosBase} {partidosBase === 1 ? "partido" : "partidos"}{propia?.contra ? ` · ${totalC - propia.contra} de remate y ${propia.contra} en propia puerta` : ""}</span>
       </p>
+      {/* 27/12/2026 (jueces, análisis): la raya discontinua, explicada a la vista también cuando la leyenda va al ⓘ. */}
+      {!conLeyenda ? (
+        <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-white/60">
+          <span className="w-4 border-t-2 border-dashed" style={{ borderColor: tinta(0.5) }} aria-hidden /> Raya = media de la liga en ese tramo
+        </p>
+      ) : null}
 
       {conLeyenda ? <LeyendaFranjas filas={filas} alVideo={Boolean(alVideo)} /> : null}
     </div>
@@ -716,6 +725,15 @@ export function PantallaGoles() {
     };
   }, [goles, liga]);
 
+  /*
+  | 27/12/2026 (los tres jueces, partido y visual): el campo de Opta dice 14 y las
+  | franjas 15. La diferencia, a la vista sólo cuando la explican los goles en
+  | propia puerta que trae BeSoccer (si no cuadra, no se escribe nada).
+  */
+  const totalesPropia = origenLiga.favor.propia || origenLiga.contra.propia ? { favor: origenLiga.favor.propia, contra: origenLiga.contra.propia } : undefined;
+  /* Para el titular del campo: sólo con la temporada entera, casa y fuera (lo mismo que mira Opta). */
+  const totalesBeSoccer = condicion === "todos" && desde == null && hasta == null && delEquipo.length ? { favor: origenLiga.favor, contra: origenLiga.contra, partidos: delEquipo.length } : undefined;
+
   /* ---------------- remates por franja (Hudl) ---------------- */
   const rematesFranja = useMemo(() => {
     if (!esNuestro) return null;
@@ -994,10 +1012,17 @@ export function PantallaGoles() {
   | 16-30′»); la frase entera (con la base y «tendencia») va al ⓘ.
   */
   const fraseFranjas = (() => {
-    const trozo = (t: typeof masGoleadora, total: number, lado: string) =>
-      t && t.goles >= TRAMO_MINIMO && t.tramos.length <= 2 ? `${t.goles}${t.tramos.length === 2 ? " y " + t.goles : ""} de ${total} ${lado} en ${t.tramos.map(tramoLargo).join(" y ")}` : "";
-    const partes = [trozo(masGoleadora, totalFranjasGf, "a favor"), trozo(masEncajada, totalFranjasGc, "en contra")].filter(Boolean);
-    return partes.length ? partes.join(" · ") : tituloFranjas.split(" · ")[0];
+    /* 27/12/2026 (jueces, fútbol y marketing): con verbo y para qué sirve («Encaja al final: 8 de sus 28 goles en contra, en 76-90′»), no «8 de 28 en contra en 76-90'». */
+    const alFinal = (t: NonNullable<typeof masGoleadora>) => t.tramos.every((n) => /^(7[5-9]|8\d|90)/.test(n));
+    const alPrincipio = (t: NonNullable<typeof masGoleadora>) => t.tramos.every((n) => /^(1-|0-)/.test(n));
+    const trozo = (t: typeof masGoleadora, total: number, favor: boolean) => {
+      if (!t || t.goles < TRAMO_MINIMO || t.tramos.length > 2) return "";
+      const cuando = alFinal(t) ? "al final" : alPrincipio(t) ? "de salida" : "sobre todo";
+      const n = `${t.goles}${t.tramos.length === 2 ? " y " + t.goles : ""}`;
+      return `${favor ? "Marca" : "Encaja"} ${cuando}: ${n} de sus ${total} goles ${favor ? "a favor" : "en contra"}, en ${t.tramos.map(tramoLargo).join(" y ")}`;
+    };
+    const partes = [trozo(masGoleadora, totalFranjasGf, true), trozo(masEncajada, totalFranjasGc, false)].filter(Boolean);
+    return partes.length ? partes.map((x, i) => (i ? x.charAt(0).toLowerCase() + x.slice(1) : x)).join(" · ") : tituloFranjas.split(" · ")[0];
   })();
   /* 16/11/2026 (expertos, ronda 18): a un toque, lo que completa a este equipo. */
   const esElProximo = Boolean(proximoRival && !esNuestro && mismoEquipo(equipo, proximoRival));
@@ -1058,7 +1083,7 @@ export function PantallaGoles() {
               </>
             }
           >
-            <GraficaFranjas filas={filasFranja} alVideo={abreTramo} conLeyenda={false} />
+            <GraficaFranjas filas={filasFranja} alVideo={abreTramo} conLeyenda={false} propia={totalesPropia} />
           </Bloque>
         ) : null}
         {tituloNube || (yoSinCobertura && nubeLiga.length >= 4) ? (
@@ -1383,6 +1408,7 @@ export function PantallaGoles() {
           ladoInicial={tramoActivo?.lado ?? ladoPedido}
           tramo={tramoActivo ? { franja: tramoActivo.franja, lista: tramoActivo.lista } : null}
           alQuitarTramo={() => setTramoVideo(null)}
+          totales={totalesBeSoccer}
         />
       </div>
 

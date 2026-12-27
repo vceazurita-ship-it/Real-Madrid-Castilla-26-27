@@ -26,8 +26,12 @@ const FRASES: Frase[] = [
   { re: /carreras en progresion|conducciones progresivas/, alto: "Conduce mucho hacia delante", bajo: "Apenas conduce hacia delante" },
   { re: /regates (ganados|realizados)/, alto: "Gana muchos regates", bajo: "Gana pocos regates: encararle" },
   { re: /regates/, alto: "Encara mucho", bajo: "Apenas encara" },
-  { re: /(precision|acierto de) pases? progresivos?/, alto: "Acierta al jugar hacia delante", bajo: "Acierta poco al jugar hacia delante" },
+  { re: /(precision|acierto de) pases? (progresivos?|hacia a?delante)/, alto: "Acierta al jugar hacia delante", bajo: "Acierta poco al jugar hacia delante" },
   { re: /pases? progresivos?/, alto: "Juega mucho hacia delante", bajo: "Apenas juega hacia delante: apretarle" },
+  /* 27/12/2026 (fútbol: «Pases hacia adelante: menos que el 98 %», el nombre en crudo). */
+  { re: /pases? hacia a?delante/, alto: "Juega mucho hacia delante", bajo: "Apenas juega hacia delante" },
+  { re: /(ataques?|desmarques?|carreras?) (a|al|a la) espalda/, alto: "Ataca mucho la espalda", bajo: "Apenas ataca la espalda" },
+  { re: /penalti/, alto: "Acierta desde el punto de penalti", bajo: "Falla desde el punto de penalti" },
   { re: /ultimo tercio/, alto: "Mete mucho balón al último tercio", bajo: "Apenas mete balón al último tercio" },
   { re: /jugadas claves|pases? clave|^xa/, alto: "Da muchas ocasiones", bajo: "Apenas da ocasiones" },
   { re: /xg en contra|goles esperados en contra/, alto: "Con él se concede poco peligro", bajo: "Con él se concede mucho peligro" },
@@ -56,8 +60,11 @@ const FRASES: Frase[] = [
   { re: /acciones de ataque exitosas/, alto: "Acierta mucho en ataque", bajo: "Acierta poco en ataque" },
 ];
 
-/** «Pisa mucho el área: más que el 99 % de los de su puesto». `fuerte` = punto fuerte (▲) o débil (▼). */
-export function rasgoEnPalabras(r: RasgoWyscout, fuerte: boolean): string {
+/**
+ * «Pisa mucho el área: más que el 99 % de los de su puesto». `fuerte` = punto fuerte (▲) o débil (▼).
+ * Con `iguales` (27/12/2026, análisis: «no dice de cuántos»), la base a la vista: «de los 64 de su puesto».
+ */
+export function rasgoEnPalabras(r: RasgoWyscout, fuerte: boolean, iguales?: number): string {
   const n = sinTildes(r.nombre);
   const f = FRASES.find((x) => x.re.test(n));
   const p = Math.round(r.percentil);
@@ -65,7 +72,7 @@ export function rasgoEnPalabras(r: RasgoWyscout, fuerte: boolean): string {
   const pct = fuerte ? p : 100 - p;
   /* «más que»/«menos que» va por la cifra, no por si es bueno. */
   const mas = r.mejorAlto ? fuerte : !fuerte;
-  const que = `${mas ? "más" : "menos"} que el ${Math.max(1, Math.min(99, pct))} % de los de su puesto`;
+  const que = `${mas ? "más" : "menos"} que el ${Math.max(1, Math.min(99, pct))} % de los ${iguales ? `${iguales} ` : ""}de su puesto`;
   const nombre = f ? (fuerte ? f.alto : f.bajo) : r.nombre.replace(/\s*\/\s*90\b/, "").replace(/,\s*%$/, " (%)");
   /* «Apenas juega hacia delante: apretarle» → la orden, al final y con flecha. */
   const [cabeza, orden] = nombre.split(/:\s*/);

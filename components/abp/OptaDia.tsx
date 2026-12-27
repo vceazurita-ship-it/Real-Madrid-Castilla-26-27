@@ -162,6 +162,21 @@ function Plegado({ titulo, detalle, children }: { titulo: string; detalle: strin
   );
 }
 
+/** 27/12/2026: el contenido, plegado tras un resumen sólo si `plegar`; si no, tal cual. */
+function PliegaSi({ plegar, resumen, children }: { plegar: boolean; resumen: string; children: ReactNode }) {
+  if (!plegar) return <>{children}</>;
+  return (
+    <details className="group min-w-0 rounded-xl border border-white/10 bg-white/[0.02]">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 px-3 py-2 text-[12px] font-semibold text-white/75 [&::-webkit-details-marker]:hidden">
+        <ChevronDown size={14} className="shrink-0 transition-transform group-open:rotate-180" aria-hidden />
+        <span className="group-open:hidden">{resumen}</span>
+        <span className="hidden group-open:inline">Ocultar las cifras</span>
+      </summary>
+      <div className="px-3 pb-2">{children}</div>
+    </details>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /*  1. El Castilla en la categoría (opta:equipos)                      */
 /* ------------------------------------------------------------------ */
@@ -279,6 +294,23 @@ function ContextoOpta({ area, lado, hoja }: { area: AreaDia; lado: LadoDia; hoja
           {mismoPuesto ? <span className="mt-1.5 block">{mismoPuesto}</span> : null}
         </InfoTip>
       </p>
+      {/* 27/12/2026 (jueces, marketing, saque de banda): un titular con puesto («13.º de 20 en saques que llegan a un compañero (83,1 % de 337)»). */}
+      {area === "banda" && lineaSaques && !lineaSaques.pocos ? (
+        <p className="mb-3 text-base font-bold leading-snug text-white">
+          {pos(lineaSaques).puesto}.º de {pos(lineaSaques).de} en {lineaSaques.m.nombre.charAt(0).toLocaleLowerCase("es-ES")}
+          {lineaSaques.m.nombre.slice(1)} ({textoAbp(lineaSaques.m, lineaSaques.valor)}
+          {lineaSaques.casos != null ? ` de ${Math.round(lineaSaques.casos)}` : ""})
+          {lineaSaques.m.mejorAlto === false ? <span className="ml-1 text-[12px] font-normal text-white/55">· menos es mejor</span> : null}
+        </p>
+      ) : null}
+      {/* 27/12/2026 (jueces, análisis): «conservamos 66 %» (vídeo) y «llegan a un compañero 83 %» (Opta) parecían contradecirse: cada una mide una cosa. */}
+      {area === "banda" ? (
+        <p className="-mt-2 mb-3 text-[12px] text-white/60">
+          {lado === "favor"
+            ? "Opta cuenta el primer toque (si lo recibe un compañero); el vídeo, «conservamos», si la jugada acaba con el balón para nosotros."
+            : "Opta cuenta el primer toque (si lo recibe uno de los suyos); el vídeo, «recuperamos», quién se queda el balón al final de la jugada."}
+        </p>
+      ) : null}
       {mejor && peor && mejor !== peor && (
         <div className="mb-4 space-y-1 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-[13px] leading-relaxed text-white/85">
           <p>
@@ -293,6 +325,8 @@ function ContextoOpta({ area, lado, hoja }: { area: AreaDia; lado: LadoDia; hoja
       )}
 
 
+      {/* 27/12/2026 (jueces, análisis): en ABP, con «Lo mejor / Lo peor» a la vista, las nueve cifras se pliegan (los goles ya salían en las tarjetas, en «¿Es lo de siempre?» y en «Frente al rival»). */}
+      <PliegaSi plegar={lineasOrdenadas.length > 3 && Boolean(mejor && peor && mejor !== peor)} resumen={`Las ${lineasOrdenadas.length} cifras con su puesto`}>
       <ul className="divide-y divide-white/[0.06]">
         {lineasOrdenadas.map((l) => {
           const abiertaEsta = abierta === l.m.clave;
@@ -315,7 +349,8 @@ function ContextoOpta({ area, lado, hoja }: { area: AreaDia; lado: LadoDia; hoja
                 <span className="shrink-0 text-[13px] font-semibold tabular-nums text-white">
                   {textoAbp(l.m, l.valor)}
                   <span className="ml-1 text-[11px] font-normal text-white/55">
-                    {l.m.modo === "pct" && l.casos != null ? `de ${Math.round(l.casos)} (Opta)` : UNIDAD[l.m.modo]}
+                    {/* 27/12/2026 (jueces, análisis): «9,6 % de 83» chocaba con «1,9 remates por cada 10 córners»: éste es el córner con remate en la PRIMERA jugada. */}
+                    {l.m.modo === "pct" && l.casos != null ? `de ${Math.round(l.casos)}${l.m.clave === "CrnrRemate%" ? " · 1.ª jugada" : ""} (Opta)` : UNIDAD[l.m.modo]}
                   </span>
                 </span>
               </div>
@@ -338,6 +373,7 @@ function ContextoOpta({ area, lado, hoja }: { area: AreaDia; lado: LadoDia; hoja
           );
         })}
       </ul>
+      </PliegaSi>
       <Fuente>
         Fuente: Opta{hasta ? ` · ${hasta}` : ""}.{area === "abp" ? " Goles en la temporada; el resto, por partido o en porcentaje." : ""}
       </Fuente>
@@ -847,17 +883,40 @@ export function useReferenciaGrupoAbp(lado: LadoDia) {
  * Castilla y la mediana, por partido: misma fuente y misma regla). Devuelve el %
  * de diferencia y si en esa cifra más es mejor; null sin dato.
  */
-export function useDeltaGrupoAbp(lado: LadoDia) {
+/** `area` (27/12/2026): también el saque de banda («banda»), con las mismas cuentas; por defecto, ABP. */
+export function useDeltaGrupoAbp(lado: LadoDia, area: AreaDia = "abp") {
   const { docs } = useDocsOpta<[TablaOpta, TablaOpta]>(DOCS_OPTA.equipos, DOCS_OPTA.partidos);
   const [equiposT, partidosT] = docs;
-  const ctx = useMemo(() => contextoDia(equiposT, partidosT, "abp", lado), [equiposT, partidosT, lado]);
+  const ctx = useMemo(() => contextoDia(equiposT, partidosT, area, lado), [equiposT, partidosT, area, lado]);
   return useCallback(
-    (clave: string): { pct: number; mejorAlto: boolean | null } | null => {
+    (
+      clave: string,
+    ): {
+      pct: number;
+      mejorAlto: boolean | null;
+      /** 27/12/2026 (jueces): la cifra de Opta del Castilla y la mediana, como se escriben, para ponerlas junto al % (la de la hoja no es la misma). */
+      valorTexto: string;
+      medianaTexto: string;
+      /** «por partido», «en la temporada» o vacío (porcentaje). */
+      unidad: string;
+      puesto: number;
+      de: number;
+      enGrupo: boolean;
+    } | null => {
       const l = ctx?.lineas.find((x) => x.m.clave === clave);
       if (!l || l.valor == null) return null;
       const pos = l.grupo ?? l.categoria;
       if (pos.mediana == null || !pos.mediana) return null;
-      return { pct: (l.valor / pos.mediana - 1) * 100, mejorAlto: l.m.mejorAlto ?? null };
+      return {
+        pct: (l.valor / pos.mediana - 1) * 100,
+        mejorAlto: l.m.mejorAlto ?? null,
+        valorTexto: textoAbp(l.m, l.valor),
+        medianaTexto: textoAbp(l.m, pos.mediana),
+        unidad: UNIDAD[l.m.modo],
+        puesto: pos.puesto,
+        de: pos.de,
+        enGrupo: Boolean(l.grupo),
+      };
     },
     [ctx],
   );

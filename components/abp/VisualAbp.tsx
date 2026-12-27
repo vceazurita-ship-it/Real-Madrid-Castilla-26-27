@@ -144,7 +144,8 @@ export function tituloDondeAbpConPie(
             : `${lider.k} de ${f ? "las" : "los"} ${exitosZona} que ${exito.varios} salen de ${nombre}.`;
         if (corto) {
           return {
-            titulo: `${tendencia ? "Tendencia · " : ""}${mayuscula(nombre)}: ${lider.n} de ${conZona.length} (${cuotaVolumen} %), la de más ${/^acaban en /.test(exito.varios) ? exito.varios.replace(/^acaban en /, "") : "peligro"} → ${orden}`,
+            /* 27/12/2026 (jueces, análisis, fútbol y marketing): «22 de 74 (30 %), la de más gol u ocasión» se leía como 22 ocasiones o un 30 % de éxito. Primero el peligro (lider.k de exitosZona) y luego lo que recibe. */
+            titulo: `${tendencia ? "Tendencia · " : ""}${mayuscula(nombre)}: ${lider.k} de ${f ? "las" : "los"} ${exitosZona} ${/^acaban en /.test(exito.varios) ? exito.varios.replace(/^acaban en /, "con ") : `que ${exito.varios}`} y recibe ${lider.n} de ${conZona.length} → ${orden}`,
             pie: `${mayuscula(nombre)} recibe ${lider.n} de ${dentro} (${cuotaVolumen} %). ${pieUnaBase}`,
           };
         }
@@ -233,7 +234,8 @@ export function BarraReparto({
               {compacta && cuota >= 0.2 ? (
                 <span className="min-w-0 whitespace-nowrap">
                   {/* El nombre sólo donde cabe (en el ordenador); en el móvil y la tableta lo da la línea de colores. */}
-                  <span className="hidden lg:inline">{t.rotulo} · </span>
+                  {/* 27/12/2026 (jueces, fútbol y marketing): «Le llega a último tercio, ocasión o gol · 61» se cortaba a 1440 px; el nombre, sólo si el tramo es ancho o el rótulo corto. */}
+                  {cuota >= 0.3 || t.rotulo.length <= 14 ? <span className="hidden lg:inline">{t.rotulo} · </span> : null}
                   {t.n} ({pc(t.n, total)} %)
                 </span>
               ) : compacta && cuota >= 0.1 ? (
@@ -406,12 +408,19 @@ function tendenciaConBase(partidos: Partido[], unidad: Unidad, exito: ExitoVisua
     | con la desviación de partido a partido de antes; si no la pasa, se dice
     | «tendencia, dentro de lo habitual».
     */
-    const tasas = antes.filter((p) => p.filas.length).map((p) => pc(p.filas.filter((f) => f.exito).length, p.filas.length));
-    const media = tasas.reduce((a2, b2) => a2 + b2, 0) / Math.max(1, tasas.length);
-    const desviacion = tasas.length >= 2 ? Math.sqrt(tasas.reduce((a2, t) => a2 + (t - media) ** 2, 0) / (tasas.length - 1)) : 0;
+    /*
+    | 27/12/2026 (jueces, fútbol): la vara era la variación de UN partido suelto
+    | aplicada a tres juntos, y callaba una caída de 14 puntos con 78 saques
+    | mientras otra de 14 con 28 acciones salía «va a peor». Ahora se comparan
+    | las dos proporciones con sus muestras (lo que puede variar por azar con
+    | esos tamaños, al 95 %), con la misma regla en las cuatro pantallas.
+    */
+    const comun = (u.k + a.k) / (u.n + a.n);
+    const margenAzar = 196 * Math.sqrt(comun * (1 - comun) * (1 / u.n + 1 / a.n));
+    const desviacion = Math.round(margenAzar);
     const sentido = (dif > 0) === exito.mejorAlto ? "a mejor" : "a peor";
-    const dentroDeLoHabitual = Math.abs(dif) >= 5 && Boolean(desviacion) && Math.abs(dif) < desviacion;
-    const base = `Últimos 3 partidos: ${u.k} de ${u.n} (${pu} %); los ${antes.length} anteriores: ${a.k} de ${a.n} (${pa} %).${desviacion ? ` De un partido a otro, antes, varía ±${Math.round(desviacion)} puntos: una diferencia menor no es un cambio claro.` : ""}`;
+    const dentroDeLoHabitual = Math.abs(dif) >= 5 && Math.abs(dif) < margenAzar;
+    const base = `Últimos 3 partidos: ${u.k} de ${u.n} (${pu} %); los ${antes.length} anteriores: ${a.k} de ${a.n} (${pa} %).${desviacion ? ` Con esas muestras, una diferencia de menos de ±${desviacion} puntos puede ser azar: no es un cambio claro.` : ""}`;
     if (corto) {
       const juicioCorto = Math.abs(dif) < 5 ? "se mantiene" : dentroDeLoHabitual ? "sin cambio claro" : `va ${sentido}`;
       return { titulo: `Últimos 3: ${exito.corto ? `${exito.corto} ` : ""}${pu} % (${u.k} de ${u.n}); antes, ${pa} % → ${juicioCorto}`, base };
@@ -421,7 +430,7 @@ function tendenciaConBase(partidos: Partido[], unidad: Unidad, exito: ExitoVisua
         ? "se mantiene"
         : dentroDeLoHabitual
           ? /* 10/12/2026 (jueces): «tendencia a peor, dentro de lo que varía» decía a la vez que empeora y que no. */
-            `sin cambio claro: ${pu} % frente a ${pa} %, dentro de lo que varía de un partido a otro (±${Math.round(desviacion)} puntos)`
+            `sin cambio claro: ${pu} % frente a ${pa} %, dentro de lo que puede ser azar con esas muestras (±${desviacion} puntos)`
           : `va ${sentido}`;
     return { titulo: `En los 3 últimos partidos, ${pu} % ${exito.varios} (${u.k} de ${u.n}); antes, ${pa} % (${a.k} de ${a.n}): ${juicio}`, base };
   }
@@ -594,6 +603,21 @@ function tituloComparativa(filas: FilaComparada[], datos: ComparativaVisualDatos
   const mejores = filas.filter((f) => f.juicio === "mejor").map(nombre);
   const peores = filas.filter((f) => f.juicio === "peor").map(nombre);
   if (mejores.length || peores.length) {
+    /*
+    | 27/12/2026 (jueces, marketing): en `compacto`, el titular empieza por el
+    | partido y la cifra («Huesca: recuperamos 14 de 27 saques (media 35,3 %)»)
+    | y no por «Mejor que de costumbre en…» en tres líneas sin una cifra.
+    */
+    if (compacto) {
+      const juzgadas = filas.filter((f) => f.juicio === "mejor" || f.juicio === "peor");
+      const peso = (f: FilaComparada) => Math.abs(f.d) / Math.max(0.5, Math.abs(f.m.media ?? 0));
+      const una = juzgadas.find((f) => f.m.clave === datos.destacada) ?? [...juzgadas].sort((a, b) => peso(b) - peso(a))[0];
+      const fmt = una.m.formato ?? numeroCorto;
+      const rival = datos.partido.includes(" · ") ? datos.partido.split(" · ").slice(1).join(" · ") : datos.partido;
+      const base = una.m.n !== undefined && una.m.de !== undefined ? ` (${una.m.n} de ${una.m.de}${una.m.unidad ? ` ${una.m.unidad}` : ""})` : "";
+      const otras = juzgadas.length - 1;
+      return `${rival}: ${nombre(una)} ${fmt(una.m.actual ?? 0)}${base}, media ${fmt(una.m.media ?? 0)} → ${una.juicio} que de costumbre${otras > 0 ? ` (y ${otras} ${otras === 1 ? "cifra" : "cifras"} más)` : ""}`;
+    }
     return [mejores.length ? `Mejor que de costumbre en ${lista(mejores)}` : "", peores.length ? `${mejores.length ? "peor" : "Peor que de costumbre"} en ${lista(peores)}` : ""]
       .filter(Boolean)
       .join("; ");
@@ -858,10 +882,8 @@ export function VisualAbp({
           {mapa.sinTitular ? (
             <header className="mb-2 min-w-0">
               {compacto ? (
-                <div className="flex items-center gap-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{mapa.pregunta}</p>
-                  <InfoTip etiqueta={`Fuente: ${mapa.pregunta}`}>{fuente}</InfoTip>
-                </div>
+                /* 27/12/2026 (jueces, análisis): un solo ⓘ en la lámina: la fuente va en el del mapa (el campo la recibe por su cuenta). */
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{mapa.pregunta}</p>
               ) : (
                 <>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">{mapa.pregunta}</p>

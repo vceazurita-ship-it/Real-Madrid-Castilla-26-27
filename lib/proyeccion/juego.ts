@@ -57,6 +57,10 @@ export type PuntoJuego = {
   clase: "fuerte" | "debil";
   indice: number;
   frase: string;
+  /** 27/12/2026: la cifra, la media del grupo y lo que concede el rival en esa métrica, para la tarjeta del Plan («26,5 toques en el área rival por partido; el Europa concede 21,9»). */
+  cifra?: string;
+  media?: string;
+  delRival?: string;
 };
 
 export type VentajaJuego = {
@@ -258,7 +262,17 @@ export function proyeccionJuego(e: EntradaJuego): ProyeccionJuego | null {
       const equipo = quien === "nos" ? nos : riv;
       const lado = clase === "fuerte" ? "propio" : "concede";
       if (!enElExtremo(puestoDe(L, equipo, lado))) return;
-      cand.push({ clave: l.metrica.clave, quien, clase, indice: r.temporada / l.liga, frase: `${frase(f(r.temporada))} ${base(l.metrica, r.n)}` });
+      const delRival = quien === "nos" && clase === "fuerte" ? l.favor.defensa.temporada : null;
+      cand.push({
+        clave: l.metrica.clave,
+        quien,
+        clase,
+        indice: r.temporada / l.liga,
+        frase: `${frase(f(r.temporada))} ${base(l.metrica, r.n)}`,
+        cifra: f(r.temporada),
+        media: f(l.liga),
+        ...(delRival != null ? { delRival: f(delRival) } : {}),
+      });
     };
     mete("riv", "fuerte", l.contra.ataque, (v) => `${l.metrica.nombre}: el ${R} hace ${v} por partido (${mediaDe(f(l.liga))}; ${sitio(riv, "propio")}).`);
     mete("riv", "debil", l.favor.defensa, (v) => `${l.metrica.nombre}: el ${R} concede ${v} por partido (${mediaDe(f(l.liga))}; ${sitio(riv, "concede")}).`);
@@ -282,19 +296,24 @@ export function proyeccionJuego(e: EntradaJuego): ProyeccionJuego | null {
     const Lgrupo = liga(t, m.clave);
     /* 14/12/2026 (2.ª vuelta, fútbol): la fuente de la métrica, no siempre «Opta» (los contraataques son de Wyscout). */
     const mediaCv = Lgrupo ? `media de los ${Lgrupo.porEquipo.size} equipos del grupo en ${m.fuente}: ${Lm}` : `media del grupo en ${m.fuente}: ${Lm}`;
+    /*
+    | 27/12/2026 (marketing): la cifra delante y su unidad detrás. El panel quita
+    | la cifra de la frase para ponerla en grande y quedaba «el CE Europa sale a
+    | la contra veces por partido». Ahora queda «contras suyas por partido».
+    */
     const cv: Record<string, string> = {
-      ExpG: `Generar remates de calidad: el ${R} concede ${D} xG por partido (${mediaCv}). Llegar al área con gente en vez de rematar de lejos.`,
-      ShtIncBl: `Terminar las jugadas: al ${R} le rematan ${D} veces por partido (${mediaCv}).`,
-      TouchOpBox: `Pisar su área: concede ${D} toques en su área por partido (${mediaCv}). Llegadas de segunda línea.`,
-      PosWonA3rd: `Presionar su salida: le recuperan ${D} balones en su último tercio por partido (${mediaCv}). Apretar su primer pase.`,
-      wContra: `Correr al robo: concede ${D} contraataques por partido (${mediaCv}).`,
+      ExpG: `Generar remates de calidad: ${D} xG por partido concede el ${R} (${mediaCv}). Llegar al área con gente en vez de rematar de lejos.`,
+      ShtIncBl: `Terminar las jugadas: ${D} remates por partido le hacen al ${R} (${mediaCv}).`,
+      TouchOpBox: `Pisar su área: ${D} toques en su área por partido concede el ${R} (${mediaCv}). Llegadas de segunda línea.`,
+      PosWonA3rd: `Presionar su salida: ${D} balones por partido le recuperan en su último tercio (${mediaCv}). Apretar su primer pase.`,
+      wContra: `Correr al robo: ${D} contraataques por partido concede el ${R} (${mediaCv}).`,
     };
     const cr: Record<string, string> = {
-      ExpG: `Cerrar el área: el ${R} genera ${A} xG por partido (${mediaCv}).`,
-      ShtIncBl: `Limitar sus remates: el ${R} remata ${A} veces por partido (${mediaCv}).`,
-      TouchOpBox: `Defender el área: el ${R} da ${A} toques en el área rival por partido (${mediaCv}).`,
-      PosWonA3rd: `Cuidar la salida de balón: el ${R} recupera ${A} balones en el último tercio por partido (${mediaCv}).`,
-      wContra: `Vigilancias ante pérdida: el ${R} sale a la contra ${A} veces por partido (${mediaCv}).`,
+      ExpG: `Cerrar el área: ${A} xG suyos por partido (${mediaCv}).`,
+      ShtIncBl: `Limitar sus remates: ${A} remates suyos por partido (${mediaCv}).`,
+      TouchOpBox: `Defender el área: ${A} toques suyos en el área rival por partido (${mediaCv}).`,
+      PosWonA3rd: `Cuidar la salida de balón: ${A} balones que recupera en el último tercio por partido (${mediaCv}).`,
+      wContra: `Vigilancias ante pérdida: ${A} contras suyas por partido (${mediaCv}).`,
     };
     /*
     | Un punto sólo es ventaja (o riesgo) si las dos cifras van en ese sentido
@@ -386,10 +405,11 @@ export function proyeccionJuego(e: EntradaJuego): ProyeccionJuego | null {
     const largo = LdF && dirR != null ? ` Juega en largo el ${pct(dirR)} de sus pases (grupo ${pct(LdF.media)}).` : "";
     fases.push({
       titulo: "Su salida ante nuestra presión",
-      frase: `Le recuperaremos ${coma(v)} balones en su último tercio (media ${coma(rec.liga)}; a él le recuperan ${coma(rec.favor.defensa.temporada)} por partido ahí). ${base(rec.metrica, rec.favor.defensa.n)}${largo}`,
+      /* 27/12/2026 (análisis y fútbol): es una proyección, no una promesa: «esperamos unos 4 (media 3,7)». */
+      frase: `${coma(v)} balones esperamos recuperarle en su último tercio (proyección de Opta; media del grupo ${coma(rec.liga)}; a él le recuperan ${coma(rec.favor.defensa.temporada)} por partido ahí). ${base(rec.metrica, rec.favor.defensa.n)}${largo}`,
       consigna:
         v > rec.liga * 1.1
-          ? `Presión alta tras el pase al lateral: le recuperaremos ${coma(v)} balones en su último tercio (media ${coma(rec.liga)}).`
+          ? `Presión alta tras el pase al lateral: esperamos recuperarle unos ${Math.round(v)} balones en su último tercio (media ${coma(rec.liga)}).`
           : LdF && dirR != null && dirR > LdF.media * 1.15
             ? "Si salta la presión, saldrá en largo: ganar el duelo y la segunda jugada."
             : "",

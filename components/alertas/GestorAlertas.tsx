@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { BellOff, BellRing, CalendarCheck, ChevronRight, Loader2, Plus, RotateCw, TriangleAlert } from "lucide-react";
 
 import ConfirmDialog from "@/components/season/ConfirmDialog";
-import { confirmar } from "@/lib/avisos";
+import { aviso, confirmar } from "@/lib/avisos";
 import { useAlertas } from "@/hooks/useAlertas";
 import { nuevaAlerta, type Alerta } from "@/lib/alertas/modelo";
 import DialogoAlerta from "./DialogoAlerta";
@@ -18,8 +18,9 @@ import {
   type PartidoParaAlerta,
 } from "@/lib/alertas/modelo";
 import { CLAVE_CALENDARIO, comoNuestro, type PartidoCastilla } from "@/lib/castilla/calendario";
-import ListaAlertas, { cuandoRelativo, listaDestino, nombresDestino } from "./ListaAlertas";
-import { aJornada, type FilaRival, type JornadaRival } from "@/lib/abp/jornada";
+import ListaAlertas, { cuandoRelativo, dondeSeHace, listaDestino, nombresDestino } from "./ListaAlertas";
+import { aJornada, buscaJornada, type FilaRival, type JornadaRival } from "@/lib/abp/jornada";
+import { enlacesDelRival } from "@/components/rivals/EnlacesDelRival";
 import { traeJson } from "@/lib/hojaCsv";
 import { Anillo, Desplegable, ESTADO, InfoTip, ORO_CP, Pastilla } from "@/components/ui/kit";
 
@@ -202,8 +203,18 @@ export default function GestorAlertas({ pantalla = false }: { pantalla?: boolean
       if (!sigue) return;
     }
     setOcupada(alerta.id);
-    await guardar({ ...alerta, activa: !alerta.activa });
+    const reactivando = !alerta.activa;
+    const hecho = await guardar({ ...alerta, activa: reactivando });
     setOcupada(null);
+    /* 27/12/2026 (análisis, sigue de la ronda anterior): el aviso al terminar, con cuándo sale y a cuántos. */
+    if (!hecho) return;
+    const nombre = tituloLegible(alerta.titulo.replace(/^RMCF\s*[-–—·:]\s*/i, ""));
+    if (reactivando) {
+      const sale = saldriaSiSeReactiva(alerta, partidos, new Date())?.cuando ?? (Number.isNaN(new Date(alerta.proximoEnvio).getTime()) ? null : new Date(alerta.proximoEnvio));
+      aviso.exito(`${nombre} reactivada`, [sale ? `sale ${cuandoAviso(sale)}` : "", personas(alerta.destinatarios.length)].filter(Boolean).join(" a "));
+    } else {
+      aviso.exito(`${nombre} silenciada`, "No saldrá ningún correo hasta que la reactives.");
+    }
   };
 
   /*
@@ -224,8 +235,9 @@ export default function GestorAlertas({ pantalla = false }: { pantalla?: boolean
      confirmada. */
   const borrarConfirmada = async (alerta: Alerta) => {
     setOcupada(alerta.id);
-    await borrar(alerta.id);
+    const hecho = await borrar(alerta.id);
     setOcupada(null);
+    if (hecho) aviso.exito(`${tituloLegible(alerta.titulo.replace(/^RMCF\s*[-–—·:]\s*/i, ""))} borrada`, `Ya no avisará a ${personas(alerta.destinatarios.length)}.`);
   };
 
   /* El reloj se apunta en un efecto: mirarlo en el render es impuro. */
@@ -240,10 +252,23 @@ export default function GestorAlertas({ pantalla = false }: { pantalla?: boolean
   /* Sólo las que volverían a salir: reactivar una caducada no hace nada (30/10/2026). */
   const reactivarTodas = async () => {
     setOcupada("todas");
-    for (const a of alertas.filter((x) => !x.activa && reactivable(x) && !apartadas.has(x.id))) {
-      await guardar({ ...a, activa: true });
+    const elegidas = alertas.filter((x) => !x.activa && reactivable(x) && !apartadas.has(x.id));
+    let hechas = 0;
+    for (const a of elegidas) {
+      if (await guardar({ ...a, activa: true })) hechas += 1;
     }
     setOcupada(null);
+    if (hechas > 0) {
+      const gente = new Set(elegidas.flatMap((a) => a.destinatarios.map((d) => d.trim().toLowerCase()).filter(Boolean))).size;
+      const primera = elegidas
+        .map((a) => saldriaSiSeReactiva(a, partidos, new Date())?.cuando)
+        .filter((d): d is Date => Boolean(d))
+        .sort((x, y) => x.getTime() - y.getTime())[0];
+      aviso.exito(
+        hechas === 1 ? "1 tarea reactivada" : `${hechas} tareas reactivadas`,
+        [primera ? `la primera sale ${cuandoAviso(primera)}` : "", personas(gente)].filter(Boolean).join(" a "),
+      );
+    }
     setConfirmaReactivar(false);
     setApartadas(new Set());
   };
@@ -444,16 +469,35 @@ export default function GestorAlertas({ pantalla = false }: { pantalla?: boolean
             const activas = alertas.filter((a) => a.activa).length;
             const total = activas + nSilenciadas;
             const fechaHoy = ahora > 0 ? new Date(ahora).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "").replace(",", "") : "";
+            /*
+              27/12/2026 (marketing): «hoy no sale ninguno» confundía (ninguno tocaba hoy).
+              La cifra, el día en que saldrían y la hora del primero: «3 correos del jue 31
+              silenciados · el primero saldría a las 06:15».
+            */
+            const diasSilenciadas = new Set(
+              ahora > 0
+                ? alertas
+                    .filter((a) => !a.activa && reactivable(a))
+                    .map((a) => saldriaSiSeReactiva(a, partidos, new Date(ahora))?.cuando)
+                    .filter((d): d is Date => Boolean(d))
+                    .map((d) => d.toDateString())
+                : [],
+            ).size;
+            const diaPrimera = primeraAlReactivar
+              ? primeraAlReactivar.cuando.toLocaleDateString("es-ES", { weekday: "short", day: "numeric" }).replace(/\./g, "").replace(",", "")
+              : "";
+            const horaPrimera = primeraAlReactivar ? primeraAlReactivar.cuando.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) : "";
             const titular =
               nSilenciadas > 0
-                ? `${nSilenciadas === 1 ? "1 correo" : `${nSilenciadas} correos`}${jornadaSilenciadas ? ` de la ${jornadaSilenciadas}` : ""} ${nSilenciadas === 1 ? "silenciado" : "silenciados"} · hoy no sale ninguno`
+                ? `${nSilenciadas === 1 ? "1 correo" : `${nSilenciadas} correos`}${diaPrimera ? ` ${diasSilenciadas > 1 ? "desde el" : "del"} ${diaPrimera}` : jornadaSilenciadas ? ` de la ${jornadaSilenciadas}` : ""} ${nSilenciadas === 1 ? "silenciado" : "silenciados"}${horaPrimera ? ` · ${nSilenciadas === 1 ? "saldría" : "el primero saldría"} a las ${horaPrimera}` : ""}`
                 : fechaHoy
                   ? `Hoy, ${fechaHoy}: no sale ningún correo`
                   : "No sale ningún correo";
             return (
               <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5">
                 <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-                  {total > 0 ? (
+                  {/* 27/12/2026 (marketing): con 0 que salen, el anillo «0/3» repetía titular y pastilla; sólo sale si alguno sale. */}
+                  {total > 0 && activas > 0 ? (
                     <Anillo pct={(activas / total) * 100} color={ORO_CP} dentro={`${activas}/${total}`} etiqueta={`${activas} de ${total} correos con fecha salen`} />
                   ) : null}
                   <div className="min-w-0 flex-1">
@@ -469,7 +513,7 @@ export default function GestorAlertas({ pantalla = false }: { pantalla?: boolean
                     <p className="mt-1 text-base font-semibold leading-snug text-white sm:text-lg">{titular}</p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {activas > 0 ? <Pastilla color={ESTADO.bien}>{`${activas} ${activas === 1 ? "sale" : "salen"}`}</Pastilla> : null}
-                      {nSilenciadas > 0 ? <Pastilla color={ESTADO.neutro}>{`${nSilenciadas} ${nSilenciadas === 1 ? "silenciada" : "silenciadas"}`}</Pastilla> : null}
+                      {/* 27/12/2026 (marketing): la pastilla «3 silenciadas» repetía el titular. */}
                       {nCaducadas > 0 ? <Pastilla color={ESTADO.medio}>{`${nCaducadas} ${nCaducadas === 1 ? "caducada" : "caducadas"}`}</Pastilla> : null}
                     </div>
                   </div>
@@ -677,6 +721,7 @@ export default function GestorAlertas({ pantalla = false }: { pantalla?: boolean
           /* 06/12/2026 (marketing, segunda vuelta): «Reactivar» en cada silenciada de la línea, con la misma pregunta (tarea y a quién). */
           onReactivar={(alerta) => void alternarActiva(alerta)}
           ocupada={ocupada}
+          jornadas={jornadas}
         />
         <ListaAlertas
           alertas={alertas}
@@ -800,6 +845,16 @@ export default function GestorAlertas({ pantalla = false }: { pantalla?: boolean
   );
 }
 
+/** «el jue 31 a las 09:00», para los avisos al terminar. */
+function cuandoAviso(d: Date) {
+  const dia = d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric" }).replace(/\./g, "").replace(",", "");
+  return `el ${dia} a las ${d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}`;
+}
+
+function personas(n: number) {
+  return n === 1 ? "1 persona" : `${n} personas`;
+}
+
 /** ¿Son la misma hora, al minuto? Lo que vuelve de la hoja puede venir con
  *  otros segundos o con el huso del script, y eso no es un cambio. */
 function mismoMinuto(a: string, b: string) {
@@ -871,6 +926,7 @@ function SemanaDeAlertas({
   agenda = [],
   onReactivar,
   ocupada = null,
+  jornadas = [],
 }: {
   alertas: Alerta[];
   partidos: PartidoParaAlerta[];
@@ -878,6 +934,8 @@ function SemanaDeAlertas({
   agenda?: ContactoAgenda[];
   onReactivar?: (alerta: Alerta) => void;
   ocupada?: string | null;
+  /** La hoja RIVALES: da el ID con el que abren el plan y la pizarra ABP con el rival elegido. */
+  jornadas?: JornadaRival[];
 }) {
   const delPartido = alertas.filter((a) => a.repeticion === "partido");
 
@@ -1073,40 +1131,96 @@ function SemanaDeAlertas({
                 <span className={`font-mono text-[11px] font-bold uppercase leading-none tracking-[0.02em] ${esPartido ? "text-[#C8A96B]" : "text-white/70"}`}>{rotuloMD(d)}</span>
                 {/* 17/12/2026 (estilo visual común): hoy, dicho y no sólo con el aro. */}
                 <span className={`text-[11px] leading-none ${esHoy ? "font-bold uppercase text-white" : "text-white/60"}`}>{esHoy ? "hoy" : f ? f.toLocaleDateString("es-ES", { weekday: "short", day: "numeric" }).replace(/\./g, "").replace(",", "") : ""}</span>
-                <span className="flex min-h-2.5 flex-wrap items-center justify-center gap-0.5" aria-hidden>
-                  {del.map((a) => (
-                    <span key={a.id} className={`inline-block h-2.5 w-2.5 rounded-full ${a.activa ? "bg-[#C8A96B]" : "border border-[#C8A96B]"}`} />
-                  ))}
-                </span>
+                {/* 27/12/2026 (análisis): el número bajo cada día (relleno = salen, hueco = silenciados); «0» tenue si no hay ninguno. */}
+                {(() => {
+                  const salen = del.filter((a) => a.activa).length;
+                  const mudos = del.length - salen;
+                  if (!del.length) return <span className="font-mono text-[12px] leading-none tabular-nums text-white/35">0</span>;
+                  return (
+                    <span className="flex flex-wrap items-center justify-center gap-x-1 font-mono text-[12px] font-bold leading-none tabular-nums text-white/85">
+                      {salen ? <span className="inline-flex items-center gap-0.5"><span className="inline-block h-2 w-2 rounded-full bg-[#C8A96B]" aria-hidden />{salen}</span> : null}
+                      {mudos ? <span className="inline-flex items-center gap-0.5"><span className="inline-block h-2 w-2 rounded-full border border-[#C8A96B]" aria-hidden />{mudos}</span> : null}
+                    </span>
+                  );
+                })()}
               </button>
             </li>
           );
         })}
       </ol>
+      {/* 27/12/2026 (análisis): la tira, dicha en palabras: «3 silenciados el jue 31 (MD-2) · el resto de días, 0». */}
+      {(() => {
+        const partes = semana
+          .map((d) => {
+            const del = delPartido.filter((a) => diasDe(a) === d);
+            if (!del.length) return "";
+            const salen = del.filter((a) => a.activa).length;
+            const mudos = del.length - salen;
+            const cifras = [salen ? `${salen} ${salen === 1 ? "sale" : "salen"}` : "", mudos ? `${mudos} ${mudos === 1 ? "silenciado" : "silenciados"}` : ""].filter(Boolean).join(" y ");
+            const f = fechaDe(d);
+            return `${cifras} ${f ? `el ${f.toLocaleDateString("es-ES", { weekday: "short", day: "numeric" }).replace(/\./g, "").replace(",", "")} ` : ""}(${rotuloMD(d)})`;
+          })
+          .filter(Boolean);
+        return partes.length ? (
+          <p className="-mt-1.5 mb-3 text-[12.5px] leading-snug text-white/65">
+            {partes.join(" · ")}
+            {partes.length < semana.length ? " · el resto de días, 0" : ""}
+          </p>
+        ) : null;
+      })()}
       {/* 14/12/2026 (los tres jueces): lo que completan estos correos, con el rival ya elegido. */}
       {nuestro ? (
-        /* 17/12/2026 (estilo visual común): los cuatro enlaces, en un «Ir a ▾» con el rival ya elegido. */
-        <nav aria-label="Preparar este partido" className="mb-3 flex">
-          <Desplegable etiqueta={`Preparar el partido ${nuestro.jornada ? `J${nuestro.jornada}` : ""}`.trim()} boton={<>Ir a ▾</>} lado="izquierda" ancho={260}>
-            {(cierra) => (
-              <ul className="grid gap-0.5">
-                {[
-                  { href: `/rivals?equipo=${encodeURIComponent(nuestro.rival)}`, texto: `Ficha del ${nuestro.rival}` },
-                  { href: "/match-preparation", texto: nuestro.jornada ? `Plan de partido J${nuestro.jornada}` : "Plan de partido" },
-                  { href: "/microcycles?informe=previa", texto: "Informe previa" },
-                  { href: "/", texto: "Mis tareas" },
-                ].map((e) => (
-                  <li key={e.href}>
-                    <Link href={e.href} onClick={cierra} role="menuitem" className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-2.5 text-[13px] font-medium text-white/85 hover:bg-white/[0.06] hover:text-white">
-                      {e.texto}
-                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-white/45" aria-hidden />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Desplegable>
-        </nav>
+        /*
+          27/12/2026 (análisis y fútbol, sigue de la ronda anterior): todo con el rival ya
+          elegido (enlacesDelRival, como en /general), «Su balón parado» y «Pizarra ABP»
+          a la vista y el resto en «Más ▾»; «Mis tareas» abre la pestaña (/?tareas=1).
+        */
+        (() => {
+          const fechaMD = diaPartido ? clave(diaPartido) : undefined;
+          const delRival = enlacesDelRival(jornadas, nuestro.rival, fechaMD);
+          const de = (texto: string) => delRival.find((e) => e.texto === texto)?.href;
+          const idFila = buscaJornada(jornadas, { rival: nuestro.rival, fecha: fechaMD })?.id ?? "";
+          const pizarra = idFila ? `/abp-pizarra?rival=${encodeURIComponent(idFila)}` : "/abp-pizarra";
+          const balon = de("Su balón parado") ?? `/scout-rival-abp?equipo=${encodeURIComponent(nuestro.rival)}`;
+          const jn = nuestro.jornada ? `J${nuestro.jornada}` : "";
+          const claseBoton =
+            "inline-flex min-h-10 items-center gap-1 rounded-xl border border-white/15 bg-white/[0.03] px-3 text-[13px] font-semibold text-white/85 transition hover:bg-white/[0.06] hover:text-white";
+          return (
+            <nav aria-label={`Preparar ${nuestro.rival}`} className="mb-3 flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#C8A96B]">{`Preparar ${nuestro.rival}`}</span>
+              <Link href={balon} className={claseBoton}>
+                Su balón parado
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-white/45" aria-hidden />
+              </Link>
+              <Link href={pizarra} className={claseBoton}>
+                Pizarra ABP
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-white/45" aria-hidden />
+              </Link>
+              <Desplegable etiqueta={`Más para preparar ${jn || nuestro.rival}`.trim()} boton={<>Más ▾</>} lado="izquierda" ancho={260}>
+                {(cierra) => (
+                  <ul className="grid gap-0.5">
+                    {[
+                      { href: de("Ficha del rival") ?? `/rivals?equipo=${encodeURIComponent(nuestro.rival)}`, texto: `Ficha del ${nuestro.rival}` },
+                      { href: de("Plan de partido") ?? "/match-preparation", texto: jn ? `Plan de partido ${jn}` : "Plan de partido" },
+                      { href: de("Sus goles en vídeo") ?? "", texto: "Sus goles en vídeo" },
+                      { href: "/microcycles?informe=previa", texto: jn ? `Informe previa ${jn}` : "Informe previa" },
+                      { href: "/?tareas=1", texto: "Mis tareas" },
+                    ]
+                      .filter((e) => e.href)
+                      .map((e) => (
+                        <li key={e.texto}>
+                          <Link href={e.href} onClick={cierra} role="menuitem" className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-2.5 text-[13px] font-medium text-white/85 hover:bg-white/[0.06] hover:text-white">
+                            {e.texto}
+                            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-white/45" aria-hidden />
+                          </Link>
+                        </li>
+                      ))}
+                  </ul>
+                )}
+              </Desplegable>
+            </nav>
+          );
+        })()
       ) : null}
       {/* 20/11/2026 (ronda 7, análisis y marketing): los días con avisos, el doble de anchos (las horas se partían, «06:1 / 5»). */}
       <ol
@@ -1138,8 +1252,9 @@ function SemanaDeAlertas({
               {esPartido && nuestro ? (
                 <p className="mt-1 text-[12.5px] font-semibold leading-tight text-white/85">{`${nuestro.lado === "casa" ? "vs" : "en"} ${nuestro.rival}`}</p>
               ) : null}
+              {/* 27/12/2026 (fútbol): con un solo día de avisos, sus tarjetas en rejilla de tres desde lg (antes, tres filas casi vacías a todo el ancho). */}
               {del.length ? (
-                <ul className="mt-1.5 flex flex-col gap-1.5">
+                <ul className={`mt-1.5 grid grid-cols-1 gap-1.5 ${conAvisos.length === 1 ? "@3xl:grid-cols-2 lg:grid-cols-3" : ""}`}>
                   {del.map((a) => (
                     /* 11/12/2026 (fútbol: «Reactivar parece de la tarjeta siguiente»): dentro de su tarjeta, en la fila de la hora, a la derecha. */
                     <li key={a.id} className="relative min-w-0">
@@ -1147,7 +1262,7 @@ function SemanaDeAlertas({
                         type="button"
                         onClick={() => abrir(a)}
                         title={a.activa ? "Va a salir · abrir su tarjeta" : "Silenciada · abrir su tarjeta"}
-                        className={`flex min-h-9 w-full min-w-0 flex-col items-start gap-0.5 rounded-xl px-2.5 py-1.5 text-left text-[13px] font-semibold leading-tight transition ${!a.activa && onReactivar && salida(a) ? "pr-12" : ""} ${
+                        className={`flex min-h-9 w-full min-w-0 flex-col items-start gap-0.5 rounded-xl px-2.5 py-1.5 text-left text-[13px] font-semibold leading-tight transition ${
                           a.activa
                             ? "bg-[#C8A96B] text-[#0B0F14] hover:brightness-110"
                             : "border border-dashed border-white/30 text-white/70 hover:border-white/50 hover:text-white/85"
@@ -1179,19 +1294,34 @@ function SemanaDeAlertas({
                         })()}
                         {a.activa ? null : <span className="sr-only">(silenciada)</span>}
                       </button>
-                      {!a.activa && onReactivar && salida(a) ? (
-                        <button
-                          type="button"
-                          onClick={() => onReactivar(a)}
-                          disabled={ocupada !== null}
-                          /* 17/12/2026 (estilo visual común): «Reactivar» repetido, como icono con su nombre al pasar. */
-                          title={`Reactivar «${nombre(a)}»`}
-                          aria-label={`Reactivar «${nombre(a)}»`}
-                          className="absolute right-1.5 top-1.5 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#C8A96B]/50 text-white/85 transition hover:bg-[#C8A96B]/10 disabled:opacity-40"
-                        >
-                          <BellRing className="h-4 w-4" aria-hidden />
-                        </button>
-                      ) : null}
+                      {/* 27/12/2026 (fútbol y análisis): debajo, dónde se hace la tarea (dondeSeHace, como en su ficha) y «Reactivar» escrito. */}
+                      {(() => {
+                        const donde = dondeSeHace(a, nuestro?.rival ?? "");
+                        const reactivar = !a.activa && onReactivar && salida(a);
+                        if (!donde && !reactivar) return null;
+                        return (
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                            {donde ? (
+                              <Link href={donde.href} className="inline-flex min-h-9 min-w-0 items-center gap-0.5 text-[12.5px] font-semibold underline-offset-2 hover:underline" style={{ color: "var(--rmcf-gold-ink)" }}>
+                                <span className="min-w-0 [overflow-wrap:anywhere]">{donde.texto}</span>
+                                <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                              </Link>
+                            ) : null}
+                            {reactivar ? (
+                              <button
+                                type="button"
+                                onClick={() => onReactivar(a)}
+                                disabled={ocupada !== null}
+                                title={`Reactivar «${nombre(a)}»`}
+                                className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#C8A96B]/50 px-3 text-[12.5px] font-semibold text-white/85 transition hover:bg-[#C8A96B]/10 disabled:opacity-40"
+                              >
+                                <BellRing className="h-4 w-4 shrink-0" aria-hidden />
+                                Reactivar
+                              </button>
+                            ) : null}
+                          </div>
+                        );
+                      })()}
                     </li>
                   ))}
                 </ul>

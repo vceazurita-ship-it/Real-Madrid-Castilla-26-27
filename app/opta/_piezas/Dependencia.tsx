@@ -30,6 +30,8 @@ export function Dependencia({ datos, teamId, elegirEquipo = false }: { datos: Da
     return d.filter((x) => (x.partes[metrica] ?? 0) > 0).sort((a, b) => (b.partes[metrica] ?? 0) - (a.partes[metrica] ?? 0));
   }, [jugadores, fila, id, metrica]);
 
+  /* 27/12/2026 (jueces, análisis): «goles esperados (xg)» salía en minúscula; se baja la primera letra y las siglas (xG, PPDA…) se quedan como están. */
+  const minusculaSalvoSiglas = (t: string) => t.replace(/[A-Za-zÁÉÍÓÚÑáéíóúñ]+/g, (w) => (/[A-Z].*[A-Z]|^[a-z]+[A-Z]/.test(w) ? w : w.toLowerCase()));
   const top3 = lista.slice(0, 3).reduce((s, x) => s + (x.partes[metrica] ?? 0), 0);
   const nombre = fila ? nombreEquipo(fila) : "";
 
@@ -38,7 +40,7 @@ export function Dependencia({ datos, teamId, elegirEquipo = false }: { datos: Da
       titulo="Dependencia"
       subtitulo={
         lista.length
-          ? `Qué parte del total del ${id === CASTILLA_OPTA ? "Castilla" : nombre} pone cada jugador. En ${nombreMetrica(metrica, catalogo).toLowerCase()}, los tres primeros suman el ${fmt(top3, "entero")} %.`
+          ? `Qué parte del total del ${id === CASTILLA_OPTA ? "Castilla" : nombre} pone cada jugador. En ${minusculaSalvoSiglas(nombreMetrica(metrica, catalogo))}, los tres primeros suman el ${fmt(top3, "entero")} %.`
           : `Qué parte del total del equipo pone cada jugador.`
       }
       derecha={

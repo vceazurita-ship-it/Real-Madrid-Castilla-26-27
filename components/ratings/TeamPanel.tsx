@@ -1,7 +1,7 @@
 "use client";
 
 import { InterruptorNombres } from "@/components/data/visual/InterruptorNombres";
-import { LecturaGrafico } from "@/components/ui/LecturaGrafico";
+import { LecturaGrafico, lecturaDeSerie } from "@/components/ui/LecturaGrafico";
 import { ResponsiveConVistas } from "@/components/data/visual/ResponsiveConVistas";
 import { nombrePuesto } from "@/lib/posiciones";
 import { esPortero } from "@/lib/seguimiento";
@@ -232,10 +232,16 @@ export function TeamPanel({
   ranked,
   matchSummaries,
   onSelectPlayer,
+  porValorar = [],
+  onValorar,
 }: {
   ranked: RankedPlayer[];
   matchSummaries: MatchSummary[];
   onSelectPlayer: (playerId: string) => void;
+  /** 27/12/2026 (fútbol y marketing): partidos jugados (con marcador) sin ninguna nota guardada, del más antiguo al más reciente. */
+  porValorar?: { id: string; rival: string; fecha: string }[];
+  /** Abre «Registrar» con ese partido ya elegido. */
+  onValorar?: (matchId: string) => void;
 }) {
   const router = useRouter();
   const [sortKey, setSortKey] = useState<SortKey>("avg");
@@ -397,6 +403,12 @@ export function TeamPanel({
           casa: item.match.isHome,
           avg: item.avg,
           rated: item.rated,
+          /* 27/12/2026: «Real Jaén, 06/12», para rotular «último valorado» con su fecha. */
+          rival: String(item.match.opponent ?? "").trim(),
+          fecha: (() => {
+            const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(item.match.date ?? "");
+            return d ? `${d[3]}/${d[2]}` : "";
+          })(),
         })),
     [matchSummaries]
   );
@@ -559,8 +571,36 @@ export function TeamPanel({
     );
   }
 
+  const ultimoEvo = evolution.length ? evolution[evolution.length - 1] : null;
+  const pendienteMasReciente = porValorar.length ? porValorar[porValorar.length - 1] : null;
+
   return (
     <div className="min-w-0 space-y-4">
+      {/* 27/12/2026 (los tres jueces: «el último partido valorado es el del 06/12 y en el resto de la app ya
+          está Huesca»): el sello de hasta dónde llegan las notas y, si hay partidos jugados sin nota, la
+          acción para registrarlos, con el más reciente ya elegido. */}
+      {ultimoEvo && (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Pastilla color={ESTADO.neutro}>
+            Notas hasta {ultimoEvo.fecha ? `el ${ultimoEvo.fecha}` : ultimoEvo.label} · <span className="font-mono tabular-nums">{evolution.length}</span> partidos
+          </Pastilla>
+          {pendienteMasReciente && onValorar && (
+            <>
+              <Pastilla color={ESTADO.alto} titulo={porValorar.map((m) => `${m.rival}${m.fecha ? `, ${m.fecha}` : ""}`).join(" · ")}>
+                <span className="font-mono tabular-nums">{porValorar.length}</span> {porValorar.length === 1 ? "partido por valorar" : "partidos por valorar"}
+              </Pastilla>
+              <button
+                type="button"
+                onClick={() => onValorar(pendienteMasReciente.id)}
+                className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[#C8A96B]/50 px-3 text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:bg-[#C8A96B]/10"
+              >
+                Registrar {pendienteMasReciente.rival}{pendienteMasReciente.fecha ? ` (${pendienteMasReciente.fecha})` : ""} →
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
       {/* INDICADORES */}
 
       <div
@@ -576,10 +616,11 @@ export function TeamPanel({
           media={teamAverage}
           delta={
             evolution.length > 1 && teamAverage > 0 ? (
-              <DeltaNota valor={evolution[evolution.length - 1].avg - teamAverage} sufijo=" el último partido" />
+              /* 27/12/2026 (fútbol: «−0,5 en la tarjeta y 0,4 en la lectura»): la resta de las dos cifras ya redondeadas, como la lectura. */
+              <DeltaNota valor={visible(evolution[evolution.length - 1].avg) - visible(teamAverage)} sufijo={` último valorado${evolution[evolution.length - 1].fecha ? ` (${evolution[evolution.length - 1].fecha})` : ""}`} />
             ) : undefined
           }
-          info={`Media de las notas de los ${evolution.length} partidos valorados (cada partido, la media de sus valorados). La raya discontinua es esa media; la barra en oro, el último partido.`}
+          info={`Media de las notas de los ${evolution.length} partidos valorados (cada partido, la media de sus valorados). La raya discontinua es esa media; la barra en oro, el último partido con nota.`}
           pie={`${evolution.length} partidos valorados`}
         />
 
@@ -593,7 +634,7 @@ export function TeamPanel({
                   {nombreVisible(best.player.nombre)}
                 </NombreJugador>
                 {best.summary.played < MIN_FIABLE && <Pastilla color={ESTADO.neutro}>tendencia</Pastilla>}
-                {teamAverage > 0 && <DeltaNota valor={best.summary.avg - teamAverage} sufijo=" sobre el equipo" />}
+                {teamAverage > 0 && <DeltaNota valor={visible(best.summary.avg) - visible(teamAverage)} sufijo=" sobre el equipo" />}
               </span>
             ) : undefined
           }
@@ -662,22 +703,15 @@ export function TeamPanel({
 
       {/* EVOLUCIÓN */}
 
+      {/* 27/12/2026 (fútbol y marketing: «no tiene titular y deja una franja vacía bajo la cabecera»): la
+          conclusión, de titular de una línea; la lectura larga, al ⓘ. */}
       <Panel
-        title="Evolución del equipo"
-        subtitle="Media de las notas de cada partido · un punto por partido · lleno, en casa; hueco, fuera · línea de puntos, la media de la temporada · toca un punto para abrir el partido"
-        /* 05/12/2026 (marketing): la lectura, de titular encima del gráfico. */
-        lecturaArriba
-        lectura={
-          <LecturaGrafico
-            serie={evolution.map((punto) => ({
-              etiqueta: punto.name,
-              valor: punto.avg,
-            }))}
-            sentido="mas-es-mejor"
-            unidadSerie="de nota"
-            nota={ultimoPartido(evolution, teamAverage)}
-          />
-        }
+        title={`Evolución del equipo${titularEvolucion(evolution, teamAverage) ? ` · ${titularEvolucion(evolution, teamAverage)}` : ""}`}
+        subtitle={`Media de las notas de cada partido · un punto por partido · lleno, en casa; hueco, fuera · línea de puntos, la media de la temporada · toca un punto para abrir el partido${(() => {
+          const serie = lecturaDeSerie(evolution.map((punto) => ({ etiqueta: punto.name, valor: punto.avg })), { sentido: "mas-es-mejor", unidad: "de nota" });
+          const nota = ultimoPartido(evolution, teamAverage);
+          return [serie, nota].filter(Boolean).length ? ` · ${[serie, nota].filter(Boolean).join(" ")}` : "";
+        })()}`}
         icon={LineChartIcon}
         bodyClassName="p-3 sm:p-4"
       >
@@ -814,7 +848,7 @@ export function TeamPanel({
             href={evolution[evolution.length - 1].href}
             className="mt-2 inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[#C8A96B]/50 px-3 text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:bg-[#C8A96B]/10"
           >
-            Análisis del último partido ({evolution[evolution.length - 1].label}) →
+            Análisis del último valorado ({evolution[evolution.length - 1].rival || evolution[evolution.length - 1].label}{evolution[evolution.length - 1].fecha ? `, ${evolution[evolution.length - 1].fecha}` : ""}) →
           </Link>
         )}
       </Panel>
@@ -831,7 +865,8 @@ export function TeamPanel({
             const porteros = elegiblesTop.filter((e) => esPortero(e.player.posicion)).length;
             return porteros && porteros < elegiblesTop.length ? `${elegiblesTop.length - porteros} de campo y ${porteros} ${porteros === 1 ? "portero" : "porteros"} · ` : "";
           })()}cada punto, un jugador con ${MIN_FIABLE} o más partidos con nota · arriba, mejor nota; a la derecha, más minutos${topChart.some((p) => !p.rotulo) ? " · el punto sin nombre, al tocarlo" : ""}`}
-          lectura={<LecturaGrafico nota={lecturaTop(elegiblesTop)} />}
+          /* 27/12/2026 (fútbol): sin la franja vacía (doble raya y margen) encima de «Lectura». */
+          lectura={<div className="[&>div]:mt-0 [&>div]:border-t-0 [&>div]:pt-0"><LecturaGrafico nota={lecturaTop(elegiblesTop)} /></div>}
           icon={Trophy}
           bodyClassName="p-3 sm:p-4"
         >
@@ -996,7 +1031,9 @@ export function TeamPanel({
         <div className="min-w-0 space-y-4">
           <Panel
             /* 14/12/2026 (2.ª vuelta, marketing): la lectura, en el título; sin párrafo aparte. */
-            title={`Media por línea${lecturaLineas(byLine) ? ` · ${lecturaLineas(byLine)}` : ""}`}
+            /* 27/12/2026 (los tres jueces: «el titular ocupa tres o cuatro líneas»): titular corto; jugadores y notas, al ⓘ. */
+            title={`Media por línea${titularLineas(byLine) ? ` · ${titularLineas(byLine)}` : ""}`}
+            subtitle={lecturaLineas(byLine) ?? undefined}
             icon={Award}
             bodyClassName="p-3 sm:p-4"
           >
@@ -1429,7 +1466,8 @@ export function TeamPanel({
                     {/* 27/11/2026 (análisis, ronda 10): con menos de 8 notas, 3 contra 3
                         apenas tiene base: la flecha va con «tend.». */}
                     <span className="inline-flex items-center gap-1 whitespace-nowrap" title={entry.summary.played < 8 ? `Tendencia: ${entry.summary.played} notas, 3 últimas frente a 3 anteriores` : "3 últimas frente a 3 anteriores"}>
-                      <TrendPill value={entry.summary.trend} />
+                      {/* 27/12/2026 (análisis): la misma cuenta que «Progresión» (las dos medias redondeadas que se ven). */}
+                      <TrendPill value={tendNum(entry)} />
                       {entry.summary.played < 8 && entry.summary.trend ? <span className="text-[11px] text-white/55">tend.</span> : null}
                     </span>
                   </td>
@@ -1554,14 +1592,43 @@ const visible = (v: number) => Number(v.toFixed(1));
 /** «2,9»: la diferencia de dos cifras ya redondeadas, sin signo. */
 const resta = (a: number, b: number) => Math.abs(visible(a) - visible(b)).toFixed(1).replace(".", ",");
 
-/** «+1,5»: las 3 últimas menos las 3 anteriores, con las dos medias redondeadas que se ven en «de 5,0 a 6,5». */
-function tendVisible(jugador: RankedPlayer): string {
+/** +1,5: las 3 últimas menos las 3 anteriores, con las dos medias redondeadas que se ven en «de 5,0 a 6,5». */
+function tendNum(jugador: RankedPlayer): number {
   const notas = jugador.summary.entries.map((item) => item.entry.rating).filter((nota) => nota > 0);
   const ultimas = notas.slice(-3);
   const anteriores = notas.slice(-6, -3);
-  if (!ultimas.length || !anteriores.length) return formatSigned(jugador.summary.trend);
+  if (!ultimas.length || !anteriores.length) return jugador.summary.trend;
   const media = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-  return formatSigned(Math.round((visible(media(ultimas)) - visible(media(anteriores))) * 10) / 10);
+  return Math.round((visible(media(ultimas)) - visible(media(anteriores))) * 10) / 10;
+}
+
+/** «+1,5»: `tendNum` escrito. */
+function tendVisible(jugador: RankedPlayer): string {
+  return formatSigned(tendNum(jugador));
+}
+
+/** «Estable en 6,1: 6,1 en los 7 primeros y 6,1 en los 8 últimos; último valorado (Real Jaén), 5,7» (27/12/2026). */
+function titularEvolucion(serie: { avg: number; rival: string; label: string }[], media: number): string {
+  if (serie.length < 4 || media <= 0) return "";
+  const corte = Math.floor(serie.length / 2);
+  const m = (xs: { avg: number }[]) => xs.reduce((a, b) => a + b.avg, 0) / xs.length;
+  const previo = visible(m(serie.slice(0, corte)));
+  const reciente = visible(m(serie.slice(corte)));
+  const mueve = Math.abs(reciente - previo) / (previo || 1) >= 0.05;
+  const juicio = !mueve ? `Estable en ${formatRating(media)}` : reciente > previo ? "Mejora" : "Empeora";
+  const ultimo = serie[serie.length - 1];
+  return `${juicio}: ${formatRating(previo)} en los ${corte} primeros y ${formatRating(reciente)} en los ${serie.length - corte} últimos; último valorado (${ultimo.rival || ultimo.label}), ${formatRating(ultimo.avg)}`;
+}
+
+/** «Ataque, la línea más baja: 5,5 (Medios, 6,4)»: el titular corto de «Media por línea» (27/12/2026). */
+function titularLineas(lineas: { name: string; value: number; players: number }[]): string | null {
+  const firmes = lineas.filter((linea) => linea.players >= 3);
+  if (firmes.length < 2) return null;
+  const orden = [...firmes].sort((a, b) => b.value - a.value);
+  const arriba = orden[0];
+  const abajo = orden[orden.length - 1];
+  if (visible(arriba.value) - visible(abajo.value) < 0.3) return `Las líneas van a la par (de ${formatRating(abajo.value)} a ${formatRating(arriba.value)})`;
+  return `${abajo.name}, la línea más baja: ${formatRating(abajo.value)} (${arriba.name}, ${formatRating(arriba.value)})`;
 }
 
 /** «de 4,7 a 6,5 · »: la media de las 3 anteriores y la de las 3 últimas. */
@@ -1662,11 +1729,11 @@ function ultimoPartido(
   const delta = ultimo.avg - media;
 
   if (Math.abs(delta) < 0.3) {
-    return `Último partido (${ultimo.label}): ${formatRating(ultimo.avg)} con ${ultimo.rated} valorados, en la media del equipo.`;
+    return `Último valorado (${ultimo.label}): ${formatRating(ultimo.avg)} con ${ultimo.rated} valorados, en la media del equipo.`;
   }
 
   return (
-    `Último partido (${ultimo.label}): ${formatRating(ultimo.avg)} con ${ultimo.rated} valorados, ` +
+    `Último valorado (${ultimo.label}): ${formatRating(ultimo.avg)} con ${ultimo.rated} valorados, ` +
     `${resta(ultimo.avg, media)} ${delta < 0 ? "por debajo" : "por encima"} de la media ${formatRating(media)}; ` +
     `un solo partido es tendencia, no un cambio de nivel.`
   );

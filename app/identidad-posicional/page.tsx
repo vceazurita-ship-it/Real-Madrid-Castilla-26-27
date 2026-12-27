@@ -53,7 +53,7 @@ import { mismaPersona, nombreCanonico } from "@/lib/data-analisis/nombres";
 
 import { Entrenar, useTextosEntrenar } from "@/components/ui/textos-analisis";
 /* 17/12/2026 (estilo visual común): ⓘ, Héroe, barra con banda, Segmentos, Pastilla y fila con fundido del kit. */
-import { BarraBanda, ESTADO, FilaConFundido, Heroe, InfoTip, Pastilla, Segmentos, fondoCalor } from "@/components/ui/kit";
+import { BarraBanda, ESTADO, FilaConFundido, Heroe, InfoTip, Pastilla, Segmentos } from "@/components/ui/kit";
 /*
 | 08/11/2026: los jugadores de Wyscout (los de la categoría) para poner la
 | cifra del grupo bajo cada contenido medido. Una sola petición para la
@@ -124,6 +124,8 @@ const nombrePlantilla = (wyscout: string, quienes: Quien[]) =>
 | dato: se enseña sin ▲/▼ y no entra en «Por dónde empezar a entrenar».
 */
 const MINIMO_INTENTOS = 15;
+/* 27/12/2026: el azul de la raya de la mediana de las fichas (sky-400), también en las barras de arriba. */
+const RAYA_MEDIANA = "#38BDF8";
 
 type JugadorCifra = CifraDelContenido["nuestros"][number];
 
@@ -1332,7 +1334,7 @@ export default function IdentidadPosicionalPage() {
                            (antes, tarjeta ámbar con texto naranja sobre crema). Titular de una
                            línea con la cifra, `Heroe` con el objetivo y una `BarraBanda` por
                            jugador (la raya es la mediana); el texto del objetivo, al ⓘ. */
-                        <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5">
+                        <section id="por-donde-empezar" className="scroll-mt-20 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <h2 className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">
                               <Target className="h-3.5 w-3.5" aria-hidden />
@@ -1383,6 +1385,7 @@ export default function IdentidadPosicionalPage() {
                                       bajo={100}
                                       alto={100}
                                       tope={150}
+                                      raya={RAYA_MEDIANA}
                                       titulo={`${cifraTexto(j.valor, prioridad.cifra.porcentaje)} frente a ${cifraTexto(prioridad.cifra.mediana, prioridad.cifra.porcentaje)} de mediana (la raya)`}
                                     />
                                     <span className="text-right font-mono leading-tight tabular-nums">
@@ -1394,6 +1397,12 @@ export default function IdentidadPosicionalPage() {
                               })}
                             </ul>
                           </div>
+                          {/* 27/12/2026 (fútbol y guionista): la raya se rotula con su cifra. */}
+                          <p className="mt-2 flex flex-wrap items-center justify-end gap-x-2 font-mono text-[11px] text-white/55">
+                            <span aria-hidden className="inline-block h-3 w-0.5" style={{ background: RAYA_MEDIANA }} />
+                            raya: mediana{" "}
+                            <b className="tabular-nums text-white/85">{cifraTexto(prioridad.cifra.mediana, prioridad.cifra.porcentaje)}</b>
+                          </p>
                           {/* 20/11/2026 (guionista, ronda 5): qué se cuenta en la tarea, como en el resto. */}
                           {QUE_CONTAR[prioridad.cifra.columna] && (
                             <Entrenar>
@@ -1748,7 +1757,7 @@ function RadiografiaPuesto({
   | 17/12/2026 (estilo visual común; los tres jueces): bloque del kit. Titular en
   | versalitas + ⓘ (la base, la leyenda y lo que queda fuera por poca muestra) y
   | la conclusión en una línea; debajo, sólo el mapa de calor. Cada celda lleva
-  | la cifra en mono sobre su fondo (`fondoCalor`: verde por encima, naranja por
+  | la cifra en mono sobre su fondo (verde por encima, naranja por
   | debajo) y la flecha; el texto, siempre en tinta.
   */
   const celda = (f: (typeof filas)[number], quien: string) => f.cifra.nuestros.find((x) => nombrePlantilla(x.nombre, quienes) === quien);
@@ -1819,7 +1828,10 @@ function RadiografiaPuesto({
                   {nombres.map((n) => {
                     const sg = signoDe(f, n);
                     const j = celda(f, n);
-                    const fondo = typeof sg === "number" ? fondoCalor(sg > 0 ? 140 : sg < 0 ? 60 : 100) : undefined;
+                    /* 27/12/2026 (fútbol, marketing y guionista): verde por encima y naranja por debajo, como
+                       promete el ⓘ y como las fichas; antes `fondoCalor`, que es la escala de carga
+                       (pintaba naranja lo mejor y azul lo peor). */
+                    const fondo = typeof sg === "number" ? (sg > 0 ? `${ESTADO.bien}33` : sg < 0 ? `${ESTADO.alto}33` : "rgba(127,127,127,0.12)") : undefined;
 
                     return (
                       <td
@@ -1828,7 +1840,7 @@ function RadiografiaPuesto({
                           "h-8 min-w-[3.75rem] whitespace-nowrap rounded px-1 text-center font-mono text-[12px] font-semibold tabular-nums",
                           sg === null ? "text-white/40" : sg === "t" ? "text-white/55" : "text-white",
                         )}
-                        style={fondo ? { background: sg === 0 ? "rgba(127,127,127,0.12)" : fondo } : undefined}
+                        style={fondo ? { background: fondo } : undefined}
                         title={j ? `${n}: ${cifraTexto(j.valor, f.cifra.porcentaje)}${baseDe(j) ? ` (${baseDe(j)})` : ""} · mediana ${cifraTexto(f.cifra.mediana, f.cifra.porcentaje)}` : undefined}
                         aria-label={
                           sg === null ? `${n}: sin cifra` : sg === "t" ? `${n}: tendencia` : sg < 0 ? `${n}: por debajo` : sg > 0 ? `${n}: por encima` : `${n}: en la mediana`
@@ -1930,18 +1942,19 @@ function FichaContenido({
   })();
   const pos = (v: number) => `${Math.min(100, Math.max(0, ((v - escala.lo) / (escala.hi - escala.lo)) * 100))}%`;
   const tramos = [
-    debajo.length ? `${yLista(debajo.map(nombre))}, por debajo` : "",
+    /* 27/12/2026 (guionista): con mezcla, abre quien falla. */
+    debajo.length ? `${debajo.length === 1 ? "Falla" : "Fallan"} ${yLista(debajo.map(nombre))}` : "",
     encima.length ? `${yLista(encima.map(nombre))}, por encima` : "",
     iguales.length ? `${yLista(iguales.map(nombre))}, en la mediana` : "",
   ].filter(Boolean);
   const titular = !cifra
     ? ""
     : firmes.length === 0
-      ? "sólo tendencia por ahora"
+      ? "Sólo tendencia por ahora"
       : debajo.length === firmes.length && firmes.length > 1
-        ? `los ${firmes.length} por debajo de la mediana`
+        ? `Los ${firmes.length}, por debajo de la mediana`
         : encima.length === firmes.length && firmes.length > 1
-          ? `los ${firmes.length} por encima de la mediana`
+          ? `Los ${firmes.length}, por encima de la mediana`
           : tramos.join("; ");
 
   const medida = columna && (
@@ -2022,7 +2035,8 @@ function FichaContenido({
                     {(base || tendencia) && (
                       <span className="block text-[11px] tabular-nums text-white/50">
                         {base}
-                        {tendencia && " · tendencia"}
+                        {/* 27/12/2026 (fútbol): si todos son tendencia, ya lo dice la Pastilla. */}
+                        {tendencia && firmes.length > 0 && " · tendencia"}
                       </span>
                     )}
                   </span>
@@ -2037,9 +2051,12 @@ function FichaContenido({
             <b className="tabular-nums text-white/85">{cifraTexto(cifra.mediana, cifra.porcentaje)}</b>
           </p>
           {debajo.length > 0 && esPrioridad && (
-            <p className="mt-2 break-words text-[13px] text-white/60">
-              {/* 14/12/2026 (marketing, 3.ª vuelta): con «Qué entrenar» apagado arriba sólo va el objetivo. */}
-              Es el de «Por dónde empezar a entrenar», arriba: allí {verEntrenar ? "van la tarea y el objetivo" : "va el objetivo"}.
+            <p className="mt-2 text-[13px]">
+              {/* 27/12/2026 (marketing y guionista): en vez de la frase, un enlace a la caja de arriba. */}
+              <a href="#por-donde-empezar" className="font-semibold text-[#C8A96B] hover:underline">
+                Objetivo: {cifraTexto(cifra.mediana, cifra.porcentaje)}
+                {verEntrenar ? " y la tarea" : ""} ↑
+              </a>
             </p>
           )}
           {debajo.length > 0 && !esPrioridad && verEntrenar && (

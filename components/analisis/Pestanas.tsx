@@ -84,6 +84,7 @@ export function Pestanas<K extends string>({
   etiqueta,
   pegada = true,
   final,
+  repartidas = false,
 }: {
   opciones: OpcionPestana<K>[];
   valor: K;
@@ -92,6 +93,8 @@ export function Pestanas<K extends string>({
   pegada?: boolean;
   /** Algo al final de la tira, fuera del scroll (p. ej. un menú «Más»), 16/11/2026. */
   final?: ReactNode;
+  /** 27/12/2026 (jueces, /abp-microciclo): en el móvil, todas del mismo ancho y sin desplazar (para tiras de dos o tres). */
+  repartidas?: boolean;
 }) {
   /*
   | EL DEGRADADO, SÓLO DONDE HAY PESTAÑAS ESCONDIDAS (30/10/2026). Iba fijo en
@@ -167,7 +170,7 @@ export function Pestanas<K extends string>({
                  salían con la misma raya gris y la elegida no se distinguía
                  (19/10/2026). */
               style={{ borderBottomColor: activa ? "var(--rmcf-gold-ink, #C8A96B)" : "transparent" }}
-              className={`-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2.5 text-sm font-semibold transition sm:px-3.5 ${
+              className={`-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2.5 text-sm font-semibold transition sm:px-3.5 ${repartidas ? "max-sm:min-w-0 max-sm:flex-1 max-sm:shrink max-sm:justify-center max-sm:px-1" : ""} ${
                 activa ? "text-white" : "text-white/50 hover:text-white/80"
               }`}
             >

@@ -134,13 +134,23 @@ export const perfilesDe = (p: Puesto) => PERFILES.filter((x) => x.puesto === p);
 const minWy = (j: JugadorLiga) => j.wy?.minutos ?? 0;
 const minOp = (j: JugadorLiga) => num(j.op?.Min) ?? 0;
 
+/*
+| 27/12/2026 (jueces, los tres): «Porterías imbatidas en los 90» de Wyscout es un
+| RECUENTO (7 en la temporada), no una tasa, aunque diga «en los 90»: salía
+| «Porterías a cero 7,0 por 90′» y el percentil premiaba al que más jugaba. Se
+| pasa a tasa (por 90′ jugados) antes del percentil y se escribe «7 en 1.730′».
+*/
+const RECUENTOS_WY = new Set(["Porterías imbatidas en los 90"]);
+
 /** El valor de una métrica (`wy:` o `op:`) para un jugador, o null si no hay, no llega a minutos o la muestra es corta. */
 export function valorMetrica(j: JugadorLiga, clave: string): number | null {
   if (clave.startsWith("wy:")) {
     if (!j.wy || minWy(j) < MINUTOS_REFERENCIA) return null;
     const c = clave.slice(3);
     if (!volumenDelPorcentaje(j.wy, c).fiable) return null;
-    return valorDe(j.wy, c);
+    const v = valorDe(j.wy, c);
+    if (v != null && RECUENTOS_WY.has(c)) return (v / minWy(j)) * 90;
+    return v;
   }
   if (!j.op || minOp(j) < MINUTOS_REFERENCIA) return null;
   const a = clave.slice(3);
@@ -158,9 +168,14 @@ export function nombreDe(clave: string): string {
 
 const coma = (s: string) => s.replace(".", ",");
 
-/** El valor escrito como se lee: «2,4 por 90′», «81,3 %». */
-export function textoValor(clave: string, v: number): string {
+/** El valor escrito como se lee: «2,4 por 90′», «81,3 %». Con `j`, los recuentos de Wyscout se escriben como total («7 en 1.730′»). */
+export function textoValor(clave: string, v: number, j?: JugadorLiga): string {
   const c = clave.slice(3);
+  if (clave.startsWith("wy:") && RECUENTOS_WY.has(c)) {
+    const total = j?.wy ? valorDe(j.wy, c) : null;
+    if (j && total != null) return `${Math.round(total)} en ${minWy(j).toLocaleString("es-ES")}′`;
+    return `${coma(v.toFixed(2))} por 90′`;
+  }
   if (clave.startsWith("wy:")) {
     const m = METRICA_WY.get(c);
     if (m?.unidad === "porcentaje" || /%/.test(c)) return formateaWy(v, "porcentaje");
@@ -259,7 +274,7 @@ export function fichaDe(j: JugadorLiga, pob: Poblacion): FichaJugador {
     if (muestra.length < 8) continue;
     const p = percentil(v, muestra, d.inverso);
     if (p == null) continue;
-    lecturas.push({ clave: d.clave, nombre: d.nombre, fuente: d.fuente, valor: v, texto: textoValor(d.clave, v), percentil: p, inverso: d.inverso || undefined });
+    lecturas.push({ clave: d.clave, nombre: d.nombre, fuente: d.fuente, valor: v, texto: textoValor(d.clave, v, j), percentil: p, inverso: d.inverso || undefined });
   }
   const indiceWy = redondea(media(lecturas.filter((l) => l.fuente === "wyscout").map((l) => l.percentil)));
   const indiceOp = redondea(media(lecturas.filter((l) => l.fuente === "opta").map((l) => l.percentil)));

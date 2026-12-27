@@ -34,6 +34,7 @@ import { nombreCorto } from "@/lib/abp/informe-graficos";
 import { buscaJornada, cargaJornadas, enlaceAbpRival, enlacePlanDePartido, mismoEquipo, type JornadaRival } from "@/lib/abp/jornada";
 import { BotonGolesEnVideo, type GolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { urlGolesDelEquipo } from "@/lib/rivals/goles-en-video";
+import { urlPostDelPartido } from "@/lib/post-partido";
 
 export type PantallaAbp = "setpieces" | "setpieces_def" | "throw-ins" | "throw-ins-def";
 
@@ -62,7 +63,7 @@ type Atajo = { href: string; texto: string; title: string; icono?: "video" | "ab
 const CLASE_ATAJO =
   "inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[12px] font-semibold text-white/85 transition hover:bg-white/[0.08]";
 
-function Atajos({ atajos: todos, color, aLaVista = 3 }: { atajos: Atajo[]; color: string; aLaVista?: number }) {
+function Atajos({ atajos: todos, color, aLaVista = 3, enLinea = false }: { atajos: Atajo[]; color: string; aLaVista?: number; enLinea?: boolean }) {
   /* Los jugadores, sólo los atajos a pantallas que pueden abrir (18/11/2026): ni pizarra, ni microciclo, ni plan de partido. */
   const esJugador = useEsJugador();
   const atajos = esJugador ? todos.filter((a) => a.goles || pantallaDeJugador(a.href.split("?")[0])) : todos;
@@ -83,7 +84,7 @@ function Atajos({ atajos: todos, color, aLaVista = 3 }: { atajos: Atajo[]; color
   const visibles = [...atajos.slice(0, corte), ...atajos.slice(corte).filter((a) => a.goles)];
   const plegados = atajos.slice(corte).filter((a) => !a.goles);
   return (
-    <ul className="mt-2 flex min-w-0 flex-wrap gap-1.5">
+    <ul className={`${enLinea ? "mt-1 sm:mt-2" : "mt-2"} flex min-w-0 flex-wrap gap-1.5`}>
       {visibles.map((a) => (
         <li key={a.href + a.texto} className="min-w-0">
           {a.goles ? (
@@ -214,6 +215,8 @@ export function RelacionadoAbp({
   const filaProximo = proximo ? idDe(proximo.rival, proximo.cuando) : null;
   const proximoEsElMismo = Boolean(rival && proximo && mismoEquipo(rival, proximo.rival));
 
+  /* 27/12/2026 (jueces, marketing, pendiente de la ronda anterior): si el partido que se mira es el último jugado, su «Análisis del partido J17», a la vista. */
+  const esElUltimo = Boolean(rival && ultimo && mismoEquipo(ultimo.rival, rival));
   const delPartido: Atajo[] = rival
     ? [
         {
@@ -223,6 +226,16 @@ export function RelacionadoAbp({
           icono: "video",
           goles: { equipo: rival, lado: of ? "contra" : "favor" },
         },
+        ...(esElUltimo && ultimo
+          ? [
+              {
+                href: urlPostDelPartido(ultimo.cuando, ultimo.rival),
+                texto: `Análisis del partido J${ultimo.jornada}`,
+                title: `El análisis del partido contra ${nombreCorto(ultimo.rival)}`,
+                icono: "plan" as const,
+              },
+            ]
+          : []),
         { href: enlaceAbpRival(rival), texto: "Su balón parado", title: `El balón parado de ${nombreCorto(rival)}: cómo ataca y cómo defiende`, icono: "abp" },
         ...(filaRival?.id
           ? [{ href: enlacePlanDePartido(filaRival), texto: "Plan de aquel partido", title: `El plan de partido contra ${nombreCorto(rival)}`, icono: "plan" as const }]
@@ -301,24 +314,40 @@ export function RelacionadoAbp({
 
       <div className={`grid min-w-0 gap-2 ${proximo && !proximoEsElMismo && rival ? "lg:grid-cols-2" : ""}`}>
         {rival ? (
-          <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3" style={{ borderLeft: "3px solid #C8A96B" }}>
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">
+          /* 27/12/2026 (jueces, análisis y marketing): en el móvil, cada tarjeta en una fila compacta (nombre con su jornada y los atajos al lado) para que «¿Cómo acaban?» salga en la primera pantalla; el rótulo largo, desde sm. */
+          <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 sm:px-4 sm:py-3" style={{ borderLeft: "3px solid #C8A96B" }}>
+            <p className="hidden font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50 sm:block">
               {proximoEsElMismo ? "Rival de la semana · el partido que se mira" : `${marcado ? "El último partido, marcado en oro" : "El partido que se mira"}${etiqueta ? ` · ${etiqueta}` : ""}`}
             </p>
-            <p className="mt-0.5 truncate text-base font-bold uppercase tracking-[0.03em] text-white/90">{nombreCorto(rival)}</p>
-            <Atajos atajos={proximoEsElMismo ? [...delPartido, ...delProximo.slice(2).filter((a) => a.href !== HERMANA[pantalla].href)] : delPartido} color="var(--rmcf-gold-ink)" />
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 sm:block">
+              <p className="mt-0.5 min-w-0 max-w-full shrink-0 truncate text-base font-bold uppercase tracking-[0.03em] text-white/90">
+                {nombreCorto(rival)}
+                <span className="ml-1.5 font-mono text-[11px] font-semibold normal-case tracking-normal text-white/55 sm:hidden">
+                  {proximoEsElMismo ? "· esta semana" : `· ${marcado ? "último" : "partido"}${etiqueta ? ` ${etiqueta.replace(/^Jornada\s*/i, "J")}` : ""}`}
+                </span>
+              </p>
+              <Atajos atajos={proximoEsElMismo ? [...delPartido, ...delProximo.slice(2).filter((a) => a.href !== HERMANA[pantalla].href)] : delPartido} color="var(--rmcf-gold-ink)" enLinea />
+            </div>
           </section>
         ) : null}
 
         {proximo && !proximoEsElMismo ? (
-          <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3" style={{ borderLeft: `3px solid ${AZUL}` }}>
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">
+          <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 sm:px-4 sm:py-3" style={{ borderLeft: `3px solid ${AZUL}` }}>
+            <p className="hidden font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50 sm:block">
               Próximo rival · J{proximo.jornada}
               {fechaCorta(proximo.cuando) ? ` · ${fechaCorta(proximo.cuando)}` : ""}
               {proximo.lado === "casa" ? " · en casa" : " · fuera"}
             </p>
-            <p className="mt-0.5 truncate text-base font-bold uppercase tracking-[0.03em] text-white/90">{nombreCorto(proximo.rival)}</p>
-            <Atajos atajos={compacto && rival ? delProximo.filter((a) => a.href !== HERMANA[pantalla].href) : delProximo} color={AZUL} aLaVista={4} />
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 sm:block">
+              <p className="mt-0.5 min-w-0 max-w-full shrink-0 truncate text-base font-bold uppercase tracking-[0.03em] text-white/90">
+                {nombreCorto(proximo.rival)}
+                <span className="ml-1.5 font-mono text-[11px] font-semibold normal-case tracking-normal text-white/55 sm:hidden">
+                  · próximo J{proximo.jornada}
+                  {fechaCorta(proximo.cuando) ? ` ${fechaCorta(proximo.cuando)}` : ""}
+                </span>
+              </p>
+              <Atajos atajos={compacto && rival ? delProximo.filter((a) => a.href !== HERMANA[pantalla].href) : delProximo} color={AZUL} aLaVista={4} enLinea />
+            </div>
           </section>
         ) : null}
       </div>

@@ -557,8 +557,8 @@ export default function DashboardPlantilla() {
                   valor={grupo || "todos"}
                   onCambia={(v) => setGrupo(v === "todos" ? "" : "castilla")}
                   opciones={[
-                    { k: "todos", t: "Todos los que juegan con el Castilla" },
-                    { k: "castilla", t: "Sólo licencia del Castilla" },
+                    { k: "todos", t: "Todos" },
+                    { k: "castilla", t: "Sólo licencia" },
                   ]}
                 />
               </div>
@@ -721,13 +721,15 @@ export default function DashboardPlantilla() {
                       <div id="avisos-semana" className="min-w-0 scroll-mt-20 xl:col-start-2 xl:row-start-1">
                         <BloqueAvisos avisos={avisos} onAbre={abreFicha} partidosEquipo={partidosEquipo} deLicencia={delCastilla} />
                       </div>
+                      {/* 27/12/2026 (los tres jueces: media pantalla vacía bajo «¿Quién juega y cuánto?»):
+                          la edad pasa a la columna izquierda, bajo los minutos; contratos y sesiones, a la derecha. */}
                       <div className="min-w-0 space-y-6 xl:col-start-1 xl:row-span-2 xl:row-start-1">
                         <BloqueMinutos jugadores={filtrados} onAbre={abreFicha} />
-                      </div>
-                      <div className="min-w-0 space-y-6 xl:col-start-2 xl:row-start-2">
                         <div id="edad-plantilla" className="scroll-mt-20">
                           <BloqueEdad jugadores={filtrados} />
                         </div>
+                      </div>
+                      <div className="min-w-0 space-y-6 xl:col-start-2 xl:row-start-2">
                         <BloqueContratos jugadores={filtrados} />
                         <BloqueSesiones resumen={sesionesReg} jugadores={filtrados} />
                       </div>
@@ -907,6 +909,10 @@ function BloqueMinutos({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (i
      su fuente; el método va plegado en «Cómo se lee». */
   const mitad = conMinutos.filter((j) => (j.pct ?? 0) >= 50).length;
   const poco = conMinutos.filter((j) => (j.pct ?? 0) < 25).length;
+  const ordenados = [...conMinutos].sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0) || b.minutos - a.minutos);
+  const aLaVista = mitad > 0 ? mitad : Math.min(8, ordenados.length);
+  const [verTodos, setVerTodos] = useState(false);
+  const enLista = verTodos ? ordenados : ordenados.slice(0, aLaVista);
 
   return (
     <Bloque
@@ -934,7 +940,8 @@ function BloqueMinutos({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (i
             Minutos de Wyscout{deWyscout ? ` sobre los ${deWyscout.posibles}′ de los partidos que tiene su descarga` : ""}; titular y suplente, de Valoraciones.
             {deValoraciones ? ` Con asterisco, minutos de Valoraciones, sobre sus ${deValoraciones.posibles}′: no tienen fila en Wyscout.` : ""}
           </p>
-          <p>Titular: marcado en Valoraciones o con 90′ jugados. «Tendencia»: con un solo partido de titular, el porcentaje no es firme.</p>
+          <p>Titular: marcado en Valoraciones o con 90′ jugados. «Tendencia»: con menos de 3 partidos (de la misma fuente que los minutos), el porcentaje no es firme.</p>
+          <p>Si Valoraciones le da más de un partido entero por encima de Wyscout, a Wyscout le faltan partidos suyos y mandan los de Valoraciones, con asterisco.</p>
           <p>Wyscout cuenta también el añadido y Valoraciones anota 90′ por partido completo: por eso los minutos de una y otra no coinciden.</p>
           <p>Cada fuente se mide sobre sus propios partidos, para que un partido que Wyscout aún no ha publicado no hunda a nadie.</p>
           {/* 14/12/2026 (2.ª vuelta, marketing: dos líneas de base y una leyenda de 4 líneas
@@ -961,9 +968,10 @@ function BloqueMinutos({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (i
         </>
       }
     >
-      {/* 27/11/2026 (jueces, ronda 10): el gráfico de cabecera, por tramos
-          (≥50 %, 25-50 %, <25 %), con los que juegan poco ya nombrados.
-          Debajo sigue el detalle puesto a puesto. */}
+      {/* 27/11/2026 (jueces, ronda 10): el gráfico de cabecera, por tramos (≥50 %, 25-50 %, <25 %).
+          27/12/2026 (fútbol): debajo, una barra por jugador ordenada por minutos, con los que pasan
+          de la mitad a la vista y el resto tras «Ver los N» (antes, chips de quien no juega y los
+          puestos plegados). El puesto va en cada fila; para ver uno solo, el filtro de arriba. */}
       {deWyscout && conMinutos.length > 0 && (
         <div className="-mt-1 mb-4 min-w-0">
           <div className="flex h-7 w-full overflow-hidden rounded-md" role="img" aria-label={`${mitad} con la mitad o más, ${conMinutos.length - mitad - poco} entre el 25 y el 50 %, ${poco} por debajo del 25 %`}>
@@ -989,62 +997,15 @@ function BloqueMinutos({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (i
             {conMinutos.length - mitad - poco > 0 && <span>{conMinutos.length - mitad - poco} entre el 25 y el 50 %</span>}
             {poco > 0 && <span>{poco} por debajo del 25 %</span>}
           </p>
-          {poco > 0 && (
-            /* 27/11/2026 (marketing, ronda 11): los que juegan menos del 25 %, en
-               chips que abren su ficha, sin frase encima. */
-            <ul aria-label="Juegan menos del 25 %" className="mt-2 flex min-w-0 flex-wrap gap-1.5">
-              {conMinutos
-                .filter((j) => (j.pct ?? 0) < 25)
-                .map((j) => (
-                  <li key={j.ficha.id} className="min-w-0">
-                    <NombreJugador
-                      jugador={{ id: j.ficha.id, nombre: j.ficha.nombre }}
-                      className="inline-flex min-h-[28px] max-w-full items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-xs text-white/85"
-                    >
-                      <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${j.titular + j.suplente < 3 ? "opacity-45" : ""}`} style={{ background: PEOR }} />
-                      <span className="min-w-0 break-words">{nombreDe(j)}</span>
-                      <span className="tabular-nums text-white/55">
-                        {Math.min(100, j.pct ?? 0)} %{j.fuenteMinutos === "valoraciones" ? "*" : ""}
-                        {/* 14/12/2026 (2.ª vuelta, análisis): con menos de 3 partidos, «tendencia» en la propia chip. */}
-                        {j.titular + j.suplente < 3 ? ` · ${j.titular + j.suplente} PJ · tendencia` : ""}
-                      </span>
-                    </NombreJugador>
-                  </li>
-                ))}
-            </ul>
-          )}
         </div>
       )}
 
-      <div className="space-y-5">
-        {PUESTOS.map((p) => {
-          const suyos = conMinutos.filter((j) => j.puesto === p.key);
-          if (!suyos.length) return null;
+      <div className="space-y-3">
+        <ul className="space-y-1" aria-label="Minutos por jugador, de más a menos">
+          {enLista.map((j) => {
+            const pct = Math.min(100, j.pct ?? 0);
 
-          const fijos = suyos.filter((j) => (j.pct ?? 0) >= 50).length;
-
-          return (
-            /* 14/12/2026 (marketing): la lista ocupaba más de tres pantallas; cada
-               puesto se pliega con su cabecera como resumen (el gráfico por tramos
-               y los que juegan poco, arriba, siguen a la vista). */
-            <details key={p.key} className="group min-w-0">
-              <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-x-3 border-b border-white/5 pb-1.5 [&::-webkit-details-marker]:hidden">
-                <h3 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#C8A96B]">
-                  <span aria-hidden className="mr-1 inline-block transition group-open:rotate-90">›</span>
-                  {p.label}
-                </h3>
-                <span className="text-[11px] text-white/50">
-                  {suyos.length} {suyos.length === 1 ? "jugador" : "jugadores"} · {fijos} con la mitad de los minutos o más
-                  {/* 27/11/2026 (marketing, ronda 11): la base de los porteros, dicha. */}
-                  {p.key === "POR" ? ` · % sobre los mismos ${suyos[0]?.posibles ?? 0}′ que el resto del grupo` : ""}
-                </span>
-              </summary>
-
-              <ul className="mt-2 space-y-1">
-                {suyos.map((j) => {
-                  const pct = Math.min(100, j.pct ?? 0);
-
-                  return (
+            return (
                     <li
                       key={j.ficha.id}
                       className="grid w-full min-w-0 grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] items-center gap-3 rounded-lg px-1.5 py-1.5 transition hover:bg-white/[0.04] sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)]"
@@ -1083,7 +1044,7 @@ function BloqueMinutos({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (i
                       >
                         {/* 05/12/2026 (análisis): con menos de 3 partidos (tendencia), la barra atenuada:
                             se veía tan firme como las de toda la temporada. */}
-                        <span className={`block min-w-0 ${j.titular + j.suplente > 0 && j.titular + j.suplente < 3 && j.minutos > 0 ? "opacity-45" : ""}`}>
+                        <span className={`block min-w-0 ${j.partidos > 0 && j.partidos < 3 && j.minutos > 0 ? "opacity-45" : ""}`}>
                           <Barra pct={pct} color={pct < 25 ? PEOR : ORO} />
                         </span>
 
@@ -1098,27 +1059,28 @@ function BloqueMinutos({ jugadores, onAbre }: { jugadores: Jugador[]; onAbre: (i
                               de {j.posibles}′ ({pct} %)
                             </span>
                           </span>
-                          {j.titular + j.suplente > 0 && (
-                            <span className="block text-[12px] text-white/60">
-                              {j.titular} tit. · {j.suplente} sup.
-                              {/* 08/11/2026: con un solo partido de titular, el % no es firme.
-                                  20/11/2026 (ronda 5): la base en el propio dato («1 partido · tendencia»). */}
-                              {j.titular + j.suplente < 3 && j.minutos > 0 && (
-                                <span className="text-white/55">
-                                  {" "}· {j.titular + j.suplente} {j.titular + j.suplente === 1 ? "partido" : "partidos"} · tendencia
-                                </span>
-                              )}
-                            </span>
-                          )}
+                          {/* 27/12/2026 (análisis: «1 % · 0 PJ» se contradecía): los partidos, de la misma fuente
+                              que los minutos; titular y suplente, de Valoraciones, sólo si los hay. */}
+                          <span className="block text-[12px] text-white/60">
+                            {etiquetaPuesto(j.puesto)}
+                            {j.titular + j.suplente > 0 ? ` · ${j.titular} tit. · ${j.suplente} sup.` : j.partidos > 0 ? ` · ${j.partidos} PJ` : ""}
+                            {j.partidos > 0 && j.partidos < 3 && j.minutos > 0 && <span className="text-white/55"> · tendencia</span>}
+                          </span>
                         </span>
                       </button>
                     </li>
-                  );
-                })}
-              </ul>
-            </details>
-          );
-        })}
+            );
+          })}
+        </ul>
+        {ordenados.length > enLista.length || verTodos ? (
+          <button
+            type="button"
+            onClick={() => setVerTodos((v) => !v)}
+            className="text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:underline"
+          >
+            {verTodos ? `Ver sólo los ${aLaVista} primeros` : `Ver los ${ordenados.length}`}
+          </button>
+        ) : null}
 
         {sinMinutos.length > 0 && (
           <p className="border-t border-white/5 pt-3 text-[12px] leading-snug text-white/60">
@@ -1186,12 +1148,12 @@ function BloqueAvisos({
   /* 27/11/2026 (marketing, ronda 11): una fila por jugador con todos sus motivos. */
   /* 06/12/2026 (análisis y marketing): una sola lista, una fila por jugador con
      sus motivos y cifras; antes, el semáforo y las listas por tipo repetían nombres. */
-  const porJugador = new Map<string, { jugador: Jugador; n: number; motivos: string[]; detalle: { tipo: TipoAviso; cifra: string }[] }>();
+  const porJugador = new Map<string, { jugador: Jugador; n: number; motivos: string[]; detalle: { tipo: TipoAviso; cifra: string; mas?: string }[] }>();
   for (const a of visibles) {
     const previo = porJugador.get(a.jugador.ficha.id);
     const conSinJugar = a.tipo === "pocos" && tambienSinJugar.has(a.jugador.ficha.id);
     const motivos = [...(previo?.motivos ?? []), MOTIVO_CORTO[a.tipo], ...(conSinJugar ? [MOTIVO_CORTO.sinJugar] : [])];
-    const detalle = [...(previo?.detalle ?? []), { tipo: a.tipo, cifra: `${a.cifra}${conSinJugar ? " · y tres partidos sin jugar" : ""}` }];
+    const detalle = [...(previo?.detalle ?? []), { tipo: a.tipo, cifra: `${a.cifra}${conSinJugar ? " · y 3 sin jugar" : ""}`, mas: a.mas }];
     porJugador.set(a.jugador.ficha.id, { jugador: a.jugador, n: (previo?.n ?? 0) + 1 + (conSinJugar ? 1 : 0), motivos, detalle });
   }
   const semaforo = [...porJugador.values()].sort((a, b) => b.n - a.n || nombreDe(a.jugador).localeCompare(nombreDe(b.jugador), "es"));
@@ -1204,16 +1166,21 @@ function BloqueAvisos({
      resto plegado tras «Ver los N». */
   const [verTodos, setVerTodos] = useState(false);
   const enLista = verTodos ? semaforo : semaforo.slice(0, 5);
+  /* 27/12/2026 (marketing): el titular nombra a quién y por qué, no sólo cuántos:
+     los que acumulan dos avisos o más (como mucho dos nombres) y sus motivos. */
+  const graves = semaforo.filter((s) => s.n >= 2).slice(0, 2);
+  const motivosGraves = [...new Set(graves.flatMap((g) => g.motivos))];
+  const quienes = graves.length ? `: ${graves.map((g) => nombreDe(g.jugador)).join(" y ")}, ${motivosGraves.join(" y ")}` : "";
 
   return (
     <Bloque
       pregunta={
         visibles.length
           ? /* 14/12/2026 (2.ª vuelta, análisis): la población en el título, la misma de las tarjetas. */
-            `¿De quién hay que hablar esta semana? · ${porJugador.size}${deLicencia ? ` de los ${deLicencia}` : ""} con licencia del Castilla`
+            `¿De quién hay que hablar esta semana? · ${porJugador.size}${deLicencia ? ` de ${deLicencia}` : ""} piden conversación${quienes}`
           : "¿De quién hay que hablar esta semana?"
       }
-      base="Sin porteros en los de minutos; primero quien más avisos acumula. El nombre abre su ficha; el botón, lo que hay que hacer; «Seguimiento ›», el suyo ya filtrado."
+      base={`${porJugador.size}${deLicencia ? ` de los ${deLicencia}` : ""} con licencia del Castilla. Sin porteros en los de minutos; primero quien más avisos acumula. El nombre abre su ficha; el botón, lo que hay que hacer; «Más», su seguimiento ya filtrado. Lo que no cabe en la línea de cada motivo, a su ⓘ.`}
       /* 14/12/2026 (2.ª vuelta, análisis): «Cómo se lee» y «Qué es cada motivo» repetían
          bloque; lo de las fuentes pasa a «Qué es cada motivo y qué hacer». */
     >
@@ -1231,32 +1198,32 @@ function BloqueAvisos({
                     {nombreDe(jugador)}
                   </NombreJugador>
                   {detalle.map((d) => (
-                    <button
-                      key={d.tipo}
-                      type="button"
-                      onClick={() => onAbre(jugador.ficha.id)}
-                      title={`${AVISOS[d.tipo].titulo}: ${d.cifra}. Ver su resumen en «¿Cómo está cada uno?»`}
-                      /* 17/12/2026 (estilo visual común, fútbol y marketing): el motivo como Pastilla de una línea y la cifra en mono al lado. */
-                      className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-left text-xs text-white/75 transition hover:text-white"
-                    >
-                      <Pastilla color={n >= 2 ? PEOR : ORO}>{MOTIVO_CORTO[d.tipo]}</Pastilla>
-                      <span className="min-w-0 truncate font-mono text-[11px] tabular-nums text-white/60">{d.cifra}</span>
-                    </button>
+                    /* 27/12/2026 (los tres jueces: el motivo salía cortado con «…»): sin truncate, puede
+                       pasar a dos líneas; lo que no cabe (su media, cuántas notas), al ⓘ. */
+                    <span key={d.tipo} className="inline-flex min-w-0 max-w-full items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onAbre(jugador.ficha.id)}
+                        title={`${AVISOS[d.tipo].titulo}: ${d.cifra}. Ver su resumen en «¿Cómo está cada uno?»`}
+                        /* 17/12/2026 (estilo visual común, fútbol y marketing): el motivo como Pastilla de una línea y la cifra en mono al lado. */
+                        className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 text-left text-xs text-white/75 transition hover:text-white"
+                      >
+                        <Pastilla color={n >= 2 ? PEOR : ORO}>{MOTIVO_CORTO[d.tipo]}</Pastilla>
+                        <span className="min-w-0 break-words font-mono text-[11px] tabular-nums text-white/60">{d.cifra}</span>
+                      </button>
+                      {d.mas && <InfoTip etiqueta={`${AVISOS[d.tipo].titulo} · ${nombreDe(jugador)}`}>{d.mas}</InfoTip>}
+                    </span>
                   ))}
                   {/* 14/12/2026 (2.ª vuelta, marketing: una sola acción por fila; análisis: su
                       seguimiento ya filtrado a la vista): el botón de lo que hay que hacer y,
                       en texto, «Seguimiento ›». Sin «Más»: el nombre ya abre la ficha. */}
                   <span className="ml-auto inline-flex items-center gap-1">
-                    <EnlacesJugador jugador={{ id: jugador.ficha.id, nombre: jugador.ficha.nombre }} destinos={[acciones[0]]} />
-                    {acciones[0] !== "dashboard" && (
-                      <Link
-                        href={hrefJugador("dashboard", { id: jugador.ficha.id, nombre: jugador.ficha.nombre })}
-                        title={`Su seguimiento, ya filtrado · ${jugador.ficha.nombre}`}
-                        className="inline-flex min-h-[28px] items-center px-1 text-xs font-semibold text-white/70 underline-offset-2 hover:text-white hover:underline"
-                      >
-                        Seguimiento ›
-                      </Link>
-                    )}
+                    {/* 27/12/2026 (marketing, pendiente: dos acciones por fila): un solo botón; su seguimiento, en «Más». */}
+                    <EnlacesJugador
+                      jugador={{ id: jugador.ficha.id, nombre: jugador.ficha.nombre }}
+                      destinos={[acciones[0]]}
+                      mas={acciones[0] !== "dashboard" ? ["dashboard"] : []}
+                    />
                   </span>
                 </li>
               );
@@ -1333,22 +1300,18 @@ function BloqueEdad({ jugadores }: { jugadores: Jugador[] }) {
 
   return (
     <Bloque
-      /* 27/11/2026 (marketing, ronda 11): la base en el título. */
-      pregunta={`¿Qué edad tiene quien juega? · ${conEdad.length} de ${jugadores.length} con edad`}
-      base={`Edad de Wyscout de los ${conEdad.length} con fila${conEdad.length < jugadores.length ? ` (de ${jugadores.length})` : ""}. La barra es su parte de los minutos jugados.`}
+      /* 27/12/2026 (análisis y marketing): el titular es la conclusión (la edad media en el campo);
+         la cobertura («23 de 28 con edad»), al ⓘ. */
+      pregunta={edadMedia !== null ? `¿Qué edad tiene quien juega? · Edad media en el campo: ${coma(edadMedia)} años` : "¿Qué edad tiene quien juega?"}
+      base={`Edad de Wyscout de ${conEdad.length} de ${jugadores.length} jugadores. La media pesa cada edad por sus minutos. En cada barra, el % es su parte de los minutos jugados y «jug.», cuántos jugadores tienen esa edad.`}
     >
-      {edadMedia !== null && (
-        <p className="mb-3 text-sm text-white/75">
-          Edad media en el campo, pesada por minutos: <span className="font-semibold text-white">{coma(edadMedia)} años</span>
-        </p>
-      )}
       <ul className="space-y-2">
         {tramos.map((t) => (
-          <li key={t.label} className="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-3 text-sm">
+          <li key={t.label} className="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-3 text-sm" title={t.suyos.map(nombreDe).join(", ")}>
             <span className="text-white/70">{t.label}</span>
             <Barra pct={t.pct} color={ORO} />
             <span className="text-right tabular-nums text-white/60" title={t.suyos.map(nombreDe).join(", ")}>
-              {t.pct} % · {t.suyos.length}
+              {t.pct} % min · {t.suyos.length} jug.
             </span>
           </li>
         ))}
@@ -1364,10 +1327,19 @@ function BloqueContratos({ jugadores }: { jugadores: Jugador[] }) {
   const porFecha = new Map<string, Jugador[]>();
   for (const j of conFecha) porFecha.set(j.contrato, [...(porFecha.get(j.contrato) ?? []), j]);
   const fechas = [...porFecha.keys()].sort();
+  /* 27/12/2026 (análisis y marketing): el titular dice quién acaba antes, no cuántos tienen fecha. */
+  const primerAnio = fechas[0].slice(0, 4);
+  const primeros = fechas.filter((f) => f.startsWith(primerAnio)).flatMap((f) => porFecha.get(f)!);
+  const conclusion =
+    primeros.length === 1
+      ? `Sólo ${nombreDe(primeros[0])} acaba en ${primerAnio}`
+      : primeros.length <= 3
+        ? `Acaban en ${primerAnio}: ${primeros.map(nombreDe).join(", ")}`
+        : `${primeros.length} acaban en ${primerAnio}`;
 
   return (
     <Bloque
-      pregunta={`¿Cuándo acaban los contratos? · ${conFecha.length} de ${jugadores.length} con fecha`}
+      pregunta={`¿Cuándo acaban los contratos? · ${conclusion}`}
       base={`Fecha de fin de contrato que publica Wyscout, de ${conFecha.length} de ${jugadores.length} jugadores.`}
     >
       {/* 17/12/2026 (estilo visual común, los tres jueces: «se lee como texto suelto»): línea de tiempo

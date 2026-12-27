@@ -147,7 +147,7 @@ function useLecturasOpta() {
 }
 
 export function OptaPortada() {
-  const { opta, cargando, nuestro, suyo, rival, filaNuestra, filaSuya, jugadosSuyos, jugados, conclusiones } = useLecturasOpta();
+  const { opta, cargando, nuestro, suyo, rival, filaNuestra, filaSuya, jugadosSuyos, jugados } = useLecturasOpta();
 
   if (cargando) {
     /* El alto de la tarjeta de verdad (cabecera y cuerpo): que la portada no salte al llegar. */
@@ -186,7 +186,8 @@ export function OptaPortada() {
    * con la mediana) y debajo, a lo ancho, las dos lecturas con su toque.
    */
   /* 25/12/2026 (ronda 2): las órdenes suben al héroe, bajo la tarjeta del rival (`OrdenesRival`); aquí queda el titular con su cifra y el gráfico. */
-  const [principal] = conclusiones;
+  /* 27/12/2026 (los tres jueces): el titular repetía palabra por palabra la primera orden de «Contra …» (en el héroe) y su explicación de PPDA. Ahora dice la comparación del cara a cara, que no está arriba. */
+  const principal = rival ? caraACara(nuestro, suyo, rival) : null;
 
   return (
     <section id="opta-portada" className="portada-tarjeta min-w-0 scroll-mt-24 p-4 sm:p-6" aria-label="Opta de un vistazo">
@@ -211,7 +212,6 @@ export function OptaPortada() {
               <span className="fuente-club text-[22px] font-bold uppercase leading-tight text-white sm:text-[26px]">{principal.titular}</span>
               <InfoTip etiqueta="De dónde sale">{principal.base}</InfoTip>
             </p>
-            {principal.explica ? <p className="mt-1 text-[12.5px] leading-snug text-white/65">{principal.explica}</p> : null}
           </div>
         </div>
       ) : null}
@@ -436,7 +436,8 @@ const FRASES: Record<string, { fuerte: string; flojo: string; ordenFuerte: strin
     fuerte: "Presiona de los que más",
     flojo: "Presiona poco y deja salir jugando",
     ordenFuerte: "salida en corto con apoyos por dentro o balón al espacio a la espalda de su presión",
-    ordenFlojo: "salir jugando con pausa: atraerle y progresar por dentro",
+    /* 27/12/2026 (fútbol): a un equipo que presiona poco no se le «atrae», porque espera; se le fija con la conducción. */
+    ordenFlojo: "salir con los centrales en conducción hasta fijar a un rival, circular rápido y buscar al hombre libre entre líneas",
   },
   ExpG: {
     fuerte: "Genera mucho peligro",
@@ -498,6 +499,41 @@ function lecturas(nuestro: FilaLab[], suyo: FilaLab[], rival: string, baseTenden
   return salen.sort((x, y) => Number(x.tendencia) - Number(y.tendencia) || x.peso - y.peso).slice(0, 3);
 }
 
+
+/**
+ * EL CARA A CARA (27/12/2026, los tres jueces): el titular del bloque «… frente
+ * a nosotros» dice dónde más nos separamos del rival en el grupo, con las dos
+ * cifras: «Encajamos menos que ellos: 1,0 frente a 1,6 goles esperados en
+ * contra por partido». Se elige la métrica con más puestos de diferencia; el
+ * balón parado (tendencia, poca muestra) no abre. El puesto 1 es siempre el
+ * mejor del grupo (para PPDA, el que más presiona).
+ */
+const CARA: Record<string, { mejor: string; peor: string; unidad: string }> = {
+  ExpGAg: { mejor: "Encajamos menos que ellos", peor: "Nos generan más que a ellos", unidad: "goles esperados en contra por partido" },
+  ExpG: { mejor: "Generamos más que ellos", peor: "Generan más que nosotros", unidad: "goles esperados a favor por partido" },
+  PPDA: { mejor: "Presionamos más que ellos", peor: "Presionan más que nosotros", unidad: "pases que dejamos dar antes de presionar" },
+};
+
+function caraACara(nuestro: FilaLab[], suyo: FilaLab[], rival: string): { titular: string; base: string; color: string } | null {
+  let elegida: { n: FilaLab; r: FilaLab; dif: number } | null = null;
+  for (const n of nuestro) {
+    const r = suyo.find((x) => x.a === n.a);
+    if (!CARA[n.a] || !r || !n.pos.puesto || !r.pos.puesto || n.pos.valor == null || r.pos.valor == null) continue;
+    const dif = r.pos.puesto - n.pos.puesto;
+    if (dif !== 0 && (!elegida || Math.abs(dif) > Math.abs(elegida.dif))) elegida = { n, r, dif };
+  }
+  if (!elegida) return null;
+  const { n, r, dif } = elegida;
+  const frase = CARA[n.a];
+  const d = decimalesDe(n.a);
+  const deCuantos = n.pos.deCuantos;
+  return {
+    titular: `${dif > 0 ? frase.mejor : frase.peor}: ${coma(n.pos.valor!, d)} frente a ${coma(r.pos.valor!, d)} ${frase.unidad}`,
+    base: `Castilla ${coma(n.pos.valor!, d)} (${n.pos.puesto}.º de ${deCuantos}) · ${rival} ${coma(r.pos.valor!, d)} (${r.pos.puesto}.º). Es la métrica en la que más puestos nos separan (${Math.abs(dif)}). Opta, media por partido.`,
+    /* Verde si vamos por delante; naranja si es una amenaza. */
+    color: dif > 0 ? "#10B981" : "#F97316",
+  };
+}
 
 /**
  * Nuestro balón parado, cuando genera poco (25/12/2026, ronda 2, análisis:

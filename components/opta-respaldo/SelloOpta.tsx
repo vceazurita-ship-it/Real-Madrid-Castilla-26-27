@@ -14,7 +14,8 @@ import { nombreEquipo } from "@/lib/equipos";
 
 export type PartidoSelloOpta = { jornada: string; rival: string };
 
-export function SelloOpta({ partidos, className = "" }: { partidos: PartidoSelloOpta[]; className?: string }) {
+/** `resto` (27/12/2026, jueces): de dónde sale lo demás («el resto, de la hoja»), para que el sello no parezca cubrir toda la pantalla. */
+export function SelloOpta({ partidos, className = "", resto }: { partidos: PartidoSelloOpta[]; className?: string; resto?: string }) {
   const unicos = [...new Map(partidos.map((p) => [`${p.jornada}|${p.rival}`, p])).values()];
   if (!unicos.length) return null;
 
@@ -27,7 +28,9 @@ export function SelloOpta({ partidos, className = "" }: { partidos: PartidoSello
       {/* 11/12/2026 (jueces): «aún sin etiquetar en Hudl» era lenguaje de pendiente; se dice de dónde salen los datos y ya. */}
       <span className="font-semibold text-[#C8A96B]">Datos de Opta</span>
       <span className="min-w-0 break-words">
+        {resto ? "sólo " : ""}
         {unicos.map((p) => `${p.jornada} ${nombreEquipo(p.rival)}`).join(" · ")}
+        {resto ? ` · ${resto}` : ""}
       </span>
     </div>
   );

@@ -80,6 +80,23 @@ export function nombreCortoObjetivo(t: string) {
 /** El relleno de lo que sigue como propuesta automática: rayado del color de su serie. */
 export const rayado = (color: string) => `repeating-linear-gradient(135deg, ${color} 0 3px, transparent 3px 6px)`;
 
+/*
+| 27/12/2026 (jueces de fútbol): lo no revisado iba rayado en verde y naranja
+| y se leía como acierto y error. Ahora va rayado en GRIS neutro; el color se
+| reserva para lo validado por el cuerpo técnico.
+*/
+const GRIS_SIN_REVISAR = "rgb(var(--rmcf-ink-rgb) / .38)";
+
+/** «ATAQUE A BLOQUE BAJO» → «Ataque a bloque bajo» (27/12/2026, marketing): un objetivo escrito en mayúsculas se lee como el resto. */
+const suave = (t: string) => {
+  const letras = t.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, "");
+
+  if (letras.length < 4 || letras !== letras.toUpperCase()) return t;
+  const bajo = t.toLocaleLowerCase("es");
+
+  return bajo.replace(/^(\s*\d+\.\s*)?(\p{L})/u, (_m, n: string | undefined, l: string) => `${n ?? ""}${l.toLocaleUpperCase("es")}`);
+};
+
 /** «58 %» con muestra suficiente; si no, la cuenta: «5 de 7». */
 const acierto = (c: Cuentas) => (c.pct !== null ? `${c.pct} %` : `${c.correctas} de ${c.total}`);
 
@@ -291,8 +308,9 @@ export function PanelVisual({
   | cabecera (un solo botón en oro por pantalla); el anillo también abre lo
   | que queda.
   */
+  /* 27/12/2026 (jueces): el «124 por revisar» salía en seis sitios; aquí el titular es el avance («1 de 125 revisadas») y lo que falta queda en el botón y en la pestaña. */
   const titular = pendiente
-    ? `${sinValidar.length} de ${todas.length} ${todas.length === 1 ? "acción" : "acciones"} por revisar`
+    ? `${total.validadas} de ${todas.length} ${todas.length === 1 ? "acción revisada" : "acciones revisadas"}`
     : provisional
       ? `${principal ? `${nombreCortoObjetivo(principal.f.objetivo.objetivo)}: ` : ""}${principal && filas.length > 1 ? `${principal.bien} de ${principal.n}` : `${propuestasBien} de ${todas.length}`} bien en la propuesta`
       : total.pct !== null
@@ -301,7 +319,8 @@ export function PanelVisual({
   const pctRevisadas = todas.length ? Math.round((100 * total.validadas) / todas.length) : 0;
 
   return (
-    <section aria-labelledby="panel-visual" className="min-w-0 space-y-5 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5">
+    /* 27/12/2026 (jueces): flex con «order» para que, con menos de 15 revisadas, vayan primero el avance y «Cuándo pasa», y el resto plegado. */
+    <section aria-labelledby="panel-visual" className="flex min-w-0 flex-col gap-5 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5">
       {/* 1. El titular: una línea con la cifra; lo demás, al ⓘ */}
       <header className="space-y-1.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -336,9 +355,7 @@ export function PanelVisual({
           <span className="min-w-0 font-mono tabular-nums tracking-tight [overflow-wrap:anywhere]" title={pendiente || provisional ? undefined : lectura.join(" · ")}>
             {titular}
           </span>
-          {pendiente ? (
-            <Pastilla color={ESTADO.medio}>{total.total ? `tendencia · ${total.total} ${total.total === 1 ? "revisada" : "revisadas"}` : "sin revisar"}</Pastilla>
-          ) : provisional ? (
+          {pendiente ? null : provisional ? (
             <Pastilla color={ESTADO.neutro}>propuesta, sin validar</Pastilla>
           ) : total.pct === null ? (
             <Pastilla color={ESTADO.neutro}>tendencia · menos de {MINIMO_PORCENTAJE}</Pastilla>
@@ -347,8 +364,32 @@ export function PanelVisual({
         </h2>
       </header>
 
+      {/*
+      | 27/12/2026 (jueces de fútbol y marketing): con menos de 15 revisadas, ni
+      | anillo del 1 % ni «Correctas 1 de 1»: un solo bloque con el avance de la
+      | revisión (abre lo que queda) y, debajo, «Cuándo pasa».
+      */}
+      {pendiente ? (
+        <button
+          type="button"
+          onClick={() => abre("Por revisar", sinValidar, undefined, { filtro: "sin-validar", orden: "minuto" })}
+          title="Ver las que quedan por revisar"
+          className={`min-w-0 space-y-1.5 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-left transition hover:bg-white/[0.06] ${FOCO}`}
+        >
+          <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">Avance de la revisión</span>
+            <span className="font-mono text-sm font-semibold tabular-nums text-white/85">
+              {total.validadas} de {todas.length}
+            </span>
+          </span>
+          <span className="block h-2 overflow-hidden rounded-full bg-white/10" aria-hidden>
+            <span className="block h-full rounded-full" style={{ width: `${Math.max(pctRevisadas, total.validadas ? 1 : 0)}%`, background: ORO_CP }} />
+          </span>
+          <span className="block text-[11px] text-white/55">Con {MINIMO_PORCENTAJE} revisadas salen el acierto y el reparto por objetivo, tarea y jugador.</span>
+        </button>
+      ) : null}
       {/* 2. Cifras clave, con su base. 17/12/2026: el estado de la revisión en un anillo, delante; las cifras en Geist Mono. */}
-      <div className="grid grid-cols-2 gap-1.5 sm:gap-2 lg:grid-cols-4">
+      <div className={`grid grid-cols-2 gap-1.5 sm:gap-2 lg:grid-cols-4 ${pendiente ? "hidden" : ""}`}>
         <button
           type="button"
           onClick={() => (sinValidar.length ? abre("Por revisar", sinValidar, undefined, { filtro: "sin-validar", orden: "minuto" }) : abre("Todas las acciones del día", todas, undefined, { orden: "minuto" }))}
@@ -385,6 +426,7 @@ export function PanelVisual({
 
       <Leyenda conMeta={filas.some((f) => f.objetivo.meta)} />
 
+      <Plegable activo={pendiente} className="order-2" resumen={`Por objetivo${evolucion.length >= 2 ? " y evolución" : ""} (propuesta sin revisar)`}>
       {/* 05/12/2026 (jueces): la evolución entre sesiones, encima del detalle del día (antes iba la última). */}
       {evolucion.length >= 2 ? (
         <Bloque titulo="Evolución entre sesiones" nota={`Acierto de cada entrenamiento analizado (correctas ÷ acciones que cuentan). Columna rayada = menos de ${MINIMO_PORCENTAJE} acciones: tendencia.`}>
@@ -458,8 +500,11 @@ export function PanelVisual({
         </div>
       </Bloque>
 
+      </Plegable>
+
       {/* 4. Cuándo pasa en la sesión */}
       <Bloque
+        className={pendiente ? "order-1" : ""}
         titulo="Cuándo pasa en la sesión"
         frase={conclusionTramos || `${todas.length} ${todas.length === 1 ? "acción" : "acciones"} en tramos de ${tramo / 60} min`}
         nota={`Cuántas acciones hay en cada tramo de ${tramo / 60} min: macizo = validada; rayado = propuesta sin revisar. En «Cada objetivo en su calle», cada acción en su minuto: punto relleno = validada; aro = propuesta automática; aro dorado = con clip.${sinMirar.length ? " Tramo sombreado = el análisis no pudo mirarlo: ahí no hay acciones porque no se vieron, no porque no las hubiera." : ""}`}
@@ -487,10 +532,10 @@ export function PanelVisual({
                     className={`group flex h-full min-w-0 flex-1 flex-col justify-end gap-[2px] rounded-sm ${FOCO}`}
                   >
                     <span className="text-center font-mono text-[12px] tabular-nums leading-none text-white/55 opacity-0 transition-opacity group-hover:opacity-100">{t.piezas.length}</span>
-                    {t.mal - t.malV ? <span className="block w-full rounded-t-[3px] transition-opacity group-hover:opacity-80" style={{ height: `${(84 * (t.mal - t.malV)) / maxTramo}px`, background: rayado(COLOR_MEJORABLE) }} /> : null}
-                    {t.malV ? <span className={`block w-full transition-opacity group-hover:opacity-80 ${t.mal - t.malV ? "" : "rounded-t-[3px]"}`} style={{ height: `${(84 * t.malV) / maxTramo}px`, background: COLOR_MEJORABLE }} /> : null}
-                    {t.bien - t.bienV ? <span className={`block w-full transition-opacity group-hover:opacity-80 ${t.mal ? "" : "rounded-t-[3px]"}`} style={{ height: `${(84 * (t.bien - t.bienV)) / maxTramo}px`, background: rayado(COLOR_BIEN) }} /> : null}
-                    {t.bienV ? <span className={`block w-full transition-opacity group-hover:opacity-80 ${t.mal || t.bien - t.bienV ? "" : "rounded-t-[3px]"}`} style={{ height: `${(84 * t.bienV) / maxTramo}px`, background: COLOR_BIEN }} /> : null}
+                    {/* 27/12/2026 (fútbol): lo sin revisar, un solo trozo rayado en gris arriba; abajo, en color, sólo lo validado. */}
+                    {t.mal - t.malV + (t.bien - t.bienV) ? <span className="block w-full rounded-t-[3px] transition-opacity group-hover:opacity-80" style={{ height: `${(84 * (t.mal - t.malV + (t.bien - t.bienV))) / maxTramo}px`, background: rayado(GRIS_SIN_REVISAR) }} /> : null}
+                    {t.malV ? <span className={`block w-full transition-opacity group-hover:opacity-80 ${t.mal - t.malV + (t.bien - t.bienV) ? "" : "rounded-t-[3px]"}`} style={{ height: `${(84 * t.malV) / maxTramo}px`, background: COLOR_MEJORABLE }} /> : null}
+                    {t.bienV ? <span className={`block w-full transition-opacity group-hover:opacity-80 ${t.malV || t.mal - t.malV + (t.bien - t.bienV) ? "" : "rounded-t-[3px]"}`} style={{ height: `${(84 * t.bienV) / maxTramo}px`, background: COLOR_BIEN }} /> : null}
                   </button>
                 ) : (
                   <span key={t.i} className="h-px min-w-0 flex-1 bg-white/10" aria-hidden />
@@ -513,7 +558,7 @@ export function PanelVisual({
               return (
                 <div key={f.objetivo.id} className="min-w-0">
                   <p className="truncate text-[12px] text-white/60" title={f.objetivo.objetivo}>
-                    <span className="font-semibold text-[#C8A96B]">{f.numero}.</span> {f.objetivo.objetivo}
+                    <span className="font-semibold text-[#C8A96B]">{f.numero}.</span> {suave(f.objetivo.objetivo)}
                   </p>
                   <div className="relative h-7">
                     <span className="absolute inset-x-0 top-1/2 h-px bg-white/10" aria-hidden />
@@ -537,7 +582,7 @@ export function PanelVisual({
                         >
                           <span
                             className="block h-3 w-3 rounded-full"
-                            style={{ background: validada ? color : "transparent", border: `2px solid ${color}`, boxShadow: p.accion.clip ? "0 0 0 2px var(--rmcf-gold-ink)" : undefined }}
+                            style={{ background: validada ? color : "transparent", border: `2px solid ${validada ? color : GRIS_SIN_REVISAR}`, boxShadow: p.accion.clip ? "0 0 0 2px var(--rmcf-gold-ink)" : undefined }}
                           />
                         </button>
                       );
@@ -558,6 +603,7 @@ export function PanelVisual({
       | jugador, no desde dos.
       */}
       {porTarea.length >= 1 || porJugador.length >= 1 ? (
+        <Plegable activo={pendiente} className="order-3" resumen="Por tarea y por jugador (propuesta sin revisar)">
         <div className="grid gap-5 lg:grid-cols-2">
           {porTarea.length >= 1 ? (
             <Bloque titulo="Por tarea" nota="Los objetivos atados a una tarea del registro, juntos. Pulsa la tarea o su barra para ver sus clips.">
@@ -622,6 +668,7 @@ export function PanelVisual({
             </Bloque>
           ) : null}
         </div>
+        </Plegable>
       ) : null}
 
     </section>
@@ -629,9 +676,9 @@ export function PanelVisual({
 }
 
 /** Un bloque dentro del panel (17/12/2026): el rótulo del kit (versalitas mono oro), la nota al ⓘ y, si la hay, una frase de conclusión. */
-function Bloque({ titulo, nota, frase, children }: { titulo: string; nota?: string; frase?: ReactNode; children: ReactNode }) {
+function Bloque({ titulo, nota, frase, children, className = "" }: { titulo: string; nota?: string; frase?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <div className="min-w-0 space-y-3 border-t border-white/10 pt-4">
+    <div className={`min-w-0 space-y-3 border-t border-white/10 pt-4 ${className}`}>
       <div>
         <div className="flex flex-wrap items-center gap-x-2">
           <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">{titulo}</h3>
@@ -641,6 +688,20 @@ function Bloque({ titulo, nota, frase, children }: { titulo: string; nota?: stri
       </div>
       {children}
     </div>
+  );
+}
+
+/** 27/12/2026: con menos de 15 revisadas, lo que aún no se puede leer va plegado (no se pierde: un toque y sale). */
+function Plegable({ activo, resumen, className = "", children }: { activo: boolean; resumen: string; className?: string; children: ReactNode }) {
+  if (!activo) return <>{children}</>;
+
+  return (
+    <details className={`group min-w-0 border-t border-white/10 pt-3 ${className}`}>
+      <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/55 hover:text-white [&::-webkit-details-marker]:hidden">
+        <span className="transition-transform group-open:rotate-90" aria-hidden>›</span> {resumen}
+      </summary>
+      <div className="mt-3 flex min-w-0 flex-col gap-5">{children}</div>
+    </details>
   );
 }
 
@@ -654,7 +715,7 @@ function Leyenda({ conMeta }: { conMeta: boolean }) {
         <span className="h-2.5 w-2.5 rounded-sm" style={{ background: COLOR_MEJORABLE }} /> Mejorable
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span className="h-2.5 w-4 rounded-sm" style={{ background: rayado("rgb(var(--rmcf-ink-rgb) / .5)") }} /> Rayado = sin revisar, no cuenta
+        <span className="h-2.5 w-4 rounded-sm" style={{ background: rayado(GRIS_SIN_REVISAR) }} /> Rayado gris = sin revisar, no cuenta
       </span>
       {conMeta ? (
         <span className="inline-flex items-center gap-1.5">
@@ -715,10 +776,10 @@ function FilaBarra({
   /* 04/11/2026: lo revisado, en color; lo propuesto sin revisar, rayado y aparte (no suma a correctas ni a mejorables). */
   const porRevisar = acciones.filter((a) => !val?.[a.id]);
   const n = Math.max(1, c.total + porRevisar.length);
-  const trozos = [
+  /* 27/12/2026 (fútbol): lo sin revisar, un trozo gris rayado (antes, verde y naranja rayados, que se leían como acierto y error). */
+  const trozos: { k: "correcta" | "mejorable" | null; n: number; validadas: boolean; fondo: string }[] = [
     { k: "correcta" as const, n: c.correctas, validadas: true, fondo: COLOR_BIEN },
-    { k: "correcta" as const, n: porRevisar.filter((a) => a.veredicto === "correcta").length, validadas: false, fondo: rayado(COLOR_BIEN) },
-    { k: "mejorable" as const, n: porRevisar.filter((a) => a.veredicto === "mejorable").length, validadas: false, fondo: rayado(COLOR_MEJORABLE) },
+    { k: null, n: porRevisar.length, validadas: false, fondo: rayado(GRIS_SIN_REVISAR) },
     { k: "mejorable" as const, n: c.mejorables, validadas: true, fondo: COLOR_MEJORABLE },
   ].filter((t) => t.n > 0);
 
@@ -726,7 +787,8 @@ function FilaBarra({
     <div className="grid min-w-0 gap-1.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-center sm:gap-4">
       <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-0.5">
         <button type="button" onClick={() => onAbre(null)} className={`min-w-0 flex-1 rounded text-left ${FOCO}`} title={`${titulo}: ver sus clips`}>
-          <p className="truncate text-sm text-white/90 hover:underline">{titulo}</p>
+          {/* 27/12/2026 (marketing): a 390 px el objetivo salía cortado; ahora dos líneas, y en minúsculas como el resto. */}
+          <p className="line-clamp-2 break-words text-sm leading-snug text-white/90 hover:underline">{suave(titulo)}</p>
           {detalle ? <p className="truncate text-[12px] text-white/50">{detalle}</p> : null}
         </button>
         {jugadores?.length ? (
@@ -767,8 +829,8 @@ function FilaBarra({
                 key={i}
                 type="button"
                 onClick={() => onAbre(t.k)}
-                aria-label={`${t.n} ${t.k === "correcta" ? "correctas" : "mejorables"} ${t.validadas ? "validadas" : "sin validar"}: ver los clips`}
-                title={`${t.n} ${t.k === "correcta" ? "correctas" : "mejorables"} ${t.validadas ? "validadas" : "sin validar"}`}
+                aria-label={`${t.n} ${t.k === null ? "sin revisar" : `${t.k === "correcta" ? "correctas" : "mejorables"} validadas`}: ver los clips`}
+                title={`${t.n} ${t.k === null ? "sin revisar" : `${t.k === "correcta" ? "correctas" : "mejorables"} validadas`}`}
                 className={`tactil-libre h-full transition-opacity hover:opacity-80 ${FOCO}`}
                 style={{ width: `${(100 * t.n) / n}%`, background: t.fondo }}
               />

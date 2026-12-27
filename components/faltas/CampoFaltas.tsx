@@ -30,7 +30,7 @@
 
 import type { Falta, LadoFalta } from "@/lib/faltas/datos";
 import { TITULO_FILTRO, marcaPieza } from "@/components/faltas/FiltrosCruzados";
-import { CampoZonas, type CampoZonasProps, type PuntoCampo } from "@/components/campo/CampoZonas";
+import { CampoZonas, dichoTercio, type CampoZonasProps, type PuntoCampo } from "@/components/campo/CampoZonas";
 import { sitioEnCampo } from "@/lib/faltas/lectura";
 
 /* ------------------------------------------------------------------ */
@@ -96,7 +96,7 @@ export function CampoFaltas({
       color: tinta[falta.lado],
       anillo: falta.distancia === "frontal",
       lado: falta.lado,
-      titulo: `${falta.minuto || "—"} · ${falta.lado === "ofensivo" ? "A favor (la sacamos nosotros)" : "En contra (la saca el rival)"}\n${sitio.zona} · ${sitio.carril === "centro" ? "por el centro" : `por la ${sitio.carril}`} · ${falta.distancia === "frontal" ? "frontal, cerca del área" : `distancia ${falta.distancia}`}\n${falta.entre === null ? "Defensores sin contar" : `${falta.entre} defendiendo entre la falta y la portería`}\n${falta.nota}`,
+      titulo: `${falta.minuto || "—"} · ${falta.lado === "ofensivo" ? "Recibida (la sacamos nosotros)" : "Cometida (la saca el rival)"}\n${dichoTercio(sitio.zona)} · ${sitio.carril === "centro" ? "por el centro" : `por la ${sitio.carril}`} · ${falta.distancia === "frontal" ? "frontal, cerca del área" : `distancia ${falta.distancia}`}\n${falta.entre === null ? "Defensores sin contar" : `${falta.entre} defendiendo entre la falta y la portería`}\n${falta.nota}`,
     };
   });
 
@@ -134,8 +134,9 @@ export function CampoFaltas({
         <>
           {(
             [
-              { lado: "ofensivo", nombre: "A favor" },
-              { lado: "defensivo", nombre: "En contra" },
+              /* 27/12/2026 (jueces, análisis): «Cometidas / Recibidas», como las tarjetas de arriba; «En contra / A favor» obligaba a pensar. */
+              { lado: "defensivo", nombre: "Cometidas (la saca el rival)" },
+              { lado: "ofensivo", nombre: "Recibidas (la sacamos)" },
             ] satisfies { lado: LadoFalta; nombre: string }[]
           ).map(({ lado, nombre }) => (
             <button
@@ -149,7 +150,7 @@ export function CampoFaltas({
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-1 transition hover:opacity-100 disabled:cursor-default"
             >
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: tinta[lado] }} />
-              {nombre === "A favor" ? "A favor (la sacamos)" : "En contra (la saca el rival)"}
+              {nombre}
             </button>
           ))}
 
@@ -157,10 +158,12 @@ export function CampoFaltas({
             {/* 27/11/2026 (ronda 9, marketing): el anillo dibujado igual que en el campo; con la clase, en modo día salía tinta oscura sobre el verde y no se veía. */}
             <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" className="shrink-0"><circle cx="8" cy="8" r="6.5" fill="none" stroke="#FFFFFF" strokeWidth="1.8" strokeOpacity="0.9" /><circle cx="8" cy="8" r="3.6" fill="rgba(255,255,255,0.55)" stroke="rgba(8,11,15,0.8)" strokeWidth="1" /></svg> frontal, cerca del área
           </span>
-          <span>Cifras de cada zona: a favor · en contra</span>
+          <span>Cifras de cada zona: recibidas · cometidas</span>
           {/* En línea, como el resto del pie: la clase se volvía tinta oscura
               sobre el verde del campo en modo día (19/10/2026). */}
-          <span style={{ color: "rgba(255,255,255,0.45)" }}>Pasa por un punto para ver minuto, defensores y qué pasó</span>
+          {/* 27/12/2026 (jueces): en pantallas táctiles no se «pasa» por un punto: «Toca un punto». Sustituye a la frase de debajo del campo, que lo repetía. */}
+          <span className="font-semibold pointer-coarse:hidden">Pasa por un punto: minuto y defensores; pincha: vídeo, Hudl y la ficha de quien la comete</span>
+          <span className="hidden font-semibold pointer-coarse:inline">Toca un punto: minuto, jugador y vídeo</span>
         </>
       }
     />

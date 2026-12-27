@@ -184,7 +184,7 @@ export function alertasDeData(
         guia.puesto && guia.de && (arriba ? guia.puesto > Math.ceil(guia.de / 5) : guia.puesto <= guia.de - Math.ceil(guia.de / 5))
           ? `por ${arriba ? "encima" : "debajo"} del grupo`
           : `de lo ${arriba ? "mejor" : "peor"} del grupo`
-      } · ${nombreGuia.replace(/\s*%\s*$/, "").toLowerCase()}`,
+      } · ${nombreGuia.replace(/\s*%\s*$/, "").toLowerCase().replace(/\bxg\b/g, "xG")}`,
       valor: valorGuia,
       detalle: `${uno.aspecto.explica}. Lo dicen ${uno.filas.length} métricas a la vez, no una suelta.`,
       cifra: [

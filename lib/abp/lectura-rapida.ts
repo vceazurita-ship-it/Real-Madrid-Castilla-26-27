@@ -29,6 +29,8 @@ export type DimensionLectura<T> = {
 export type HallazgoLectura = {
   dimension: string;
   valor: string;
+  /** 27/12/2026: el valor tal cual sale de `categoria` (sin `rotulo`), para volver a encontrar sus filas. */
+  bruto?: string;
   n: number;
   aciertos: number;
   tasa: number;
@@ -126,6 +128,7 @@ export function lecturaRapida<T>({
       candidatos.push({
         dimension: dim.nombre,
         valor: dim.rotulo ? dim.rotulo(valor) : valor,
+        bruto: valor,
         n: grupo.n,
         aciertos: grupo.aciertos,
         tasa,
@@ -153,6 +156,7 @@ export function lecturaRapida<T>({
       ? {
           dimension: h.dimension,
           valor: h.valor,
+          bruto: h.bruto,
           n: h.n,
           aciertos: h.aciertos,
           tasa: h.tasa,

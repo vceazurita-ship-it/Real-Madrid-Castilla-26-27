@@ -744,7 +744,8 @@ export default function GameModelPage() {
                   >
                     {b}
                     <span className="font-mono text-[11px] tabular-nums text-white/50">
-                      {sost ? `${sost.sostienen}/${sost.medidos} ✓` : total}
+                      {/* 27/12/2026 (marketing): sin ✓ junto a un cero; el detalle, en el title. */}
+                      {sost ? `${sost.sostienen}/${sost.medidos}` : total}
                     </span>
                   </button>
                 );
@@ -788,7 +789,7 @@ export default function GameModelPage() {
                       title={sost ? `${total} principios; ${sost.medidos} tienen cifra y ${sost.sostienen} se sostiene${sost.sostienen === 1 ? "" : "n"}` : `${total} principios`}
                     >
                       {total}
-                      {sost ? <span className="block">{sost.sostienen}/{sost.medidos} ✓</span> : null}
+                      {sost ? <span className="block">{sost.sostienen} de {sost.medidos} se sostiene{sost.sostienen === 1 ? "" : "n"}</span> : null}
                     </span>
                   </button>
                 );
@@ -1053,7 +1054,8 @@ export default function GameModelPage() {
                     {/* 14/12/2026 (marketing, 3.ª vuelta): dice por qué no llevan gráfico.
                         17/12/2026 (estilo visual común): el porqué, al ⓘ. */}
                     <h2 className="flex flex-wrap items-center gap-x-2 font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">
-                      {otros.length === 1 ? "Otro principio, sin cifra de partido" : `Otros ${otros.length} principios, sin cifra de partido`}
+                      {/* 27/12/2026 (marketing): no se nombra lo que falta; el porqué, al ⓘ. */}
+                      {otros.length === 1 ? "Otro principio del bloque" : `Otros ${otros.length} principios del bloque`}
                       <InfoTip etiqueta="Por qué no llevan cifra">
                         Wyscout no los mide: se trabajan en el campo y en vídeo. Cada uno lleva a verlo dibujado en Identidad en el campo.
                       </InfoTip>
@@ -1360,6 +1362,7 @@ function GraficoCifra({ c, principio, ancla }: { c: CifraDelPrincipio; principio
   const mayoria = buenos * 2 >= serie.length;
   const x = serie[Math.min(elegida, serie.length - 1)];
   const esUltimo = elegida >= serie.length - 1;
+  const baseX = ("base" in x ? x.base : null) ?? (esUltimo ? c.ultimo.base : null);
   const igual = formatea(x.valor, c.unidad) === formatea(c.mediana, c.unidad);
   const bien = ladoBueno(c, x.valor);
   /* 20/11/2026 (marketing, ronda 5): la tendencia de los 3 últimos al lado del
@@ -1384,7 +1387,7 @@ function GraficoCifra({ c, principio, ancla }: { c: CifraDelPrincipio; principio
   const sentido = c.mejorAlto ? "mas" : "menos";
   const delta =
     c.unidad === "porcentaje" ? (
-      <Delta puntos={redondea(x.valor, c) - redondea(c.mediana, c)} sentido={sentido} sufijo=" vs mediana" />
+      <Delta puntos={redondea(x.valor, c) - redondea(c.mediana, c)} sentido={sentido} sufijo=" vs mediana" decimales={1} />
     ) : c.mediana ? (
       <Delta pct={(x.valor / c.mediana - 1) * 100} sentido={sentido} sufijo=" vs mediana" />
     ) : null;
@@ -1441,35 +1444,50 @@ function GraficoCifra({ c, principio, ancla }: { c: CifraDelPrincipio; principio
         </div>
       </div>
 
-      <p className="mt-1.5 text-base font-semibold leading-snug text-white sm:text-lg">
-        <span className="font-mono tabular-nums">
-          {buenos} de {serie.length}
-        </span>{" "}
-        partidos del lado bueno de la mediana
-        {/* 27/11/2026 (guionista, ronda 9): «últimos 3», aparte de la frase. */}
-        {ultimos3.length === 3 && (
-          <span className="font-normal text-white/55">
-            {" · "}
-            <span className="font-mono tabular-nums">{buenos3} de 3</span> últimos
+      {/* 27/12/2026 (guionista): el titular es la conclusión, por veredicto; la cuenta, detrás. */}
+      {vigilar ? (
+        <p className="mt-1.5 text-base font-semibold leading-snug text-white sm:text-lg">
+          Lo teníamos y se nos cae: <span className="font-mono tabular-nums">{buenos3} de los 3</span> últimos
+          <span className="block text-sm font-normal text-white/60">
+            <span className="font-mono tabular-nums">
+              {buenos} de {serie.length}
+            </span>{" "}
+            partidos del lado bueno de la mediana
           </span>
-        )}
-      </p>
+        </p>
+      ) : (
+        <p className="mt-1.5 text-base font-semibold leading-snug text-white sm:text-lg">
+          {mayoria ? "Lo sostenemos" : "No nos sale"}:{" "}
+          <span className="font-mono tabular-nums">
+            {buenos} de {serie.length}
+          </span>{" "}
+          partidos del lado bueno de la mediana
+          {/* 27/11/2026 (guionista, ronda 9): «últimos 3», aparte de la frase. */}
+          {ultimos3.length === 3 && (
+            <span className="font-normal text-white/55">
+              {" · "}
+              <span className="font-mono tabular-nums">{buenos3} de 3</span> últimos
+            </span>
+          )}
+        </p>
+      )}
 
       <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-[minmax(0,210px)_minmax(0,1fr)] sm:items-end">
         <Heroe
           etiqueta={`${partidoX} · ${x.rival}`}
           valor={formatea(x.valor, c.unidad)}
           delta={
-            <>
+            /* 27/12/2026 (fútbol, marketing y guionista): la base de cada partido, no sólo del último;
+               el pie «a 7,3 puntos de la mediana» repetía la chapa y pasa al title. */
+            <span className="inline-flex flex-wrap items-center gap-1.5" title={`${partidoX}${fechaX ? `, ${fechaX}` : ""} · ${frente}`}>
               {delta}
-              {esUltimo && c.ultimo.base && (
-                <span className="font-mono text-[11px] tabular-nums text-white/55" title="Base del último partido">
-                  {c.ultimo.base.de} de {c.ultimo.base.total}
+              {baseX && (
+                <span className="font-mono text-[11px] tabular-nums text-white/55">
+                  {baseX.de} de {baseX.total}
                 </span>
               )}
-            </>
+            </span>
           }
-          pie={<span title={`${partidoX}${fechaX ? `, ${fechaX}` : ""} · ${frente}`}>{frente}</span>}
         />
 
         <div className="min-w-0">
@@ -1556,7 +1574,7 @@ function GraficoCifra({ c, principio, ancla }: { c: CifraDelPrincipio; principio
       {/* La frase entera del partido elegido, para el lector de pantalla (a la vista va en el Héroe). */}
       <p className="sr-only" aria-live="polite">
         {formatea(x.valor, c.unidad)}
-        {esUltimo && c.ultimo.base ? ` (${c.ultimo.base.de} de ${c.ultimo.base.total})` : ""} ante {x.rival} ({partidoX}
+        {baseX ? ` (${baseX.de} de ${baseX.total})` : ""} ante {x.rival} ({partidoX}
         {fechaX ? `, ${fechaX}` : ""}) · {frente}
       </p>
 
@@ -1611,7 +1629,17 @@ const COLUMNA_JUGADOR: [RegExp, string][] = [
   [/recuperac|intercep/i, "Interceptaciones/90"],
 ];
 
-type Pesa = { nombre: string; corto: string; valor: number; minutos: number };
+/* 27/12/2026 (fútbol, marketing y guionista): de cuántos intentos sale cada %:
+   el volumen por 90′ de la misma acción × minutos / 90. Menos de 15, tendencia. */
+const VOLUMEN_DE: Record<string, string> = {
+  "Duelos atacantes ganados, %": "Duelos atacantes/90",
+  "Duelos defensivos ganados, %": "Duelos defensivos/90",
+  "Duelos aéreos ganados, %": "Duelos aéreos en los 90",
+};
+const MINIMO_INTENTOS = 15;
+
+type Pesa = { nombre: string; corto: string; valor: number; minutos: number; intentos?: number };
+const esTendenciaPesa = (j: Pesa) => j.intentos !== undefined && j.intentos < MINIMO_INTENTOS;
 
 function useQuienPesa(c: CifraDelPrincipio): { columna: string; top: Pesa[] } | null {
   const { players } = usePlayers();
@@ -1624,11 +1652,16 @@ function useQuienPesa(c: CifraDelPrincipio): { columna: string; top: Pesa[] } | 
     .filter((j) => esNuestro(j) && j.minutos >= MINUTOS_CONTENIDO && puestoDe(j.posicion) !== "POR")
     .flatMap((j) => {
       const v = valorDe(j, columna);
+      const vol = VOLUMEN_DE[columna] ? valorDe(j, VOLUMEN_DE[columna]) : null;
+      const intentos = vol !== null && Number.isFinite(vol) ? Math.round(((vol as number) * j.minutos) / 90) : undefined;
       const suyo = plantilla.find((q) => mismaPersona(j.jugador, q.nombre ?? "") || (q.apodo ? mismaPersona(j.jugador, q.apodo) : false));
 
-      return v !== null && Number.isFinite(v) && suyo ? [{ nombre: suyo.nombre ?? "", corto: suyo.apodo || suyo.nombre || "", valor: v as number, minutos: j.minutos }] : [];
+      return v !== null && Number.isFinite(v) && suyo
+        ? [{ nombre: suyo.nombre ?? "", corto: suyo.apodo || suyo.nombre || "", valor: v as number, minutos: j.minutos, intentos }]
+        : [];
     })
-    .sort((a, b) => b.valor - a.valor)
+    /* Los de tendencia, detrás: fuera del trío mientras haya firmes. */
+    .sort((a, b) => Number(esTendenciaPesa(a)) - Number(esTendenciaPesa(b)) || b.valor - a.valor)
     .slice(0, 3);
 
   return top.length ? { columna, top } : null;
@@ -1641,11 +1674,15 @@ function QuienPesa({ columna, top }: { columna: string; top: Pesa[] }) {
 
   return (
     <div className="mt-4">
+      {/* 27/12/2026 (fútbol): en los % se ordena por acierto, no por volumen: el rótulo lo dice. */}
       <p className="flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">
-        Quién más pesa
-        <InfoTip etiqueta="Cómo se lee: quién más pesa">
+        {pct ? "Mejor porcentaje" : "Quién más lo hace"}
+        <InfoTip etiqueta={`Cómo se lee: ${pct ? "mejor porcentaje" : "quién más lo hace"}`}>
           {columna.replace(/\/90$/, " por 90′").replace(/, %$/, " (%)")} · Wyscout, liga, {MINUTOS_CONTENIDO}′ o más. Los tres de la plantilla con la cifra más alta; el nombre lleva a su
           ficha y su seguimiento está en «Ir a ▾».
+          {pct && VOLUMEN_DE[columna]
+            ? ` Base: «≈ ganados de intentos», con los intentos sacados de «${VOLUMEN_DE[columna]}» × minutos / 90. Con menos de ${MINIMO_INTENTOS} intentos es tendencia y va detrás.`
+            : ""}
         </InfoTip>
       </p>
       <ul className="mt-1.5 grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
@@ -1654,9 +1691,16 @@ function QuienPesa({ columna, top }: { columna: string; top: Pesa[] }) {
             <Link href={hrefJugador("ficha", { nombre: j.nombre })} className="block truncate text-sm font-semibold text-white hover:underline">
               {j.corto}
             </Link>
-            <span className="font-mono text-base font-bold tabular-nums text-white">{pct ? `${coma(j.valor)} %` : `${coma(j.valor)}/90′`}</span>
+            <span className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-base font-bold tabular-nums text-white">{pct ? `${coma(j.valor)} %` : `${coma(j.valor)}/90′`}</span>
+              {pct && esTendenciaPesa(j) && <Pastilla color={ESTADO.neutro}>tendencia</Pastilla>}
+            </span>
             <span className="block font-mono text-[10px] tabular-nums text-white/50">
-              {pct ? `en ${miles(j.minutos)}′` : `≈ ${miles((j.valor * j.minutos) / 90)} en ${miles(j.minutos)}′`}
+              {pct
+                ? j.intentos !== undefined
+                  ? `≈ ${miles((j.valor * j.intentos) / 100)} de ${miles(j.intentos)} · ${miles(j.minutos)}′`
+                  : `en ${miles(j.minutos)}′`
+                : `≈ ${miles((j.valor * j.minutos) / 90)} en ${miles(j.minutos)}′`}
             </span>
           </li>
         ))}

@@ -47,9 +47,11 @@ const TITULAR = (() => {
      17/12/2026 (estilo visual común; los tres jueces): una línea de ≤ 15 palabras
      con las dos cifras («Humildad, 9 de 32 · Egoísmo, el más rechazado: 22 de 55»). */
   const anti = VALORES_INDICE.flatMap((v) => antivaloresDelValor(v).conVotos).sort((a, b) => b.votos - a.votos)[0];
-  const lidera = `${primero.titulo}, ${votos(primero.votos)} de ${TOTAL_VOTOS_VALORES}`;
+  /* 27/12/2026 (guionista): la frase dice de qué son las cifras. */
+  const min = (t: string) => t.charAt(0).toLocaleLowerCase("es-ES") + t.slice(1).toLocaleLowerCase("es-ES");
+  const lidera = `Elegimos ${min(primero.titulo)} (${votos(primero.votos)} de ${TOTAL_VOTOS_VALORES} votos)`;
 
-  return anti ? `${lidera} · ${anti.nombre}, el más rechazado: ${anti.votos} de ${TOTAL_VOTOS_ANTIVALORES}` : lidera;
+  return anti ? `${lidera} y rechazamos ${/a$/i.test(anti.nombre) ? "la" : "el"} ${min(anti.nombre)} (${anti.votos} de ${TOTAL_VOTOS_ANTIVALORES})` : lidera;
 })();
 
 /** Enlace corto de la cabecera (17/12/2026): icono + texto, en tinta. */
@@ -80,16 +82,6 @@ export default function IdentidadCulturaPage() {
                   documento es el mismo que se proyecta en la charla y se descarga en PDF o PowerPoint.
                 </InfoTip>
               </div>
-              <nav aria-label="Seguir con los valores" className="mt-3 flex flex-wrap gap-2">
-                <Link href="/team-values" className={ENLACE} title="La hoja de ruta: qué valor toca esta semana">
-                  <Route className="h-4 w-4" aria-hidden />
-                  Hoja de ruta: el de esta semana →
-                </Link>
-                <Link href="/individual_proc" className={ENLACE} title="Seguimiento de los jugadores (individual y grupal)">
-                  <ClipboardList className="h-4 w-4" aria-hidden />
-                  Seguimiento →
-                </Link>
-              </nav>
             </header>
 
             {/* 17/11/2026 (marketing): una sola barra de acciones (descargas, la
@@ -97,7 +89,26 @@ export default function IdentidadCulturaPage() {
                 cinco valores y la vista previa. Es el único recuento completo de la app.
                 20/11/2026 (guionista): «Proyectar» es el único botón en oro; el resto, en «Exportar». */}
             <div className="mt-5">
-              <RepositorioCultura enlazaUrl barra={null} antesDeLaVista={<ValoresIndice />} />
+              {/* 27/12/2026 (guionista): el gráfico de valores justo bajo el titular; enlaces, «Proyectar» y
+                  «Exportar» en una sola fila, y «Ver el documento» detrás. «Hoja de ruta de la cultura»: la hoja
+                  no fecha las etapas, así que no se promete «el de esta semana». */}
+              <RepositorioCultura
+                enlazaUrl
+                barra={null}
+                arriba={<ValoresIndice />}
+                junto={
+                  <>
+                    <Link href="/team-values" className={ENLACE} title="La hoja de ruta de la cultura, etapa a etapa">
+                      <Route className="h-4 w-4" aria-hidden />
+                      Hoja de ruta de la cultura →
+                    </Link>
+                    <Link href="/individual_proc" className={ENLACE} title="Seguimiento de los jugadores (individual y grupal)">
+                      <ClipboardList className="h-4 w-4" aria-hidden />
+                      Seguimiento →
+                    </Link>
+                  </>
+                }
+              />
             </div>
           </div>
         </section>

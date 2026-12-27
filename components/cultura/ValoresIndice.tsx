@@ -16,7 +16,7 @@
  */
 
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ClipboardList } from "lucide-react";
 
 import { Bloque, ESTADO, ORO_CP } from "@/components/ui/kit";
 
@@ -58,6 +58,9 @@ export const hrefConductas = (v: ValorIndice) => `/identidad-cultura#diapo-${v.d
 
 const MAX_ANTI = Math.max(1, ...VALORES_INDICE.flatMap((v) => antivaloresDe(v.antivalores).map((a) => a.votos ?? 0)));
 export const MAX_VOTOS = Math.max(1, ...VALORES_INDICE.map(votosDe));
+/* 27/12/2026 (fútbol): una sola escala por voto en los dos lados del gráfico enfrentado
+   (antes cada lado contra su máximo, y 9 votos ocupaban casi lo mismo que 22). */
+const ESCALA = Math.max(MAX_VOTOS, MAX_ANTI);
 
 /*
 | 17/11/2026 (fútbol, marketing y guionista): los antivalores llevan su base
@@ -127,8 +130,8 @@ export function ValoresIndice() {
         info={
           <>
             <span className="block">
-              Votos de la plantilla: {TOTAL_VOTOS_VALORES} a los valores y {TOTAL_VOTOS_ANTIVALORES} a lo que los destruye, contados aparte. Cada barra se mide contra el más
-              votado de su lado ({MAX_VOTOS} en los valores, {MAX_ANTI} en lo que los destruye). Pulsa un valor para ver sus conductas.
+              Votos de la plantilla: {TOTAL_VOTOS_VALORES} a los valores y {TOTAL_VOTOS_ANTIVALORES} a lo que los destruye, contados aparte. Las dos barras van en la misma
+              escala (un voto mide lo mismo a los dos lados; el tope es {ESCALA}). Pulsa un valor para ver sus conductas.
             </span>
             {hayRombo && <span className="mt-1.5 block">◇ Lo añadió el cuerpo técnico: la plantilla no lo votó (0 votos).</span>}
             {hayAfin && (
@@ -143,15 +146,26 @@ export function ValoresIndice() {
           </>
         }
       >
+        {/* 27/12/2026 (fútbol): los rótulos llevan su base, también en el móvil. */}
+        <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50 md:hidden" aria-hidden>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full" style={{ background: ORO_CP }} />
+            Lo votaron · {TOTAL_VOTOS_VALORES} votos
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full" style={{ background: ESTADO.mal }} />
+            Lo que lo destruye · {TOTAL_VOTOS_ANTIVALORES} votos
+          </span>
+        </div>
         <div className="hidden grid-cols-[minmax(0,1fr)_minmax(0,13rem)_minmax(0,1fr)] gap-4 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50 md:grid" aria-hidden>
           <span className="inline-flex items-center justify-end gap-1.5">
             <span className="h-2 w-2 rounded-full" style={{ background: ESTADO.mal }} />
-            Lo que lo destruye
+            Lo que lo destruye · {TOTAL_VOTOS_ANTIVALORES} votos
           </span>
           <span className="text-center">Valor</span>
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 lg:pr-14">
             <span className="h-2 w-2 rounded-full" style={{ background: ORO_CP }} />
-            Lo votaron
+            Lo votaron · {TOTAL_VOTOS_VALORES} votos
           </span>
         </div>
 
@@ -183,6 +197,15 @@ export function ValoresIndice() {
                       <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[color:var(--rmcf-gold-ink,#C8A96B)]" aria-hidden />
                     </span>
                   </button>
+                  {/* 27/12/2026 (marketing): del valor, también a su seguimiento. */}
+                  <Link
+                    href={hrefSeguimientoDe(v.titulo)}
+                    title={`Seguimiento de los jugadores filtrado por «${v.titulo.toLowerCase()}»`}
+                    className="ml-3 inline-flex min-h-[32px] items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-white/60 hover:text-white hover:underline md:ml-0 md:mt-1 md:flex md:justify-center"
+                  >
+                    <ClipboardList className="h-3.5 w-3.5" aria-hidden />
+                    Seguimiento
+                  </Link>
                 </div>
 
                 {/* Sus votos, a la derecha. 27/11/2026 (ronda 9): con margen a la
@@ -190,9 +213,10 @@ export function ValoresIndice() {
                 <div className="min-w-0 md:order-3 lg:pr-14">
                   <span className="flex items-center gap-2">
                     <span className="h-3 min-w-0 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
-                      <span className="block h-full rounded-full bg-[#C8A96B]" style={{ width: `${(n / MAX_VOTOS) * 100}%` }} />
+                      <span className="block h-full rounded-full bg-[#C8A96B]" style={{ width: `${(n / ESCALA) * 100}%` }} />
                     </span>
-                    <span className="shrink-0 whitespace-nowrap font-mono text-sm font-semibold tabular-nums text-white">
+                    {/* 27/12/2026: rótulo de ancho fijo, igual que en el otro lado: las dos pistas miden lo mismo. */}
+                    <span className="w-32 shrink-0 whitespace-nowrap font-mono text-sm font-semibold tabular-nums text-white">
                       {n} de {TOTAL_VOTOS_VALORES}
                       {/* 14/12/2026 (marketing, 2.ª vuelta): los votos afines, sólo con su marca; la explicación, en el ⓘ. */}
                       {afin ? (
@@ -205,14 +229,14 @@ export function ValoresIndice() {
                 </div>
 
                 {/* Lo que lo destruye, a la izquierda y en espejo */}
-                <div className="min-w-0 space-y-1 md:order-1">
+                <div className="min-w-0 space-y-1 md:order-1 lg:pl-14">
                   {anti.conVotos.map((a) => (
                     <span key={a.nombre} className="flex min-w-0 items-center gap-2 text-sm md:flex-row-reverse">
-                      <span className="shrink-0 whitespace-nowrap text-white/85">
+                      <span className="w-32 shrink-0 truncate whitespace-nowrap text-[13px] text-white/85 md:text-right" title={`${a.nombre}: ${a.votos} de ${TOTAL_VOTOS_ANTIVALORES}`}>
                         {a.nombre} <span className="font-mono tabular-nums text-white/55">{a.votos}</span>
                       </span>
                       <span className="flex h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-white/[0.08] md:justify-end">
-                        <span className="block h-full rounded-full" style={{ width: `${(a.votos / MAX_ANTI) * 100}%`, background: ESTADO.mal }} />
+                        <span className="block h-full rounded-full" style={{ width: `${(a.votos / ESCALA) * 100}%`, background: ESTADO.mal }} />
                       </span>
                     </span>
                   ))}
@@ -220,7 +244,7 @@ export function ValoresIndice() {
                       documento va en su fila, con el rombo y su 0; el porqué, en el title y el ⓘ. */}
                   {anti.tambien.map((nombre) => (
                     <span key={nombre} title="Lo añadió el cuerpo técnico; la plantilla no lo votó" className="flex min-w-0 items-center gap-2 text-sm md:flex-row-reverse">
-                      <span className="shrink-0 whitespace-nowrap text-white/85">
+                      <span className="w-32 shrink-0 truncate whitespace-nowrap text-[13px] text-white/85 md:text-right">
                         <span aria-hidden className="mr-1 text-white/55">
                           ◇
                         </span>
@@ -234,6 +258,22 @@ export function ValoresIndice() {
             );
           })}
         </ol>
+        {/* 27/12/2026 (marketing): el * y el ◇, también a la vista (en el móvil el ⓘ no basta). */}
+        {(hayAfin || hayRombo) && (
+          <p className="mt-2 text-[12px] leading-snug text-white/55">
+            {hayAfin && (
+              <>
+                *{" "}
+                {VALORES_INDICE.filter((v) => afinDe(v))
+                  .map((v) => afinDe(v).replace(/^\+(\d+) a (.+)$/, "$1 votos aparte a $2"))
+                  .join(" y ")}
+                , no suman
+              </>
+            )}
+            {hayAfin && hayRombo && " · "}
+            {hayRombo && "◇ lo añadió el cuerpo técnico"}
+          </p>
+        )}
       </Bloque>
     </div>
   );

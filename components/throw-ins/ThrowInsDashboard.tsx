@@ -20,7 +20,7 @@ import {
   YAxis,
 } from "recharts";
 import { Database, FileDown, Film, LayoutDashboard, Map as MapaIcono, Workflow, ListOrdered } from "lucide-react";
-import { NotaBasesBanda, OptaBandaDia } from "@/components/abp/OptaDia";
+import { NotaBasesBanda, OptaBandaDia, useDeltaGrupoAbp } from "@/components/abp/OptaDia";
 import { ConmutadorVista, useVistaAnalisis } from "@/components/ui/VistaVisual";
 import { FrenteAlRival } from "@/components/analisis/FrenteAlRival";
 import { BarraReparto, COLOR_DESENLACE, VisualAbp, type CategoriaVisual, type FilaVisualAbp } from "@/components/abp/VisualAbp";
@@ -587,6 +587,30 @@ function conclusionesDe(
   const filaProduce = (row: RecordRow) => esProduccion(parseResultado(read(row, "Resultado_Final")), mode);
   /* La serie de partidos para la meta: la propia selección si tiene varios; si es un partido, los anteriores. */
   const serieMeta = partidosDe(rows).length >= 4 ? rows : (anteriores ?? []);
+  /*
+  | 27/12/2026 (jueces, fútbol): la conclusión se quedaba en el dato («nuestro
+  | tercio: 26 de 69»). Ahora dice también el lado que peor va dentro de esa zona
+  | y la orden, con el criterio de la tarea de esa zona (lib/abp/criterios.ts,
+  | banda-z1/z2/z3) dicho corto.
+  */
+  const ordenZona = (lugar: string) =>
+    ofensivo
+      ? /nuestro tercio/.test(lugar)
+        ? "apoyo libre en corto"
+        : /medio/.test(lugar)
+          ? "apoyo de cara y seguir hacia delante"
+          : "gente al segundo balón"
+      : /tercio del rival/.test(lugar)
+        ? "presionar sin dejar apoyo a la espalda"
+        : "cerrar el apoyo corto";
+  const peorLadoEn = (g: Grupo): Grupo | null => {
+    if (g.key !== "Zona_Saque") return null;
+    const lados = gruposDe(rows.filter((row) => valorDe(row, "Zona_Saque") === g.valor), "Perfil", mode);
+    if (lados.length < 2) return null;
+    const lado = extremo(lados, retencionDe, false);
+    return retencionDe(lado) < retencionDe(g) ? lado : null;
+  };
+  const ladoTexto = (lado: Grupo) => `por ${ofensivo ? "la" : "nuestra"} ${lado.valor.replace(/^banda\s+/i, "").toLowerCase()}`;
 
   /* 2. Dónde y cómo funciona mejor (para nosotros). */
   const zonas = [
@@ -634,8 +658,9 @@ function conclusionesDe(
         zonaDebilDef = peorRobo;
         /* 27/11/2026 (jueces, ronda 11): la base de la zona, dicha («una zona de 49 saques»). */
         /* 17/12/2026 (estilo visual común, 2.ª vuelta, análisis): una frase con la cifra; la orden («salto al receptor…») va en «Qué entrenamos», debajo. */
+        const lado = peorRobo.n >= MUESTRA_BANDA ? peorLadoEn(peorRobo) : null;
         titular = `${mayuscula(nombre(peorRobo.key, peorRobo.valor))}: recuperamos ${peorRobo.favorables} de ${peorRobo.n} (${pctTexto(peorRobo.favorables, peorRobo.n)}), frente al ${pctTexto(favorables, total)} general${
-          peorRobo.n < MUESTRA_BANDA ? " · tendencia" : ""
+          peorRobo.n < MUESTRA_BANDA ? " · tendencia" : lado ? `; ${ladoTexto(lado)}, ${lado.favorables} de ${lado.n} → ${ordenZona(nombre(peorRobo.key, peorRobo.valor))}` : ""
         }`;
       }
     }
@@ -762,9 +787,12 @@ function conclusionesDe(
       if (retencionDe(peor) < global) {
         debil = peor;
         /* 20/11/2026 (jueces, ronda 4): el punto débil es el titular, con su comparación. */
-        titular = `Donde menos conservamos es ${nombre(peor.key, peor.valor)}: ${peor.favorables} de ${peor.n} (${pctTexto(peor.favorables, peor.n)}), frente al ${pctTexto(favorables, total)} de todos los saques${
-          peor.n < MUESTRA_BANDA ? " · tendencia" : ""
-        }`;
+        const lado = peor.n >= MUESTRA_BANDA ? peorLadoEn(peor) : null;
+        titular = lado
+          ? `${mayuscula(nombre(peor.key, peor.valor))}: conservamos ${peor.favorables} de ${peor.n} (${pctTexto(peor.favorables, peor.n)}), frente al ${pctTexto(favorables, total)}; ${ladoTexto(lado)}, ${lado.favorables} de ${lado.n} → ${ordenZona(nombre(peor.key, peor.valor))}`
+          : `Donde menos conservamos es ${nombre(peor.key, peor.valor)}: ${peor.favorables} de ${peor.n} (${pctTexto(peor.favorables, peor.n)}), frente al ${pctTexto(favorables, total)} de todos los saques${
+              peor.n < MUESTRA_BANDA ? " · tendencia" : ""
+            }`;
       }
     }
   }
@@ -1818,6 +1846,17 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
       ),
     [filtered, mode, comparativa, filters.JORNADA],
   );
+  /*
+  | 27/12/2026 (jueces, fútbol): el peor dato de la pantalla (Opta: sus saques
+  | llegan a uno de los suyos el 87 %, 19.º de 20) estaba abajo del todo. En la
+  | defensiva, si estamos en la mitad mala del grupo, va también en la conclusión.
+  */
+  const deltaBanda = useDeltaGrupoAbp(isOffensive ? "favor" : "contra", "banda");
+  const titularConclusion = (() => {
+    if (isOffensive || !conclusiones.titular) return conclusiones.titular;
+    const op = deltaBanda("ThrowInSc%|OPP");
+    return op && op.puesto > op.de / 2 ? `${conclusiones.titular} · Opta: les llega el ${op.valorTexto} (${op.puesto}.º de ${op.de})` : conclusiones.titular;
+  })();
 
   /*
   | Cómo lee el análisis una fila de esta hoja.
@@ -2204,13 +2243,14 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
           /* 20/11/2026 (jueces, ronda 5): chocaba con «conservamos 150 (68 %)», que suma también los que llegan. */
           { clave: "conserva", rotulo: "Lo conservamos sin llegar a último tercio", color: COLOR_DESENLACE.remate },
           { clave: "otro", rotulo: "Se lo queda el rival", color: COLOR_DESENLACE.peor },
-          { clave: "nada", rotulo: "Nada", color: COLOR_DESENLACE.nada },
+          /* 27/12/2026 (jueces, análisis): «Nada» no se entendía: la hoja apunta «Nada» cuando la jugada se corta sin que nadie se quede el balón. */
+          { clave: "nada", rotulo: "Ni nuestro ni suyo", color: COLOR_DESENLACE.nada },
         ]
       : [
           { clave: "prod", rotulo: "Le llega a último tercio, ocasión o gol", color: COLOR_DESENLACE.peor },
           { clave: "conserva", rotulo: "Lo conserva el rival", color: COLOR_DESENLACE.remate },
           { clave: "otro", rotulo: "Lo recuperamos", color: COLOR_DESENLACE.mejor },
-          { clave: "nada", rotulo: "Nada", color: COLOR_DESENLACE.nada },
+          { clave: "nada", rotulo: "Ni suyo ni nuestro", color: COLOR_DESENLACE.nada },
         ];
 
   /* 16/11/2026 (jueces, ronda 18): el rival del partido y el de la semana, a un toque. */
@@ -2261,6 +2301,7 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
 
             {/* 17/11/2026: las jornadas de lo que se ve que salen de Opta (aún sin etiquetar en la hoja). */}
             <SelloOpta
+              resto="el resto, de la hoja"
               className="mt-3"
               partidos={filtered.filter(esDeOpta).map((row) => ({ jornada: parseJornada(read(row, "JORNADA")).corto, rival: read(row, "Rival") }))}
             />
@@ -2289,7 +2330,7 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
             {!loading && !exporting && enVisual ? (
               <ConclusionPlegada
                 items={conclusiones.items}
-                titular={conclusiones.titular}
+                titular={titularConclusion}
                 marca={filtered.length && filtered.length < MUESTRA_BANDA ? `tendencia · ${filtered.length} saques` : undefined}
                 grafico={
                   filasVisual.length ? (
@@ -2349,11 +2390,11 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                   <>
                     {isOffensive ? (
                       <>
-                        <b>Conservamos</b>: la jugada del saque acaba con el balón para nosotros (llegue o no arriba). <b>Llegan a último tercio</b>: acaba cerca de su área, en ocasión o en gol.
+                        <b>Conservamos</b>: la jugada del saque acaba con el balón para nosotros (llegue o no arriba). <b>Llegan a último tercio</b>: acaba cerca de su área, en ocasión o en gol. <b>Ni nuestro ni suyo</b>: la hoja apunta «Nada», la jugada se corta sin que nadie se quede el balón (o falta el desenlace).
                       </>
                     ) : (
                       <>
-                        <b>Recuperamos</b>: la jugada del saque rival acaba con el balón para nosotros. <b>Le llega a último tercio</b>: su jugada acaba cerca de nuestra área, en ocasión o en gol.
+                        <b>Recuperamos</b>: la jugada del saque rival acaba con el balón para nosotros. <b>Le llega a último tercio</b>: su jugada acaba cerca de nuestra área, en ocasión o en gol. <b>Ni suyo ni nuestro</b>: la hoja apunta «Nada», la jugada se corta sin que nadie se quede el balón (o falta el desenlace).
                       </>
                     )}
                     {!filters.JORNADA ? <NotaBasesBanda lado={isOffensive ? "favor" : "contra"} hoja={saquesHoja} enLinea /> : null}
@@ -2563,7 +2604,17 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
                       fuente={`Hoja de saque de banda ${isOffensive ? "ofensivo" : "defensivo"} · con los filtros de arriba`}
                       mapa={{
                         pregunta: isOffensive ? "¿Dónde sacamos?" : "¿Dónde saca el rival?",
-                        nodo: <ThrowInField rows={filasCampo} mode={mode} filtros={filters} onFiltrar={alternar} zonaConclusion={conclusiones.zona ?? null} plano />,
+                        nodo: (
+                          <ThrowInField
+                            rows={filasCampo}
+                            mode={mode}
+                            filtros={filters}
+                            onFiltrar={alternar}
+                            zonaConclusion={conclusiones.zona ?? null}
+                            plano
+                            fuente={`Hoja de saque de banda ${isOffensive ? "ofensivo" : "defensivo"} · con los filtros de arriba`}
+                          />
+                        ),
                         /* 14/12/2026 (jueces, tercera vuelta, marketing): sin el titular «El medio concentra…», que repetía la conclusión de arriba. */
                         sinTitular: true,
                       }}
@@ -2636,7 +2687,7 @@ export function ThrowInsDashboard({ csvUrl, title, mode }: ThrowInsDashboardProp
 
                 <Conclusiones
                   items={conclusiones.items}
-                  titular={conclusiones.titular}
+                  titular={titularConclusion}
                   enlace={{ href: "/abp-microciclo", rotulo: `Ver la tarea de saque de banda ${isOffensive ? "ofensivo" : "defensivo"} en el microciclo` }}
                   className="mb-6"
                 />

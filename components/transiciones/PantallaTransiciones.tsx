@@ -91,7 +91,7 @@ import {
 } from "@/components/abp/ComparativaPartido";
 import { VerAccion } from "@/components/video/VerAccion";
 import { opcionesDeAccion, useMenuAccion } from "@/components/video/MenuAccion";
-import { CampoZonas, type PuntoCampo } from "@/components/campo/CampoZonas";
+import { CampoZonas, dichoTercio, type PuntoCampo } from "@/components/campo/CampoZonas";
 import { PorJugador, SinJugador, type ColumnaJugador } from "@/components/analisis/PorJugador";
 import { CARRILES_CAMPO, ZONAS_CAMPO } from "@/components/faltas/CampoFaltas";
 import { anterioresPorFecha, ultimoPorFecha } from "@/lib/abp/ultimo-partido";
@@ -99,7 +99,7 @@ import { ContrasteOpta, OptaLaboratorio } from "@/components/opta-partido/OptaLa
 import { partidoEnlazado, usePartidoDeLaUrl } from "@/lib/partido-enlazado";
 import { Bloque, Delta, ESTADO, Heroe, InfoTip, Pastilla, Segmentos } from "@/components/ui/kit";
 import { IrA } from "@/components/transiciones/IrA";
-import { ConclusionesCortas, DeltaCuenta } from "@/components/transiciones/piezas";
+import { BarraConMedia, ConclusionesCortas, DeltaCuenta } from "@/components/transiciones/piezas";
 import { BarrasFrenteAMedia } from "@/components/analisis/BarrasFrenteAMedia";
 import { enlaceConPartido, urlPostDelPartido } from "@/lib/post-partido";
 import { urlGolesDelEquipo } from "@/lib/rivals/goles-en-video";
@@ -223,7 +223,7 @@ const TEXTOS: Record<ModoTransiciones, Textos> = {
       accionSub: "Lo primero que pasa después del robo",
       zona: "Dónde robamos y cómo salimos",
       zonaAnalisis:
-        "Lo que hay que mirar aquí es el contraste entre la barra de campo rival y la de campo propio: cuanto más arriba se roba, más se sale hacia delante.",
+        "Lo que hay que mirar aquí es el contraste entre la barra del último tercio y la de nuestro tercio: cuanto más arriba se roba, más se sale hacia delante.",
       desenlace: "En qué acaba la transición",
       cuando: "Cuándo robamos",
       lista: "Robo a robo",
@@ -235,7 +235,7 @@ const TEXTOS: Record<ModoTransiciones, Textos> = {
     conclusiones: {
       adelante: (pct, n, de) => `El ${pct} % sale hacia delante tras robar: ${n} de los ${de} que llegamos a jugar con pase o conducción.`,
       zona: (zona, n, total, adelante, juegan) =>
-        `Donde más robamos es en ${zona}: ${n} de ${total}. De esos ${n}, jugamos ${juegan} con pase o conducción y ${adelante} salen hacia delante.`,
+        `Donde más robamos es en ${dichoZona(zona)}: ${n} de ${total}. De esos ${n}, jugamos ${juegan} con pase o conducción y ${adelante} salen hacia delante.`,
       acaba: (llegan, pierden, de) =>
         `De ${de} con desenlace, ${pct(llegan, de)} % acaba en remate o área (${llegan} de ${de}) y ${pct(pierden, de)} % en pérdida (${pierden} de ${de}).`,
       dura: (s, media) =>
@@ -265,7 +265,8 @@ const TEXTOS: Record<ModoTransiciones, Textos> = {
       { clave: "ADELANTE", nombre: "Salen hacia delante", color: NARANJA },
       { clave: "HORIZONTAL_ATRAS", nombre: "Horizontal o atrás", color: VERDE },
       { clave: "DESPEJE", nombre: "Despejan", color: ACERO },
-      { clave: "RECUPERAMOS", nombre: "La recuperamos al momento", color: "#4C9A7A" },
+      /* 27/12/2026 (jueces, fútbol): era otro verde junto a «Horizontal o atrás» y no se distinguían en el campo; es la cifra de la alarma: oro, lo nuestro. */
+      { clave: "RECUPERAMOS", nombre: "La recuperamos al momento", color: ORO },
     ],
     otras: ["DESPEJE", "RECUPERAMOS"],
     desenlaces: [
@@ -290,7 +291,7 @@ const TEXTOS: Record<ModoTransiciones, Textos> = {
       accionSub: "Lo primero que pasa después de nuestra pérdida",
       zona: "Dónde perdemos y cómo salen",
       zonaAnalisis:
-        "Lo que hay que mirar aquí es la barra de campo propio: una pérdida ahí es la que más fácil acaba en remate, y cuántas salen hacia delante dice cómo reaccionamos a la pérdida.",
+        "Lo que hay que mirar aquí es la barra de nuestro tercio: una pérdida ahí es la que más fácil acaba en remate, y cuántas salen hacia delante dice cómo reaccionamos a la pérdida.",
       desenlace: "En qué acaba su transición",
       cuando: "Cuándo perdemos",
       lista: "Pérdida a pérdida",
@@ -303,7 +304,7 @@ const TEXTOS: Record<ModoTransiciones, Textos> = {
       adelante: (pct, n, de) => `El rival sale hacia delante en el ${pct} % de las pérdidas que llega a jugar (${n} de ${de}).`,
       zona: (zona, n, total, adelante, juegan) =>
         /* 30/10/2026: dos frases, una cifra cada una (marketing: mezclaba tres). */
-        `Donde más perdemos es en ${zona === "campo rival" ? "campo rival, atacando en su mitad" : zona}: ${n} de ${total}. De esas ${n}, el rival juega ${juegan} con pase o conducción y sale hacia delante en ${adelante}.`,
+        `Donde más perdemos es en ${dichoZona(zona)}: ${n} de ${total}. De esas ${n}, el rival juega ${juegan} con pase o conducción y sale hacia delante en ${adelante}.`,
       acaba: (llegan, pierden, de) =>
         `De ${de} con desenlace, ${pct(llegan, de)} % nos llegan al área o al remate (${llegan} de ${de}) y ${pct(pierden, de)} % las recuperamos al momento, en esa misma transición (${pierden} de ${de}).`,
       dura: (s, media) =>
@@ -333,6 +334,22 @@ const ZONA_EN_CAMPO: Record<string, string> = {
   "campo propio": "nuestro campo",
   "medio campo": "medio campo",
   "campo rival": "campo rival",
+};
+/*
+| 27/12/2026 (jueces, fútbol): las zonas son tercios. «Campo rival» se lee como
+| toda la mitad contraria y los «2 de 58 robos en campo rival» son del último
+| tercio. Lo que se escribe (tarjetas, conclusiones, barras, filtros) es el
+| tercio; el dato guarda su clave de siempre.
+*/
+const ZONA_DICHA: Record<string, string> = {
+  "campo propio": "nuestro tercio",
+  "medio campo": "medio campo",
+  "campo rival": "último tercio",
+};
+const dichoZona = (z: string) => ZONA_DICHA[z] ?? z;
+const DichoZona = (z: string) => {
+  const d = dichoZona(z);
+  return d.charAt(0).toUpperCase() + d.slice(1);
 };
 const ZONA_DEL_CAMPO: Record<string, string> = Object.fromEntries(
   Object.entries(ZONA_EN_CAMPO).map(([interna, campo]) => [campo, interna]),
@@ -476,7 +493,7 @@ const conDesenlaceAnotado = (r: Robo) => Boolean(r.desenlace);
 const COLUMNAS_JUGADOR: Record<ModoTransiciones, ColumnaJugador<RoboVisto>[]> = {
   robos: [
     { tipo: "zonas", clave: "donde", rotulo: "Dónde roba", explica: "Tercio y carril de cada robo, con el Castilla atacando hacia la derecha" },
-    { clave: "rival", rotulo: "En campo rival", explica: "Robos en el último tercio: la presión alta que funciona", cumple: (r) => zonaDe(r) === "campo rival", color: VERDE },
+    { clave: "rival", rotulo: "En el último tercio", explica: "Robos en el último tercio: la presión alta que funciona", cumple: (r) => zonaDe(r) === "campo rival", color: VERDE },
     { clave: "adelante", rotulo: "Salen adelante", explica: "Lo primero tras el robo es un pase o una conducción hacia delante; el % es sobre los que se juegan con pase o conducción", cumple: (r) => r.accion === "ADELANTE", sobre: seJuega, color: VERDE },
     { clave: "llegan", rotulo: "Remate o área", explica: "La posesión que nace del robo acaba en remate o con el balón en el área rival", cumple: llegaAlArea, sobre: conDesenlaceAnotado, color: VERDE },
     { clave: "remate", rotulo: "Remate", explica: "Acaban en remate", cumple: (r) => r.desenlace === "REMATE", sobre: null, color: VERDE },
@@ -484,7 +501,7 @@ const COLUMNAS_JUGADOR: Record<ModoTransiciones, ColumnaJugador<RoboVisto>[]> = 
   ],
   perdidas: [
     { tipo: "zonas", clave: "donde", rotulo: "Dónde pierde", explica: "Tercio y carril de cada pérdida, con el Castilla atacando hacia la derecha" },
-    { clave: "propio", rotulo: "En nuestro campo", explica: "Pérdidas en nuestro primer tercio: las que más peligro traen", cumple: (r) => zonaDe(r) === "campo propio", color: NARANJA },
+    { clave: "propio", rotulo: "En nuestro tercio", explica: "Pérdidas en nuestro primer tercio: las que más peligro traen", cumple: (r) => zonaDe(r) === "campo propio", color: NARANJA },
     { clave: "caras", rotulo: "Caras", explica: "Pérdidas caras: la posesión del rival acaba en remate o en nuestra área; el % es sobre las que tienen desenlace anotado", cumple: llegaAlArea, sobre: conDesenlaceAnotado, color: NARANJA },
     { clave: "remate", rotulo: "Remate rival", explica: "Acaban en remate del rival", cumple: (r) => r.desenlace === "REMATE", sobre: null, color: NARANJA },
     { clave: "adelante", rotulo: "Salen adelante", explica: "El rival sale hacia delante con pase o conducción; el % es sobre las que llega a jugar", cumple: (r) => r.accion === "ADELANTE", sobre: seJuega, color: NARANJA },
@@ -643,6 +660,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
   const nombreValor = (dimension: string, valor: string) => {
     if (dimension === "accion") return NOMBRE_ACCION[valor] ?? valor;
     if (dimension === "desenlace") return DESENLACES.find((d) => d.clave === valor)?.nombre ?? valor;
+    if (dimension === "zona") return dichoZona(valor);
     return valor;
   };
 
@@ -893,7 +911,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
     const sobre = dentro.length || 1;
     return {
       clave: z,
-      zona: z[0].toUpperCase() + z.slice(1),
+      zona: DichoZona(z),
       total: dentro.length,
       [nombreAdelante]: porcentajes ? Math.round((ade / sobre) * 100) : ade,
       [nombreHorizontal]: porcentajes ? Math.round((hor / sobre) * 100) : hor,
@@ -1084,7 +1102,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
       },
       {
         clave: "campo",
-        nombre: robosMode ? "Robos en campo rival" : "Pérdidas en campo propio",
+        nombre: robosMode ? "Robos en el último tercio" : "Pérdidas en nuestro tercio",
         actual: enCampo(robosMode ? "campo rival" : "campo propio")(actuales),
         media: mediaPorPartido(anteriores, enCampo(robosMode ? "campo rival" : "campo propio")),
         /* 08/11/2026: el mínimo y el máximo de los anteriores, para ver si el
@@ -1132,6 +1150,9 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
       bases: { total: actuales.length, juegan: jugadas(actuales).length, conDesenlace: seguidas(actuales).length },
       anteriores: { n: anteriores.length, opta: anterioresOpta },
       deOpta: comparado.robos.some(esDeOpta),
+      /* 27/12/2026 (jueces, análisis): la J17 de Opta frente a una media casi toda del vídeo, que cuenta distinto:
+         la diferencia se lee como tendencia, en gris y sin color de alarma. */
+      fuentesDistintas: comparado.robos.some(esDeOpta) && anterioresOpta < anteriores.length,
       /* 11/11/2026 (expertos, ronda 2): la base de la media ya no se repite
          en cada fila; la dice una vez el aviso de muestra de la tabla. */
       baseMedia,
@@ -1239,7 +1260,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
       */
       if (modo === "perdidas" && top.zona !== "campo propio") {
         const propio = zonas.find((z) => z.zona === "campo propio");
-        if (propio) frases.push(`En nuestro campo, las de más riesgo, perdimos ${propio.total} de ${total}.`);
+        if (propio) frases.push(`En nuestro tercio, las de más riesgo, perdimos ${propio.total} de ${total}.`);
         /* 17/11/2026 (ronda 19, fútbol): la tarea ya la dice el bloque «Qué entrenamos»; aquí no se repite. */
       }
     }
@@ -1303,14 +1324,14 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
             adelante: { tarea: "primera salida tras el robo", cuenta: "de cada robo, si el primer pase o la primera conducción va hacia delante", objetivo: (u) => `Que más del ${u} de los robos salga hacia delante`, filtro: [["accion", "HORIZONTAL_ATRAS"]] },
             llegan: { tarea: "acabar las transiciones en remate o área", cuenta: "los robos que acaban en remate o en el área en los 15 segundos siguientes", objetivo: (u) => `Que más del ${u} de los robos acabe en remate o en el área`, filtro: [["accion", "ADELANTE"]] },
             cortas: { tarea: "cuidar el balón recién robado", cuenta: "los balones robados que volvemos a perder en la misma transición", objetivo: (u) => `Que menos del ${u} de los balones robados se pierda al momento`, filtro: [["desenlace", "PERDIDA"]] },
-            campo: { tarea: "presión alta tras pérdida en campo rival", cuenta: "los robos en campo rival", objetivo: (u) => `Robar más de ${u} balones en campo rival`, filtro: [["zona", "campo rival"]] },
+            campo: { tarea: "presión alta tras pérdida en el último tercio", cuenta: "los robos en el último tercio", objetivo: (u) => `Robar más de ${u} balones en el último tercio`, filtro: [["zona", "campo rival"]] },
           }
         : {
             total: { tarea: "seguridad con balón", cuenta: "las pérdidas de cada serie", objetivo: (u) => `Perder menos de ${u} balones por partido`, filtro: [] },
             adelante: { tarea: "contrapresión tras la pérdida", cuenta: "de cada pérdida, si el rival consigue salir hacia delante", objetivo: (u) => `Que el rival salga hacia delante en menos del ${u} de nuestras pérdidas`, filtro: [["accion", "ADELANTE"]] },
             llegan: { tarea: "protección del área tras pérdida", cuenta: "las pérdidas que acaban en remate o en nuestra área en los 15 segundos siguientes", objetivo: (u) => `Que menos del ${u} de nuestras pérdidas acabe en remate o en nuestra área`, filtro: [["desenlace", "REMATE"], ["desenlace", "AREA"]] },
             cortas: { tarea: "recuperación inmediata", cuenta: "los balones perdidos que recuperamos en la misma transición", objetivo: (u) => `Recuperar al momento más del ${u} de los balones perdidos`, filtro: [["accion", "RECUPERAMOS"]] },
-            campo: { tarea: "salida de balón desde campo propio", cuenta: "las pérdidas en nuestro campo", objetivo: (u) => `Perder menos de ${u} balones en campo propio`, filtro: [["zona", "campo propio"]] },
+            campo: { tarea: "salida de balón desde nuestro tercio", cuenta: "las pérdidas en nuestro tercio", objetivo: (u) => `Perder menos de ${u} balones en nuestro tercio`, filtro: [["zona", "campo propio"]] },
           };
 
     /* 10/12/2026 (jueces, marketing): la que se sale de lo normal manda sobre
@@ -1390,6 +1411,13 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
     const tendencia = nRef < UMBRAL_TENDENCIA_PARTIDOS || comparativa.deOpta;
     const baseTitular = ` · media de ${nRef === 1 ? "un partido" : `${nRef} partidos`}${tendencia ? ", tendencia" : ""}`;
 
+    /* 27/12/2026 (jueces, partido): con «Qué entrenar» apagado, el titular era un objetivo pegado a un dato («Recuperar al
+       momento más del 45,3 %…: en la J17…»). Ahora una sola frase: «Contra el Huesca, la recuperamos al momento: 32,6 % (30 de 92);
+       nuestra media, 45,3 %». La base de la media, al ⓘ. */
+    const frase = `Contra el ${comparativa.rival}, ${m.nombre.charAt(0).toLowerCase()}${m.nombre.slice(1)}: ${cifra}; nuestra media, ${formato(m.media!)}`;
+    const baseInfo = `Media de ${nRef === 1 ? "un solo partido" : `los ${nRef} partidos anteriores`}${deDonde}${tendencia ? "; se lee como tendencia" : ""}.${comparativa.fuentesDistintas ? " Este partido sale de Opta y la media es casi toda del vídeo etiquetado, que cuenta distinto: fuentes distintas." : ""}`;
+    const barra = { valor: m.actual!, media: m.media!, tope: m.formato === formatoPorcentaje ? 100 : Math.max(m.actual!, m.media!, m.rango ? Math.max(m.rango[0], m.rango[1]) : 0) * 1.1 };
+
     if (!alarma) {
       const rangoCorto = m.rango && m.rango[0] !== m.rango[1] ? `, dentro de lo normal (de ${formato(Math.min(m.rango[0], m.rango[1]))} a ${formato(Math.max(m.rango[0], m.rango[1]))})` : "";
       return {
@@ -1403,6 +1431,13 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
         /* 14/12/2026 (jueces, partido): «Sin alarma» junto a «▲ algo peor» en la fila se contradecía. Si la más justa
            queda por debajo de la media (dentro de lo normal), el rótulo lo dice con las mismas palabras que la fila. */
         rotulo: `${porDebajo ? "Algo peor, dentro de lo normal" : "Sin alarma esta semana"}${tendencia ? " · tendencia" : ""}`,
+        /* 27/12/2026 (jueces, marketing): la pastilla dice de qué cifra habla («Robos en el último tercio: 2 (media 5,4) · tendencia»). */
+        rotuloCifra: `${m.nombre}: ${formato(m.actual!)} (media ${formato(m.media!)})${porDebajo ? ", algo peor" : ""}${tendencia ? " · tendencia" : ""}`,
+        clave: m.clave,
+        frase,
+        baseInfo,
+        barra,
+        fuentesDistintas: comparativa.fuentesDistintas,
         filtro,
       };
     }
@@ -1427,6 +1462,12 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
       /* 16/11/2026 (expertos, ronda 18): el rótulo sigue el sentido del dato;
          37 robos frente a 38,4 no es «para mantenerlo». */
       rotulo: mantener ? (porDebajo ? "Qué entrenamos para corregirlo" : "Qué entrenamos para mantenerlo") : "Lo que pide trabajo esta semana",
+      rotuloCifra: `${m.nombre}: ${formato(m.actual!)} (media ${formato(m.media!)})${tendencia ? " · tendencia" : ""}`,
+      clave: m.clave,
+      frase,
+      baseInfo,
+      barra,
+      fuentesDistintas: comparativa.fuentesDistintas,
       filtro,
     };
   }, [comparativa, modo]);
@@ -1546,8 +1587,8 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
     if (enZona && enZona.n > 0) {
       frases.push(
         modo === "robos"
-          ? `En campo rival roba sobre todo ${enZona.jugador} (${enZona.n}).`
-          : `En nuestro campo pierde sobre todo ${enZona.jugador} (${enZona.n}).`,
+          ? `En el último tercio roba sobre todo ${enZona.jugador} (${enZona.n}).`
+          : `En nuestro tercio pierde sobre todo ${enZona.jugador} (${enZona.n}).`,
       );
     }
 
@@ -1568,7 +1609,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
     if (!robos.length) return null;
     const zonas = (["campo rival", "medio campo", "campo propio"] as const).map((z) => ({ z, n: robos.filter((r) => zonaDe(r) === z).length }));
     const top = [...zonas].sort((a, b) => b.n - a.n)[0];
-    const dicho = (z: string) => (z === "campo propio" ? "nuestro campo" : z);
+    const dicho = dichoZona;
     /* 14/12/2026 (jueces, tercera vuelta): el resto con su recuento («9 de 32 en campo rival»), la misma población que la cifra grande. */
     const resto = zonas
       .filter((x) => x.z !== top.z && x.n > 0)
@@ -1605,14 +1646,16 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
           </>
         ),
         corto: !!tendenciaMuestra,
+        pastillaEnTarjeta: false,
       };
     }
     const propio = zonas.find((x) => x.z === "campo propio");
     const clave = zonas.find((x) => x.z === (modo === "robos" ? "campo rival" : "campo propio"));
     /* Sólo con un partido y sin filtros: la media de la comparativa es la de ese partido frente a los anteriores. */
     const claveCampo = unPartido && Object.keys(filtros).length === 0 && comparativa && comparado && unPartido.id === comparado.id ? comparativa.metricas.find((m) => m.clave === "campo") ?? null : null;
+    const pastillaEnTarjeta = !!(claveCampo && clave && claveCampo.media != null && queToca && !queToca.alarma && queToca.clave === "campo");
     const pctTop = robos.length ? (top.n / robos.length) * 100 : 0;
-    const riesgo = modo === "robos" ? "En campo rival, los que más valen" : "En nuestro campo, las de más riesgo";
+    const riesgo = modo === "robos" ? "En el último tercio, los que más valen" : "En nuestro tercio, las de más riesgo";
     const heroes = (
       <div className="grid min-w-0 gap-3 sm:grid-cols-2">
         <Heroe
@@ -1624,18 +1667,27 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
         />
         {claveCampo && clave ? (
           <Heroe
-            etiqueta={`${modo === "robos" ? "En campo rival" : "En nuestro campo"} · ${claveCampo.mejorAlto ? "más es mejor" : "menos es mejor"}`}
+            etiqueta={`${modo === "robos" ? "En el último tercio" : "En nuestro tercio"} · ${claveCampo.mejorAlto ? "más es mejor" : "menos es mejor"}`}
             valor={clave.n}
             unidad={`de ${robos.length} · ${pct(clave.n, robos.length)} %`}
             delta={
               claveCampo.media != null ? (
-                <DeltaCuenta dif={clave.n - claveCampo.media} sentido={claveCampo.mejorAlto ? "mas" : "menos"} texto={`media de los ${comparativa!.anteriores.n} anteriores, ${numeroCorto(claveCampo.media)} por partido`} />
+                <>
+                  {/* 27/12/2026 (jueces): «27, frente a 14,5 de media»; con la J de Opta frente a medias del vídeo, en gris («fuentes distintas, tendencia»). */}
+                  <DeltaCuenta
+                    dif={clave.n - claveCampo.media}
+                    sentido={comparativa!.fuentesDistintas ? null : claveCampo.mejorAlto ? "mas" : "menos"}
+                    texto={`frente a ${numeroCorto(claveCampo.media)} de media (${comparativa!.anteriores.n} anteriores)${comparativa!.fuentesDistintas ? " · fuentes distintas, tendencia" : ""}`}
+                  />
+                  {/* 27/12/2026 (jueces, análisis): «Algo peor, dentro de lo normal» dentro de la tarjeta de la que habla. */}
+                  {pastillaEnTarjeta && queToca ? <Pastilla color={ESTADO.neutro} titulo={queToca.titular}>{queToca.rotulo}</Pastilla> : null}
+                </>
               ) : undefined
             }
             pie={`${riesgo}${modo === "perdidas" ? " · la misma cuenta que Análisis de datos" : ""}`}
           />
         ) : modo === "perdidas" && propio ? (
-          <Heroe etiqueta="En nuestro campo · menos es mejor" valor={propio.n} unidad={`de ${robos.length} · ${pct(propio.n, robos.length)} %`} pie="Las de más riesgo · la misma cuenta que Análisis de datos" />
+          <Heroe etiqueta="En nuestro tercio · menos es mejor" valor={propio.n} unidad={`de ${robos.length} · ${pct(propio.n, robos.length)} %`} pie="Las de más riesgo · la misma cuenta que Análisis de datos" />
         ) : null}
       </div>
     );
@@ -1645,8 +1697,8 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
         <p className="mt-3 rounded-lg border border-[#C8A96B]/30 bg-[#C8A96B]/[0.06] px-2.5 py-1.5 text-[12.5px] leading-snug text-white/85">
           <b className="text-[var(--rmcf-gold-ink)]">Qué entrenamos · </b>
           {modo === "robos"
-            ? `presión alta tras pérdida en campo rival, contando los robos en campo rival de cada serie. Objetivo: más de ${numeroCorto(claveCampo.media)} por partido (la media de los ${comparativa!.anteriores.n} anteriores).`
-            : `salida de balón desde campo propio, contando las pérdidas en nuestro campo de cada serie. Objetivo: menos de ${numeroCorto(claveCampo.media)} por partido (la media de los ${comparativa!.anteriores.n} anteriores).`}
+            ? `presión alta tras pérdida en el último tercio, contando los robos en el último tercio de cada serie. Objetivo: más de ${numeroCorto(claveCampo.media)} por partido (la media de los ${comparativa!.anteriores.n} anteriores).`
+            : `salida de balón desde nuestro tercio, contando las pérdidas en nuestro tercio de cada serie. Objetivo: menos de ${numeroCorto(claveCampo.media)} por partido (la media de los ${comparativa!.anteriores.n} anteriores).`}
         </p>
       ) : null;
     return {
@@ -1664,6 +1716,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
         </>
       ),
       corto: !!tendenciaMuestra,
+      pastillaEnTarjeta,
     };
   })();
 
@@ -1715,10 +1768,12 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
   */
   const pastillaQueToca =
     queToca && !queToca.alarma ? (
-      <span className="inline-flex min-w-0 items-center gap-0.5">
-        <Pastilla color={ESTADO.neutro} titulo={queToca.titular}>
-          {queToca.rotulo}
-        </Pastilla>
+      <span className="inline-flex min-w-0 max-w-full items-center gap-0.5">
+        {enVisual && tituloCampo?.pastillaEnTarjeta ? null : (
+          <Pastilla color={ESTADO.neutro} titulo={queToca.titular}>
+            {queToca.rotuloCifra}
+          </Pastilla>
+        )}
         <InfoTip etiqueta="Frente a nuestra media">
           <span className="block font-semibold">{queToca.titular}.</span>
           {verEntrenar ? <span className="mt-1 block">Sin tarea nueva; se vigila en el próximo partido.</span> : null}
@@ -1730,11 +1785,24 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
       queToca && !queToca.alarma ? (
               enVisual ? null : <div className="mt-5">{pastillaQueToca}</div>
             ) : queToca ? (
-              <div className={`mt-5 rounded-2xl border px-4 py-3 ${queToca.alarma ? "border-amber-400/40 bg-amber-400/[0.06]" : "border-white/10 bg-white/[0.03]"}`}>
-                <p className={`text-[11px] font-semibold uppercase tracking-[0.16em] ${queToca.alarma ? "text-amber-300" : "text-white/60"}`}>{verEntrenar ? queToca.rotulo : "Frente a nuestra media"}</p>
-                <p className="mt-1 text-base font-semibold text-white sm:text-lg">{queToca.titular}</p>
-                {(verEntrenar ? queToca.lineas : queToca.lineas.slice(0, 1)).map((l, i) => (
-                  <p key={i} className={`mt-1 text-sm leading-relaxed ${i === 0 ? "text-white/85" : "text-white/75"}`}>
+              /* 27/12/2026 (jueces, partido): un titular de una frase y una barra con la raya de la media; la base, al ⓘ.
+                 Con fuentes distintas (Opta frente al vídeo), sin color de alarma. */
+              <div className={`mt-5 rounded-2xl border px-4 py-3 ${queToca.alarma && !queToca.fuentesDistintas ? "border-amber-400/40 bg-amber-400/[0.06]" : "border-white/10 bg-white/[0.03]"}`}>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p className={`text-[11px] font-semibold uppercase tracking-[0.16em] ${queToca.alarma && !queToca.fuentesDistintas ? "text-amber-300" : "text-white/60"}`}>{verEntrenar ? queToca.rotulo : "Frente a nuestra media"}</p>
+                  <InfoTip etiqueta="Frente a nuestra media: la base">{queToca.baseInfo}</InfoTip>
+                  {queToca.fuentesDistintas ? <Pastilla color={ESTADO.neutro}>fuentes distintas · tendencia</Pastilla> : null}
+                </div>
+                <p className="mt-1 text-base font-semibold text-white sm:text-lg">{verEntrenar ? queToca.titular : queToca.frase}</p>
+                <BarraConMedia
+                  valor={queToca.barra.valor}
+                  media={queToca.barra.media}
+                  tope={queToca.barra.tope}
+                  color={queToca.fuentesDistintas ? ESTADO.neutro : ORO}
+                  etiqueta={`${queToca.frase} (la raya es nuestra media)`}
+                />
+                {(verEntrenar ? queToca.lineas.slice(1) : []).map((l, i) => (
+                  <p key={i} className="mt-1 text-sm leading-relaxed text-white/75">
                     {l}
                   </p>
                 ))}
@@ -1811,7 +1879,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
           .reverse()
           .map((z) => {
             const n = paraCampo.filter((r) => r.carril && ZONA_EN_CAMPO[zonaDe(r)] === z).length;
-            return `${z} ${n} de ${paraCampo.length - sinSitio}${n > 0 && n < 5 ? " (tendencia)" : ""}`;
+            return `${dichoTercio(z)} ${n} de ${paraCampo.length - sinSitio}${n > 0 && n < 5 ? " (tendencia)" : ""}`;
           })
           .join(" · ")
       : "";
@@ -1882,6 +1950,8 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
                   <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" className="shrink-0"><circle cx="8" cy="8" r="6.5" fill="none" stroke="#FFFFFF" strokeWidth="1.8" strokeOpacity="0.9" /><circle cx="8" cy="8" r="3.6" fill="rgba(255,255,255,0.55)" stroke="rgba(8,11,15,0.8)" strokeWidth="1" /></svg> {modo === "robos" ? "acaba en remate o en el área" : "acaba en remate o en nuestra área"}
                 </span>
                 {/* 20/11/2026 (ronda 4, marketing): como en faltas, que se sepa que cada punto abre su vídeo. */}
+                {/* 27/12/2026 (jueces, fútbol): cómo se lee la cifra de cada casilla, a la vista y no sólo en el ⓘ. */}
+                <span>«3↑ · 5»: 3 salen hacia delante y 5 no · * menos de 5, tendencia</span>
                 <span className="font-semibold">Toca un punto: su vídeo, Hudl y su fila</span>
                 {/* «Se lee…» y «Por tercio…», al ⓘ del bloque (17/12/2026). */}
                 {/* En línea: el pie del campo es verde oscuro en los dos temas
@@ -1896,7 +1966,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
         {casilla && enCasilla.length > 0 ? (
           <div className="border-t border-white/10 px-3 py-3 sm:px-4" aria-label={`${T.unidad} de la casilla`}>
             <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-white/60">
-              {casilla.zona === "campo propio" ? "Nuestro campo" : casilla.zona.charAt(0).toUpperCase() + casilla.zona.slice(1)} · {casilla.carril === "centro" ? "por el centro" : `por la ${casilla.carril}`} · {enCasilla.length} {enCasilla.length === 1 ? T.unidadUna : T.unidad}
+              {DichoZona(casilla.zona)} · {casilla.carril === "centro" ? "por el centro" : `por la ${casilla.carril}`} · {enCasilla.length} {enCasilla.length === 1 ? T.unidadUna : T.unidad}
             </p>
             <ol className="mt-2 grid min-w-0 gap-1 sm:grid-cols-2">
               {enCasilla.map((r) => (
@@ -2750,7 +2820,7 @@ export function PantallaTransiciones({ modo }: { modo: ModoTransiciones }) {
                           </td>
 
                           <td className="whitespace-nowrap px-4 py-3 text-white/60">
-                            {celda("zona", zonaDe(r))}
+                            {celda("zona", zonaDe(r), DichoZona(zonaDe(r)))}
                           </td>
 
                           <td className="whitespace-nowrap px-4 py-3 text-white/40">

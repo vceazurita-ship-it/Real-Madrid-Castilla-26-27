@@ -1,5 +1,7 @@
 @echo off
 setlocal enabledelayedexpansion
+rem  27/12/2026: los pasos que fallan, para que Ajustes diga cual.
+set "PASOS_FALLO="
 
 rem ===================================================================
 rem  ACTUALIZACION DIARIA DE LA JORNADA
@@ -186,6 +188,7 @@ call node scripts\rivals-informe.mjs --refrescar >> "%LOG%" 2>&1
 if errorlevel 1 (
   echo FALLO en rivals-informe ^(codigo !errorlevel!^) >> "%LOG%"
   set "HUBO_FALLO=1"
+  set "PASOS_FALLO=!PASOS_FALLO!, rivals-informe"
 )
 :tras_1
 
@@ -288,6 +291,7 @@ call node scripts\rivals-stats.mjs --refrescar >> "%LOG%" 2>&1
 if errorlevel 1 (
   echo FALLO en rivals-stats ^(codigo !errorlevel!^) >> "%LOG%"
   set "HUBO_FALLO=1"
+  set "PASOS_FALLO=!PASOS_FALLO!, rivals-stats"
 )
 :tras_2
 
@@ -309,6 +313,7 @@ if defined BESOCCER_CERRADO (
   if errorlevel 1 (
     echo FALLO en castilla-besoccer ^(codigo !errorlevel!^) >> "%LOG%"
     set "HUBO_FALLO=1"
+    set "PASOS_FALLO=!PASOS_FALLO!, castilla-besoccer"
   )
 )
 rem  Vistas de los clips en el canal de YouTube (06/11/2026): la foto del dia
@@ -335,10 +340,12 @@ if "!COD_VAL!"=="2" (
   if errorlevel 1 (
     echo FALLO en valoraciones-besoccer ^(codigo !errorlevel!^) >> "%LOG%"
     set "HUBO_FALLO=1"
+    set "PASOS_FALLO=!PASOS_FALLO!, valoraciones-besoccer"
   )
 ) else if not "!COD_VAL!"=="0" (
   echo FALLO en valoraciones-opta ^(codigo !COD_VAL!^) >> "%LOG%"
   set "HUBO_FALLO=1"
+  set "PASOS_FALLO=!PASOS_FALLO!, valoraciones-opta"
 )
 :tras_3
 
@@ -367,6 +374,7 @@ if defined BESOCCER_CERRADO (
     if errorlevel 1 (
       echo FALLO en rivals-cotejo-opta ^(codigo !errorlevel!^) >> "%LOG%"
       set "HUBO_FALLO=1"
+      set "PASOS_FALLO=!PASOS_FALLO!, rivals-cotejo-opta"
       call node scripts\nube-pasos.mjs apunta rivals-cotejo-opta fallo pc >> "%LOG%" 2>&1
     ) else (
       call node scripts\nube-pasos.mjs apunta rivals-cotejo-opta ok pc >> "%LOG%" 2>&1
@@ -377,6 +385,7 @@ if defined BESOCCER_CERRADO (
   if errorlevel 1 (
     echo FALLO en rivals-cotejo ^(codigo !errorlevel!^) >> "%LOG%"
     set "HUBO_FALLO=1"
+    set "PASOS_FALLO=!PASOS_FALLO!, rivals-cotejo"
   )
 )
 :tras_4
@@ -398,6 +407,7 @@ call node scripts\rivals-dorsales.mjs >> "%LOG%" 2>&1
 if errorlevel 1 (
   echo FALLO en rivals-dorsales ^(codigo !errorlevel!^) >> "%LOG%"
   set "HUBO_FALLO=1"
+  set "PASOS_FALLO=!PASOS_FALLO!, rivals-dorsales"
 )
 :tras_5
 
@@ -423,6 +433,7 @@ call node scripts\rivals-fotos.mjs --todos --escribir >> "%LOG%" 2>&1
 if errorlevel 1 (
   echo FALLO en rivals-fotos ^(codigo !errorlevel!^) >> "%LOG%"
   set "HUBO_FALLO=1"
+  set "PASOS_FALLO=!PASOS_FALLO!, rivals-fotos"
 )
 :tras_6
 
@@ -447,6 +458,7 @@ if not errorlevel 1 (
   if errorlevel 1 (
     echo FALLO en quiniela-resultados ^(codigo !errorlevel!^) >> "%LOG%"
     set "HUBO_FALLO=1"
+    set "PASOS_FALLO=!PASOS_FALLO!, quiniela-resultados"
     call node scripts\nube-pasos.mjs apunta quiniela-resultados fallo pc >> "%LOG%" 2>&1
   ) else (
     call node scripts\nube-pasos.mjs apunta quiniela-resultados ok pc >> "%LOG%" 2>&1
@@ -574,7 +586,8 @@ if defined HUBO_FALLO (
 
   rem  El encargo se contesta igual: lo que ha salido bien ya esta arriba, y
   rem  la repeticion de dentro de dos horas vuelve a por lo que falto.
-  if defined PEDIDO call node scripts\peticion-nocturna.cjs --hecho rivales "hecha con algun fallo; el registro esta en .cache\jornada-nocturna" --fallo >> "%LOG%" 2>&1
+  if not defined PASOS_FALLO set "PASOS_FALLO=, algun paso"
+  if defined PEDIDO call node scripts\peticion-nocturna.cjs --hecho rivales "hecha con algun fallo en: !PASOS_FALLO:~2!; el registro esta en .cache\jornada-nocturna" --fallo >> "%LOG%" 2>&1
 ) else (
   echo Terminado sin incidencias · %DATE% %TIME% >> "%LOG%"
   echo Terminado sin incidencias.

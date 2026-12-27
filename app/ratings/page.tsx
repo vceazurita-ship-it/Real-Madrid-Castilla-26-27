@@ -197,6 +197,19 @@ export default function RatingsPage() {
     return [d ? `${d[3]}/${d[2]}` : "", rival ? `contra ${rival}` : ""].filter(Boolean).join(", ");
   }, [matchSummaries]);
 
+  /* 27/12/2026 (fútbol y marketing): partidos ya jugados (con marcador) que no tienen nada guardado
+     (ni nota ni «sin valorar»), desde el primer partido con nota: lo que falta por registrar. */
+  const porValorar = useMemo(() => {
+    const primero = matchSummaries.find((item) => item.rated > 0)?.match.date ?? "";
+    if (!primero) return [];
+    return allMatches
+      .filter((m) => m.date && m.date >= primero && String(m.result ?? "").trim() && !season.matches[m.id])
+      .map((m) => {
+        const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(m.date);
+        return { id: m.id, rival: String(m.opponent ?? "").trim(), fecha: d ? `${d[3]}/${d[2]}` : "" };
+      });
+  }, [allMatches, matchSummaries, season]);
+
   const loading = status === "loading" || loadingPlayers;
 
   return (
@@ -297,6 +310,11 @@ export default function RatingsPage() {
                     ranked={ranked}
                     matchSummaries={matchSummaries}
                     onSelectPlayer={selectPlayer}
+                    porValorar={porValorar}
+                    onValorar={(matchId) => {
+                      setEditMatchId(matchId);
+                      void goToTab("registrar");
+                    }}
                   />
                 )}
 

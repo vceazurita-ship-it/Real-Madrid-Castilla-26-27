@@ -181,8 +181,11 @@ export function MapaRemates({
   alPincharGol,
   listaGoles = true,
   cifrasKit = false,
+  partidoInicial = "",
 }: {
   remates: Remate[];
+  /** 27/12/2026: abre con este partido elegido en «Partido» (desde «Ver nuestros remates» del post). */
+  partidoInicial?: string;
   /**
    * 17/12/2026 (estilo visual común, /analisis-goles): las cuatro cifras como
    * `Heroe` del kit (número grande en Geist Mono, una línea de base y la
@@ -221,7 +224,7 @@ export function MapaRemates({
   | abrir Opta ProVision o Wyscout con el partido y el minuto a mano.
   */
   const [soloGoles, setSoloGoles] = useState(soloGolesInicial);
-  const [partido, setPartido] = useState("");
+  const [partido, setPartido] = useState(partidoInicial);
   const partidos = useMemo(() => {
     const m = new Map<string, { clave: string; fecha: string; nombre: string }>();
     for (const x of remates) {
@@ -285,18 +288,19 @@ export function MapaRemates({
           <Heroe
             etiqueta={rotuloGoles ?? (enContra ? "Goles encajados" : "Goles")}
             valor={String(r.goles)}
-            pie={`xG ${dec(r.xG, 1)}`}
+            /* 27/12/2026 (jueces, partido y visual): «+7,2» de golpeo junto a 14 goles de 21,1 esperados se leía al revés; el pie dice ya si marca más o menos de lo esperado. */
+            pie={`xG ${dec(r.xG, 1)} · ${Math.abs(r.golesMenosXG) < 0.05 ? "lo esperado" : `${enContra ? "encaja" : "marca"} ${dec(Math.abs(r.golesMenosXG), 1)} ${r.golesMenosXG < 0 ? "menos" : "más"} de lo esperado`}`}
             info={`Goles esperados (xG) ${dec(r.xG, 1)}: ${Math.abs(r.golesMenosXG) < 0.05 ? "lo esperado" : `${enContra ? "encaja" : "marca"} ${dec(Math.abs(r.golesMenosXG), 1)} ${r.golesMenosXG < 0 ? "menos" : "más"} de lo esperado`}.`}
           />
           <Heroe
-            etiqueta="xG por remate"
+            etiqueta="xG/remate"
             valor={dec(r.xGPorRemate)}
             pie={r.pctPuerta != null ? `${pct(r.pctPuerta)} a puerta` : undefined}
             info={`Goles esperados por remate: lo que vale, de media, cada remate al salir.${referenciaXgRemate && !delPartido ? ` Su media, ${dec(referenciaXgRemate.valor)} (${referenciaXgRemate.partidos} partidos).` : ""}`}
           />
           {r.xGOTmenosXG != null && (
             <Heroe
-              etiqueta="Calidad del golpeo"
+              etiqueta="Golpeo"
               valor={conSigno(r.xGOTmenosXG, 1)}
               pie={r.pctPuerta != null && r.remates ? `${r.aPuerta} a puerta de ${r.remates}` : undefined}
               info={[
@@ -304,7 +308,7 @@ export function MapaRemates({
                   ? `sus ${r.aPuerta} ${r.aPuerta === 1 ? "tiro" : "tiros"} a puerta valían ${dec(base.filter((x) => x.aPuerta).reduce((s, x) => s + x.xG, 0), 1)} de goles esperados antes del golpeo y ${dec(base.filter((x) => x.aPuerta).reduce((s, x) => s + x.xGOT, 0), 1)} después; el portero ${r.aPuerta === 1 ? "lo paró" : "los paró"}`
                   : enContra
                     ? "xG de sus remates a puerta menos xG de sus remates: + es que remataron mejor de lo que valía la ocasión"
-                    : "lo que valen sus remates a puerta frente a lo que valían al salir: + es que golpea bien",
+                    : "calidad del golpeo: lo que valen sus remates a puerta frente a lo que valían al salir; + es que coloca bien, aunque no dice si marca (eso, en el pie de Goles)",
                 r.partidos === 1 ? "un solo partido: tendencia" : "",
               ]
                 .filter(Boolean)
@@ -627,6 +631,7 @@ export function RematesEquipo({
   titulo,
   inicial,
   alElegir,
+  partidoInicial,
 }: {
   datos: DatosOpta;
   teamId?: string;
@@ -634,6 +639,8 @@ export function RematesEquipo({
   inicial?: string;
   /** 10/11/2026: el equipo elegido, para que la lectura de al lado abra con él. */
   alElegir?: (nombre: string) => void;
+  /** 27/12/2026: el partido con el que abre el mapa. */
+  partidoInicial?: string;
 }) {
   const { remates, cargando, hay } = useRemates(datos);
   const equipos = useMemo(() => equiposDe(datos), [datos]);
@@ -723,7 +730,7 @@ export function RematesEquipo({
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="min-w-0">
-          <MapaRemates remates={filtrados} enContra={lado === "contra"} ariaLabel={`Mapa de remates ${lado === "favor" ? "de" : "contra"} ${nombre}`} />
+          <MapaRemates remates={filtrados} enContra={lado === "contra"} partidoInicial={partidoInicial} ariaLabel={`Mapa de remates ${lado === "favor" ? "de" : "contra"} ${nombre}`} />
           {enPropia > 0 && situacion === "todas" && cuerpo === "todos" && !jugador && (
             <p className="mt-1 text-xs text-white/50">
               {`${lado === "favor" ? "Le marcaron además" : "Encajó además"} ${enPropia === 1 ? "un gol" : `${enPropia} goles`} en propia puerta, que no ${
@@ -745,7 +752,8 @@ export function RematesEquipo({
                   <th className="py-1.5 pr-2 text-right font-semibold">xG</th>
                   <th className="py-1.5 pr-2 text-right font-semibold" title="xG por remate">xG/rem.</th>
                   <th className="py-1.5 pr-2 text-right font-semibold">A puerta</th>
-                  <th className="py-1.5 text-right font-semibold" title="xGOT − xG de sus remates a puerta">xGOT−xG</th>
+                  {/* 27/12/2026 (jueces, fútbol): el mismo nombre que la tarjeta de encima; la fórmula, en el título. */}
+                  <th className="py-1.5 text-right font-semibold" title="xGOT − xG de sus remates a puerta: + es que coloca mejor de lo que pedía la ocasión">Calidad del golpeo</th>
                 </tr>
               </thead>
               <tbody>
@@ -756,12 +764,19 @@ export function RematesEquipo({
                     className={`cursor-pointer border-b border-white/[0.06] hover:bg-white/[0.04] ${jugador === t.clave ? "bg-white/[0.06]" : ""}`}
                   >
                     <td className="max-w-[160px] truncate py-1.5 pr-2 text-white/85" title={t.equipo || undefined}>
-                      {t.nombre}
+                      {/* 27/12/2026 (jueces, fútbol): el nombre de los nuestros lleva a su ficha; tocar el resto de la fila sigue filtrando. */}
+                      {lado === "favor" && teamId === CASTILLA_OPTA ? (
+                        <Link href={`/individual?nombre=${encodeURIComponent(t.nombre)}`} onClick={(e) => e.stopPropagation()} className="underline decoration-dotted underline-offset-2 hover:text-[var(--rmcf-gold-ink)]">
+                          {t.nombre}
+                        </Link>
+                      ) : (
+                        t.nombre
+                      )}
                       {t.equipo && <EtiquetaEquipo nombre={t.equipo} lado={12} className="ml-1 align-middle text-xs text-white/45" />}
                     </td>
                     <td className="py-1.5 pr-2 text-right text-white/75">{t.remates}</td>
                     <td className="py-1.5 pr-2 text-right text-white/75">{t.goles}</td>
-                    <td className="py-1.5 pr-2 text-right text-white/75">{dec(t.xG)}</td>
+                    <td className="py-1.5 pr-2 text-right text-white/75">{dec(t.xG, 1)}</td>
                     <td className="py-1.5 pr-2 text-right text-white/75">{dec(t.xGPorRemate)}</td>
                     <td className="py-1.5 pr-2 text-right text-white/75">{pct(t.pctPuerta)}</td>
                     <td className="py-1.5 text-right text-white/75">{conSigno(t.xGOTmenosXG)}</td>

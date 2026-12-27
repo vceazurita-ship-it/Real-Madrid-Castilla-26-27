@@ -57,10 +57,13 @@ export function PendienteFuente({
   className = "",
   comoSello = false,
   enPositivo = false,
+  prefijo = "",
 }: {
   fuente?: FuenteDatos;
   className?: string;
   comoSello?: boolean;
+  /** De quién son las fechas, delante del sello: «Nuestros partidos: » (27/12/2026, Plan de partido: chocaba con el «hasta» de las pantallas del rival). */
+  prefijo?: string;
   /**
    * 14/12/2026 (jueces de Plantilla): una línea gris que dice hasta dónde
    * llega la fuente que se está viendo, en positivo y sin nombrar la otra:
@@ -96,6 +99,7 @@ export function PendienteFuente({
       .map((x) => `${NOMBRE_FUENTE_DATOS[x]}, ${f.hasta[x] ? `hasta el ${fechaDia(f.hasta[x])}` : "sin este partido"}`);
     return (
       <p className={`min-w-0 text-[11px] leading-snug text-white/50 ${className}`} role="note" data-export-hide>
+        {prefijo}
         {partes.join(" · ")}
         {tienen.length ? ` · ${nombrePartido(f.ultimo)}, ya con ${tienen.map((x) => NOMBRE_FUENTE_DATOS[x]).join(" y ")}` : ""}
       </p>

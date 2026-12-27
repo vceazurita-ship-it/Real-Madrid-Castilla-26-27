@@ -89,7 +89,13 @@ export function RepositorioCultura({
   enlazaUrl = false,
   antesDeLaVista,
   barra,
+  arriba,
+  junto,
 }: {
+  /** 27/12/2026 (guionista): lo que va antes de las acciones (el gráfico de valores, justo bajo el titular). */
+  arriba?: ReactNode;
+  /** 27/12/2026 (guionista): enlaces en la misma fila que Proyectar y Exportar. */
+  junto?: ReactNode;
   /** 17/11/2026: la fila de acciones junto a las descargas (en /identidad-cultura). */
   barra?: ReactNode;
   /** La diapositiva activa va en `#diapo-N` (sólo en /identidad-cultura). */
@@ -504,6 +510,8 @@ export function RepositorioCultura({
                 a veces se quiere el PDF para leerlo antes de decidir.
                 30/10/2026: el documento y sus descargas, en un solo panel; la
                 ruta del fichero ya no sale (tampoco al administrador). */}
+            {arriba}
+
             {previa ? (
               <ExportaCultura documento={aLaVista} />
             ) : (
@@ -524,17 +532,18 @@ export function RepositorioCultura({
                   .filter(Boolean)
                   .join(" · ")}
                 accion={
-                  admin === true &&
-                  documento &&
-                  esSubido(documento, guardado) && (
-                    <Button
-                      tone="danger"
-                      icon={Trash2}
-                      onClick={() => borra(documento.id, documento.titulo)}
-                    >
-                      Quitar
-                    </Button>
-                  )
+                  <>
+                    {junto}
+                    {admin === true && documento && esSubido(documento, guardado) && (
+                      <Button
+                        tone="danger"
+                        icon={Trash2}
+                        onClick={() => borra(documento.id, documento.titulo)}
+                      >
+                        Quitar
+                      </Button>
+                    )}
+                  </>
                 }
               />
             )}

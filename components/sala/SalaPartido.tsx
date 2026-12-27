@@ -23,7 +23,7 @@ import Link from "next/link";
 import { ArrowUpRight, ChevronLeft, Maximize2, Minimize2, Pause, Play, Radio, SkipForward, SlidersHorizontal } from "lucide-react";
 
 import { useAdmin } from "@/hooks/useAdmin";
-import { alertas, calibracion, cifrasHasta, esAcabado, fichasDeGol, queTocar, hitos as hitosDe, inicioSegunda, nombreEquipoCorto, parteEn, partidoDe, probabilidad, relojEn, resultadoJusto, titular, tramoDe, type DocPartido, type Partido, type TramoClave } from "@/lib/sala/modelo";
+import { alertas, calibracion, cifrasHasta, esAcabado, consignasDeGoles, fichasDeGol, queTocar, hitos as hitosDe, inicioSegunda, nombreEquipoCorto, parteEn, partidoDe, probabilidad, relojEn, resultadoJusto, titular, tramoDe, type DocPartido, type Partido, type TramoClave } from "@/lib/sala/modelo";
 import { traeJson } from "@/lib/hojaCsv";
 import { mismoClub } from "@/lib/rivals/mismoClub";
 import { urlPostDelPartido } from "@/lib/post-partido";
@@ -587,6 +587,23 @@ export function SalaPartido() {
     const fila = filaDelPlan(filasPlan, partido, mismoClub);
     return fila ? { cruces: planEnElCampo(partido, fila, tVista, { yo: habYo, el: habEl }), jornada: fila.JORNADA ? `jornada ${String(fila.JORNADA)}` : "", id: fila.ID ? String(fila.ID) : "" } : null;
   }, [partido, conPlan, filasPlan, tVista, habYo, habEl]);
+  /*
+   * EL PLAN DEL PRÓXIMO PARTIDO (27/12/2026, jueces: acabado el partido, «Abrir el plan de partido» llevaba
+   * al del rival ya jugado). La fila del plan con la fecha siguiente a este partido; el del jugado sigue en
+   * la fila de enlaces de arriba.
+   */
+  const planProximo = useMemo(() => {
+    if (!partido?.nuestro || !filasPlan.length) return null;
+    const dia = Date.parse(`${partido.fecha.slice(0, 10)}T12:00:00Z`);
+    if (!Number.isFinite(dia)) return null;
+    let mejor: { id: string; equipo: string; d: number } | null = null;
+    for (const f of filasPlan) {
+      const fe = Date.parse(`${String(f.FECHA ?? "").slice(0, 10)}T12:00:00Z`);
+      if (!Number.isFinite(fe) || fe <= dia + 864e5 || !f.ID) continue;
+      if (!mejor || fe < mejor.d) mejor = { id: String(f.ID), equipo: String(f.EQUIPO ?? ""), d: fe };
+    }
+    return mejor;
+  }, [partido, filasPlan]);
   const cruce = useMemo(() => {
     if (!partido?.nuestro || !conPlan) return null;
     const duelos = duelosCruzados(partido, tVista, habYo, habEl, previstos.duelos);
@@ -665,8 +682,17 @@ export function SalaPartido() {
     const enDescanso = parteEn(partido, tVista) === 1 && tVista >= 44;
     const v = tramo !== "todo" ? tramoDe(partido, tramo, tVista) : enDescanso ? p1 : null;
     const w = v ?? tramoDe(partido, "todo", tVista);
-    return w && tVista >= 15 ? queTocar(partido, w.desde, w.hasta, w.parte, k) : [];
-  }, [partido, k, calculo, tramo, tVista]);
+    const base = w && tVista >= 15 ? queTocar(partido, w.desde, w.hasta, w.parte, k) : [];
+    if (modo !== "final" || tramo !== "todo") return base;
+    /*
+     * 27/12/2026 (juez de fútbol): con el partido acabado, también los goles que encajamos con su origen (dos
+     * como mucho) y, hasta llegar a tres consignas, las tarjetas «a corregir» de En una mirada con muestra.
+     */
+    const goles = consignasDeGoles(partido, calculo.fichas).slice(0, 2);
+    const mirada = (cruce?.mirada ?? []).filter((c) => c.tono === "mal" && !c.poca && c.orden).map((c, i) => ({ clave: `mirada-${i}`, texto: `${c.texto}: ${c.orden}.` }));
+    const con = [...base, ...goles];
+    return [...con, ...mirada.slice(0, Math.max(0, 3 - con.length))];
+  }, [partido, k, calculo, tramo, tVista, modo, cruce]);
   const clavesTocar = useMemo(() => new Set(tocar.map((x) => x.clave)), [tocar]);
   /*
    * 14/12/2026 (3.ª vuelta, análisis y marketing): la métrica que sostiene cada orden de «Qué tocamos»,
@@ -771,14 +797,14 @@ export function SalaPartido() {
 
             {tocar.length > 0 &&
               (modo === "final" ? (
-                <QueTocamos lista={tocar} final apoyo={apoyoTocar} planHref={plan?.id ? `/match-preparation?rival=${encodeURIComponent(plan.id)}` : ""} />
+                <QueTocamos lista={tocar} final apoyo={apoyoTocar} p={partido} planHref={planProximo ? `/match-preparation?rival=${encodeURIComponent(planProximo.id)}` : ""} planTexto={planProximo ? `Plan del próximo partido${planProximo.equipo ? `: ${nombreEquipoCorto(planProximo.equipo)}` : ""} →` : undefined} />
               ) : (
                 /* 29/11/2026 (análisis): en juego, la consigna semanal no compite con el partido: plegada. */
                 <details className="rounded-2xl" style={{ border: "1px solid rgba(233,196,106,0.45)" }}>
                   <summary className="cursor-pointer px-4 py-3 text-[15px] font-bold" style={{ color: S.oro }}>
                     Qué tocar ahora · {tocar.length} {tocar.length === 1 ? "consigna" : "consignas"}
                   </summary>
-                  <QueTocamos lista={tocar} final={false} apoyo={apoyoTocar} planHref={plan?.id ? `/match-preparation?rival=${encodeURIComponent(plan.id)}` : ""} />
+                  <QueTocamos lista={tocar} final={false} apoyo={apoyoTocar} p={partido} planHref={plan?.id ? `/match-preparation?rival=${encodeURIComponent(plan.id)}` : ""} />
                 </details>
               ))}
 
@@ -836,7 +862,7 @@ export function SalaPartido() {
           </div>
         ),
       } : null,
-    [partido, calculo, k, ventana, tVista, modo, avisoDominio, avisos, lectura, omitir, tocar, apoyoTocar, disponibles, tramo, capa, fuente, haciaDonde, plan, enlaceJugador, cruce, habituales, previos.lista, previstos, habYo, habEl, columna, rivalOpta, sueleLin],
+    [partido, calculo, k, ventana, tVista, modo, avisoDominio, avisos, lectura, omitir, tocar, apoyoTocar, disponibles, tramo, capa, fuente, haciaDonde, plan, planProximo, enlaceJugador, cruce, habituales, previos.lista, previstos, habYo, habEl, columna, rivalOpta, sueleLin],
   );
 
   const tv = pantalla || tvUrl;
@@ -1204,8 +1230,8 @@ export function SalaPartido() {
             {paneles && (
               /* 30/11/2026 (jueces a 390 px): el «⋮» flotante (abajo a la derecha) tapaba el último bloque; en el móvil la fila deja su hueco a la derecha. */
               /* 07/12/2026 (jueces a 390 px: «se corta sin aviso»): flecha en el borde mientras quede algo y la pestaña vista, siempre a la vista. */
-              /* 11/12/2026 (jueces a 390 px: «la barra de pestañas queda recortada»): en el móvil se parte en líneas y se ven todas; desde sm, una fila. */
-              <FilaDesliza etiqueta="Ir a" fuera="mx-auto max-w-[1600px]" derecha={40} activo={bloqueVisto} className="flex min-w-0 flex-wrap items-center gap-1 pb-2 pl-3 pr-12 sm:flex-nowrap sm:gap-1.5 sm:overflow-x-auto sm:px-6">
+              /* 11/12/2026 (jueces a 390 px: «la barra de pestañas queda recortada»): en el móvil se partía en líneas. 27/12/2026 (marketing: «tres filas a 390 px»): una sola fila deslizable con su flecha y fundido (FilaDesliza). */
+              <FilaDesliza etiqueta="Ir a" fuera="mx-auto max-w-[1600px]" derecha={40} activo={bloqueVisto} className="flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto pb-2 pl-3 pr-12 [scrollbar-width:none] sm:gap-1.5 sm:px-6">
                 {irA.map(([id, texto]) => {
                   const activo = bloqueVisto === id;
                   return (

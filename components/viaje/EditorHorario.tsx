@@ -867,7 +867,8 @@ function TarjetaDia({
         */}
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {plegado && citas.length > 0 && (
-            <Button icon={Pencil} tone="primary" onClick={onPliega} title="Abrir el día para cambiar sus citas">
+            /* 27/12/2026 (jueces de fútbol): secundario; el único botón en oro de /desplazamiento es «Sacar los documentos». */
+            <Button icon={Pencil} onClick={onPliega} title="Abrir el día para cambiar sus citas">
               Editar
             </Button>
           )}

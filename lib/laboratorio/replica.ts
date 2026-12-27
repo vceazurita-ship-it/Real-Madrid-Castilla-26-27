@@ -928,9 +928,14 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
     } else {
       titular = `${marca}${desdeM}${xgTxt} en el ${g.minuto + 1}′`;
     }
+    /* 27/12/2026 (los tres jueces: «falta el pase, que sí está en “Quién la hizo”»): el último pase, su propio hito para pararse ahí en la charla. */
+    if (remate && ultimoPase && ultimoPase !== primero) {
+      const zPase = ultimoPase[1] != null && ultimoPase[2] != null ? ` ${zona(ultimoPase[1], ultimoPase[2])}` : "";
+      frases.push({ t: ultimoPase[0], rotulo: `Pase de ${quien(ultimoPase)}`, texto: `${quien(ultimoPase)} da el pase del gol${zPase}.` });
+    }
     if (remate) {
       const area = enArea == null ? "" : enArea === 0 ? ", sin nadie de los nuestros en el área" : ` con ${enArea} de los nuestros en el área`;
-      const atras = detrasPase ? `; detrás del balón quedaban ${detrasPase.n} de ${detrasPase.base} para la pérdida` : "";
+      const atras = detrasPase ? `; cubriendo por si se perdía, ${detrasPase.n} de ${detrasPase.base} por detrás del balón` : "";
       frases.push(
         propia
           ? { t: remate[0], rotulo: golDe, texto: `${autorCorto} la mete en su portería${area}${atras}.` }
@@ -1020,6 +1025,13 @@ export type Accion = {
   remates: number;
   /** Goles del que tiene el balón asignados a esta acción. */
   goles: number;
+  /**
+   * 27/12/2026 (fútbol y marketing: «balón parado a favor (19 de 30) no dice qué entra»):
+   * en las de balón parado (fases 3 y 6), con qué se reanuda: córner o falta de Opta en la
+   * parada que la precede; lo demás (banda, puerta, saque inicial), «otro», porque Opta no lo
+   * marca en este documento.
+   */
+  saque?: "corner" | "falta" | "otro";
 };
 export const durMinAccion = (f: number) => (f === 2 || f === 5 ? 3 : 4);
 
@@ -1109,7 +1121,16 @@ export function accionesPorFase(doc: DocReplica): Accion[] {
           fin = mismo ? (falta ? "falta" : corner ? "corner" : "saca") : falta || offside ? "faltaOtro" : "fuera";
         }
       }
-      out.push({ parte, desde, hasta, fase: t.f, fin, remates: t.remates, goles: t.goles });
+      let saque: Accion["saque"];
+      if (t.f === 3 || t.f === 6) {
+        /* La parada que la precede: desde el último instante en juego hasta 2 s después de arrancar. */
+        let n0 = t.k - 1;
+        while (n0 >= 0 && !Number(fz[n0] ?? 0)) n0--;
+        const ini = P.ini + (n0 + 1) / doc.hz - 1;
+        const antes = evs.filter((x) => x[1] >= ini && x[1] <= desde + 2);
+        saque = antes.some((x) => x[4] === "Corner") ? "corner" : antes.some((x) => x[4] === "FreeKick") ? "falta" : "otro";
+      }
+      out.push({ parte, desde, hasta, fase: t.f, fin, remates: t.remates, goles: t.goles, ...(saque ? { saque } : {}) });
     }
   }
   return out;

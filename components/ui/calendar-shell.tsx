@@ -600,7 +600,7 @@ function DayCell({
         !isCurrentMonth && !outOfSeason && "opacity-80"
       )}
     >
-      <div className="mb-2 flex items-center justify-between gap-2 md:mb-3">
+      <div className="mb-2 flex items-start justify-between gap-2 md:mb-3">
         <div
           className={cn(
             "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold md:h-8 md:w-8 md:text-sm",
@@ -614,7 +614,8 @@ function DayCell({
           {date.getDate()}
         </div>
 
-        {cell.badges}
+        {/* 27/12/2026 (jueces): las pastillas no salen de su casilla; si no caben, saltan de línea. */}
+        {cell.badges ? <div className="flex min-w-0 flex-1 justify-end">{cell.badges}</div> : null}
       </div>
 
       {cell.children && (

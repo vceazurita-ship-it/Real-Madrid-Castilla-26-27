@@ -36,7 +36,7 @@ import { AnalisisVisual } from "@/components/coding/AnalisisVisual";
 import { jugadorDePlantilla } from "@/lib/coding/jugador-de-video";
 import { dorsalFiable, dorsalesRepetidos } from "@/lib/coding/plantillas-rivales";
 import { useRivalPerfiles } from "@/hooks/useRivalPerfiles";
-import { asignaPerfiles, type PerfilWyscout, type RasgoWyscout } from "@/lib/rivals/perfil-wyscout";
+import { asignaPerfiles, rasgoFiable, type PerfilWyscout, type RasgoWyscout } from "@/lib/rivals/perfil-wyscout";
 import { LINE_DEFINITIONS, rotuloDePuesto, type LineKey } from "@/lib/rivals/lineas-puesto";
 import { esDelEquipo, listasDelJugador, type DocHudlClips, type ListaConId, type VideoConId } from "@/lib/hudl-clips";
 import { rasgoEnPalabras } from "@/lib/rivals/rasgo-en-palabras";
@@ -131,9 +131,13 @@ function lineaDe(f: Ficha, perfil?: PerfilWyscout): LineKey | null {
 }
 const miles = (n: number) => Math.round(n).toLocaleString("es-ES");
 /* Ronda 3 (25/12/2026): el rasgo en una frase con su base («Pisa mucho el área: más que el 99 % de los de su puesto»). */
-const textoRasgo = (r: RasgoWyscout, fuerte: boolean) => rasgoEnPalabras(r, fuerte);
+const textoRasgo = (r: RasgoWyscout, fuerte: boolean, iguales?: number) => rasgoEnPalabras(r, fuerte, iguales);
 /** Su punto fuerte y su punto débil (lo que separa de verdad: ≥ P70 / ≤ P30, o su cifra más baja). */
-const rasgosDe = (p?: PerfilWyscout) => (p && !p.muestraCorta ? { fuerte: p.fuertes[0] ?? null, flojo: p.flojos[0] ?? p.peor ?? null } : { fuerte: null, flojo: null });
+/* 27/12/2026: sin penaltis ni porcentajes de pocos intentos, también en la copia vieja del aparato (rasgoFiable). */
+const rasgosDe = (p?: PerfilWyscout) =>
+  p && !p.muestraCorta
+    ? { fuerte: p.fuertes.find(rasgoFiable) ?? null, flojo: p.flojos.find(rasgoFiable) ?? (p.peor && rasgoFiable(p.peor) ? p.peor : null) }
+    : { fuerte: null, flojo: null };
 
 /** Todo lo que se puede reproducir de un jugador, en orden: lo cortado en Coding y luego Hudl. */
 function piezasDe(f: Ficha): Pieza[] {
@@ -246,7 +250,10 @@ function VerSeguido({ titulo, piezas, onCerrar }: { titulo: string; piezas: Piez
  * Rompe líneas y Coding (hooks/useAmenazasRival.ts). `amenaza` si es uno de
  * sus 3; `orden` su puesto entre ellos.
  */
-export type RupturasDe = { total: number; partidos: number; amenaza: AmenazaRival | null; orden: number };
+/** `dorsal`: el de Opta (27/12/2026, fútbol: con el de la hoja repetido, Campeny y Cano salían sin dorsal). */
+export type RupturasDe = { total: number; partidos: number; amenaza: AmenazaRival | null; orden: number; dorsal?: number };
+/** El dorsal de la hoja y, si falta o está repetido, el de Opta del cálculo de rupturas. */
+const conDorsal = (f: Ficha, r?: RupturasDe): Ficha => (f.dorsal == null && r?.dorsal != null ? { ...f, dorsal: r.dorsal } : f);
 
 /** Sus rupturas en Rompe líneas (sólo se calculan del próximo rival). */
 const hrefJugadas = (nombre: string) => `/laboratorio/ruptura?modo=rival&jugador=${encodeURIComponent(nombre)}`;
@@ -420,13 +427,13 @@ function TarjetaOnce({ f, perfil, equipo, equipoCoding, esProximo, resaltada, ru
           {fuerte && (
             <li className="flex min-w-0 gap-1.5 text-white/80" title={`${fuerte.nombre} · percentil ${Math.round(fuerte.percentil)}${base}. ${fuerte.comoLeer}`}>
               <span className="mt-[5px] inline-block h-2 w-2 shrink-0 rounded-full bg-[#3FBF9B]" aria-hidden />
-              <span className="min-w-0">{textoRasgo(fuerte, true)}</span>
+              <span className="min-w-0">{textoRasgo(fuerte, true, perfil?.iguales)}</span>
             </li>
           )}
           {flojo && (
             <li className="flex min-w-0 gap-1.5 text-white/80" title={`${flojo.nombre} · percentil ${Math.round(flojo.percentil)}${base}. ${flojo.comoLeer}`}>
               <span className="mt-[5px] inline-block h-2 w-2 shrink-0 rounded-full bg-[#E8735F]" aria-hidden />
-              <span className="min-w-0">{textoRasgo(flojo, false)}</span>
+              <span className="min-w-0">{textoRasgo(flojo, false, perfil?.iguales)}</span>
             </li>
           )}
         </ul>
@@ -440,8 +447,9 @@ function TarjetaOnce({ f, perfil, equipo, equipoCoding, esProximo, resaltada, ru
           <UserRound size={13} aria-hidden className="shrink-0" /> <span className="truncate">Ficha</span>
         </Link>
         {conJugadas && (
-          <Link href={hrefJugadas(f.nombre)} title={`Sus ${rupturasTexto(rupturas!.total)} en Rompe líneas, con el vídeo de Opta`} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-white/15 px-2 text-[12px] font-semibold text-white/80 hover:text-white">
-            <Zap size={13} aria-hidden className="shrink-0" /> <span className="truncate">{rupturas!.total} {rupturas!.total === 1 ? "jugada" : "jugadas"}</span>
+          <Link href={hrefJugadas(f.nombre)} aria-label={`${rupturas!.total} ${rupturas!.total === 1 ? "jugada" : "jugadas"} de ${f.nombre} en Rompe líneas`} title={`Sus ${rupturasTexto(rupturas!.total)} en Rompe líneas, con el vídeo de Opta`} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-white/15 px-2 text-[12px] font-semibold text-white/80 hover:text-white">
+            {/* 27/12/2026 (los tres jueces: «21 jugad…» cortado a 390 px): por debajo de 640 px, icono y número; la palabra, a la etiqueta accesible. */}
+            <Zap size={13} aria-hidden className="shrink-0" /> <span className="truncate font-mono tabular-nums">{rupturas!.total}</span><span className="hidden truncate sm:inline">{rupturas!.total === 1 ? "jugada" : "jugadas"}</span>
           </Link>
         )}
       </div>
@@ -525,7 +533,7 @@ function PlantillaPorLineas({
           </p>
           <div className="mt-2 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {once.map((f) => (
-              <TarjetaOnce key={f.clave} f={f} perfil={perfiles.get(f.clave)} equipo={equipo} equipoCoding={equipoCoding} esProximo={esProximo} resaltada={pedida === f.clave} rupturas={rupturas.get(f.clave)} />
+              <TarjetaOnce key={f.clave} f={conDorsal(f, rupturas.get(f.clave))} perfil={perfiles.get(f.clave)} equipo={equipo} equipoCoding={equipoCoding} esProximo={esProximo} resaltada={pedida === f.clave} rupturas={rupturas.get(f.clave)} />
             ))}
           </div>
         </>
@@ -548,7 +556,7 @@ function PlantillaPorLineas({
                   </h4>
                   <ul className="mt-1 grid min-w-0 gap-0.5">
                     {l.suyos.map((f) => (
-                      <FilaResto key={f.clave} f={f} perfil={perfiles.get(f.clave)} equipo={equipo} equipoCoding={equipoCoding} resaltada={pedida === f.clave} />
+                      <FilaResto key={f.clave} f={conDorsal(f, rupturas.get(f.clave))} perfil={perfiles.get(f.clave)} equipo={equipo} equipoCoding={equipoCoding} resaltada={pedida === f.clave} />
                     ))}
                   </ul>
                 </section>
@@ -679,7 +687,8 @@ export function MesaJugadoresRival({
       const f = casaNombre(j.nombre, todas, (x) => x.nombre);
       if (!f || mapa.has(f.clave)) continue;
       const k = amenazas.amenazas.findIndex((a) => a.jugadorId === j.id);
-      mapa.set(f.clave, { total: j.total, partidos: amenazas.partidos, amenaza: k >= 0 ? amenazas.amenazas[k] : null, orden: k });
+      const dOpta = Number(j.dorsal);
+      mapa.set(f.clave, { total: j.total, partidos: amenazas.partidos, amenaza: k >= 0 ? amenazas.amenazas[k] : null, orden: k, ...(Number.isInteger(dOpta) && dOpta > 0 ? { dorsal: dOpta } : {}) });
     }
     return mapa;
   }, [amenazas, fichas]);
@@ -760,7 +769,7 @@ export function MesaJugadoresRival({
         <div className="mb-3">{abrirCoding(true)}</div>
         <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
           {fichas.con.map((f) => (
-            <TarjetaJugador key={f.clave} f={f} equipo={equipo} equipoCoding={equipoCoding} resaltada={pedida?.clave === f.clave} onVer={() => setViendo(f)} esProximo={esProximo} rupturas={rupturas.get(f.clave)} />
+            <TarjetaJugador key={f.clave} f={conDorsal(f, rupturas.get(f.clave))} equipo={equipo} equipoCoding={equipoCoding} resaltada={pedida?.clave === f.clave} onVer={() => setViendo(f)} esProximo={esProximo} rupturas={rupturas.get(f.clave)} />
           ))}
         </div>
         {resto}

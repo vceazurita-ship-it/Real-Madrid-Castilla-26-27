@@ -101,7 +101,8 @@ import { completaMarcador } from "@/lib/abp/marcador-goles";
 import { DOC_GOLES, type PartidoGoles } from "@/lib/goles/analisis";
 import { AccionesDelPartido, type AccionDeLista } from "@/components/abp/AccionesDelPartido";
 import { RelacionadoAbp } from "@/components/abp/RelacionadoAbp";
-import { DOC_CORTES_ABP, clavesEnOrden, enlacesDeCortes, filaAbpDeHoja, type DocCortesAbp, type EnlaceAccionAbp } from "@/lib/abp/cortes-abp";
+import { DOC_CORTES_ABP, acabaEnRemate, clavesEnOrden, enlacesDeCortes, filaAbpDeHoja, type DocCortesAbp, type EnlaceAccionAbp } from "@/lib/abp/cortes-abp";
+import { ReproductorSeguido } from "@/components/video/ReproductorSeguido";
 import {
   ComparativaPartido,
   formatoPorcentaje,
@@ -441,7 +442,15 @@ const LECTOR: LectorAnalisis<Row> = {
   peligro: (r) =>
     ["Gol Rival", "Ocasión"].includes(normalizaResultado(r.resultadoFinal)),
   gol: (r) => normalizaResultado(r.resultadoFinal) === "Gol Rival",
-  remate: (r) => ["si", "sí"].includes((r.remate || "").trim().toLowerCase()),
+  /* 27/12/2026 (jueces, fútbol): la misma regla que la lista acción a acción (`acabaEnRemate`): remate apuntado, tiro directo de falta o gol del rival. */
+  remate: (r) => {
+    const si = ["si", "sí"].includes((r.remate || "").trim().toLowerCase());
+    return acabaEnRemate({
+      remate: si,
+      final: r.resultadoFinal,
+      tiroDirecto: !si && /falta/i.test(r.tipoAccion) && /no aplica/i.test(r.remate || "") && r.xg > 0,
+    });
+  },
   xg: (r) => r.xg,
 };
 
@@ -1204,9 +1213,21 @@ const elegirCompeticion = (v: string) => {
     const otros = serie.filter((x) => !x.actual).map((x) => x.v);
     return { serie, media: otros.length ? otros.reduce((a, b) => a + b, 0) / otros.length : null };
   };
+  /* 27/12/2026 (jueces, fútbol y marketing): el «+20 % vs mediana» es de Opta (6 goles) e iba pegado a los 5 de la hoja: ahora con su cifra y su fuente. */
   const deltaOpta = (clave: string) => {
     const d = deltaGrupo(clave);
-    return d ? <Delta pct={d.pct} sentido={d.mejorAlto === true ? "mas" : d.mejorAlto === false ? "menos" : null} sufijo=" vs mediana" /> : null;
+    if (!d) return null;
+    return (
+      <>
+        <span className="whitespace-nowrap font-mono text-[11px] tabular-nums text-white/60">
+          Opta, sin penaltis: {d.valorTexto}
+          {d.unidad === "por partido" ? " / partido" : ""}
+        </span>
+        <span className="whitespace-nowrap">
+          <Delta pct={d.pct} sentido={d.mejorAlto === true ? "mas" : d.mejorAlto === false ? "menos" : null} sufijo=" vs mediana" />
+        </span>
+      </>
+    );
   };
   const pctDe = (n: number, de: number) => (de ? (n / de) * 100 : 0);
   const pctTxt = (v: number) => `${v.toFixed(1).replace(".", ",")} %`;
@@ -1219,10 +1240,7 @@ const elegirCompeticion = (v: string) => {
     0
   ),
 
-  shots: filtered.filter((r) => {
-    const remate = r.remate?.trim().toLowerCase();
-    return remate === "sí" || remate === "si";
-  }).length,
+  shots: filtered.filter(LECTOR.remate).length,
 
   // Gol que marca el rival (encajado)
   goalsAgainst: filtered.filter((r) => {
@@ -2947,7 +2965,7 @@ const conclusionesVista = (() => {
 | en el titular («Córner: 3 de 4 goles encajados»), «tendencia» en la Pastilla
 | de la conclusión y la zona que más concede como primera lectura plegada.
 */
-const conclusionDef: { titular: string; zona: string; tendencia: boolean } | undefined = filtered.length
+const conclusionDef: { titular: string; zona: string; tendencia: boolean; golesTipo?: Row[]; tipoGol?: string } | undefined = filtered.length
   ? (() => {
       const p = filtered.filter(LECTOR.peligro).length;
       const g = filtered.filter(LECTOR.gol).length;
@@ -2981,10 +2999,41 @@ const conclusionDef: { titular: string; zona: string; tendencia: boolean } | und
       ].filter(Boolean);
       /* 14/12/2026 (fútbol): una sola idea; el recuento ya está en la barra y no se repite en la cola. */
       if (partes.length >= 2 || (partes.length === 1 && g >= 2 && nGol >= 2)) {
+        /*
+        | 27/12/2026 (jueces, análisis, fútbol y marketing): «Córner: 4 de 5 goles
+        | encajados (95 acciones de córner)» ni comparaba ni acababa en nada que
+        | entrenar. Ahora: de qué tipo salen los goles, cuánto peligro da ese tipo
+        | (gol u ocasión, con su base) y la zona donde cayeron esos goles con la
+        | orden; la comparación con el resto, en la primera lectura plegada.
+        */
+        const delTipo = filtered.filter((r) => familia(r.tipoAccion) === tipoGol);
+        const resto = filtered.filter((r) => familia(r.tipoAccion) !== tipoGol);
+        const kTipo = delTipo.filter(LECTOR.peligro).length;
+        const kResto = resto.filter(LECTOR.peligro).length;
+        const pcT = Math.round((kTipo / Math.max(1, delTipo.length)) * 100);
+        const pcR = Math.round((kResto / Math.max(1, resto.length)) * 100);
+        const golesTipo = delTipo.filter(LECTOR.gol);
+        const zonasGol = new Map<string, number>();
+        for (const r of golesTipo) {
+          const z = zonaDelArea(r.zonaCaida, "defensive");
+          if (z) zonasGol.set(String(z), (zonasGol.get(String(z)) ?? 0) + 1);
+        }
+        const [zg1, zg2] = [...zonasGol.entries()].sort((a, b) => b[1] - a[1]);
+        const zonaGol = zg1 && zg1[1] >= 2 && !(zg2 && zg2[1] === zg1[1]) ? zg1 : null;
+        const zonaOrden = zonaGol ? zonaGol[0].toLowerCase() : lider ? String(lider.nombre).toLowerCase() : "";
+        const frase = (z: string) => (/frontal/.test(z) ? "la frontal" : /6 ?m|penalti/.test(z) ? "el punto de penalti" : `el ${z}`);
         return {
-          titular: `${tipoGol}: ${nGol} de ${g} goles encajados (${filtered.filter((r) => familia(r.tipoAccion) === tipoGol).length} acciones de ${tipoGol.toLowerCase()})`,
-          zona: lider ? mayusculaInicial(`${String(lider.nombre).toLowerCase()}: ${lider.k} de las ${peligroZona.length} ocasiones que caen en zona → vigilancia de ${String(lider.nombre).toLowerCase()}.`) : "",
+          titular: `${tipoGol}: ${nGol} de los ${g} goles encajados; ${pcT} % en gol u ocasión (${kTipo} de ${delTipo.length})${zonaOrden ? ` → reforzar ${frase(zonaOrden)}` : ""}`,
+          zona: [
+            `${tipoGol}: ${kTipo} de ${delTipo.length} (${pcT} %) en gol u ocasión del rival, frente a ${pcR} % del resto (${kResto} de ${resto.length}).`,
+            zonaGol ? `${zonaGol[1]} de esos ${nGol} goles caen en ${frase(zonaGol[0].toLowerCase())}.` : "",
+            lider ? mayusculaInicial(`${String(lider.nombre).toLowerCase()}: ${lider.k} de las ${peligroZona.length} ocasiones que caen en zona → vigilancia de ${String(lider.nombre).toLowerCase()}.`) : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
           tendencia: g < 5,
+          golesTipo,
+          tipoGol,
         };
       }
       if (partes.length) return { titular: mayusculaInicial(partes.join("; ")), zona: "", tendencia: false };
@@ -3049,6 +3098,9 @@ const golesHoja = ligaHoja.length
   ? { goles: ligaHoja.filter(LECTOR.gol).length, acciones: ligaHoja.length, jornadas: new Set(ligaHoja.map((r) => r.contexto.jornada.clave)).size }
   : null;
 
+/** Cuánta gente ponemos en una zona para lo que concede: ocupación (parte del total) menos goles esperados (parte del total). */
+const z2 = (z: { gente: number; xg: number }, gente: number, xg: number) => z.gente / gente - z.xg / xg;
+
 /*
 | «¿DÓNDE NOS CAE?», CRUZANDO ENVÍOS Y OCUPACIÓN (11/12/2026, jueces, semana3).
 | Las dos capas ya estaban en el mapa, en pestañas distintas, y la conclusión
@@ -3071,6 +3123,7 @@ const tituloCruceZonas = (() => {
       nombre,
       envios: caen.length,
       peligro: caen.filter(LECTOR.peligro).length,
+      xg: caen.reduce((t, r) => t + r.xg, 0),
       gente: conEstructura.reduce((t, r) => t + num(r[campo[z]]), 0) / conEstructura.length,
     };
   });
@@ -3103,6 +3156,31 @@ const tituloCruceZonas = (() => {
   }
   const nombre = masEnvios.nombre.charAt(0).toUpperCase() + masEnvios.nombre.slice(1);
   const peligroTotal = filas.filter(LECTOR.peligro).length;
+  /*
+  | 27/12/2026 (jueces, fútbol): «Primer palo → un hombre más» se decidía por
+  | envíos y gente, y el panel de al lado decía que el 44 % de los goles
+  | esperados concedidos nace en 6 m / penalti. Si la zona de más peligro no es
+  | la de más envíos, se dicen las dos y de dónde sale ese hombre (la zona con
+  | más gente para lo poco que concede).
+  */
+  const xgArea = zonas.reduce((t, z) => t + z.xg, 0);
+  const masXg = [...zonas].sort((a, b) => b.xg - a.xg)[0];
+  const pcXg = (z: (typeof zonas)[number]) => (xgArea > 0 ? Math.round((z.xg / xgArea) * 100) : 0);
+  if (xgArea > 0 && masXg && masXg.nombre !== masEnvios.nombre && pcXg(masXg) > pcXg(masEnvios)) {
+    const gente = zonas.reduce((t, z) => t + z.gente, 0);
+    const sobra = [...zonas]
+      .filter((z) => z.nombre !== masEnvios.nombre && z.nombre !== masXg.nombre && gente > 0)
+      .sort((a, b) => z2(b, gente, xgArea) - z2(a, gente, xgArea))[0];
+    const al = (z: string) => (/frontal/.test(z) ? "a la frontal" : /6 ?m|penalti/.test(z) ? "a 6 m / penalti" : `al ${z}`);
+    const en = (z: string) => (/frontal/.test(z) ? "en la frontal" : /6 ?m|penalti/.test(z) ? "en 6 m / penalti" : `en el ${z}`);
+    const de = (z: string) => (/frontal/.test(z) ? "de la frontal" : /6 ?m|penalti/.test(z) ? "de 6 m / penalti" : `del ${z}`);
+    return {
+      titulo: `Más envíos ${al(masEnvios.nombre)} (${masEnvios.envios} de ${enArea}); más peligro ${en(masXg.nombre)} (${pcXg(masXg)} %)${sobra ? ` → el hombre más, ${de(sobra.nombre)}` : ""}`,
+      pie: `${nombre} recibe ${masEnvios.envios} de los ${enArea} envíos que caen en el área y la defendemos con ${cifra(masEnvios.gente, 1)} jugadores de media, la zona con menos gente; pero el ${pcXg(masXg)} % de los goles esperados concedidos en el área nace ${en(masXg.nombre)} (${pcXg(masEnvios)} % ${en(masEnvios.nombre)}).${
+        sobra ? ` El hombre más sale ${de(sobra.nombre)}: ${cifra(sobra.gente, 1)} jugadores de media para el ${pcXg(sobra)} % de los goles esperados.` : ""
+      }` as string | undefined,
+    };
+  }
   return {
     titulo: `${nombre}: ${masEnvios.envios} de ${enArea} envíos con ${cifra(masEnvios.gente, 1)} de los nuestros → un hombre más`,
     pie: `${nombre}: recibe ${masEnvios.envios} de los ${enArea} envíos que caen en el área (${Math.round((masEnvios.envios / enArea) * 100)} %) y la defendemos con ${cifra(masEnvios.gente, 1)} jugadores de media, la zona con menos gente${
@@ -3169,6 +3247,7 @@ const categoriasVisual: CategoriaVisual[] = [
 
   {/* 17/11/2026: las jornadas que salen de Opta (aún sin etiquetar en la hoja). */}
   <SelloOpta
+    resto="el resto, de la hoja"
     className="mt-3"
     partidos={rows
       .filter((r) => r.fuente === "opta" && (jornada === "ALL" || r.contexto.jornada.clave === jornada))
@@ -3221,6 +3300,21 @@ const categoriasVisual: CategoriaVisual[] = [
               </p>
               {/* 17/12/2026 (2.ª vuelta, fútbol y marketing): la leyenda en una línea (las cifras, en la barra), como en ABP ofensivo. */}
               <BarraReparto filas={filasVisual} categorias={categoriasVisual} compacta rotulosFuera />
+              {/* 27/12/2026 (jueces, fútbol): los goles de la conclusión, seguidos, con el mismo reproductor que «Ver las 7 seguidas». */}
+              {conclusionDef?.golesTipo?.length ? (
+                <div className="mt-2">
+                  <ReproductorSeguido
+                    rotulo={(n) => `▶ Ver ${n === conclusionDef.golesTipo!.length ? "los" : n} ${n === 1 ? "gol" : "goles"} de ${(conclusionDef.tipoGol ?? "").toLowerCase()}`}
+                    cortes={conclusionDef.golesTipo.flatMap((r) => {
+                      const clave = claveDe.get(r);
+                      const v = clave ? enlacesVistos.get(clave)?.video : undefined;
+                      return v
+                        ? [{ video: v, titulo: `${r.contexto.jornada.corto} · ${nombreCorto(r.rival)} · ${r.contexto.minuto.minuto ?? ""}′`, detalle: "gol en contra", tono: "text-rose-400" }]
+                        : [];
+                    })}
+                  />
+                </div>
+              ) : null}
             </>
           ) : null
         }
@@ -3352,8 +3446,9 @@ const categoriasVisual: CategoriaVisual[] = [
   <Card
   /* 16/11/2026 (jueces): en la tabla «Remates concedidos» es un número (3);
      aquí es un porcentaje, y se llama como la fila de la tabla en %. */
-  title="Acciones rivales con remate"
-  serie={serieTarjeta((f) => pctDe(f.filter((r) => ["si", "sí"].includes((r.remate || "").trim().toLowerCase())).length, f.length), pctTxt)}
+  /* 27/12/2026 (jueces, marketing): «Acciones rivales con…» se cortaba a 390 px. */
+  title="Nos rematan"
+  serie={serieTarjeta((f) => pctDe(f.filter(LECTOR.remate).length, f.length), pctTxt)}
   referencia={[mediaAnterior("conRemate", pctComa), referenciaGrupo("RematesCrnrOPP", "remates de córner que concede")].filter(Boolean).join(" ") || undefined}
   value={
     metrics.total
@@ -3379,6 +3474,7 @@ const categoriasVisual: CategoriaVisual[] = [
 
   <Card
     title="Goles esperados concedidos"
+    fuente="Hoja del vídeo"
     value={unDecimal(metrics.xg)}
     serie={serieTarjeta((f) => f.reduce((a, r) => a + r.xg, 0), (v) => `${unDecimal(v)} goles esperados`)}
   /* 14/12/2026 (fútbol): con la misma base que la de ABP ofensivo («Acumulados · 0,16 por partido en 16»). */
@@ -3394,7 +3490,8 @@ const categoriasVisual: CategoriaVisual[] = [
   />
 
   <Card
-  title="Goles encajados de ABP"
+  title="Goles encajados"
+  fuente="Hoja del vídeo"
   value={metrics.goalsAgainst.toLocaleString()}
   serie={serieTarjeta((f) => f.filter((r) => { const res = r.resultadoFinal.toLowerCase(); return res.includes("gol") && !res.includes("gol rmcf"); }).length, (v) => `${v} ${v === 1 ? "gol" : "goles"}`)}
   delta={deltaOpta("GoalSetPly|OPP")}
@@ -5090,7 +5187,10 @@ function Card({
   pocosCasos = false,
   serie,
   delta,
+  fuente,
 }: {
+  /** 27/12/2026 (jueces): de dónde sale la cifra grande («Hoja del vídeo»), bajo ella, cuando la pantalla mezcla fuentes. */
+  fuente?: string;
   /** 17/12/2026 (estilo visual común, 2.ª vuelta): la serie partido a partido (`Micro`) y el cambio frente a la mediana del grupo (Opta; invertido: menos es mejor). */
   serie?: { serie: PuntoMini[]; media: number | null };
   delta?: React.ReactNode;
@@ -5163,8 +5263,9 @@ function Card({
       >
         {value}
       </p>
+      {fuente ? <p className="-mt-0.5 text-[11px] text-white/55">{fuente}</p> : null}
 
-      {delta ? <div className="flex flex-wrap items-center gap-1.5">{delta}</div> : null}
+      {delta ? <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">{delta}</div> : null}
       {serie && serie.serie.length > 1 ? (
         <div className="pt-0.5">
           <Micro serie={serie.serie} media={serie.media} ancho={140} alto={26} etiqueta={`${title}, partido a partido`} />

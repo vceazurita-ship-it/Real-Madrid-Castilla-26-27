@@ -1202,6 +1202,34 @@ function Coding() {
   }, [sesion.sesion.fuente, srcPorVideo]);
 
   /*
+  | 27/12/2026 (los tres jueces: «un rectángulo negro con 00:00.000, sin decir
+  | si carga o ha fallado»). Cómo va el vídeo de delante: «cargando» hasta que
+  | da su duración, «error» si el <video> avisa de fallo o pasan 15 s sin
+  | metadatos. Se deriva por fuente: otra fuente vuelve a empezar en «cargando».
+  | El estado sólo cambia en eventos del <video> o en el temporizador.
+  */
+  const [cargaVideo, setCargaVideo] = useState<{ src: string; intento: number; estado: "cargando" | "listo" | "error" }>({ src: "", intento: 0, estado: "cargando" });
+  const estadoCarga: "cargando" | "listo" | "error" | null = !src
+    ? null
+    : cargaVideo.src === src && cargaVideo.estado === "error"
+      ? "error"
+      : estado.duracionMs > 0 || (cargaVideo.src === src && cargaVideo.estado === "listo")
+        ? "listo"
+        : "cargando";
+  useEffect(() => {
+    if (!src || estadoCarga !== "cargando") return;
+    const t = window.setTimeout(
+      () => setCargaVideo((c) => (c.src === src && c.estado === "listo" ? c : { src, intento: c.intento, estado: "error" })),
+      15000,
+    );
+    return () => window.clearTimeout(t);
+  }, [src, estadoCarga, cargaVideo.intento]);
+  const reabreVideo = () => {
+    setCargaVideo((c) => ({ src, intento: c.intento + 1, estado: "cargando" }));
+    elemento?.load();
+  };
+
+  /*
   | El fichero abierto del ordenador, mientras dure la pestaña.
   |
   | No se puede guardar en la sesión —un navegador no conserva el permiso sobre
@@ -4599,7 +4627,9 @@ function Coding() {
   | sólo se pide sin vídeo y con un rival). Un dorsal repetido en la hoja no
   | se enseña.
   */
-  const perfilesRival = useRivalPerfiles(ambito === "rival" && !src && nombreRival ? nombreRival : "");
+  /* 27/12/2026 (jueces: los puestos de la lista «Jugadores» contradecían a Clips del rival): también con el vídeo
+     abierto, para que el panel de teclas use el puesto de Wyscout. Es la copia del aparato: no baja nada nuevo. */
+  const perfilesRival = useRivalPerfiles(ambito === "rival" && nombreRival ? nombreRival : "");
   const repetidosRival = useMemo(() => dorsalesRepetidos(ambito === "rival" ? jugadores : []), [ambito, jugadores]);
   const perfilDe = useMemo(
     () => asignaPerfiles(jugadores.map((uno) => ({ JUGADOR: uno.nombre, k: uno.id })), perfilesRival?.perfiles ?? [], (f) => f.k),
@@ -4626,7 +4656,8 @@ function Coding() {
   | el rival de la semana y sin vídeo, baja lo que falte (los mismos documentos
   | de Rompe líneas). Sin resumen, se sigue por minutos y se dice así.
   */
-  const amenazasRival = useAmenazasRival(ambito === "rival" && !src && nombreRival ? nombreRival : "", { baja: Boolean(admin && esElDeLaSemana) });
+  /* 27/12/2026: también con vídeo (el orden del panel de teclas y «Qué cortar» plegado); sólo baja lo que falte sin vídeo. */
+  const amenazasRival = useAmenazasRival(ambito === "rival" && nombreRival ? nombreRival : "", { baja: Boolean(admin && esElDeLaSemana && !src) });
   const amenazasEnPlantilla = (amenazasRival?.amenazas ?? [])
     .filter((a) => a.rupturas > 0)
     .map((a) => ({ a, uno: casaNombre(a.jugador, jugadores, (j) => j.nombre) }));
@@ -4667,6 +4698,22 @@ function Coding() {
     }
     return [...mapa.values()].sort((a, b) => b.cortes - a.cortes || b.ms - a.ms).slice(0, 12);
   })();
+  /*
+  | 27/12/2026 (jueces): «Qué cortar» se mantiene, plegado en una línea, mientras
+  | el primer encargo no esté hecho (ningún corte del jugador que señala).
+  */
+  const objetivoQueCortar = rupturasRival?.uno?.id ?? atacanteRival?.id ?? null;
+  const encargoHecho = objetivoQueCortar ? cortadoPorJugador.some((c) => c.id === objetivoQueCortar) : recuento.enPartido > 0;
+  /* El panel de teclas de un rival: primero las amenazas, luego los que más juegan; el resto como venía. */
+  const jugadoresPanel = (() => {
+    if (ambito !== "rival" || !perfilesRival) return jugadores;
+    const amenaza = new Map(amenazasEnPlantilla.filter((x) => x.uno).map((x, i) => [x.uno!.id, i] as const));
+    const minutos = (uno: JugadorCoding) => perfilDe.get(uno.id)?.minutos ?? 0;
+    return jugadores
+      .map((uno, i) => ({ uno, i }))
+      .sort((a, b) => (amenaza.get(a.uno.id) ?? 99) - (amenaza.get(b.uno.id) ?? 99) || minutos(b.uno) - minutos(a.uno) || a.i - b.i)
+      .map(({ uno }) => uno);
+  })();
   const elegidoAntes = (() => {
     if (sujeto?.tipo !== "jugador") return null;
     const uno = jugadores.find((otro) => otro.id === sujeto.id);
@@ -4699,6 +4746,72 @@ function Coding() {
   })();
   const equipoDelSelector =
     (ambito === "partido" ? (rivalPropio?.nombre ?? partido?.opponent) : rival?.nombre) || undefined;
+  /* «Qué cortar de <rival>»: tres encargos. Abierto en el sitio del reproductor sin vídeo ni cortes; plegado encima mientras el primero no esté hecho (27/12/2026). */
+  const listaQueCortar = nombreRival ? (
+      <ol className="grid min-w-0 gap-2">
+        <li className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5">
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[#C8A96B]/60 font-mono text-[11px] text-white/85">1</span>
+          {rupturasRival ? (
+            <>
+              <span className="min-w-0 flex-1 text-[13px] leading-snug text-white/80">
+                <b className="text-white">Sus rupturas: {rupturasRival.uno?.nombre ?? rupturasRival.a.jugador}</b>
+                {` · ${fraseAmenaza(rupturasRival.a, amenazasRival!.partidos)}`}
+              </span>
+              {rupturasRival.uno && (
+                <Button onClick={() => eligeSujeto(rupturasRival.uno!.id)} title={`Elegir a ${rupturasRival.uno.nombre} como sujeto antes de abrir el vídeo`}>
+                  Elegirle
+                </Button>
+              )}
+              {admin && esElDeLaSemana ? (
+                <Link href={`/laboratorio/ruptura?modo=rival&jugador=${encodeURIComponent(rupturasRival.a.jugador)}`} className="inline-flex min-h-9 items-center rounded-lg border border-white/15 px-2.5 text-[12px] font-semibold text-white/80 hover:text-white">
+                  Ver sus rupturas ›
+                </Link>
+              ) : null}
+            </>
+          ) : atacanteRival ? (
+            <>
+              <span className="min-w-0 flex-1 text-[13px] leading-snug text-white/80">
+                <b className="text-white">Su atacante que más juega: {atacanteRival.nombre}</b>
+                {(() => {
+                  const p = perfilDe.get(atacanteRival.id);
+                  const fuerte = p?.fuertes[0];
+                  return p ? ` · ${Math.round(p.minutos).toLocaleString("es-ES")}′${fuerte ? ` · ${rasgoEnPalabras(fuerte, true)}` : ""}` : "";
+                })()}
+              </span>
+              <Button onClick={() => eligeSujeto(atacanteRival.id)} title={`Elegir a ${atacanteRival.nombre} como sujeto antes de abrir el vídeo`}>
+                Elegirle
+              </Button>
+            </>
+          ) : (
+            <>
+              <span className="min-w-0 flex-1 text-[13px] leading-snug text-white/80"><b className="text-white">Sus jugadores en vídeo</b> · lo que ya hay de cada uno</span>
+              <Link href={`/scout-rival-individual?equipo=${encodeURIComponent(nombreRival)}`} className="inline-flex min-h-9 items-center rounded-lg border border-white/15 px-2.5 text-[12px] font-semibold text-white/80 hover:text-white">
+                Scout individual ›
+              </Link>
+            </>
+          )}
+        </li>
+        <li className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5">
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[#C8A96B]/60 font-mono text-[11px] text-white/85">2</span>
+          <span className="min-w-0 flex-1 text-[13px] leading-snug text-white/80"><b className="text-white">Cómo le marcan</b> · los goles que encaja, en vídeo: por dónde hacerle daño</span>
+          <BotonGolesEnVideo equipo={nombreRival} lado="contra" title={`Los goles que le han marcado a ${nombreRival}`} className="inline-flex min-h-9 items-center rounded-lg border border-white/15 px-2.5 text-[12px] font-semibold text-white/80 hover:text-white">
+            Verlos ›
+          </BotonGolesEnVideo>
+        </li>
+        <li className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5">
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[#C8A96B]/60 font-mono text-[11px] text-white/85">3</span>
+          <span className="min-w-0 flex-1 text-[13px] leading-snug text-white/80"><b className="text-white">Su balón parado</b> · córners y faltas, con sus acciones en vídeo</span>
+          <Link href={`/scout-rival-abp?equipo=${encodeURIComponent(nombreRival)}`} className="inline-flex min-h-9 items-center rounded-lg border border-white/15 px-2.5 text-[12px] font-semibold text-white/80 hover:text-white">
+            ABP del rival ›
+          </Link>
+        </li>
+      </ol>
+  ) : null;
+  const resumenQueCortar = rupturasRival
+    ? `rupturas de ${rupturasRival.uno?.nombre ?? rupturasRival.a.jugador} (${rupturasRival.a.rupturas})`
+    : atacanteRival
+      ? `su atacante, ${atacanteRival.nombre}`
+      : "sus jugadores";
 
   return (
     <main className="min-h-screen bg-[#0B0F14] text-white">
@@ -5152,6 +5265,20 @@ function Coding() {
                 | ancla a la esquina del marco, y los dos tienen que medir lo
                 | mismo. A pantalla completa no hay tope: manda la pantalla.
                 */}
+                {/* 27/12/2026 (fútbol): con vídeo o con algún corte, «Qué cortar» no desaparece mientras el primer encargo no esté hecho: una línea plegada encima del reproductor. */}
+                {!enPantallaCompleta && ambito === "rival" && listaQueCortar && !encargoHecho && (src || sesion.sesion.clips.length > 0 || listaGuardada) ? (
+                  <details className="group min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                    <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 text-[13px] text-white/80 [&::-webkit-details-marker]:hidden">
+                      <ListVideo size={14} className="shrink-0 text-[#C8A96B]" aria-hidden />
+                      <span className="min-w-0 flex-1 break-words">
+                        <b className="text-white">Qué cortar:</b> {resumenQueCortar} · cómo le marcan · balón parado
+                      </span>
+                      <span className="shrink-0 text-[11px] text-white/50 group-open:hidden">Ver</span>
+                      <span className="hidden shrink-0 text-[11px] text-white/50 group-open:inline">Plegar</span>
+                    </summary>
+                    <div className="mt-2">{listaQueCortar}</div>
+                  </details>
+                ) : null}
                 <div
                   ref={marcoDeLaPantalla}
                   style={{
@@ -5218,7 +5345,45 @@ function Coding() {
                     }
                     preload="metadata"
                     playsInline
+                    onLoadedMetadata={() => setCargaVideo((c) => ({ src, intento: c.intento, estado: "listo" }))}
+                    onError={() => {
+                      if (src) setCargaVideo((c) => ({ src, intento: c.intento, estado: "error" }));
+                    }}
                   />
+
+                  {/* 27/12/2026 (jueces): mientras abre, el nombre y «Abriendo el vídeo…»; si no se abre, la salida en el propio recuadro. */}
+                  {src && estadoCarga !== "listo" && (
+                    <div role="status" aria-live="polite" className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/80 p-4 text-center">
+                      {sesion.sesion.fuente?.nombre ? (
+                        <span className="max-w-full break-words text-[13px] font-semibold text-white/90">{nombreLimpio(sesion.sesion.fuente.nombre)}</span>
+                      ) : null}
+                      {estadoCarga === "cargando" ? (
+                        <span className="inline-flex items-center gap-2 text-[13px] text-white/75">
+                          <span aria-hidden className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/25 border-t-[#C8A96B] motion-reduce:animate-none" />
+                          Abriendo el vídeo…
+                        </span>
+                      ) : (
+                        <>
+                          <span className="text-[14px] font-semibold text-white">Este vídeo no se abre</span>
+                          <span className="flex flex-wrap items-center justify-center gap-2">
+                            <button type="button" onClick={reabreVideo} className="inline-flex min-h-10 items-center rounded-lg bg-[#C8A96B] px-3 text-[13px] font-semibold text-[#0B0F14] hover:brightness-110">
+                              Volver a abrir
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCambiandoVideo(true);
+                                window.setTimeout(() => document.getElementById("coding-el-video")?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
+                              }}
+                              className="inline-flex min-h-10 items-center rounded-lg border border-white/25 px-3 text-[13px] font-semibold text-white/90 hover:text-white"
+                            >
+                              Elegir otro
+                            </button>
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  )}
 
                   {/*
                   | 02/11/2026: el corte en marcha se ve EN el vídeo —marco rojo y
@@ -5346,64 +5511,7 @@ function Coding() {
                   {!src && !enPantallaCompleta && sesion.sesion.clips.length === 0 && !listaGuardada && ambito === "rival" && nombreRival ? (
                     <div className="mb-3 min-w-0">
                     <Panel title={`Qué cortar de ${nombreRival}`} subtitle="Tres encargos sacados de lo que ya tiene la plataforma" icon={ListVideo}>
-                      <ol className="grid min-w-0 gap-2">
-                        <li className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5">
-                          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[#C8A96B]/60 font-mono text-[11px] text-white/85">1</span>
-                          {rupturasRival ? (
-                            <>
-                              <span className="min-w-0 flex-1 text-[13px] leading-snug text-white/80">
-                                <b className="text-white">Sus rupturas: {rupturasRival.uno?.nombre ?? rupturasRival.a.jugador}</b>
-                                {` · ${fraseAmenaza(rupturasRival.a, amenazasRival!.partidos)}`}
-                              </span>
-                              {rupturasRival.uno && (
-                                <Button onClick={() => eligeSujeto(rupturasRival.uno!.id)} title={`Elegir a ${rupturasRival.uno.nombre} como sujeto antes de abrir el vídeo`}>
-                                  Elegirle
-                                </Button>
-                              )}
-                              {admin && esElDeLaSemana ? (
-                                <Link href={`/laboratorio/ruptura?modo=rival&jugador=${encodeURIComponent(rupturasRival.a.jugador)}`} className="inline-flex min-h-9 items-center rounded-lg border border-white/15 px-2.5 text-[12px] font-semibold text-white/80 hover:text-white">
-                                  Ver sus rupturas ›
-                                </Link>
-                              ) : null}
-                            </>
-                          ) : atacanteRival ? (
-                            <>
-                              <span className="min-w-0 flex-1 text-[13px] leading-snug text-white/80">
-                                <b className="text-white">Su atacante que más juega: {atacanteRival.nombre}</b>
-                                {(() => {
-                                  const p = perfilDe.get(atacanteRival.id);
-                                  const fuerte = p?.fuertes[0];
-                                  return p ? ` · ${Math.round(p.minutos).toLocaleString("es-ES")}′${fuerte ? ` · ${rasgoEnPalabras(fuerte, true)}` : ""}` : "";
-                                })()}
-                              </span>
-                              <Button onClick={() => eligeSujeto(atacanteRival.id)} title={`Elegir a ${atacanteRival.nombre} como sujeto antes de abrir el vídeo`}>
-                                Elegirle
-                              </Button>
-                            </>
-                          ) : (
-                            <>
-                              <span className="min-w-0 flex-1 text-[13px] leading-snug text-white/80"><b className="text-white">Sus jugadores en vídeo</b> · lo que ya hay de cada uno</span>
-                              <Link href={`/scout-rival-individual?equipo=${encodeURIComponent(nombreRival)}`} className="inline-flex min-h-9 items-center rounded-lg border border-white/15 px-2.5 text-[12px] font-semibold text-white/80 hover:text-white">
-                                Scout individual ›
-                              </Link>
-                            </>
-                          )}
-                        </li>
-                        <li className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5">
-                          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[#C8A96B]/60 font-mono text-[11px] text-white/85">2</span>
-                          <span className="min-w-0 flex-1 text-[13px] leading-snug text-white/80"><b className="text-white">Cómo le marcan</b> · los goles que encaja, en vídeo: por dónde hacerle daño</span>
-                          <BotonGolesEnVideo equipo={nombreRival} lado="contra" title={`Los goles que le han marcado a ${nombreRival}`} className="inline-flex min-h-9 items-center rounded-lg border border-white/15 px-2.5 text-[12px] font-semibold text-white/80 hover:text-white">
-                            Verlos ›
-                          </BotonGolesEnVideo>
-                        </li>
-                        <li className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5">
-                          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[#C8A96B]/60 font-mono text-[11px] text-white/85">3</span>
-                          <span className="min-w-0 flex-1 text-[13px] leading-snug text-white/80"><b className="text-white">Su balón parado</b> · córners y faltas, con sus acciones en vídeo</span>
-                          <Link href={`/scout-rival-abp?equipo=${encodeURIComponent(nombreRival)}`} className="inline-flex min-h-9 items-center rounded-lg border border-white/15 px-2.5 text-[12px] font-semibold text-white/80 hover:text-white">
-                            ABP del rival ›
-                          </Link>
-                        </li>
-                      </ol>
+                      {listaQueCortar}
                     </Panel>
                     </div>
                   ) : null}
@@ -5514,11 +5622,11 @@ function Coding() {
                   )}
                 </div>
 
-                {src && admin ? <div ref={setHostAnalisisVisual} className="min-w-0 empty:hidden" /> : null}
 
                 {/* 16/11/2026 (expertos, ronda 18): las teclas de marcar, siempre a la vista bajo el vídeo. */}
+                {/* 27/12/2026 (jueces): en pantallas táctiles no hay teclado; la fila se oculta y «Marcar inicio» queda más cerca del vídeo. */}
                 {src ? (
-                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px] text-white/60" aria-label="Teclas para marcar">
+                  <p className="flex flex-wrap pointer-coarse:hidden items-center gap-x-3 gap-y-1 px-1 text-[11px] text-white/60" aria-label="Teclas para marcar">
                     {[
                       ["I", "inicio"],
                       ["O", "cierre"],
@@ -5934,10 +6042,17 @@ function Coding() {
                           {velocidadEnTexto(velocidad)}
                         </button>
                       ))}
+{/* 27/12/2026 (jueces: «la velocidad sale dos veces»): un solo control. En el teléfono, el menú con todas;
+                          con ancho, las cinco fijas y «más» con SÓLO las que no están a la vista. */}
+                      {([
+                        { clase: "sm:hidden", lista: VELOCIDADES },
+                        { clase: "hidden sm:inline-block", lista: VELOCIDADES.filter((v) => !VELOCIDADES_FIJAS.includes(v)) },
+                      ] as const).map(({ clase, lista }) => (
                       <select
-                        aria-label="Velocidad de reproducción"
+                        key={clase}
+                        aria-label={clase === "sm:hidden" ? "Velocidad de reproducción" : "Otras velocidades"}
                         title="Velocidad · teclas J y L para bajar y subir"
-                        value={VELOCIDADES.includes(estado.velocidad) ? String(estado.velocidad) : ""}
+                        value={lista.includes(estado.velocidad) ? String(estado.velocidad) : ""}
                         onChange={(evento) => {
                           const valor = Number(evento.target.value);
 
@@ -5947,19 +6062,20 @@ function Coding() {
                              llega (las teclas en un SELECT se ignoran). */
                           evento.currentTarget.blur();
                         }}
-                        className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[11px] tabular-nums text-white/70 outline-none focus:border-[#C8A96B]/50"
+                        className={`${clase} rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[11px] tabular-nums text-white/70 outline-none focus:border-[#C8A96B]/50`}
                       >
-                        {!VELOCIDADES.includes(estado.velocidad) && (
+                        {!lista.includes(estado.velocidad) && (
                           <option value="" className="bg-[#11161C]">
-                            {velocidadEnTexto(estado.velocidad)}
+                            {clase === "sm:hidden" ? velocidadEnTexto(estado.velocidad) : "más"}
                           </option>
                         )}
-                        {VELOCIDADES.map((velocidad) => (
+                        {lista.map((velocidad) => (
                           <option key={velocidad} value={String(velocidad)} className="bg-[#11161C]">
                             {velocidadEnTexto(velocidad)}
                           </option>
                         ))}
                       </select>
+                      ))}
                     </span>
                   </div>
 
@@ -6059,6 +6175,10 @@ function Coding() {
                   </div>
                 </div>
                 ) : null}
+
+                {/* 27/12/2026 (jueces): los mandos del Análisis visual (Laboratorio) van DEBAJO de la consola de marcar y
+                    de la línea de tiempo: entre el vídeo y «Marcar inicio» alejaban el botón una pantalla en el móvil. */}
+                {src && admin ? <div ref={setHostAnalisisVisual} className="min-w-0 empty:hidden" /> : null}
 
                 {/* -------------------------- MATRIZ -------------------- */}
 
@@ -6650,7 +6770,7 @@ function Coding() {
                   {/* 17/12/2026 (estilo visual común, marketing): el cromo de un Bloque del kit. */}
                   <span className="inline-flex min-w-0 items-center gap-2">
                     <Film size={14} className="shrink-0 text-[#C8A96B]" aria-hidden />
-                    <span className="truncate font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">Sacar los vídeos y subir a YouTube</span>
+                    <span className="min-w-0 break-words font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">Sacar los vídeos</span>
                     <span className="shrink-0 font-mono text-[11px] tabular-nums text-white/55">{clipsExportables.length}</span>
                   </span>
                   <span className="text-[11px] text-white/45">
@@ -6814,7 +6934,7 @@ function Coding() {
                 >
                 <Panel
                   title="Jugadores"
-                  subtitle="La tecla que selecciona a cada uno"
+                  subtitle="Dorsal, nombre y puesto · con teclado, su tecla a la derecha"
                   icon={BookOpen}
                   action={
                     src ? (
@@ -6830,7 +6950,9 @@ function Coding() {
                       caja con su propio desplazamiento. */}
                   <div className="max-sm:max-h-72 max-sm:overflow-y-auto max-sm:overscroll-contain">
                   <PanelJugadores
-                    jugadores={jugadores}
+                    jugadores={jugadoresPanel}
+                    puestoDe={ambito === "rival" ? (uno) => perfilDe.get(uno.id)?.posicionTexto || rotuloDePuesto(uno.posicion ?? "") || undefined : undefined}
+                    dorsalDe={ambito === "rival" ? (uno) => dorsalFiable(uno.dorsal, repetidosRival) : undefined}
                     teclas={teclas}
                     activo={
                       sujetoActivo?.tipo === "jugador" ? sujetoActivo.id : null

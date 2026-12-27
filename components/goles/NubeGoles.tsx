@@ -177,6 +177,27 @@ export function NubeGoles({
     const l = p.equipo === destacado || p.equipo === comparado ? ladoGrande : lado;
     return { x0: ex(p) - l / 2 - 2, x1: ex(p) + l / 2 + 2, y0: ey(p) - l / 2 - 2, y1: ey(p) + l / 2 + 2 };
   });
+  /*
+  | 27/12/2026 (jueces, fútbol y marketing): «Marca más, encaja menos» quedaba
+  | tapado por el escudo del Zaragoza. Cada rótulo de cuadrante prueba las cuatro
+  | esquinas de SU cuadrante y se queda en la primera sin escudos encima.
+  */
+  const rotuloCuadrante = (texto: string, x0: number, x1: number, y0: number, y1: number, preferidas: ("ad" | "ai" | "bd" | "bi")[]) => {
+    const w = texto.length * 11 * 0.56 + 6;
+    const sitio = (k: "ad" | "ai" | "bd" | "bi") => {
+      const der = k.endsWith("d");
+      const abajo = k.startsWith("b");
+      const x = der ? x1 - 4 : x0 + 4;
+      const y = abajo ? y1 - 6 : y0 + 13;
+      return { x, y, ancla: der ? ("end" as const) : ("start" as const), c: { x0: der ? x - w : x, x1: der ? x : x + w, y0: y - 11, y1: y + 3 } };
+    };
+    const cands = preferidas.map(sitio);
+    const libre = cands.find((st) => !ocupadas.some((o) => choca(st.c, o))) ?? cands[0];
+    ocupadas.push(libre.c);
+    return libre;
+  };
+  const cuadBueno = rotuloCuadrante("Marca más, encaja menos", px(mx), M.izquierda + dentroW, py(my), M.arriba + dentroH, ["bd", "bi", "ad", "ai"]);
+  const cuadMalo = rotuloCuadrante("Marca menos, encaja más", M.izquierda, px(mx), M.arriba, py(my), ["ai", "ad", "bi", "bd"]);
   const sitioRotulo = new Map<string, { x: number; y: number; ancla: "start" | "middle" | "end" }>();
   const prioridad = (p: PuntoNube) => (p.equipo === destacado ? 3 : p.equipo === comparado ? 2 : extremos.has(p.equipo) ? 1 : 0);
   for (const p of [...puntos].sort((a, b) => prioridad(b) - prioridad(a))) {
@@ -222,10 +243,10 @@ export function NubeGoles({
         {/* Las esquinas: qué quiere decir cada cuadrante. */}
         <rect x={px(mx)} y={py(my)} width={M.izquierda + dentroW - px(mx)} height={M.arriba + dentroH - py(my)} fill="var(--rmcf-dif-mejor, #2e7d32)" opacity={0.06} />
         <rect x={M.izquierda} y={M.arriba} width={px(mx) - M.izquierda} height={py(my) - M.arriba} fill="var(--rmcf-dif-peor, #c62828)" opacity={0.05} />
-        <text x={M.izquierda + dentroW - 4} y={M.arriba + dentroH - 6} textAnchor="end" fontSize={11} fontWeight={600} style={{ fill: "var(--rmcf-dif-mejor, #2e7d32)" }}>
+        <text x={cuadBueno.x} y={cuadBueno.y} textAnchor={cuadBueno.ancla} fontSize={11} fontWeight={600} style={{ fill: "var(--rmcf-dif-mejor, #2e7d32)" }} stroke="var(--rmcf-surface, #11161C)" strokeWidth={3} strokeLinejoin="round" paintOrder="stroke">
           Marca más, encaja menos
         </text>
-        <text x={M.izquierda + 4} y={M.arriba + 12} fontSize={11} fontWeight={600} style={{ fill: "var(--rmcf-dif-peor, #c62828)" }}>
+        <text x={cuadMalo.x} y={cuadMalo.y} textAnchor={cuadMalo.ancla} fontSize={11} fontWeight={600} style={{ fill: "var(--rmcf-dif-peor, #c62828)" }} stroke="var(--rmcf-surface, #11161C)" strokeWidth={3} strokeLinejoin="round" paintOrder="stroke">
           Marca menos, encaja más
         </text>
 
@@ -275,7 +296,9 @@ export function NubeGoles({
           const rx0 = px(p.x);
           const ry0 = py(p.y);
           const desplazado = Math.hypot(cx - rx0, cy - ry0) > 3;
-          const escudo = modo === "nombre" || !(conEscudos || esYo || esOtro) ? null : escudoDe(p.equipo);
+          /* 27/12/2026 (jueces, fútbol y marketing): el Castilla es la referencia de la pantalla: su escudo (el del club, si el documento de escudos no lo trae) y anillo oro siempre. */
+          const esNuestro = /castilla/i.test(p.equipo);
+          const escudo = modo === "nombre" || !(conEscudos || esYo || esOtro || esNuestro) ? null : (escudoDe(p.equipo) ?? (esNuestro ? "/logo.png" : null));
           /* 17/11/2026 (ronda 20, fútbol): a 390 px los rótulos se pisaban; en estrecho sólo lleva rótulo el elegido, sacado del grupo con una línea guía, y el comparado va al pie.
              30/11/2026: en modo «Escudo» los extremos no llevan nombre (lo dice su escudo). */
           const sitio = sitioRotulo.get(p.equipo);
@@ -292,11 +315,11 @@ export function NubeGoles({
                   <circle cx={rx0} cy={ry0} r={2} fill="currentColor" fillOpacity={0.55} />
                 </g>
               ) : null}
-              <circle cx={cx} cy={cy} r={l / 2 + 2} fill="var(--rmcf-surface, #11161C)" stroke={esYo ? ORO : esOtro ? AZUL : "currentColor"} strokeOpacity={esYo || esOtro ? 1 : 0.2} strokeWidth={esYo || esOtro ? 2.5 : 1} />
+              <circle cx={cx} cy={cy} r={l / 2 + 2} fill="var(--rmcf-surface, #11161C)" stroke={esYo || esNuestro ? ORO : esOtro ? AZUL : "currentColor"} strokeOpacity={esYo || esOtro || esNuestro ? 1 : 0.2} strokeWidth={esYo || esOtro || esNuestro ? 2.5 : 1} />
               {escudo ? (
                 <image href={escudo} x={cx - l / 2} y={cy - l / 2} width={l} height={l} preserveAspectRatio="xMidYMid meet" />
               ) : (
-                <circle cx={cx} cy={cy} r={l / 3} fill={esYo ? ORO : esOtro ? AZUL : "currentColor"} fillOpacity={esYo || esOtro ? 1 : 0.35} />
+                <circle cx={cx} cy={cy} r={l / 3} fill={esYo || esNuestro ? ORO : esOtro ? AZUL : "currentColor"} fillOpacity={esYo || esOtro || esNuestro ? 1 : 0.35} />
               )}
               <circle
                 cx={cx}
@@ -323,8 +346,8 @@ export function NubeGoles({
                   textAnchor={sitio ? sitio.ancla : anclaFuera}
                   fontSize={esYo || esOtro ? 12 : 11}
                   fontWeight={esYo || esOtro ? 700 : 500}
-                  style={{ fill: esYo ? "var(--rmcf-gold-ink, #8a6d2f)" : esOtro ? AZUL : "currentColor" }}
-                  fillOpacity={esYo || esOtro ? 1 : 0.7}
+                  style={{ fill: esYo || esNuestro ? "var(--rmcf-gold-ink, #8a6d2f)" : esOtro ? AZUL : "currentColor" }}
+                  fillOpacity={esYo || esOtro || esNuestro ? 1 : 0.7}
                   /* 27/11/2026 (ronda 9, fútbol): con un halo del color del fondo, el rótulo no se mezcla con el escudo que tenga debajo. */
                   stroke="var(--rmcf-surface, #11161C)"
                   strokeWidth={esYo ? 4 : 3}

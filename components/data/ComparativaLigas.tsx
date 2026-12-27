@@ -336,7 +336,12 @@ export function ComparativaLigas() {
                 ))}
               </span>
             </InfoTip>
-            {ultimoDato ? <Pastilla color={ESTADO.neutro} titulo="La fecha más reciente de las ligas; el detalle por liga, en el ⓘ">datos hasta el {fechaCorta(ultimoDato)}</Pastilla> : null}
+            {/* 27/12/2026 (jueces, análisis y fútbol): el sello decía «datos hasta el 20 dic» y la radiografía usa 16 partidos del Castilla en Wyscout con 17 jugados: la base del Castilla, a la vista. */}
+            {ultimoDato || castilla ? (
+              <Pastilla color={ESTADO.neutro} titulo="Partidos del Castilla en los informes de Wyscout y la fecha más reciente de las ligas; el detalle por liga, en el ⓘ">
+                {[castilla ? `Castilla: ${castilla.pj} ${castilla.pj === 1 ? "partido" : "partidos"} en Wyscout` : "", ultimoDato ? `ligas hasta el ${fechaCorta(ultimoDato)}` : ""].filter(Boolean).join(" · ")}
+              </Pastilla>
+            ) : null}
           </span>
         }
       />
@@ -510,20 +515,21 @@ function VistaCastilla({
                   {/* 14/12/2026 (segunda vuelta): cada gemelo abre su comparación con el Castilla aquí mismo y, si es de Primera RFEF, su ficha de la liga; si es de nuestro grupo, también su plantilla y sus goles. */}
                   {/* 19/12/2026 (el analista: «indicar muy minimalistamente por qué, por qué fase o comportamiento»). */}
                   {e.porque.length > 0 && (
+                    /* 27/12/2026 (jueces, los tres): sin recorte (a 390 px se leía «más pa…»): hasta dos líneas, a 12 px y con más contraste; la fase de cada motivo, al «title». */
                     <span
-                      className="mt-0.5 block truncate text-[11px] text-white/55"
-                      title={
+                      className="mt-0.5 line-clamp-2 block break-words text-[12px] leading-snug text-white/70"
+                      title={`${
                         esNuestra(e.liga)
                           ? "Las dos métricas de estilo en las que más se aparta de la media de su grupo"
                           : "Las dos métricas de estilo en las que se parece más a esta liga que a su grupo (más o menos que su grupo)"
-                      }
+                      }: ${e.porque.map((r) => `${r.nombre} (${CORTO_GRUPO[r.grupo].toLowerCase()})`).join(" · ")}`}
                     >
                       {esNuestra(e.liga) ? "Se aparta en: " : "Por: "}
-                      {e.porque.map((r) => `${r.mas ? "más" : "menos"} ${r.nombre.toLowerCase().replace(/^% de /, "").replace(/\s*\(.*\)$/, "")} (${CORTO_GRUPO[r.grupo].toLowerCase()})`).join(" · ")}
+                      {e.porque.map((r) => `${r.mas ? "más" : "menos"} ${r.nombre.toLowerCase().replace(/^% de /, "").replace(/\s*\(.*\)$/, "")}`).join(" · ")}
                     </span>
                   )}
                   {e.gemelo && (
-                    <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[11px] text-white/50">
+                    <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[12px] text-white/70">
                       <span>Su gemelo allí:</span>
                       <button type="button" onClick={() => onEquipo(e.liga.slug, e.gemelo!.nombre)} title={`${e.gemelo.nombre} frente al Castilla, en Equipos parecidos`} className="font-semibold text-white/85 underline decoration-dotted underline-offset-2 hover:text-[color:var(--rmcf-gold-ink)]">
                         {e.gemelo.nombre}
@@ -647,8 +653,8 @@ function VistaCastilla({
           <table className="w-full min-w-[600px] border-separate border-spacing-[3px] text-[12px] sm:min-w-[820px]">
             <thead>
               <tr className="text-[11px] uppercase tracking-[0.1em] text-white/50">
-                <th scope="col" className="sticky left-0 z-10 bg-[#0B0F14] py-1 pr-3 text-left font-semibold">Métrica</th>
-                <th scope="col" className="px-1 py-1 text-right font-semibold text-[color:var(--rmcf-gold-ink)] max-sm:sticky max-sm:left-[9rem] max-sm:z-10 max-sm:bg-[#0B0F14]" title={`Media por partido, ${castilla.pj} partidos, Wyscout`}>
+                <th scope="col" className="sticky left-0 z-10 bg-[#121820] py-1 pr-3 text-left font-semibold">Métrica</th>
+                <th scope="col" className="px-1 py-1 text-right font-semibold text-[color:var(--rmcf-gold-ink)] bg-[#121820] max-sm:sticky max-sm:left-[9rem] max-sm:z-10" title={`Media por partido, ${castilla.pj} partidos, Wyscout`}>
                   Castilla
                   <span className="block text-[11px] font-normal normal-case tracking-normal text-white/45">{castilla.pj} part. · Wyscout</span>
                 </th>
@@ -673,7 +679,13 @@ function VistaCastilla({
                 const orden = [...rend].sort((a, b) => (b.p[kNuestra] as number) - (a.p[kNuestra] as number));
                 const alto = orden[0] && (orden[0].p[kNuestra] as number) >= 60 ? orden[0] : null;
                 const bajo = orden.length > 1 && (orden[orden.length - 1].p[kNuestra] as number) <= 40 ? orden[orden.length - 1] : null;
-                const conclusion = [alto ? `P${alto.p[kNuestra]} en ${alto.met.nombre.toLowerCase()}` : "", bajo ? `P${bajo.p[kNuestra]} en ${bajo.met.nombre.toLowerCase()}` : ""].filter(Boolean).join(", pero ");
+                /* 27/12/2026 (jueces, fútbol): «P100 en amarillas» → «entre los de menos amarillas (P100)»: el percentil va orientado (100 = lo mejor), así que el sentido sale de si menos es mejor. */
+                const dice = (f: (typeof orden)[number]) => {
+                  const pc = f.p[kNuestra] as number;
+                  const menos = (pc >= 50) === (f.met.mejor === "bajo");
+                  return `entre los de ${menos ? "menos" : "más"} ${f.met.nombre.toLowerCase()} (P${pc})`;
+                };
+                const conclusion = [alto ? dice(alto) : "", bajo ? dice(bajo) : ""].filter(Boolean).join("; pero ");
                 const estilo = delGrupo.filter((f) => !f.met.mejor);
                 const abierto = conEstilo.has(g);
                 const bloqueAbierto = abiertos.has(g);
@@ -709,14 +721,14 @@ function VistaCastilla({
                       const base = baseDe(met.id, i);
                       return (
                       <tr key={met.id}>
-                        <th scope="row" className="sticky left-0 z-10 w-[9rem] max-w-[9rem] bg-[#0B0F14] py-0.5 pr-2 text-left font-normal sm:w-auto sm:max-w-none sm:pr-3">
+                        <th scope="row" className="sticky left-0 z-10 w-[9rem] max-w-[9rem] bg-[#121820] py-0.5 pr-2 text-left font-normal sm:w-auto sm:max-w-none sm:pr-3">
                           <button type="button" onClick={() => onMetrica(met.id)} title={met.que} className="dedo-44 text-left leading-tight text-white/85 hover:text-[color:var(--rmcf-gold-ink)] hover:underline">
                             {met.nombre}
                             {!met.mejor && <span className="ml-1 text-[11px] text-white/45">estilo</span>}
                             {base?.pocos && <span className="ml-1 text-[11px] text-white/45">tendencia</span>}
                           </button>
                         </th>
-                        <td className="whitespace-nowrap px-1 text-right font-mono font-semibold tabular-nums text-[color:var(--rmcf-gold-ink)] max-sm:sticky max-sm:left-[9rem] max-sm:z-10 max-sm:bg-[#0B0F14]">
+                        <td className="whitespace-nowrap px-1 text-right font-mono font-semibold tabular-nums text-[color:var(--rmcf-gold-ink)] bg-[#121820] max-sm:sticky max-sm:left-[9rem] max-sm:z-10">
                           {/* 14/12/2026 (jueces): con base, el recuento entero y de cuántos sale («0 en 15 partidos, de 9 contraataques»), no «0,00». */}
                           {base ? (
                             <span title={`${base.n} de sus ${base.de} contraataques de la temporada acabaron en remate (media por partido ${formatea(castilla.v[i], met.dec, met.unidad)})`}>
@@ -793,11 +805,12 @@ function FilasGrupo({
       <tr>
         <th scope="colgroup" colSpan={columnas} className="pt-3 pb-1 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">
           {/* 14/12/2026 (jueces, segunda vuelta): la cabecera de cada bloque pliega y despliega, con su conclusión siempre a la vista. */}
-          <button type="button" onClick={onAlterna} aria-expanded={abierto} className="dedo-44 inline-flex max-w-full flex-wrap items-baseline gap-x-2 text-left uppercase hover:text-white">
+          {/* 27/12/2026 (jueces, fútbol): en el móvil el resumen se cortaba dentro de la tabla que se desliza; va fijo a la izquierda, a lo ancho de la pantalla y en su propia línea bajo el nombre del bloque. */}
+          <button type="button" onClick={onAlterna} aria-expanded={abierto} className="dedo-44 sticky left-0 inline-flex max-w-[calc(100vw-3rem)] flex-wrap items-baseline gap-x-2 text-left uppercase hover:text-white lg:max-w-full">
             <span>
               {abierto ? "▾" : "▸"} {titulo}
             </span>
-            {conclusion && <span className="font-normal normal-case tracking-normal text-[12px] text-white/80">{conclusion}</span>}
+            {conclusion && <span className="basis-full font-normal normal-case tracking-normal text-[12px] leading-snug text-white/80">{conclusion}</span>}
             {!abierto && cuantas > 0 && <span className="font-normal normal-case tracking-normal text-[11px] text-white/45">· ver sus {cuantas} métricas</span>}
           </button>
         </th>

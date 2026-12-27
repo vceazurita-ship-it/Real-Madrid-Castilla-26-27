@@ -46,6 +46,12 @@ type Respuesta = {
 
 type Props = {
   tipo: "abp" | "juego";
+  /**
+   * Lo que el Plan ya enseña arriba, en «Cómo le ganamos» (27/12/2026, fútbol):
+   * `salida` quita la fase «Su salida ante nuestra presión» y `presion` la cifra
+   * del PPDA de «Tipo de partido», que repetían palabra por palabra sus tarjetas.
+   */
+  yaEnElPlan?: { salida?: boolean; presion?: boolean };
   /** El rival que se mira en la pantalla (el nombre de la hoja o de BeSoccer). */
   equipo?: string | null;
   /**
@@ -56,7 +62,7 @@ type Props = {
   jornada?: number | null;
 };
 
-export function PanelProyeccion({ tipo, equipo, jornada = null }: Props) {
+export function PanelProyeccion({ tipo, equipo, jornada = null, yaEnElPlan }: Props) {
   const [datos, setDatos] = useState<Respuesta | null>(null);
   const [cargando, setCargando] = useState(true);
   /* Ver el último partido jugado: lo proyectado frente a lo real (para calibrar). No guarda nada. */
@@ -119,6 +125,7 @@ export function PanelProyeccion({ tipo, equipo, jornada = null }: Props) {
         partido={p}
         d={datos.juego}
         accion={boton}
+        yaEnElPlan={anterior ? undefined : yaEnElPlan}
         rival={perfiles && equipo ? { ...fuerteYFlojoDelRival(equipo, perfiles.aspectos ?? [], perfiles.equipos ?? 0, tablas), partidos: perfiles.partidos ?? 0 } : null}
       />
     );
@@ -589,10 +596,12 @@ export function PanelJuego({
   d,
   accion,
   rival,
+  yaEnElPlan,
 }: {
   partido: PartidoObjetivo;
   d: ProyeccionJuego;
   accion?: ReactNode;
+  yaEnElPlan?: { salida?: boolean; presion?: boolean };
   /** Lo más fuerte y lo más flojo del rival y su presión, de la misma cuenta que Plantillas rivales (Wyscout). */
   rival?: { fuerte: string; flojo: string; ppda: { valor: string; puesto: number; de: number; proveedor?: string; partidos?: number | null } | null; partidos: number } | null;
 }) {
@@ -605,6 +614,7 @@ export function PanelJuego({
       ? `Base: ${fuente ? `${fuente}, ` : ""}${d.partidos.nos} partidos nuestros y ${d.partidos.riv} del ${partido.rival} en la temporada.`
       : undefined;
   };
+  const fasesVisibles = d.fases.filter((x) => x.consigna && !(yaEnElPlan?.salida && x.titulo === "Su salida ante nuestra presión"));
   const ventajas = d.ventajas.slice(0, 2).map((v) => ({ clave: v.clave, frase: `${v.frase} ${v.entrena}`, consigna: v.consigna, base: baseDe(v.clave) }));
   const riesgos = d.riesgos.slice(0, 2).map((v) => ({ clave: v.clave, frase: `${v.frase} ${v.entrena}`, consigna: v.consigna, base: baseDe(v.clave) }));
   return (
@@ -658,7 +668,7 @@ export function PanelJuego({
                       {xEsp && <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border border-black/40" style={{ left: xEsp, background: ORO_CP }} />}
                     </div>
                     <p className="mt-0.5 font-mono text-[11px] tabular-nums text-white/60">
-                      nos {r.nosotros} · {partido.rival} {r.rival} <span className="font-sans">({r.rivalEs})</span> · media {r.media}
+                      nosotros {r.nosotros} · {partido.rival} {r.rival} <span className="font-sans">({r.rivalEs})</span> · media {r.media}
                     </p>
                   </div>
                   <p className="font-mono text-sm tabular-nums text-white sm:text-right">
@@ -687,7 +697,7 @@ export function PanelJuego({
             Scout colectivo; la de Wyscout, sólo como 2.ª lectura.
           */}
           {/* 17/12/2026 (estilo visual común, fútbol): la cifra de la presión en grande; qué es el PPDA y la 2.ª lectura de Wyscout, al ⓘ. */}
-          {d.presion && (
+          {d.presion && !yaEnElPlan?.presion && (
             <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
               <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-white/55">PPDA</span>
               <span className="font-mono text-3xl font-bold leading-none tabular-nums text-white">{coma(d.presion.valor)}</span>
@@ -708,8 +718,8 @@ export function PanelJuego({
           | ella, la primera frase hace de titular.
           */}
           <p className="flex flex-wrap items-center gap-1 text-sm leading-snug text-white/85">
-            {!d.presion && <span className="min-w-0">{d.tipoPartido[0]}</span>}
-            <span className={d.presion ? "text-[12px] text-white/55" : "sr-only"}>El partido que se espera</span>
+            {(!d.presion || yaEnElPlan?.presion) && <span className="min-w-0">{d.tipoPartido[0]}</span>}
+            <span className={d.presion && !yaEnElPlan?.presion ? "text-[12px] text-white/55" : "sr-only"}>El partido que se espera</span>
             <InfoTip etiqueta="El partido que se espera">
               {d.tipoPartido.slice(0, 3).map((t, i) => (
                 <span key={t} className={i ? "mt-1 block" : "block"}>
@@ -788,10 +798,10 @@ export function PanelJuego({
       </div>
 
       {/* Fases (16/11/2026, jueces de fútbol): cómo sale cada uno ante la presión del otro y cómo transita. */}
-      {d.fases.some((x) => x.consigna) && (
+      {fasesVisibles.length > 0 && (
         <Bloque titulo="Fases del juego" icono={<CornerDownRight size={13} className="text-[#C8A96B]" />}>
           <ul className="grid gap-3 md:grid-cols-2">
-            {d.fases.filter((x) => x.consigna).map((x) => (
+            {fasesVisibles.map((x) => (
               <li key={x.titulo} className="min-w-0 text-sm leading-snug">
                 {/* 17/12/2026 (estilo visual común): el título y la orden a la vista; el dato, al ⓘ. */}
                 <p className="flex items-center gap-1 font-semibold text-white/90">

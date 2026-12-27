@@ -167,6 +167,27 @@ export function valorFrente(m: MetricaFrente, partidos: PartidoEquipo[]): number
   return (a / b) * (m.factor ?? 1);
 }
 
+/**
+ * 27/12/2026 (jueces, análisis): la base de un porcentaje («1 de 1» en faltas a
+ * puerta). Por debajo de `MUESTRA_FRENTE` intentos, la fila es tendencia: sin
+ * puesto ni victoria. null si la métrica no es un porcentaje.
+ */
+export const MUESTRA_FRENTE = 15;
+export function baseFrente(m: MetricaFrente, partidos: PartidoEquipo[]): { k: number; n: number } | null {
+  if (m.modo !== "pct" || !m.den) return null;
+  let k = 0;
+  let n = 0;
+  for (const p of partidos) {
+    const f = m.lado === "propio" ? p.propio : p.rival;
+    const x = sumaCols(f, m.num);
+    const y = sumaCols(f, m.den);
+    if (x == null || y == null) continue;
+    k += x;
+    n += y;
+  }
+  return { k: Math.round(k), n: Math.round(n) };
+}
+
 /** La cifra de un solo partido (para la línea partido a partido). */
 export const valorPartido = (m: MetricaFrente, p: PartidoEquipo) => valorFrente(m, [p]);
 
@@ -208,6 +229,8 @@ export type FilaFrente = {
   puestoRival: number | null;
   /** Quién sale mejor (null si es estilo o empatan). */
   gana: "nuestro" | "rival" | null;
+  /** 27/12/2026: en los porcentajes, los intentos de cada lado; `pocos` si alguno no llega a MUESTRA_FRENTE. */
+  base?: { nuestro: { k: number; n: number } | null; rival: { k: number; n: number } | null; pocos: boolean };
 };
 
 /** El puesto de un valor entre los del grupo (1 = el mejor; en estilo, el que más). */
@@ -234,8 +257,11 @@ export function comparaFrente(
     const vN = valorFrente(m, nuestros);
     const vR = suyos.length ? valorFrente(m, suyos) : null;
     const inverso = m.mejorAlto === false;
+    const bN = baseFrente(m, nuestros);
+    const bR = suyos.length ? baseFrente(m, suyos) : null;
+    const pocos = Boolean((bN && bN.n < MUESTRA_FRENTE) || (bR && bR.n < MUESTRA_FRENTE));
     const gana =
-      m.mejorAlto == null || vN == null || vR == null || Math.abs(vN - vR) < 1e-9 ? null : (vN > vR) === (m.mejorAlto === true) ? "nuestro" : "rival";
+      pocos || m.mejorAlto == null || vN == null || vR == null || Math.abs(vN - vR) < 1e-9 ? null : (vN > vR) === (m.mejorAlto === true) ? "nuestro" : "rival";
     return {
       m,
       nuestro: vN,
@@ -244,9 +270,10 @@ export function comparaFrente(
       grupo: enGrupo,
       pNuestro: percentil(vN, valores, inverso),
       pRival: percentil(vR, valores, inverso),
-      puestoNuestro: puestoDe(vN, valores, m.mejorAlto),
-      puestoRival: rivales.length === 1 ? puestoDe(vR, valores, m.mejorAlto) : null,
+      puestoNuestro: pocos ? null : puestoDe(vN, valores, m.mejorAlto),
+      puestoRival: !pocos && rivales.length === 1 ? puestoDe(vR, valores, m.mejorAlto) : null,
       gana,
+      ...(bN || bR ? { base: { nuestro: bN, rival: bR, pocos } } : {}),
     };
   });
 }

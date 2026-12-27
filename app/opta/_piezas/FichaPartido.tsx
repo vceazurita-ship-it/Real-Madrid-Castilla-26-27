@@ -232,8 +232,9 @@ function FilaCara({
       <div className="flex items-baseline gap-2 text-[13px] tabular-nums">
         <span className={`w-16 shrink-0 ${ganaA === true ? "font-semibold text-white" : "text-white/70"}`}>{cifra(va)}</span>
         <span className="line-clamp-2 min-w-0 flex-1 text-center text-[12px] leading-tight text-white/60">
-          {def.nombre}
-          {def.mejor === false && <span className="ml-1 text-xs text-white/40">↓</span>}
+          {/* 27/12/2026 (jueces, fútbol y marketing): PPDA explicado a la vista, no sólo en el ⓘ. */}
+          {def.nombre === "PPDA" ? "Pases que deja dar antes de presionar (PPDA) · menos es más presión" : def.nombre}
+          {def.mejor === false && def.nombre !== "PPDA" && <span className="ml-1 text-xs text-white/40">↓</span>}
         </span>
         <span className={`w-16 shrink-0 text-right ${ganaA === false ? "font-semibold text-white" : "text-white/70"}`}>{cifra(vb)}</span>
       </div>

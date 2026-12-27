@@ -18,7 +18,7 @@ import { LineChart, Presentation } from "lucide-react";
 import { VerAccion } from "@/components/video/VerAccion";
 import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
 import { ReproductorSeguido } from "@/components/video/ReproductorSeguido";
-import { desenlace, nombreDeAccion, type EnlaceAccionAbp, type FilaAbpCorte } from "@/lib/abp/cortes-abp";
+import { acabaEnRemate, desenlace, esGolDeLaAccion, nombreDeAccion, type EnlaceAccionAbp, type FilaAbpCorte } from "@/lib/abp/cortes-abp";
 import { zonaLegible } from "@/lib/abp/accionFrase";
 import { buscaJornada, cargaJornadas } from "@/lib/abp/jornada";
 
@@ -185,8 +185,10 @@ export function AccionesDelPartido({
   | 27/11/2026 (jueces, ronda 11): un resumen de una línea encima de la lista
   | de un partido («3 de 5 con remate · 0 goles»), para leerla sin recorrerla.
   */
-  const conRemate = finales.filter((f) => /^(remate|tiro directo|gol)/.test(f) || /marcamos$/.test(f)).length;
-  const goles = finales.filter((f) => /^gol/.test(f) || /marcamos$/.test(f)).length;
+  /* 27/12/2026 (jueces, fútbol): la misma regla que la pantalla (`acabaEnRemate`): «4 de 7 con remate» y «Remates concedidos 3» no cuadraban. */
+  const conRemate = acciones.filter((a) => acabaEnRemate(a.fila)).length;
+  /* El gol del que saca; en la hoja de en contra, nuestro gol a la contra no es un gol encajado. */
+  const goles = acciones.filter((a) => esGolDeLaAccion(a.fila)).length;
   const resumen = !variosPartidos && acciones.length >= 2 ? `${conRemate} de ${acciones.length} con remate · ${goles} ${goles === 1 ? "gol" : "goles"}` : "";
 
   return (

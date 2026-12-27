@@ -1185,9 +1185,25 @@ const serieTarjeta = (valor: (filas: typeof filtered) => number, texto: (v: numb
   const otros = serie.filter((x) => !x.actual).map((x) => x.v);
   return { serie, media: otros.length ? otros.reduce((a, b) => a + b, 0) / otros.length : null };
 };
+/*
+| 27/12/2026 (jueces, fútbol, análisis y marketing): el «−80 % vs mediana» sale
+| de Opta y iba pegado a la cifra de la hoja (2 goles), cuando Opta cuenta 1.
+| Ahora el % va con SU cifra y su fuente: «Opta, sin penaltis: 1 · ▼ −80 %».
+*/
 const deltaOpta = (clave: string) => {
   const d = deltaGrupo(clave);
-  return d ? <Delta pct={d.pct} sentido={d.mejorAlto === true ? "mas" : d.mejorAlto === false ? "menos" : null} sufijo=" vs mediana" /> : null;
+  if (!d) return null;
+  return (
+    <>
+      <span className="whitespace-nowrap font-mono text-[11px] tabular-nums text-white/60">
+        Opta, sin penaltis: {d.valorTexto}
+        {d.unidad ? ` ${d.unidad === "por partido" ? "/ partido" : d.unidad === "en la temporada" ? "" : d.unidad}` : ""}
+      </span>
+      <span className="whitespace-nowrap">
+        <Delta pct={d.pct} sentido={d.mejorAlto === true ? "mas" : d.mejorAlto === false ? "menos" : null} sufijo=" vs mediana" />
+      </span>
+    </>
+  );
 };
 
 const metrics = {
@@ -2899,8 +2915,24 @@ const titularDecision = (() => {
   | Entonces cierra con la zona de donde más gol u ocasión sale (la misma
   | regla que el mapa de «¿Dónde cae?»), con su base.
   */
+  /*
+  | 27/12/2026 (jueces, fútbol): la zona se buscaba en TODAS las acciones (faltas
+  | incluidas) y la base decía «en el córner». Ahora sólo en las filas del
+  | titular (las del córner, si el titular es el córner); sin zona clara ahí,
+  | no hay orden.
+  */
+  const categoriaTitular: Partial<Record<string, (r: Row) => string>> = {
+    "zona de caída": (r) => (esSuperioridad(r.zonaCaida) ? "" : r.zonaCaida),
+    rutina: (r) => r.rutina,
+    "tipo de envío": (r) => r.tipoEnvio,
+    "tipo de acción": (r) => r.tipoAccion,
+  };
+  const delTitular = (() => {
+    const cat = categoriaTitular[h.dimension];
+    return cat && h.bruto ? filtered.filter((r) => (cat(r) || "").trim() === h.bruto) : filtered;
+  })();
   const cierreZona = (() => {
-    const conZona = filtered
+    const conZona = delTitular
       .filter(LECTOR.peligro)
       .map((r) => zonaDelArea(r.zonaCaida, "offensive"))
       .filter((z): z is string => Boolean(z));
@@ -2919,16 +2951,31 @@ const titularDecision = (() => {
   const tarea = tareaDada || cierreZona?.frase || `tarea de ${sujeto.toLocaleLowerCase("es-ES")}`;
   const sujetoFrase = `${sujeto.charAt(0).toLocaleUpperCase("es-ES")}${sujeto.slice(1)}`;
   const firme = h.n >= MUESTRA_FIRME && h.resto >= MUESTRA_FIRME;
+  /*
+  | 27/12/2026 (jueces, fútbol; ya pedido en la ronda anterior para el
+  | objetivo): «Córner 18 %, frente a 40 % del resto» comparaba el córner con
+  | las faltas, otra acción. Si el titular es el córner, se compara con el
+  | córner del grupo (Opta, el mismo dato de «¿Y frente a la categoría?»).
+  */
+  const opCorner = h.dimension === "tipo de acción" && /c[oó]rner/i.test(h.bruto ?? h.valor) ? deltaGrupo("CrnrRemate%") : null;
+  const comparacion = opCorner
+    ? `; en córners con remate, ${opCorner.puesto}.º de ${opCorner.de} (Opta)`
+    : `, frente a ${pc(h.aciertosResto, h.resto)} % del resto`;
 
   return {
     /* 17/12/2026 (estilo visual común, 2.ª vuelta, jueces): una línea («Córner: 18 % en gol u ocasión (14 de 77), frente a 39 % del resto → cargar el segundo palo»); las bases, al ⓘ. */
-    titular: `${firme ? "" : "Tendencia · "}${sujetoFrase}: ${pc(h.aciertos, h.n)} % en gol u ocasión (${h.aciertos} de ${h.n}), frente a ${pc(h.aciertosResto, h.resto)} % del resto${tarea ? ` → ${tarea}` : ""}`,
+    titular: `${firme ? "" : "Tendencia · "}${sujetoFrase}: ${pc(h.aciertos, h.n)} % en gol u ocasión (${h.aciertos} de ${h.n})${comparacion}${tarea ? ` → ${tarea}` : ""}`,
     /* 14/12/2026 (jueces, tercera vuelta, análisis): la base frente a las acciones de la barra, para que 77 + 46 no parezcan otra cuenta. */
     base: `Base: ${h.n} ${h.n === 1 ? "acción" : "acciones"} de ${sujeto.toLocaleLowerCase("es-ES")} frente a ${h.resto} del resto${
       h.n + h.resto >= filtered.length
         ? `: son las ${filtered.length} de la barra, todas con el dato apuntado`
         : `, de las ${filtered.length} de la barra (${filtered.length - h.n - h.resto} sin el dato apuntado)`
-    }${firme ? "" : `; con menos de ${MUESTRA_FIRME} en un lado, se lee como tendencia`}. El resto: ${h.aciertosResto} de ${h.resto} en gol u ocasión.${!tareaDada && cierreZona ? ` Zona: ${cierreZona.base}` : ""}`,
+    }${firme ? "" : `; con menos de ${MUESTRA_FIRME} en un lado, se lee como tendencia`}. El resto: ${h.aciertosResto} de ${h.resto} en gol u ocasión.${
+      opCorner
+        ? ` Frente al grupo (Opta, sin penaltis): córners que acaban en remate en la primera jugada, el Castilla ${opCorner.valorTexto}, mediana ${opCorner.enGrupo ? "del grupo" : "de la categoría"} ${opCorner.medianaTexto} (${opCorner.puesto}.º de ${opCorner.de}).`
+        : ""
+    }${!tareaDada && cierreZona ? ` Zona: ${cierreZona.base}` : ""}`,
+    opCorner,
   };
 })();
 
@@ -2986,10 +3033,14 @@ const conclusionesVista = (() => {
       : accion
         ? `${accion.charAt(0).toLocaleLowerCase("es-ES")}${accion.slice(1)} (${que.toLocaleLowerCase("es-ES")})`
         : que.toLocaleLowerCase("es-ES");
+    const opC = titularDecision.opCorner;
     const objetivoTexto =
       mediaAntes !== null
         ? `${mediaAntes} %, la media de las ${nAnterioresConclusion} jornadas anteriores`
-        : `${pcH(h.aciertosResto, h.resto)} % (${h.aciertosResto} de ${h.resto}), lo que da el resto de nuestro balón parado`;
+        : opC
+          ? /* 27/12/2026 (jueces, fútbol): el córner, con el córner del grupo, no con las faltas. */
+            `córners con remate, de ${opC.valorTexto} a ${opC.medianaTexto}, la mediana ${opC.enGrupo ? "del grupo" : "de la categoría"} (Opta)`
+          : `${pcH(h.aciertosResto, h.resto)} % (${h.aciertosResto} de ${h.resto}), lo que da el resto de nuestro balón parado`;
     return [
       ...conclusiones,
       `Qué entrenamos${h.n < MUESTRA_FIRME ? " (tendencia que vigilar)" : ""}: tarea de ${tareaTexto}. Se cuenta, en cada serie, cuántos envíos acaban en gol u ocasión · objetivo ${objetivoTexto}.`,
@@ -3121,6 +3172,7 @@ const categoriasVisual: CategoriaVisual[] = [
 
   {/* 17/11/2026: las jornadas que salen de Opta (aún sin etiquetar en la hoja). */}
   <SelloOpta
+    resto="el resto, de la hoja"
     className="mt-3"
     partidos={rows
       .filter((r) => r.fuente === "opta" && (jornada === "ALL" || r.contexto.jornada.clave === jornada))
@@ -3343,6 +3395,7 @@ const categoriasVisual: CategoriaVisual[] = [
         <>
       <Card
         title="Goles esperados"
+        fuente="Hoja del vídeo"
         value={unDecimal(metrics.xg)}
         serie={serieTarjeta((f) => f.reduce((a, r) => a + r.xg, 0), (v) => `${unDecimal(v)} goles esperados`)}
         delta={deltaOpta("xGSetPly")}
@@ -3366,6 +3419,7 @@ const categoriasVisual: CategoriaVisual[] = [
 
       <Card
         title="Goles"
+        fuente="Hoja del vídeo"
         value={metrics.goals}
         serie={serieTarjeta((f) => f.filter((r) => normalizaResultado(r.resultadoFinal) === "Gol").length, (v) => `${v} ${v === 1 ? "gol" : "goles"}`)}
         delta={deltaOpta("GoalSetPly")}
@@ -3412,7 +3466,8 @@ const categoriasVisual: CategoriaVisual[] = [
 {metrics.total >= 15 && (
 <Card
   /* 11/12/2026 (jueces, semana3): «Goles esperados por ABP 0,02» se leía como el total y chocaba con el 2,1 de al lado; ahora por cada 100 lanzamientos y con un decimal. */
-  title="Goles esperados cada 100 lanzamientos"
+  /* 27/12/2026 (jueces, marketing): el rótulo se cortaba a 390 px; más corto, y la cuenta entera en el ⓘ. */
+  title="Goles esperados por 100"
   value={unDecimal(metrics.xgAccion * 100)}
   serie={serieTarjeta((f) => (f.length ? (f.reduce((a, r) => a + r.xg, 0) / f.length) * 100 : 0), (v) => `${unDecimal(v)} cada 100`)}
   /* 10/12/2026 (jueces): «0,02» suelto no se leía; con la cuenta de la que sale. */
@@ -5417,7 +5472,10 @@ function Card({
   pocosCasos = false,
   serie,
   delta,
+  fuente,
 }: {
+  /** 27/12/2026 (jueces): de dónde sale la cifra grande («Hoja del vídeo»), bajo ella, cuando la pantalla mezcla fuentes. */
+  fuente?: string;
   /** 17/12/2026 (estilo visual común, 2.ª vuelta): la serie partido a partido (`Micro` del kit) y el cambio frente a la mediana del grupo (Opta). */
   serie?: { serie: PuntoMini[]; media: number | null };
   delta?: React.ReactNode;
@@ -5489,7 +5547,8 @@ function Card({
       >
         {value}
       </p>
-      {delta ? <div className="flex flex-wrap items-center gap-1.5">{delta}</div> : null}
+      {fuente ? <p className="-mt-0.5 text-[11px] text-white/55">{fuente}</p> : null}
+      {delta ? <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">{delta}</div> : null}
       {serie && serie.serie.length > 1 ? (
         <div className="pt-0.5">
           <Micro serie={serie.serie} media={serie.media} ancho={140} alto={26} etiqueta={`${title}, partido a partido`} />

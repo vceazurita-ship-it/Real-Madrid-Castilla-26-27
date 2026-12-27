@@ -6,7 +6,7 @@ import { cargaPlantilla } from "@/hooks/usePlayers";
 import { traeJson } from "@/lib/hojaCsv";
 import { MUESTRA_CORTA_DUELO, UMBRAL_DUELO, consignaDelDuelo, normalizaDuelos, referenciasPorPuesto, sentidoDeLaConsigna } from "@/lib/duelos";
 import { MINUTOS_MINIMOS, puestoDe } from "@/lib/data-analisis/individual";
-import { duelosDelPartido } from "@/lib/duelos-onces";
+import { dibujoDeWyscout, duelosDelPartido } from "@/lib/duelos-onces";
 import { huecosDelUltimoOnce } from "@/lib/tactics/ultimoOnce";
 import { huecosDeLaPizarra } from "@/lib/tactics/huecosDeLaPizarra";
 import { leeTableroDeOnces } from "@/lib/tactics/onceDeLaPizarra";
@@ -140,9 +140,19 @@ export function useDuelosClaveConEstado(equipo: string) {
           return;
         }
 
-        const [onceDoc, manual] = await Promise.all([
+        /*
+        | 27/12/2026 (los tres jueces): el Plan decía 5 duelos y «el que decide»
+        | Aguado contra Ribeiro; Duelos, 4 y Cestero. Faltaba su sistema de
+        | Wyscout: sin él, su once caía en otro dibujo y Ribeiro cambiaba de banda.
+        | La misma petición que /duelos (`useRivalPerfiles`, misma caché) y el mismo
+        | `dibujoDeWyscout`: un solo once, unos mismos duelos.
+        */
+        const [onceDoc, manual, perfiles] = await Promise.all([
           leeDoc<unknown>(rivalOnceKey(equipoHoja)),
           leeDoc<unknown>(`duelos:${slugClave(equipoHoja)}`),
+          traeJson<{ ok?: boolean; sistemas?: { partidos: number; lista: { sistema: string }[] } }>(
+            `/api/data-analisis?perfiles=${encodeURIComponent(equipoHoja)}&v=5`,
+          ).catch(() => null),
         ]);
 
         /* Nuestro once: el de la pizarra táctica si es de este rival (02/11/2026), como en /duelos; si no, el último de Valoraciones. */
@@ -160,6 +170,7 @@ export function useDuelosClaveConEstado(equipo: string) {
           informe: findInforme(informes, equipoHoja),
           aMano: normalizaDuelos(manual),
           baseNuestra: dePizarra ? dePizarra.huecos : reparto?.ultimo ? Object.fromEntries(Object.entries(reparto.huecos).filter(([, id]) => id)) : null,
+          sistemaWyscout: dibujoDeWyscout(perfiles?.ok ? perfiles.sistemas : null),
         });
 
         /*

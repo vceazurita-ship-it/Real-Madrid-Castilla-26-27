@@ -87,6 +87,12 @@ function quienYQue(fichero: string) {
   return leido.accion ? `${quien} · ${leido.accion}` : quien;
 }
 
+/** 27/12/2026 (jueces: la columna Categoría enseñaba una «v» suelta, el nombre del fichero): con menos de tres letras legibles, «Vídeo entero». */
+function rotuloEntero(fichero: string) {
+  const leido = fichero ? quienYQue(fichero) : "";
+  return (leido.match(/\p{L}/gu)?.length ?? 0) >= 3 ? leido : "Vídeo entero";
+}
+
 /** «J. Moreno · 1 contra 1 y dribling» → «J. Moreno»: el jugador del clip suelto, si el nombre del vídeo lo dice (27/11/2026). */
 function quienDelVideo(nombre: string) {
   const partes = nombre.split(/\s+[·–-]\s+/);
@@ -347,7 +353,10 @@ export function ListaClips({
       {esCompleto(clip) ? (
         <span className="truncate text-[12px] font-medium text-white/80" title={nombreDelVideo(clip) || undefined}>
           {/* 14/12/2026 (jueces, tercera vuelta): sin la columna «Vídeo» la celda salía vacía; el nombre del clip. */}
-          {nombreDelVideo(clip) ? quienDelVideo(nombreLegible(nombreDelVideo(clip))) || nombreLegible(nombreDelVideo(clip)) : clip.jugadorNombre}
+          {(() => {
+            const leido = nombreDelVideo(clip) ? quienDelVideo(nombreLegible(nombreDelVideo(clip))) || nombreLegible(nombreDelVideo(clip)) : "";
+            return (leido.match(/\p{L}/gu)?.length ?? 0) >= 3 ? leido : clip.jugadorNombre;
+          })()}
         </span>
       ) : fichaDe && clip.sujeto !== "colectivo" && fichaDe(clip) ? (
         <a
@@ -682,7 +691,7 @@ export function ListaClips({
                       {/* 14/12/2026 (jueces, segunda vuelta): el vídeo entero no deja la columna vacía: dice qué es. */}
                       {/* 14/12/2026 (jueces, tercera vuelta): sin la píldora de tres renglones; el nombre del clip, en texto. */}
                       {/* 25/12/2026 (los jueces): un clip de Hudl «RIVAL - JUGADOR - nn - …» dice quién y qué («Sergi Enrich · Duelos aéreos»), no el fichero otra vez. */}
-                      {!fila.categoria && esCompleto(clip) ? <span className="block max-w-[220px] truncate text-[11px] text-white/60" title={nombreDelVideo(clip) || undefined}>{nombreDelVideo(clip) ? quienYQue(nombreDelVideo(clip)) : "Vídeo entero"}</span> : null}
+                      {!fila.categoria && esCompleto(clip) ? <span className="block max-w-[220px] truncate text-[11px] text-white/60" title={nombreDelVideo(clip) || undefined}>{rotuloEntero(nombreDelVideo(clip))}</span> : null}
                       {chapaTags(fila.clip)}
                     </span>
                   </td>

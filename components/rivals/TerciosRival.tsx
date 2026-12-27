@@ -33,7 +33,6 @@ type Archivo = { partidos?: PartidoArchivo[] };
 type DocDirecto = { eventos?: TablaOpta };
 
 const dec = (v: number, n = 1) => v.toFixed(n).replace(".", ",");
-const conSigno = (v: number) => `${v > 0.05 ? "+" : v < -0.05 ? "−" : "±"}${dec(Math.abs(v))}`;
 
 /** Un solo tono (el oro de la casa) que se oscurece de 0 a 100. */
 /*
@@ -166,13 +165,18 @@ function Bloque({
   */
   const sinDebil = debil.nota >= 70;
   const debilDeVerdad = debil.nota < 50;
+  /*
+  | 27/12/2026 (análisis): «Fuerte en la zona alta» con un P57 exageraba. Fuerte
+  | sólo desde P60; entre 40 y 60, «en la media»; por debajo de 40, flojo.
+  */
+  const arriba = fuerte.nota >= 60 ? `Fuerte en la ${ROTULO[fuerte.zona].titulo.toLowerCase()}` : `En la media en la ${ROTULO[fuerte.zona].titulo.toLowerCase()}`;
   const titular = sinDebil
     ? "Fuerte en los tres tercios"
     : fuerte.nota - debil.nota < 10
       ? "Parejo en los tres tercios"
       : debilDeVerdad
-        ? `Fuerte en la ${ROTULO[fuerte.zona].titulo.toLowerCase()}, flojo en la ${ROTULO[debil.zona].titulo.toLowerCase()}`
-        : `Fuerte en la ${ROTULO[fuerte.zona].titulo.toLowerCase()}; ningún tercio por debajo de la mediana`;
+        ? `${arriba}, ${debil.nota < 40 ? "flojo" : "algo por debajo de la mediana"} en la ${ROTULO[debil.zona].titulo.toLowerCase()}`
+        : `${arriba}; ningún tercio por debajo de la mediana`;
 
   return (
     /* ESTILO VISUAL COMÚN (17/12/2026): `Bloque` con el titular y el rango de percentiles en una línea; la lectura entera y «Cómo se lee», al ⓘ. */
@@ -204,7 +208,7 @@ function Bloque({
             )}
           </span>
           <span className="mt-1 block">
-            De su portería a la nuestra: su tercio, el medio y el nuestro. Cada bloque es la media de los percentiles de sus tres métricas (pasa el ratón o toca para verlas) contra los demás equipos de su liga, sin él; debajo, cuánto se separa de la mediana de la liga en esa nota. Verde, por encima de la mediana; rojo, por debajo. En «toques del contrario» y «remates que concede», cuanto menos, más alto el percentil. Altura defensiva: la x media de sus entradas, intercepciones y recuperaciones (Opta, campo de 105 m), en percentil; la raya es la mediana de la liga. Cuenta sólo sus últimos partidos con evento a evento de Opta; por eso son menos que los del resto de la página.
+            De su portería a la nuestra: su tercio, el medio y el nuestro. Cada bloque es la media de los percentiles de sus tres métricas (pasa el ratón o toca para verlas) contra los demás equipos de su liga, sin él; debajo, la mediana de la liga en esa nota. Fuerte desde P60; entre P40 y P60, en la media; por debajo de P40, flojo. Verde, por encima de la mediana; rojo, por debajo. En «toques del contrario» y «remates que concede», cuanto menos, más alto el percentil. Altura defensiva: la x media de sus entradas, intercepciones y recuperaciones (Opta, campo de 105 m), en percentil; la raya es la mediana de la liga. Cuenta sólo sus últimos partidos con evento a evento de Opta; por eso son menos que los del resto de la página.
           </span>
         </>
       }
@@ -236,12 +240,12 @@ function Bloque({
         </div>
 
         <span className="hidden sm:contents">
-          <Termometro rotulo="Media de las tres" valor={datos.media.nota} mediana={datos.media.mediana} pie={`liga ${Math.round(datos.media.mediana)}`} />
+          <Termometro rotulo="Media de las tres" valor={datos.media.nota} mediana={datos.media.mediana} pie={`mediana P${Math.round(datos.media.mediana)}`} />
         </span>
       </div>
       <div className="mt-3 grid min-w-0 gap-2 sm:hidden">
         <Termometro horizontal rotulo="Altura defensiva" valor={datos.altura.pct} mediana={50} pie={`${dec(datos.altura.metros)} m · liga ${dec(datos.altura.medianaMetros)} m`} />
-        <Termometro horizontal rotulo="Media de las tres" valor={datos.media.nota} mediana={datos.media.mediana} pie={`liga ${Math.round(datos.media.mediana)}`} />
+        <Termometro horizontal rotulo="Media de las tres" valor={datos.media.nota} mediana={datos.media.mediana} pie={`mediana P${Math.round(datos.media.mediana)}`} />
       </div>
 
     </BloqueKit>
@@ -261,10 +265,9 @@ function BloqueZona({ z }: { z: NotaZona }) {
     >
       <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-white/80 sm:text-[11px]">{r.titulo}</p>
       <p className="text-[10px] text-white/65 sm:text-[11px]">({r.que})</p>
-      <p className="mt-1 font-mono text-[30px] font-bold leading-none tabular-nums text-white sm:text-[40px]">{Math.round(z.nota)}</p>
-      {/* 17/12/2026 (2.ª vuelta, fútbol): «+24,6» sin unidad; son puntos de percentil sobre la mediana de su liga. */}
-      <p className="mt-1 font-mono text-[12px] font-semibold tabular-nums text-white/85">{conSigno(z.difMediana)} pts</p>
-      <p className="text-[11px] leading-tight text-white/60">de percentil frente a la mediana</p>
+      {/* 27/12/2026 (fútbol, ya pedido en la ronda anterior): sólo «P26 · la mediana es P50»; fuera los «pts de percentil frente a la mediana». */}
+      <p className="mt-1 font-mono text-[30px] font-bold leading-none tabular-nums text-white sm:text-[40px]">P{Math.round(z.nota)}</p>
+      <p className="mt-1 text-[11px] leading-tight text-white/65">la mediana es P{Math.round(z.nota - z.difMediana)}</p>
       <div
         role="tooltip"
         className={`pointer-events-none invisible absolute ${ANCLA[z.zona]} top-full z-20 mt-1 w-[min(18rem,80vw)] rounded-lg border border-white/15 bg-[var(--rmcf-surface,#0b0f17)] px-3 py-2 text-left opacity-0 shadow-xl transition-opacity group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100`}

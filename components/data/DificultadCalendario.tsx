@@ -54,7 +54,7 @@ function colorDe(d: number) {
   return { fondo: `rgb(${r} ${g} ${b})`, tinta: Math.abs(d - 50) > 32 ? "#FFFFFF" : "#0B0F14" };
 }
 
-export function DificultadCalendario({ partidos, calendario }: { partidos: PartidoGoles[]; calendario: PartidoCastilla[] }) {
+export function DificultadCalendario({ partidos, calendario, proximoRival }: { partidos: PartidoGoles[]; calendario: PartidoCastilla[]; proximoRival?: string | null }) {
   const { opta } = useOptaLigero();
   const escudoDe = useEscudoDe();
 
@@ -193,6 +193,8 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
   const [elegido, setElegido] = useState<string | null>(null);
   /* 05/12/2026 (jueces, análisis y marketing): al tocar una casilla, el nombre entero del rival (en el móvil no hay «title»). */
   const [celdaVista, setCeldaVista] = useState<string | null>(null);
+  /* 27/12/2026 (jueces, los tres): la pregunta es del Castilla; de entrada, sólo el Castilla y el próximo rival con sus 5 próximos; los 20, plegados. */
+  const [todos, setTodos] = useState(false);
   if (!datos) return null;
   const { filas, deOpta } = datos;
   const abierto = elegido ?? filas.find((f) => f.nuestro)?.equipo ?? null;
@@ -200,17 +202,15 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
   const nombreDe = (n: string) => (NOSOTROS.test(n) ? "RM Castilla" : nombreEquipo(n));
   const escudoFila = (n: string) => (NOSOTROS.test(n) ? escudoDe("Real Madrid Castilla") : undefined);
 
-  const celda = (c: Celda | undefined, k: string, borde = false) => {
-    const cls = `px-0.5 py-0.5 ${borde ? "border-l-[3px] border-l-[color:rgb(var(--rmcf-ink-rgb)/.7)]" : ""}`;
-    if (!c) return <td key={k} className={cls} />;
+  const boton = (c: Celda, k: string, ancho = "w-[56px]") => {
     const { fondo, tinta } = colorDe(c.dificultad);
     return (
-      <td key={k} className={cls}>
         <button
+          key={k}
           type="button"
           onClick={() => setCeldaVista((v) => (v === `${k}|${c.jornada}|${c.rival}` ? null : `${k}|${c.jornada}|${c.rival}`))}
           aria-label={`J${c.jornada} · ${nombreDe(c.rival)} ${c.enCasa ? "en casa" : "fuera"} · dificultad ${c.dificultad}`}
-          className="flex min-h-11 w-[56px] flex-col items-center justify-center rounded-md px-1 leading-tight"
+          className={`flex min-h-11 ${ancho} min-w-0 flex-col items-center justify-center rounded-md px-1 leading-tight`}
           style={{ background: fondo, color: tinta }}
           title={`J${c.jornada} · ${nombreDe(c.rival)} ${c.enCasa ? "(L, en casa)" : "(V, fuera)"} · dificultad ${c.dificultad}`}
         >
@@ -221,9 +221,18 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
           </span>
           <span className="font-mono text-[13px] font-bold tabular-nums">{c.dificultad}</span>
         </button>
+    );
+  };
+  const celda = (c: Celda | undefined, k: string, borde = false) => {
+    const cls = `px-0.5 py-0.5 ${borde ? "border-l-[3px] border-l-[color:rgb(var(--rmcf-ink-rgb)/.7)]" : ""}`;
+    if (!c) return <td key={k} className={cls} />;
+    return (
+      <td key={k} className={cls}>
+        {boton(c, k)}
       </td>
     );
   };
+  const suFila = proximoRival ? filas.find((f) => !f.nuestro && (mismoClub(f.equipo, proximoRival) || mismoClub(nombreEquipo(f.equipo), nombreEquipo(proximoRival)) || mismoEquipo(f.equipo, proximoRival))) : undefined;
 
   /* El título dice lo que le viene al Castilla y en qué puesto de dureza está. */
   const yo = filas.find((f) => f.nuestro);
@@ -256,7 +265,7 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
           </span>
           <span className="mt-1.5 block">
             Dificultad = fuerza del rival en ese escenario: sus puntos por partido en su campo (si vamos nosotros) o fuera (si viene él) más su diferencia de{" "}
-            {deOpta ? "xG por partido (Opta)" : "goles por partido (resultados de BeSoccer y Opta; falta el xG de Opta de algún equipo)"}, de 0 a 100 dentro del grupo. A la izquierda de la raya, los 5 últimos; a la derecha, los 5 próximos. L, en casa; V, fuera. Ordenado por la media de los próximos. Toca un equipo para ver su tramo y una casilla para ver el nombre entero del rival.
+            {deOpta ? "xG por partido (Opta)" : "goles por partido (resultados de BeSoccer y Opta; falta el xG de Opta de algún equipo)"}, de 0 a 100 dentro del grupo. A la izquierda de la raya, los 5 últimos; a la derecha, los 5 próximos. L, en casa; V, fuera. De entrada, el Castilla y el próximo rival con sus 5 próximos; «Ver los 20 equipos» abre la tabla entera, ordenada por la media de los próximos. Toca un equipo para ver su tramo y una casilla para ver el nombre entero del rival.
           </span>
         </>
       }
@@ -290,6 +299,40 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
           ) : null;
         })()
       ) : null}
+      {!todos ? (
+        /* 27/12/2026: vista corta, sin tabla que se desliza: cada equipo en una fila con sus 5 próximos a todo el ancho (cabe a 390 px). */
+        <div className="grid min-w-0 gap-3">
+          {[yo, suFila].filter((f): f is Fila => !!f && f.proximos.length > 0).map((f) => (
+            <div key={f.equipo} className="min-w-0">
+              <div className="mb-1 flex min-w-0 flex-wrap items-baseline gap-x-2 text-[13px]">
+                <EtiquetaEquipo nombre={nombreDe(f.equipo)} escudo={escudoFila(f.equipo)} corto={false} lado={16} color={f.nuestro ? "var(--rmcf-gold-ink)" : undefined} className="min-w-0 font-semibold" />
+                {f.nuestro ? null : <span className="text-[11px] text-white/55">próximo rival</span>}
+                {f.mediaProximos !== null ? (
+                  <span className="ml-auto font-mono text-[12px] tabular-nums text-white/70">
+                    próximos {f.proximos.length}: <b className="text-white">{coma(f.mediaProximos)}</b>
+                    {f.mediaPasados !== null ? <span className="text-white/55"> · últimos {f.pasados.length}: {coma(f.mediaPasados)}</span> : null}
+                  </span>
+                ) : null}
+              </div>
+              <div className="grid min-w-0 grid-cols-5 gap-1">
+                {f.proximos.map((c, i) => (
+                  <div key={i} className="flex min-w-0 flex-col items-center gap-0.5">
+                    <span className="font-mono text-[11px] tabular-nums text-white/55">J{c.jornada}</span>
+                    {boton(c, `${f.equipo}|n${i}`, "w-full")}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+          <button type="button" onClick={() => setTodos(true)} className="justify-self-start rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-white/80 hover:text-white">
+            Ver los {filas.length} equipos, con sus 5 últimos ›
+          </button>
+        </div>
+      ) : (
+      <>
+      <button type="button" onClick={() => setTodos(false)} className="mb-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-semibold text-white/80 hover:text-white">
+        ‹ Sólo el Castilla{suFila ? " y el próximo rival" : ""}
+      </button>
       {/* 10/12/2026 (jueces, marketing): en el móvil, la tabla sigue a la derecha; 17/12/2026: lo dice un fundido en el borde, no una frase. */}
       <div className="relative min-w-0">
       <div className="min-w-0 overflow-x-auto [scrollbar-width:thin]">
@@ -371,6 +414,8 @@ export function DificultadCalendario({ partidos, calendario }: { partidos: Parti
       </div>
       <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[var(--rmcf-surface,var(--background))] to-transparent lg:hidden" />
       </div>
+      </>
+      )}
     </Bloque>
   );
 }

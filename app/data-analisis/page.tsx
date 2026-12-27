@@ -31,7 +31,7 @@
  * frase debajo se lee de ocho maneras distintas en un cuerpo técnico de ocho.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -74,9 +74,10 @@ import { Conclusiones, Explicativo } from "@/components/ui/textos-analisis";
 import { nombreEquipo } from "@/lib/equipos";
 import { Pestanas, usePestanaUrl } from "@/components/analisis/Pestanas";
 import { Topbar } from "@/components/ui/topbar";
+import { FilaConFundido } from "@/components/ui/kit";
 import { IndiceBloques } from "@/components/data/IndiceBloques";
 import { recargaOpta } from "@/app/opta/_piezas/useOpta";
-import { BuscadorAreas, PanelResumen, SelectorArea, type ConclusionResumen } from "@/components/data/NavegacionData";
+import { PanelResumen, SelectorArea, type ConclusionResumen } from "@/components/data/NavegacionData";
 import { mismoClub } from "@/lib/rivals/mismoClub";
 import { AbpHeader, Button, Notice, Panel } from "@/components/abp/ui";
 import { olvidaCsv, traeJson } from "@/lib/hojaCsv";
@@ -1606,17 +1607,20 @@ export default function DataAnalisisPage() {
   | derecha de la cinta (que se desliza en horizontal). En el móvil las áreas
   | del bloque van en su propia fila, que pasa de línea; desde `sm`, en la cinta.
   */
+  /* 27/12/2026 (jueces, análisis y marketing): en el móvil, una sola fila que se desliza con fundido (FilaConFundido del kit); antes pasaba de línea y ocupaba hasta cuatro filas antes del primer dato. */
+  const cajaSubareas = (movil: boolean, children: ReactNode) =>
+    movil ? (
+      <FilaConFundido etiqueta={`Áreas de ${bloqueDe(area).label}`} className="items-center gap-0.5 rounded-xl border border-white/10 bg-white/[0.03] p-0.5">
+        {children}
+      </FilaConFundido>
+    ) : (
+      <div role="group" aria-label={`Áreas de ${bloqueDe(area).label}`} className="flex shrink-0 items-center gap-0.5 rounded-xl border border-white/10 bg-white/[0.03] p-0.5">
+        {children}
+      </div>
+    );
   const pintaSubareas = (movil: boolean) =>
     bloqueDe(area).areas.length > 1 || bloqueDe(area).enlace ? (
-      <div
-        role="group"
-        aria-label={`Áreas de ${bloqueDe(area).label}`}
-        className={
-          movil
-            ? "flex min-w-0 flex-wrap items-center gap-0.5 rounded-xl border border-white/10 bg-white/[0.03] p-0.5"
-            : "flex shrink-0 items-center gap-0.5 rounded-xl border border-white/10 bg-white/[0.03] p-0.5"
-        }
-      >
+      cajaSubareas(movil, <>
         {bloqueDe(area).areas.map((clave) => {
           const item = AREAS.find((a) => a.key === clave)!;
           const activa = cabezaDe(area) === clave;
@@ -1647,7 +1651,7 @@ export default function DataAnalisisPage() {
             {bloqueDe(area).enlace!.label} →
           </Link>
         )}
-      </div>
+      </>)
     ) : null;
 
   /* 10/11/2026 (fase 4): la barra de bloques y áreas y la cabecera, las mismas
@@ -1699,9 +1703,7 @@ export default function DataAnalisisPage() {
                     />
                   </div>
 
-                  <div className="flex min-w-0 shrink-0 items-center gap-2 max-sm:w-full">
-                    <BuscadorAreas areas={AREAS} bloques={BLOQUES_NAV} onIr={irA} />
-                  </div>
+                  {/* 27/12/2026 (jueces, análisis y marketing; pedido en la ronda anterior): sin el segundo buscador «Buscar: rival, once, córner…»: el de la cabecera (Ctrl K) ya encuentra cada área de Análisis de datos, y en el móvil retrasaba el primer dato. */}
                 </div>
 
                 {/*

@@ -440,7 +440,8 @@ export default function EmotionPage() {
     /* 17/12/2026 (estilo visual común, los tres jueces: «titular de tres líneas»): a la vista, una línea
        con la cifra («Once 7,5 · eje más bajo: controlar 7,0»); la frase entera, al ⓘ. */
     return {
-      corto: `Once ${coma(mediaOnce)} · ${caducada ? "eje más bajo" : "a trabajar"}: ${flojo.axis.corto.toLowerCase()} ${coma(flojo.v)}`,
+      /* 27/12/2026 (análisis): la fecha dentro del titular, «Once 7,3 el 1/11 · lo más bajo: control, 6,8». */
+      corto: `Once ${coma(mediaOnce)}${caducada && fechaCorta ? ` el ${fechaCorta.replace(/^0/, "")}` : ""} · ${caducada ? "lo más bajo" : "a trabajar"}: ${flojo.axis.label.split(/[\s/]+/)[0].toLowerCase()}, ${coma(flojo.v)}`,
       largo: `${caducada && fechaCorta ? `El ${fechaCorta}, más bajos del once` : "Más bajos del once"}: ${lista.length > 1 ? `${lista.slice(0, -1).join(", ")} y ${lista.at(-1)}` : lista[0]} · ${caducada ? "eje más bajo" : "a trabajar"}: ${flojo.axis.corto.toLowerCase()} (${coma(flojo.v)} de media en ${flojo.axis.corto.toLowerCase()}; la media del once, ${coma(mediaOnce)}, con los ${todos.length} titulares valorados).`,
     };
   }, [groups, getPlayer, plantilla, caducada, fechaCorta]);
@@ -504,6 +505,10 @@ export default function EmotionPage() {
 
     return lista;
   }, [rows, rowsHoja, estimados, gruposOnce, plantilla]);
+
+  /* 27/12/2026 (fútbol): los titulares de la pizarra, en cola para «Valorar ahora». */
+  const colaOnce = useMemo(() => candidatos.filter((c) => c.titular).map((c) => c.nombre), [candidatos]);
+  const [conCola, setConCola] = useState(false);
 
   /* Guardar del editor: lo cambiado entra en la capa, «A la hoja» lo saca. La cola de useRemoteDoc lo manda. */
   const guardaEdiciones = useCallback(
@@ -614,18 +619,6 @@ export default function EmotionPage() {
                           Valoración del {fechaCorta}, hace {diasDesdeValoracion} días: {limiteValorar ? limiteValorar.texto : "valorar de nuevo antes del próximo partido."}
                         </InfoTip>
                       )}
-                      {caducada && (
-                        <button
-                          type="button"
-                          onClick={() => setEditando(true)}
-                          disabled={loading || estadoDoc === "loading"}
-                          data-export-hide
-                          className="inline-flex min-h-[32px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#C8A96B] px-3 py-1 text-xs font-bold text-black transition hover:bg-[#d8bc82] disabled:opacity-50"
-                        >
-                          <Pencil size={13} />
-                          Valorar ahora →
-                        </button>
-                      )}
                     </div>
                   )}
                   {conclusion && (
@@ -653,18 +646,19 @@ export default function EmotionPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2" data-export-hide>
+                  {/* 27/12/2026 (fútbol: «Valorar ahora» y «Editar valoraciones» a la vez): un solo botón oro.
+                      Con la valoración desfasada, «Valorar ahora» abre el editor con los 11 de la pizarra en cola. */}
                   <button
                     type="button"
-                    onClick={() => setEditando(true)}
+                    onClick={() => {
+                      setConCola(caducada);
+                      setEditando(true);
+                    }}
                     disabled={loading || estadoDoc === "loading"}
-                    className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition disabled:opacity-50 ${
-                      caducada
-                        ? "border-[#C8A96B]/60 text-[color:var(--rmcf-gold-ink,#C8A96B)] hover:bg-[#C8A96B]/10"
-                        : "border-[#C8A96B] bg-[#C8A96B] text-black hover:bg-[#d8bc82]"
-                    }`}
+                    className="inline-flex items-center gap-2 rounded-full border border-[#C8A96B] bg-[#C8A96B] px-4 py-2 text-xs font-bold text-black transition hover:bg-[#d8bc82] disabled:opacity-50"
                   >
                     <Pencil size={13} />
-                    Editar valoraciones
+                    {caducada ? `Valorar ahora · 0 de ${colaOnce.length || 11}` : "Editar valoraciones"}
                   </button>
 
                   {/* 07/11/2026: lo secundario, en «Más»: dos botones menos en la cabecera.
@@ -995,9 +989,11 @@ export default function EmotionPage() {
           media={teamAverage}
           onGuardar={guardaEdiciones}
           jugadorInicial={editarA}
+          cola={conCola && !editarA ? colaOnce : null}
           onCerrar={() => {
             setEditando(false);
             setEditarA(null);
+            setConCola(false);
           }}
         />
       )}

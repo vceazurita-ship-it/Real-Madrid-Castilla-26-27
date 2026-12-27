@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight, History, Trophy, Users } from "lucide-react";
 
@@ -255,6 +255,23 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
 
   const hoy = ahora ? diaEnMadrid(ahora) : "";
 
+  /* 27/12/2026 (los tres jueces): con un micro de ocho o más días, a 390 px la
+     tira se abría por los días ya pasados y hoy salía cortado en el borde. Al
+     montar se desliza el contenedor (scrollLeft, sin mover la página) hasta
+     dejar hoy como primera casilla; si hay pasado a la izquierda, el fundido
+     también va a ese lado. */
+  const tiraRef = useRef<HTMLDivElement | null>(null);
+  const [tiraDesplazada, setTiraDesplazada] = useState(false);
+  useEffect(() => {
+    const caja = tiraRef.current;
+    if (!caja || !hoy || semana.length <= 7) return;
+    const casilla = caja.querySelector<HTMLElement>(`[data-dia="${hoy}"]`);
+    if (!casilla) return;
+    /* La caja es `relative`: offsetLeft ya cuenta desde su borde. Se deja hoy
+       justo después del fundido izquierdo (10 % del ancho). */
+    caja.scrollLeft = Math.max(0, casilla.offsetLeft - Math.round(caja.clientWidth * 0.1));
+  }, [hoy, semana]);
+
   /* El coding de rival es de quien prepara el análisis: sólo el administrador lo ve. */
   const { admin } = useAdmin();
 
@@ -429,7 +446,8 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
        más ancha que un teléfono— empuja la columna fuera de la pantalla en vez
        de desplazarse dentro de su caja. */
     /* 25/12/2026 (análisis): por debajo de xl la caja se deshace (`contents`) y sus dos partes entran en la rejilla del héroe con su orden: el partido, después la tarjeta oscura del rival (order-2, en app/page.tsx) y al final lo nuestro (racha, liga, xG). En el móvil el rival quedaba detrás de las tres tarjetas del Castilla. */
-    <div className="contents min-w-0 xl:flex xl:h-full xl:flex-col xl:justify-between xl:gap-7">
+    /* 27/12/2026 (los tres jueces: «hueco entre Preparar el partido y Últimos 5»): arriba del todo (justify-start); con justify-between la columna se estiraba a la altura de la del rival y abría el hueco en medio. */
+    <div className="contents min-w-0 xl:flex xl:flex-col xl:justify-start xl:gap-7">
       <div className="order-1 min-w-0 xl:order-none">
         {/* ---------- Rótulos: temporada, jornada y día de la semana ---------- */}
 
@@ -571,7 +589,17 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
           <div className="mt-6">
             {/* Una sola fila aunque el micro tenga más de siete días (02/11/2026). Desde el 09/11/2026 cada día tiene un ancho mínimo legible: con 8-9 días en el móvil quedaban palillos; si no caben, la tira se desliza. */}
             {/* 27/11/2026 (jueces): con ocho o más días la tira se desliza en el móvil; el borde derecho se difumina para que se vea que sigue. */}
-            <div className={`-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${semana.length > 7 ? "[mask-image:linear-gradient(90deg,#000_82%,transparent)] sm:[mask-image:none]" : ""}`}>
+            <div
+              ref={tiraRef}
+              onScroll={(e) => setTiraDesplazada(e.currentTarget.scrollLeft > 4)}
+              className={`relative -mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+                semana.length > 7
+                  ? tiraDesplazada
+                    ? "[mask-image:linear-gradient(90deg,transparent,#000_10%,#000_86%,transparent)] sm:[mask-image:none]"
+                    : "[mask-image:linear-gradient(90deg,#000_82%,transparent)] sm:[mask-image:none]"
+                  : ""
+              }`}
+            >
             <div
               className="grid gap-1 pb-1 sm:gap-1.5"
               /* 16/11/2026 (fútbol): siete días caben siempre a 390 px, con el MD a la vista; sólo un micro de ocho o más se desliza. */
@@ -588,6 +616,7 @@ export function ProximoPartido({ videosEnPanel = false, junto = null }: { videos
                     type="button"
                     onClick={() => setDiaAbierto({ fecha: dia.fecha, nombre: dia.nombre, rotulo: rotuloDe(dia) })}
                     key={dia.fecha}
+                    data-dia={dia.fecha}
                     title={`${dia.nombre} ${Number(dia.fecha.slice(8, 10))} · ${rotuloDe(dia)}${
                       libre
                         ? delMicro
@@ -1194,6 +1223,23 @@ function Clasificacion({ informe, jugados = 0 }: { informe: RespuestaPortada | n
 
   const pj = fila ? fila.ganados + fila.empatados + fila.perdidos : 0;
 
+  /* 27/12/2026 (fútbol): la tarjeta quedaba medio vacía; los puestos vecinos con
+     sus puntos salen de la misma tabla de BeSoccer que ya trae la portada (la
+     fila `liga` de cada equipo del informe). Sólo si hay al menos dos vecinos. */
+  const vecinos = (() => {
+    if (!fila || !informe) return [];
+    const porPuesto = new Map<number, { nombre: string; puntos: number; nuestro: boolean }>();
+    for (const eq of informe.equipos) {
+      if (!eq.liga || /castilla/i.test(`${eq.nombre} ${eq.nombreLargo}`)) continue;
+      if (Math.abs(eq.liga.puesto - fila.puesto) <= 2 && !porPuesto.has(eq.liga.puesto)) {
+        porPuesto.set(eq.liga.puesto, { nombre: eq.nombre || eq.nombreLargo, puntos: eq.liga.puntos, nuestro: false });
+      }
+    }
+    if (porPuesto.size < 2) return [];
+    porPuesto.set(fila.puesto, { nombre: "Castilla", puntos: fila.puntos, nuestro: true });
+    return [...porPuesto.entries()].sort((a, b) => a[0] - b[0]).map(([puesto, v]) => ({ puesto, ...v }));
+  })();
+
   return (
     <Link
       href={`/data-analisis?area=equipo&equipo=${encodeURIComponent("Real Madrid Castilla")}`}
@@ -1234,6 +1280,24 @@ function Clasificacion({ informe, jugados = 0 }: { informe: RespuestaPortada | n
           <span className="text-[12px] leading-snug tabular-nums text-white/60">
             {pj} partidos · goles {fila.favor} a favor y {fila.contra} en contra
           </span>
+
+          {vecinos.length > 0 && (
+            <ul className="mt-1 space-y-0.5 border-t border-white/10 pt-2" aria-label="Puestos vecinos">
+              {vecinos.map((v) => (
+                <li
+                  key={v.puesto}
+                  className={`flex items-baseline gap-2 text-[12px] tabular-nums ${v.nuestro ? "font-bold text-white" : "text-white/60"}`}
+                >
+                  <span className="w-7 shrink-0 font-mono">{v.puesto}.º</span>
+                  <span className="min-w-0 flex-1 truncate">{v.nombre}</span>
+                  <span className="shrink-0 font-mono">{v.puntos} pts</span>
+                  <span className="w-9 shrink-0 text-right font-mono text-white/45">
+                    {v.nuestro ? "" : `${v.puntos - fila.puntos > 0 ? "+" : ""}${v.puntos - fila.puntos}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
 
           {/* Si el calendario ya tiene más partidos jugados que la tabla, se dice (expertos: 11 frente a 12 confundía). */}
           {jugados > pj && (

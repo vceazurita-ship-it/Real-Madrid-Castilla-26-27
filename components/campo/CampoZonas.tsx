@@ -96,6 +96,21 @@ const RADIO_CENTRAL = 91.5;
 const CORTE = Math.sqrt(RADIO_CENTRAL ** 2 - (AREA_FONDO - PUNTO_PENAL) ** 2);
 
 const LINEA = "rgba(255,255,255,0.26)";
+
+/*
+| 27/12/2026 (jueces, fútbol): el campo está partido en tercios, pero se
+| rotulaba «campo rival», que para un entrenador es toda la mitad contraria.
+| Lo que se escribe es el tercio: «nuestro tercio · medio campo · último
+| tercio». Los datos siguen con su vocabulario (lo usan filtros e informes);
+| sólo cambia lo que se lee.
+*/
+const ROTULO_TERCIO: Record<string, string> = {
+  "nuestro campo": "nuestro tercio",
+  "campo propio": "nuestro tercio",
+  "campo rival": "último tercio",
+};
+/** Cómo se lee un tercio del campo («nuestro campo» → «nuestro tercio»). */
+export const dichoTercio = (zona: string) => ROTULO_TERCIO[zona] ?? zona;
 const ORO = "#C8A96B";
 
 type Colocado = { punto: PuntoCampo; x: number; y: number };
@@ -300,7 +315,7 @@ export function CampoZonas({
                 style={onCajon ? { cursor: "pointer" } : undefined}
               >
                 {onCajon && (
-                  <title>{`${zona} · ${carril} · ${cuantos} ${cuantos === 1 ? unidad.una : unidad.varias}\n${TITULO_FILTRO}`}</title>
+                  <title>{`${dichoTercio(zona)} · ${carril} · ${cuantos} ${cuantos === 1 ? unidad.una : unidad.varias}\n${TITULO_FILTRO}`}</title>
                 )}
               </rect>
             );
@@ -390,7 +405,8 @@ export function CampoZonas({
         {/* --------------------------- los rótulos -------------------- */}
 
         {/* 27/11/2026 (ronda 9, fútbol): a 390 px los rótulos salían a 5-6 px; en el móvil van a 38 en el lienzo (unos 11 px). */}
-        <g fill="rgba(255,255,255,0.34)" fontSize={20} letterSpacing={3} textAnchor="middle" className="max-sm:text-[38px] max-sm:tracking-normal" style={{ textTransform: "uppercase" }}>
+        {/* 27/12/2026 (jueces, marketing: «a unos 9 px»): el lienzo sale a ~330 px de ancho; tercios y carriles a 42 y el sentido a 40 (≥ 11 px). */}
+        <g fill="rgba(255,255,255,0.34)" fontSize={20} letterSpacing={3} textAnchor="middle" className="max-sm:text-[42px] max-sm:tracking-normal" style={{ textTransform: "uppercase" }}>
           {zonas.map((zona, zi) => {
             const suya = zonasMarcadas.includes(zona);
 
@@ -406,13 +422,13 @@ export function CampoZonas({
                 style={onZona ? { cursor: "pointer" } : undefined}
               >
                 {onZona && <title>{TITULO_FILTRO}</title>}
-                {zona}
+                {dichoTercio(zona)}
               </text>
             );
           })}
         </g>
 
-        <g fill="rgba(255,255,255,0.32)" fontSize={18} letterSpacing={1} className="max-sm:text-[36px] max-sm:tracking-normal">
+        <g fill="rgba(255,255,255,0.32)" fontSize={18} letterSpacing={1} className="max-sm:text-[42px] max-sm:tracking-normal">
           {carriles.map((carril, ci) => {
             const suyo = carrilesMarcados.includes(carril);
 
@@ -441,7 +457,7 @@ export function CampoZonas({
           <text x={0} y={ALTO + 28} textAnchor="start" className="max-sm:hidden">
             ← nuestra portería
           </text>
-          <text x={ANCHO / 2} y={ALTO + 30} textAnchor="middle" fill="rgba(200,169,107,0.75)" className="max-sm:text-[34px] max-sm:tracking-normal">
+          <text x={ANCHO / 2} y={ALTO + 30} textAnchor="middle" fill="rgba(200,169,107,0.75)" className="max-sm:text-[40px] max-sm:tracking-normal">
             el Castilla ataca hacia la derecha →
           </text>
           <text x={ANCHO} y={ALTO + 28} textAnchor="end" className="max-sm:hidden">

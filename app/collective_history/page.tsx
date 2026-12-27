@@ -883,7 +883,7 @@ const laminaCalendario =
   (golesLiga.value.partidos ?? []).length > 0 ? (
     /* 17/12/2026: DificultadCalendario ya es un Bloque del kit; sin la Lámina alrededor. */
     <div id="x-idea-2127727489107595759-1" className="min-w-0">
-      <DificultadCalendario partidos={golesLiga.value.partidos ?? []} calendario={partidos} />
+      <DificultadCalendario partidos={golesLiga.value.partidos ?? []} calendario={partidos} proximoRival={proximo?.rival ?? null} />
     </div>
   ) : anclaPedida("x-idea-2127727489107595759-1") ? (
     /* 04/12/2026: llegando desde la idea de X, aunque falten los marcadores de la liga, el enlace aterriza y lo dice. */
@@ -1181,35 +1181,21 @@ useEffect(() => {
                   }
                   visual={
                     /* 27/11/2026 (jueces, ronda 10): `laminas-quietas`, sin el fundido de entrada; salían atenuadas al abrir. */
-                    <div className="laminas-quietas grid min-w-0 gap-4">
+                    <div className="laminas-quietas grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
                       {/*
                       | 17/12/2026 (estilo visual común): cada lámina es un Bloque del
                       | kit: la pregunta en versalitas, la conclusión en una línea y
                       | la fuente y la leyenda al ⓘ.
                       */}
-                      <Bloque
-                        titulo="¿Vamos por encima de la media?"
-                        frase={tituloPuntos}
-                        info={`Puntos acumulados del Castilla (línea oro) frente a la media de ${liga.equipos ? `los ${liga.equipos} equipos` : "la liga"} tras cada jornada (raya). Calendario de BeSoccer, marcadores de BeSoccer y Opta. La misma curva, partido a partido y con cada resultado, está en Vídeos de partidos.`}
-                        accion={
-                          <Link href="/match-plans#partido-a-partido" className="text-[11px] font-semibold text-white/60 underline decoration-white/25 underline-offset-2 hover:text-white">
-                            Partido a partido ›
-                          </Link>
-                        }
-                      >
-                        <GraficaPuntos jugados={jugados} liga={liga.acumuladaLiga} equipos={liga.equipos} />
-                      </Bloque>
-                      {/* 03/12/2026 (idea de X): los 5 últimos y los 5 próximos rivales de cada equipo, en mapa de calor. */}
-                      {laminaCalendario}
-                      {conPuesto && tituloPuesto ? (
-                        <Bloque
-                          titulo="¿Dónde estamos en la tabla?"
-                          frase={tituloPuesto}
-                          info={`Clasificación tras cada jornada, con todos los partidos de la liga · ${jugados.length} jornadas, tendencia. La banda sombreada, ascenso y promoción (1º a 5º). Llevan rótulo la primera, la última, la mejor y la peor jornada; el resto, al pasar por encima. Toca un punto para abrir el post de esa jornada.`}
-                        >
-                          <GraficaPuesto jugados={jugados} puestos={liga.puestos} equipos={liga.equipos} />
-                        </Bloque>
-                      ) : null}
+                      {/*
+                      | 27/12/2026 (jueces, los tres): a 390 px la tira de la racha estiraba la
+                      | columna (grid sin columna mínima): grid-cols-[minmax(0,1fr)]. Orden de lo
+                      | que se busca en una clasificación: a cuánto de arriba y de abajo, dónde
+                      | estamos, la racha y, después, el calendario. La curva de puntos acumulados
+                      | se quita de aquí (era la misma de Vídeos de partidos): su cifra está en la
+                      | tarjeta «Puntos» y el enlace «Curva de puntos» lleva a la de allí. En
+                      | Detalle sigue con la tabla.
+                      */}
                       {liga.tablaFinal && tituloTabla ? (
                         <Bloque
                           titulo="¿A cuánto de arriba y de abajo?"
@@ -1226,6 +1212,20 @@ useEffect(() => {
                           <BarraClasificacion tabla={liga.tablaFinal} proximoRival={proximo?.rival ?? ""} />
                         </Bloque>
                       ) : null}
+                      {conPuesto && tituloPuesto ? (
+                        <Bloque
+                          titulo="¿Dónde estamos en la tabla?"
+                          frase={tituloPuesto}
+                          accion={
+                            <Link href="/match-plans#partido-a-partido" className="text-[11px] font-semibold text-white/60 underline decoration-white/25 underline-offset-2 hover:text-white">
+                              Curva de puntos ›
+                            </Link>
+                          }
+                          info={`Clasificación tras cada jornada, con todos los partidos de la liga · ${jugados.length} jornadas, tendencia. La banda sombreada, ascenso y promoción (1º a 5º). Llevan rótulo la primera, la última, la mejor y la peor jornada; el resto, al pasar por encima. Toca un punto para abrir el post de esa jornada.`}
+                        >
+                          <GraficaPuesto jugados={jugados} puestos={liga.puestos} equipos={liga.equipos} />
+                        </Bloque>
+                      ) : null}
                       <Bloque
                         titulo="¿Cómo va la racha?"
                         frase={tituloRacha}
@@ -1234,11 +1234,14 @@ useEffect(() => {
                         {/* 27/11/2026 (jueces, ronda 10): el puesto de cada jornada ya va en «¿Dónde estamos en la tabla?»; aquí sólo si esa lámina no sale. */}
                         <RachaPartidos jugados={jugados} puestos={conPuesto && !tituloPuesto ? liga.puestos : null} />
                       </Bloque>
+                      {/* 03/12/2026 (idea de X): los 5 últimos y los 5 próximos rivales de cada equipo, en mapa de calor. */}
+                      {laminaCalendario}
                     </div>
                   }
                   detalle={
                 <>
-                <div className="mb-4">
+                <div className="mb-4 min-w-0">
+                  {tituloPuntos ? <p className="text-base font-semibold leading-snug text-white">{tituloPuntos}</p> : null}
                   <GraficaPuntos jugados={jugados} liga={liga.acumuladaLiga} equipos={liga.equipos} />
                 </div>
                 <div className="mb-4">{laminaCalendario}</div>

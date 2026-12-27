@@ -604,7 +604,7 @@ export default function ApuestasPage() {
                     {esperanVeredicto > 0 ? (
                       <>
                         {" · "}
-                        <span className="font-mono tabular-nums">{esperanVeredicto}</span> {esperanVeredicto === 1 ? "espera" : "esperan"} veredicto
+                        toca dar <span className="font-mono tabular-nums">{esperanVeredicto}</span> {esperanVeredicto === 1 ? "veredicto" : "veredictos"}
                       </>
                     ) : sinNadieEnContra > 0 ? (
                       <>
@@ -780,7 +780,7 @@ export default function ApuestasPage() {
                         desplegada: true,
                         sello:
                           a.id === disputada?.id
-                            ? diasHasta(a.comprobar, hoy) <= VIVO_DIAS
+                            ? diasHasta(a.comprobar, hoy) <= VIVO_DIAS && a.comprobar > hoy
                               ? "Se decide pronto · la más disputada"
                               : "La más disputada"
                             : a.comprobar <= hoy
@@ -1363,8 +1363,9 @@ function Recuento({ favor, contra, juegan, faltan }: { favor: number; contra: nu
   const total = favor + contra;
   const pFavor = total > 0 ? Math.round((favor / total) * 100) : 0;
   const pContra = total > 0 ? 100 - pFavor : 0;
-  const conPorcentaje = total >= MINIMO_PORCENTAJE;
-  const cuenta = `${favor} a favor · ${contra} en contra${faltan > 0 ? ` · ${faltan === 1 ? "falta 1" : `faltan ${faltan}`}` : ""}`;
+  /* 27/12/2026 (marketing): siempre la cuenta, nunca porcentajes (con 6 votos salía «83 %» y las demás en votos). */
+  const conPorcentaje = false && total >= MINIMO_PORCENTAJE;
+  const cuenta = `${favor} a favor · ${contra} en contra${faltan > 0 ? ` · ${faltan} sin apostar` : ""}`;
 
   return (
     <div aria-label={conPorcentaje ? `${pFavor} % a favor y ${pContra} % en contra; ${cuenta}` : cuenta}>
@@ -1392,7 +1393,7 @@ function Recuento({ favor, contra, juegan, faltan }: { favor: number; contra: nu
           </span>
           {faltan > 0 && (
             <span className="font-normal text-white/65">
-              {faltan === 1 ? "falta" : "faltan"} <span className="font-mono tabular-nums">{faltan}</span>
+              <span className="font-mono tabular-nums">{faltan}</span> sin apostar
             </span>
           )}
         </p>
@@ -1499,7 +1500,7 @@ function Tarjeta({
 
   return (
     <article
-      className="mr-8 flex flex-col gap-2.5 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:mr-0 sm:p-3.5"
+      className="flex min-w-0 flex-col gap-2.5 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-3.5"
       style={estado === "acertada" ? { borderColor: `${ESTADO.bien}44` } : estado === "fallada" ? { borderColor: `${ESTADO.mal}44` } : undefined}
     >
       {/* El sello sólo si dice algo que la pastilla de estado no dice. */}
@@ -1525,8 +1526,15 @@ function Tarjeta({
             <span className="block text-[12px] text-white/60">{fechaLarga(apuesta.comprobar)}</span>
           </span>
         ) : (
-          <span className="shrink-0">
+          <span className="flex shrink-0 flex-col items-end gap-0.5 text-right">
             <Pastilla color={CHIP[estado].color}>{CHIP[estado].texto}</Pastilla>
+            {/* 27/12/2026 (guionista): desde cuándo se espera el veredicto. */}
+            {estado === "a-comprobar" && (
+              <span className="text-[12px] leading-tight text-white/60">
+                Se decidía el {fechaLarga(apuesta.comprobar)}
+                {dias < 0 ? ` · hace ${-dias === 1 ? "1 día" : `${-dias} días`}` : ""}
+              </span>
+            )}
           </span>
         )}
         <ChevronDown size={18} aria-hidden className={`mt-0.5 shrink-0 text-white/60 transition-transform ${abierta ? "rotate-180" : ""}`} />
@@ -1655,7 +1663,7 @@ function Tarjeta({
             </Button>
           )}
         </footer>
-      ) : estado === "a-comprobar" ? (
+      ) : estado === "a-comprobar" && puedoResolver ? (
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
           {/* «Espera veredicto» ya lo dice la pastilla de arriba (17/12/2026). */}
           {puedoResolver ? <span className="text-[12px] font-semibold text-white/75">Dar el veredicto: ¿qué ha pasado?</span> : null}

@@ -64,10 +64,37 @@ export const fraseLegible = (texto: string) => textoLegible(texto).frase;
  * se limpia (sin rutas, con tildes, entero hasta su primera frase) y el texto
  * crudo queda para el detalle.
  */
-const LLANOS: { si: RegExp; frase: (cuando: string) => string }[] = [
+/*
+| 27/12/2026 (fútbol: «no dice qué ha fallado ni qué dato queda viejo»): la jornada nocturna
+| (scripts/jornada-nocturna.cmd) apunta desde hoy los pasos que fallan («hecha con algun fallo en:
+| rivals-informe, rivals-fotos; …»); aquí, cada paso en palabras y la acción.
+*/
+const PASO_NOCTURNO: Record<string, string> = {
+  "rivals-informe": "el informe de rivales",
+  "rivals-stats": "las estadísticas de los rivales",
+  "castilla-besoccer": "los partidos del Castilla",
+  "valoraciones-besoccer": "las valoraciones",
+  "valoraciones-opta": "las valoraciones de Opta",
+  "rivals-cotejo-opta": "el cotejo de plantillas con Opta",
+  "rivals-cotejo": "el cotejo de plantillas",
+  "rivals-dorsales": "los dorsales de los rivales",
+  "rivals-fotos": "las fotos de los rivales",
+  "quiniela-resultados": "los resultados de la quiniela",
+};
+const enLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}` : xs[0] ?? "");
+const pasosFallidos = (texto: string) =>
+  [...new Set((/fallo en:\s*([^;]+)/i.exec(texto)?.[1] ?? "").split(",").map((x) => x.trim()).filter(Boolean))].map((x) => PASO_NOCTURNO[x] ?? x);
+
+const LLANOS: { si: RegExp; frase: (cuando: string, texto: string) => string }[] = [
   {
     si: /hecha con alg[uú]n fallo/i,
-    frase: (cuando) => `La jornada ${/ahora|min| h$/.test(cuando) ? "de anoche" : `de ${cuando}`} terminó con algún paso fallido · mirar el registro en Ver`,
+    frase: (cuando, texto) => {
+      const cuandoTxt = !cuando ? "" : /ahora|min| h$/.test(cuando) ? " anoche" : ` hace ${cuando.replace(/^hace\s+/, "")}`;
+      const pasos = pasosFallidos(texto);
+      return pasos.length
+        ? `BeSoccer: la jornada falló${cuandoTxt} en ${enLista(pasos)} · volver a pedir la jornada`
+        : `BeSoccer: la jornada falló${cuandoTxt} en algún paso (el registro está en el ordenador del club) · volver a pedir la jornada`;
+    },
   },
   {
     si: /cambios de c[oó]digo sin subir/i,
@@ -119,7 +146,7 @@ export function resultadoLlano(texto: string, cuando: string): { frase: string; 
   const legible = fraseLegible(texto).replace(/\s+/g, " ").trim();
   if (!legible) return { frase: "" };
   const conocido = LLANOS.find((l) => l.si.test(legible));
-  if (conocido) return { frase: conocido.frase(cuando), crudo: texto };
+  if (conocido) return { frase: conocido.frase(cuando, legible), crudo: texto };
   const frase = limpia(legible);
   const mayus = frase ? frase[0].toUpperCase() + frase.slice(1) : frase;
   return { frase: mayus, crudo: mayus !== texto.trim() ? texto : undefined };
@@ -179,6 +206,21 @@ export const NOMBRE: Record<Tarea, string> = {
   "x-idea": "Idea de X en la app",
   "hudl-clips": "Clips de Hudl de los rivales",
   "clips-video": "Vídeos editados del Laboratorio",
+};
+
+/** Para los titulares del Resumen (27/12/2026, marketing: «titular con verbo»): «la jornada de BeSoccer falló…». */
+export const NOMBRE_EN_FRASE: Record<Tarea, { t: string; plural?: boolean }> = {
+  quiniela: { t: "los resultados de la quiniela", plural: true },
+  rivales: { t: "la jornada de BeSoccer" },
+  wyscout: { t: "los datos de Wyscout", plural: true },
+  carpeta: { t: "la carpeta de análisis del rival" },
+  partido: { t: "el análisis del partido" },
+  entreno: { t: "el análisis de entrenamiento" },
+  opta: { t: "los datos de Opta", plural: true },
+  x: { t: "las ideas desde X", plural: true },
+  "x-idea": { t: "la idea de X en la app" },
+  "hudl-clips": { t: "los clips de Hudl de los rivales", plural: true },
+  "clips-video": { t: "los vídeos editados del Laboratorio", plural: true },
 };
 
 export const TARDA: Record<Tarea, string> = {

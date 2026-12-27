@@ -49,7 +49,7 @@ import { ReabrirQuiniela } from "@/components/ajustes/ReabrirQuiniela";
 import { Resumen, puntosDeAtencion, type DatosResumen, type PestanaAjustes } from "@/components/ajustes/Resumen";
 import { SesionYoutube } from "@/components/ajustes/SesionYoutube";
 import { useFechasActualizaciones } from "@/components/ajustes/useFechasActualizaciones";
-import { NOMBRE, TARDA, TAREAS_NUBE, hace, resultadoLlano, type ParteJornada } from "@/components/ajustes/encargos";
+import { NOMBRE, NOMBRE_EN_FRASE, TARDA, TAREAS_NUBE, hace, resultadoLlano, type ParteJornada } from "@/components/ajustes/encargos";
 import { PanelPlataformas, useSaludPlataformas } from "@/components/ui/AvisoBaseDatos";
 import { InterruptorOrdenadorPrincipal } from "@/components/video-partido/InterruptorOrdenadorPrincipal";
 import { PuertaAdmin } from "@/components/admin/PuertaAdmin";
@@ -480,17 +480,21 @@ export default function AjustesPage() {
   };
 
   /* La fila del Resumen de un proceso con aviso: «qué pasa · qué hacer» y el texto crudo aparte. */
-  const avisoDe = (tarea: Tarea): { texto: string; detalle?: string } => {
+  /* 27/12/2026 (marketing y fútbol): además, el titular con verbo para «Cómo va todo» («la jornada de BeSoccer falló hace 12 días»). */
+  const avisoDe = (tarea: Tarea): { texto: string; detalle?: string; titular: string } => {
     const suyo = estados[tarea];
     const e = estado[tarea];
-    if (e?.pausado) return { texto: `${NOMBRE[tarea]} está en pausa · pulsar «Reanudar» para seguir` };
-    if (suyo === "cortado") return { texto: `${NOMBRE[tarea]} se cortó sin terminar · volver a pedirlo` };
+    const { t: quien, plural } = NOMBRE_EN_FRASE[tarea];
+    if (e?.pausado) return { texto: `${NOMBRE[tarea]} está en pausa · pulsar «Reanudar» para seguir`, titular: `${quien} ${plural ? "están" : "está"} en pausa` };
+    if (suyo === "cortado") return { texto: `${NOMBRE[tarea]} se cortó sin terminar · volver a pedirlo`, titular: `${quien} se ${plural ? "cortaron" : "cortó"} sin terminar` };
     const cuando = e?.hechoEn ? hace(e.hechoEn, ahora) : "";
     const { frase, crudo } = resultadoLlano(e?.resultado ?? "", cuando);
-    if (frase.includes(" · ")) return { texto: frase, detalle: crudo };
+    const titular = `${quien} ${plural ? "fallaron" : "falló"}${cuando ? ` ${cuando}` : ""}`;
+    if (frase.includes(" · ")) return { texto: frase, detalle: crudo, titular };
     return {
-      texto: `${NOMBRE[tarea]} falló ${cuando}${frase ? `: ${frase.charAt(0).toLowerCase()}${frase.slice(1)}` : ""} · volver a pedirlo o mirar en Ver`,
+      texto: `${NOMBRE[tarea]} falló ${cuando}${frase ? `: ${frase.charAt(0).toLowerCase()}${frase.slice(1)}` : ""} · volver a pedirlo`,
       detalle: crudo,
+      titular,
     };
   };
 
@@ -553,7 +557,8 @@ export default function AjustesPage() {
 
             {yo && (
               <>
-                <nav className="mt-6 min-w-0" aria-label="Secciones de Ajustes">
+                {/* 27/12/2026 (análisis: «a 390 px "Automático y correos" sale cortada y no se ve que hay más»): en el móvil, las pestañas en dos filas. */}
+                <nav className="mt-6 min-w-0 max-sm:[&>[role=radiogroup]]:flex-wrap" aria-label="Secciones de Ajustes">
                   <Segmentos
                     etiqueta="Secciones de Ajustes"
                     valor={pestana}
@@ -563,7 +568,7 @@ export default function AjustesPage() {
                 </nav>
 
                 <div className="mt-5 flex min-w-0 flex-col gap-4">
-                  {pestana === "resumen" && <Resumen d={datosResumen} ir={cambiaPestana} />}
+                  {pestana === "resumen" && <Resumen d={datosResumen} ir={cambiaPestana} pide={pideDesdeLista} ocupada={ocupada} />}
 
                   {pestana === "datos" && (
                     <>

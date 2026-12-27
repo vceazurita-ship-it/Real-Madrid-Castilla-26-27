@@ -21,7 +21,7 @@ import { VideoOpta } from "@/components/opta/VideoOpta";
 import { AvisoTV, ChuletaTeclas, Destello, EstelaVel, FichaDatoTV, LeyendaVel, enMedio, useRelojSala, useSincronia, useTeclasSala, useVideoDeLaParte, type FuenteVideo } from "@/components/laboratorio/sala-tv";
 import { lecturaReplica, type MomentoTV } from "@/lib/laboratorio/gps-sala";
 import { hrefVista, useEstrecho } from "@/components/condicional/utiles";
-import { InfoTip, Pastilla } from "@/components/ui/kit";
+import { InfoTip, Pastilla, Segmentos } from "@/components/ui/kit";
 import { useTextosEntrenar } from "@/components/ui/textos-analisis";
 import { aviso } from "@/lib/avisos";
 import { CASTILLA_OPTA, type TablaOpta } from "@/lib/opta";
@@ -841,19 +841,31 @@ function Replica({ doc, fecha, partidos, momento }: { doc: DocReplica; fecha: st
   const lista = todas ? filtradas : verSin ? sinCons.slice(0, tope) : castigadas.length >= 4 ? castigadas.slice(0, tope) : [...castigadas, ...sinCons.slice(0, 4 - castigadas.length)];
   const quedan = todas ? 0 : verSin ? sinCons.length - lista.length : castigadas.length >= 4 ? castigadas.length - lista.length : 0;
   /* Quién abre la forma: sólo en las castigadas. */
-  const { quienes, baseQuien } = useMemo(() => {
+  const { quienes, baseQuien, fueraQuien } = useMemo(() => {
     const c = new Map<string, number>();
     let base = 0;
+    /* 27/12/2026 (los tres jueces: «26 de 34 junto a 37 castigadas»): las que se quedan fuera de la base, por su motivo. */
+    let largo = 0;
+    let riesgo = 0;
     for (const r of rots) {
       const i = info.get(r)!;
+      if (!(i.cas.nivel > 0 && !i.cas.repetida)) continue;
       /* El bloque largo nombra a dos (el más adelantado y el último): no cuenta para nadie. */
-      if (i.cas.nivel > 0 && !i.cas.repetida && !i.riesgo && r.que !== "longitud") {
+      if (i.riesgo) riesgo++;
+      else if (r.que === "longitud") largo++;
+      else {
         base++;
         for (const k of i.resp?.claves ?? []) c.set(k, (c.get(k) ?? 0) + 1);
       }
     }
-    return { quienes: [...c.entries()].sort((a, b) => b[1] - a[1]), baseQuien: base };
+    return { quienes: [...c.entries()].sort((a, b) => b[1] - a[1]), baseQuien: base, fueraQuien: { largo, riesgo } };
   }, [rots, info]);
+  /* «(de las 37; 3 de bloque largo, que no se asignan a un jugador)»: la base de «Quién abre la forma» a la vista. */
+  const motivoFuera = [
+    fueraQuien.largo ? `${fueraQuien.largo} de bloque largo` : "",
+    fueraQuien.riesgo ? `${fueraQuien.riesgo} de riesgo asumido` : "",
+  ].filter(Boolean).join(" y ");
+  const baseQuienTexto = motivoFuera ? ` (de las ${baseQuien + fueraQuien.largo + fueraQuien.riesgo}; ${motivoFuera}, que no se asignan a un jugador)` : "";
   const ve = (r: Rotura) => {
     setParte(r.parte);
     setN(Math.max(0, Math.round((r.desde - 2 - doc.partes[String(r.parte)].ini) * doc.hz)));
@@ -1045,20 +1057,32 @@ function Replica({ doc, fecha, partidos, momento }: { doc: DocReplica; fecha: st
       {/* 14/12/2026 (2.ª vuelta, móvil a 390 px): una columna y min-w-0, para que el 2D y las tarjetas no se salgan. */}
       <div className={`order-2 grid grid-cols-1 gap-5 lg:order-none ${verVideo && conVideo ? "" : "xl:grid-cols-[minmax(0,1fr)_380px]"}`}>
         <div className="min-w-0 space-y-3">
-          {/* 14/12/2026 (móvil): parte y fase en una sola fila con desplazamiento. */}
+          {/* 27/12/2026 (análisis: «nueve píldoras sueltas en tres filas a 390 px»): parte y fase, dos Segmentos del kit; Rival y Vídeo a la vez, interruptores aparte. */}
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            {conDatos.map((p) => (
-              <button key={p} type="button" onClick={() => { setParte(p); setN(0); setVivo(true); }} className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-sm ${parte === p ? "border-[#C8A96B] text-[#C8A96B]" : "border-white/15 text-white/60"}`}>
-                {p === 1 ? "1.ª parte" : "2.ª parte"}
-              </button>
-            ))}
-            <span className="mx-1 h-5 w-px shrink-0 bg-white/15" />
-            {FILTROS.map((f) => (
-              <button key={f.v} type="button" onClick={() => setFiltro(f.v)} className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-sm ${filtro === f.v ? "border-white/40 bg-white/10 text-white" : "border-white/15 text-white/60"}`}>
-                {f.v ? <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: COLOR_FASE[f.v] }} /> : null}
-                {f.t}
-              </button>
-            ))}
+            {conDatos.length > 1 && (
+              <Segmentos
+                etiqueta="Parte"
+                valor={String(parte)}
+                onCambia={(v) => { setParte(Number(v)); setN(0); setVivo(true); }}
+                opciones={conDatos.map((p) => ({ k: String(p), t: p === 1 ? "1.ª parte" : "2.ª parte" }))}
+              />
+            )}
+            <div className="min-w-0 max-w-full">
+              <Segmentos
+                etiqueta="Fase que se ve en el campo"
+                valor={String(filtro)}
+                onCambia={(v) => setFiltro(Number(v))}
+                opciones={FILTROS.map((f) => ({
+                  k: String(f.v),
+                  t: (
+                    <>
+                      {f.v ? <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: COLOR_FASE[f.v] }} aria-hidden /> : null}
+                      {f.t}
+                    </>
+                  ),
+                }))}
+              />
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <button type="button" onClick={() => setVerRival((v) => !v)} className={`rounded-full border px-3 py-1 ${verRival ? "border-[#E5484D]/60 bg-[#E5484D]/15 text-white" : "border-white/15 text-white/60"}`}>
@@ -1171,7 +1195,7 @@ function Replica({ doc, fecha, partidos, momento }: { doc: DocReplica; fecha: st
                   <b className="text-white">
                     <NombreJugador nombre={nombreLargo(top[0])} texto={nombreCorto(top[0])} />
                   </b>
-                  <span className="tabular-nums text-white/60">{top[1]} de {baseQuien} castigadas</span>
+                  <span className="min-w-0 tabular-nums text-white/60">{top[1]} de {baseQuien} castigadas{baseQuienTexto}</span>
                 </li>
               )}
               {cCen && (
@@ -1257,7 +1281,7 @@ function Replica({ doc, fecha, partidos, momento }: { doc: DocReplica; fecha: st
           <div className="mt-3">
             {/* 14/12/2026 (2.ª vuelta, análisis y marketing): cada uno con su base y a un toque de su ficha y su seguimiento. */}
             <p className="text-sm">
-              <b className="text-white">Quién abre la forma</b> <span className="text-white/55">· en {baseQuien} castigadas</span>
+              <b className="text-white">Quién abre la forma</b> <span className="text-white/55">· en {baseQuien} castigadas{baseQuienTexto}</span>
             </p>
             <ul className="mt-1.5 flex flex-wrap gap-1.5">
               {quienes.slice(0, 8).map(([k, c]) => {

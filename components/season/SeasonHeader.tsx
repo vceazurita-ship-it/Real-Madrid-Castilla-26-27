@@ -14,7 +14,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { useAntetitulo } from "@/components/ui/Migas";
-import { Anillo, Bloque, Desplegable, ESTADO, Heroe, InfoTip, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
+import { ESTADO, Heroe, InfoTip, Pastilla } from "@/components/ui/kit";
 import { AREA_CONFIG, SEASON_LABEL } from "@/lib/season/config";
 import { SeasonArea, WeekData } from "@/lib/season/types";
 import { weekHasFiles, weekRangeLabel } from "@/lib/season/utils";
@@ -44,6 +44,12 @@ interface Props {
   checklist?: { texto: string; hecho: boolean; href?: string; enPlataforma?: boolean }[];
   /** «J13 vs Real Murcia (en casa)», el partido de la semana en curso. */
   partidoActual?: string;
+  /** La semana a la que va la lista: la de hoy o, si no tiene partido, la del próximo. */
+  semanaLista?: WeekData | null;
+  /** «para la semana del 28» si la lista es de una semana posterior (pastilla gris). */
+  paraSemana?: string;
+  /** «J18 · CE Europa, sáb 2», el partido pendiente de la lista. */
+  proximoRotulo?: string;
   /** Plan de partido y ABP del rival de esta semana, con el rival ya elegido. */
   enlacesRival?: { href: string; texto: string }[];
   /** Semanas con convocatoria, horario y plan (sólo el repositorio general). */
@@ -75,6 +81,9 @@ export default function SeasonHeader({
   onSelectWeek,
   checklist,
   partidoActual,
+  semanaLista,
+  paraSemana,
+  proximoRotulo,
   enlacesRival = [],
   cumplimiento,
   onSubirTipo,
@@ -97,8 +106,8 @@ export default function SeasonHeader({
     entradaRef.current?.click();
   };
   const general = area === "general";
-  /* 17/12/2026 (estilo visual común): el tipo que sube el único botón en oro del general («» = el primero que falta). */
-  const [tipoSubida, setTipoSubida] = useState("");
+  /* 27/12/2026: la semana de la lista (la del próximo partido si esta no tiene). */
+  const semana = semanaLista ?? currentWeek;
 
   /* En el móvil la tira va en una fila que se desliza (10/11/2026): se abre centrada en la semana en curso, moviendo sólo la tira. */
   const tiraRef = useRef<HTMLDivElement>(null);
@@ -168,6 +177,47 @@ export default function SeasonHeader({
   const sinSubir = hasta - ultimaCon;
   const actualVacia = Boolean(currentWeek && !weekHasFiles(currentWeek));
 
+  /*
+    LA TIRA, SIN DIECISÉIS CASILLAS VACÍAS (27/12/2026, análisis): en el
+    general, cuatro o más semanas seguidas sin subidas (y que no son la de
+    ahora) se juntan en una pieza «16 semanas sin subidas · abrir». Quedan tres
+    estados: con material, falta algo (raya roja) y esta semana. `col` es la
+    columna de cada casilla en la rejilla de 8 del móvil (la pieza ocupa 4),
+    para pegar el rótulo «ahora» al borde si cae en la primera o la última.
+  */
+  const [huecosAbiertos, setHuecosAbiertos] = useState(false);
+  const huecoDesde = new Map<number, number>();
+  for (let k = 0; k < tiraSemanas.length; ) {
+    const vacia = (x?: { conMaterial: boolean; actual: boolean }) => Boolean(x && !x.conMaterial && !x.actual);
+    if (!vacia(tiraSemanas[k])) {
+      k += 1;
+      continue;
+    }
+    let j = k;
+    while (vacia(tiraSemanas[j + 1])) j += 1;
+    if (j - k + 1 >= 4) huecoDesde.set(k, j);
+    k = j + 1;
+  }
+  const juntar = general && !huecosAbiertos && huecoDesde.size > 0;
+  const oculta: boolean[] = [];
+  const col: number[] = [];
+  {
+    let c = 0;
+    for (let i = 0; i < tiraSemanas.length; i += 1) {
+      const fin = juntar ? huecoDesde.get(i) : undefined;
+      if (fin !== undefined) {
+        if (c % 8 > 4) c += 8 - (c % 8);
+        col[i] = c;
+        c += 4;
+        for (let k = i + 1; k <= fin; k += 1) oculta[k] = true;
+        i = fin;
+      } else {
+        col[i] = c;
+        c += 1;
+      }
+    }
+  }
+
   return (
     <header className="mb-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -209,6 +259,293 @@ export default function SeasonHeader({
             {config.description}
           </p>
         )}
+        {/*
+          LA SEMANA, LO PRIMERO (27/12/2026, los tres jueces): es lo único que
+          pide una acción, así que va arriba, antes de las cifras de la
+          temporada. Fuera la tarjeta del anillo «0 de 2 subidas» (repetía este
+          bloque) y la pareja «Segmentos + Subir la convocatoria» (era una
+          tercera forma de subir): queda un «Subir» por documento —el primero
+          que falta, en oro— y «Otro material» como enlace. Si la semana no
+          tiene partido, la lista es la del próximo («J18 · CE Europa, sáb 2»),
+          lo subido va a la semana de ese partido y la pastilla, en gris, dice
+          para cuándo es. Los accesos del rival, a la vista y no en un «▾».
+        */}
+        {checklist && semana ? (
+          <div className="mt-4 rounded-xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.07] px-3.5 py-3">
+            {(() => {
+              /* 06/12/2026: el plan escrito en la plataforma cuenta como hecho (no se marca «falta»). */
+              const faltan = checklist.filter((c) => !c.hecho && !c.enPlataforma);
+              const lista = faltan.map((c) => `${c.texto === "Convocatoria" ? "la" : "el"} ${c.texto.toLowerCase()}`);
+              const unidas = lista.length > 1 ? `${lista.slice(0, -1).join(", ")} y ${lista[lista.length - 1]}` : lista[0];
+              const semanaRotulo = semana.week.toLowerCase();
+              const hechas = checklist.length - faltan.length;
+              const partidoCorto = proximoRotulo ?? (partidoActual ? partidoActual.split(" (")[0] : "");
+              const primeroQueFalta = faltan[0]?.texto;
+              const jornada = partidoActual?.split(" ")[0];
+
+              return (
+                <>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">
+                      {paraSemana ? "Próximo partido" : "Esta semana"}
+                    </h2>
+                    <InfoTip etiqueta="Lo que falta para el partido">
+                      {faltan.length
+                        ? `Falta${faltan.length === 1 ? "" : "n"} ${unidas} (${semanaRotulo}${weekRangeLabel(semana) ? `, ${weekRangeLabel(semana)}` : ""}). `
+                        : "Ya está todo lo de cada semana. "}
+                      {paraSemana
+                        ? "Esta semana no hay partido: la lista es la del próximo y lo que se suba queda guardado en la semana de ese partido. "
+                        : ""}
+                      Cada documento se reconoce por el nombre del archivo; se sube con el tipo ya elegido. JPG, PNG, WEBP o PDF, hasta 20 archivos por subida.
+                    </InfoTip>
+                    <p className="basis-full text-base font-semibold leading-snug text-white sm:text-lg">
+                      {`${partidoCorto ? `${paraSemana ? "Próximo: " : ""}${partidoCorto} · ` : ""}${hechas} de ${checklist.length} subidos`}
+                    </p>
+                  </div>
+
+                  <input
+                    ref={entradaRef}
+                    type="file"
+                    multiple
+                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const archivos = Array.from(e.target.files ?? []);
+                      e.target.value = "";
+                      if (archivos.length) onSubirTipo?.(tipoRef.current, archivos);
+                    }}
+                  />
+                  <ul className="mt-2.5 grid gap-2 lg:grid-cols-3" aria-label="Lo que debería haber para el partido">
+                    {checklist.map((c) => (
+                      <li
+                        key={c.texto}
+                        className={`flex min-h-11 min-w-0 flex-col items-stretch gap-x-3 gap-y-1.5 rounded-lg border px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center lg:flex-col lg:items-stretch ${
+                          c.hecho ? "border-[#C8A96B]/50" : c.enPlataforma ? "border-[#3FA66B]/55" : "border-white/20"
+                        }`}
+                      >
+                        <span className="inline-flex min-w-0 flex-1 items-center gap-2 text-[14px] font-medium text-white/85">
+                          {c.texto}
+                          <span className="ml-auto min-w-0 shrink">
+                            <Pastilla color={c.hecho || c.enPlataforma ? ESTADO.bien : paraSemana ? ESTADO.neutro : ESTADO.mal}>
+                              {c.hecho ? "subido" : c.enPlataforma ? "en la plataforma" : paraSemana ?? "falta"}
+                            </Pastilla>
+                          </span>
+                        </span>
+                        {c.texto === "Plan de partido" && c.href ? (
+                          <Link
+                            href={c.href}
+                            className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-[13px] transition ${
+                              c.enPlataforma
+                                ? "border-[#3FA66B]/60 bg-[#3FA66B]/10 font-semibold hover:bg-[#3FA66B]/20"
+                                : "border-white/15 font-medium text-white/80 hover:bg-white/[0.06] hover:text-white"
+                            }`}
+                            style={c.enPlataforma ? { color: "var(--av-exito)" } : undefined}
+                          >
+                            <ClipboardCheck size={14} className={c.enPlataforma ? "" : "text-[#C8A96B]"} aria-hidden />
+                            {c.enPlataforma ? "Abrir" : jornada ? `Hacer el de la ${jornada} en la app` : "Hacer el plan en la app"}
+                          </Link>
+                        ) : null}
+                        {onSubirTipo && !c.hecho ? (
+                          <button
+                            type="button"
+                            disabled={subiendo}
+                            onClick={() => pideArchivos(c.texto)}
+                            title={`Subir ${c.texto === "Convocatoria" ? "la" : "el"} ${c.texto.toLowerCase()} · JPG, PNG, WEBP o PDF`}
+                            className={
+                              c.enPlataforma
+                                ? "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium text-white/70 underline decoration-white/25 underline-offset-2 transition hover:text-white disabled:opacity-50"
+                                : c.texto === primeroQueFalta
+                                  ? "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-[#C8A96B] px-3 text-[13px] font-semibold text-[#0B0F14] transition hover:brightness-110 disabled:opacity-50"
+                                  : "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-white/15 px-3 text-[13px] font-medium text-white/85 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
+                            }
+                          >
+                            {subiendo ? (
+                              <Loader2 size={14} className="animate-spin" aria-hidden />
+                            ) : (
+                              <UploadCloud size={14} className={c.enPlataforma || c.texto === primeroQueFalta ? "" : "text-[#C8A96B]"} aria-hidden />
+                            )}
+                            {c.enPlataforma ? `Subir el PDF del plan` : `Subir ${c.texto === "Convocatoria" ? "la" : "el"} ${c.texto === "Plan de partido" ? "plan" : c.texto.toLowerCase()}`}
+                          </button>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+                    {onSubirTipo ? (
+                      <button
+                        type="button"
+                        disabled={subiendo}
+                        onClick={() => pideArchivos(null)}
+                        title="Multas, firmas o cualquier otro archivo · JPG, PNG, WEBP o PDF, hasta 20"
+                        className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-medium text-white/75 underline decoration-white/25 underline-offset-2 transition hover:text-white disabled:opacity-50"
+                      >
+                        <UploadCloud size={14} className="text-[#C8A96B]" aria-hidden />
+                        Otro material
+                      </button>
+                    ) : null}
+                  </div>
+
+                  {enlacesRival.length ? (
+                    <div className="mt-2 border-t border-white/10 pt-2.5">
+                      <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-white/60">
+                        {jornada ? `Preparar la ${jornada}` : "Preparar el partido"}
+                      </p>
+                      <ul className="mt-1.5 flex flex-wrap gap-2">
+                        {enlacesRival.map((e) => (
+                          <li key={e.href} className="min-w-0 max-w-full">
+                            <Link
+                              href={e.href}
+                              className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-lg border border-white/15 px-2.5 text-[13px] font-medium text-white/85 transition hover:bg-white/[0.06] hover:text-white"
+                            >
+                              <span className="truncate">{e.texto}</span>
+                              <ArrowRight size={14} className="shrink-0 text-white/45" aria-hidden />
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                </>
+              );
+            })()}
+          </div>
+        ) : null}
+        {/*
+          27/12/2026 (los tres jueces): tres anillos a 0/15 ocupaban un bloque
+          para decir lo mismo que su titular. Ahora es UNA línea con su barra,
+          debajo de la semana: «0 de 15 semanas con partido tienen convocatoria,
+          horario y plan». La cuenta por documento sale sólo si alguno tiene
+          algo (cada una abre la semana del último partido que lo tiene); la
+          cuadrícula partido × documento sigue en «Partido a partido».
+        */}
+        {cumplimiento && general
+          ? (() => {
+              const partidos = cumplimiento.partidos ?? [];
+              const total = partidos.length;
+              const filas = [
+                { clave: "convocatoria", rotulo: "Convocatoria" },
+                { clave: "horario", rotulo: "Horario" },
+                { clave: "plan", rotulo: "Plan de partido" },
+              ].map((f) => {
+                const con = partidos.filter((p) => !p.faltan.includes(f.clave));
+                return { ...f, n: con.length, ultimo: con[con.length - 1] };
+              });
+              const jugados = cumplimiento.jugados ?? 0;
+              const base = jugados > cumplimiento.total ? ` (${jugados} partidos: alguna semana tuvo dos)` : "";
+              const incompletos = partidos.filter((p) => p.faltan.length);
+              const pct = cumplimiento.total ? Math.round((cumplimiento.completas / cumplimiento.total) * 100) : 0;
+
+              return (
+                <section className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-3" aria-label="Material de los partidos jugados">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">Partidos jugados</h2>
+                    <InfoTip etiqueta="Cómo se lee: partidos jugados">
+                      Cuentan las {cumplimiento.total} semanas con partido ya jugado{base}; la de ahora va en su bloque, arriba. Cada documento se reconoce por el nombre del archivo: tiene que llevar «convocatoria», «horario» o «plan»; lo subido con otro nombre cuenta como otro material.
+                      {cumplimiento.ultima ? ` La última completa: la ${cumplimiento.ultima.toLowerCase()}.` : ""}
+                    </InfoTip>
+                  </div>
+                  <p className="mt-1 text-[14px] font-semibold leading-snug text-white">
+                    <span className="font-mono tabular-nums">{`${cumplimiento.completas} de ${cumplimiento.total}`}</span>
+                    {" semanas con partido tienen convocatoria, horario y plan"}
+                  </p>
+                  <div
+                    className="mt-1.5 h-2 w-full max-w-xl overflow-hidden rounded-full bg-white/[0.08]"
+                    role="img"
+                    aria-label={`${cumplimiento.completas} de ${cumplimiento.total} semanas con partido jugado tienen sus tres documentos`}
+                  >
+                    <div className="h-full rounded-full bg-[#C8A96B]" style={{ width: `${pct}%` }} />
+                  </div>
+                  {filas.some((f) => f.n > 0) ? (
+                    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[12.5px] text-white/75">
+                      {filas.map((f) => (
+                        <button
+                          key={f.clave}
+                          type="button"
+                          disabled={!f.ultimo}
+                          onClick={() => {
+                            if (f.ultimo) onSelectWeek?.(f.ultimo.id);
+                          }}
+                          title={f.ultimo ? `${f.rotulo}: el último, ${f.ultimo.partido ? f.ultimo.partido.split(" ")[0] : f.ultimo.nombre.toLowerCase()} · abre su semana` : `${f.rotulo}: ningún archivo con «${f.clave}» en el nombre`}
+                          className="inline-flex min-h-8 items-center gap-1 enabled:underline enabled:decoration-white/25 enabled:underline-offset-2 enabled:hover:text-[#C8A96B] disabled:cursor-default"
+                        >
+                          {f.rotulo} <span className="font-mono font-semibold tabular-nums text-white/90">{`${f.n}/${total}`}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  {total ? (
+                    <details className="group mt-2">
+                      <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium" style={{ color: "var(--rmcf-gold-ink)" }}>
+                        <span aria-hidden className="transition group-open:rotate-90">›</span>
+                        {`Partido a partido${incompletos.length ? ` · ${incompletos.length} con algo pendiente` : ""}`}
+                      </summary>
+                      <div className="mt-2 max-w-full overflow-x-auto pb-1 [scrollbar-width:thin]">
+                        <table className="border-separate border-spacing-[3px] text-[12px]" aria-label="Cada partido jugado y sus tres documentos">
+                          <thead>
+                            <tr>
+                              <th className="sr-only">Documento</th>
+                              {partidos.map((p) => (
+                                <th key={p.id} scope="col" className="px-0.5 text-center font-mono font-semibold tabular-nums text-white/65" title={p.partido ?? p.nombre}>
+                                  {p.partido ? p.partido.split(" ")[0] : p.nombre.replace(/^semana\s*/i, "S")}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {filas.map((f) => (
+                              <tr key={f.clave}>
+                                <th scope="row" className="sticky left-0 z-[1] whitespace-nowrap bg-[#121820] pr-2 text-left font-medium text-white/80">
+                                  {f.rotulo} <span className="font-mono font-normal tabular-nums text-white/60">{`${f.n}/${total}`}</span>
+                                </th>
+                                {partidos.map((p) => {
+                                  const tiene = !p.faltan.includes(f.clave);
+                                  return (
+                                    <td key={p.id} className="p-0">
+                                      <button
+                                        type="button"
+                                        onClick={() => onSelectWeek?.(p.id)}
+                                        title={`${p.partido ?? p.nombre} · ${f.rotulo}: ${tiene ? "subido" : "falta"} · abre su semana`}
+                                        aria-label={`${p.partido ?? p.nombre}, ${f.rotulo}: ${tiene ? "subido" : "falta"}`}
+                                        className={`flex h-7 w-7 items-center justify-center rounded-[6px] text-[12px] font-bold transition hover:scale-110 ${
+                                          tiene ? "bg-[#C8A96B] text-[#0B0F14]" : "border border-white/25 text-white/45"
+                                        }`}
+                                      >
+                                        {tiene ? <Check size={13} strokeWidth={3} aria-hidden /> : "·"}
+                                      </button>
+                                    </td>
+                                  );
+                                })}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      {incompletos.length ? (
+                        <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+                          {incompletos.map((p) => (
+                            <li key={p.id} className="min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => onSelectWeek?.(p.id)}
+                                title="Abre esa semana para subir lo que falta"
+                                className="flex min-h-9 w-full min-w-0 items-center gap-2 rounded-lg border border-white/10 px-2.5 py-1.5 text-left text-[12.5px] text-white/80 hover:border-[#C8A96B]/50"
+                              >
+                                <span className="shrink-0 font-semibold text-white/90">{p.nombre}</span>
+                                <span className="min-w-0 flex-1 truncate text-white/70">{p.partido ?? ""}</span>
+                                <Pastilla color={ESTADO.mal}>{`falta ${p.faltan.length === 3 ? "todo" : p.faltan.join(" y ")}`}</Pastilla>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </details>
+                  ) : null}
+                </section>
+              );
+            })()
+          : null}
 
         {/*
           ---------- El estado, en una línea neutra (17/11/2026, ronda 20) ----------
@@ -235,7 +572,7 @@ export default function SeasonHeader({
           Imágenes y PDF siguen abriendo todo lo de la temporada.
         */}
         {general && tiraSemanas.length > 1 ? (
-          <div className="mt-4 grid max-w-4xl grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="mt-4 grid max-w-4xl grid-cols-1 gap-2 sm:grid-cols-2">
             <Heroe
               etiqueta="Archivos de la temporada"
               valor={stats.images + stats.pdfs}
@@ -263,20 +600,6 @@ export default function SeasonHeader({
               info="Una barra por semana (de la 1 a la de ahora): su alto, los archivos subidos; en oro, la semana en curso."
               serie={tiraSemanas.map((s) => ({ v: (s.imagenes ?? 0) + (s.pdfs ?? 0), actual: s.actual, titulo: `${s.nombre}: ${(s.imagenes ?? 0) + (s.pdfs ?? 0)} archivos` }))}
             />
-            {checklist && currentWeek ? (
-              (() => {
-                const hechas = checklist.filter((c) => c.hecho || c.enPlataforma).length;
-                return (
-                  <div className="relative flex min-w-0 items-center gap-3 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4">
-                    <Anillo pct={checklist.length ? (hechas / checklist.length) * 100 : 0} color={hechas === checklist.length ? ESTADO.bien : ORO_CP} dentro={`${hechas}/${checklist.length}`} etiqueta={`${hechas} de ${checklist.length} documentos de esta semana`} />
-                    <div className="min-w-0">
-                      <p className="truncate font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">Esta semana</p>
-                      <p className="mt-1 text-[14px] font-semibold leading-snug text-white">{`${hechas} de ${checklist.length} subidas${partidoActual ? ` · ${partidoActual.split(" ")[0]}` : ""}`}</p>
-                    </div>
-                  </div>
-                );
-              })()
-            ) : null}
           </div>
         ) : null}
 
@@ -354,129 +677,6 @@ export default function SeasonHeader({
           lo tiene). La cuadrícula partido × documento y la lista de lo que
           falta, a un plegable; la regla del nombre y la base, al ⓘ.
         */}
-        {cumplimiento && general
-          ? (() => {
-              const partidos = cumplimiento.partidos ?? [];
-              const total = partidos.length;
-              const filas = [
-                { clave: "convocatoria", rotulo: "Convocatoria" },
-                { clave: "horario", rotulo: "Horario" },
-                { clave: "plan", rotulo: "Plan de partido" },
-              ].map((f) => {
-                const con = partidos.filter((p) => !p.faltan.includes(f.clave));
-                return { ...f, n: con.length, ultimo: con[con.length - 1] };
-              });
-              const jugados = cumplimiento.jugados ?? 0;
-              const base = jugados > cumplimiento.total ? ` (${jugados} partidos: alguna semana tuvo dos)` : "";
-              const incompletos = partidos.filter((p) => p.faltan.length);
-
-              return (
-                <Bloque
-                  className="mt-4 max-w-4xl"
-                  titulo="Material de los partidos jugados"
-                  frase={`${cumplimiento.completas} de ${cumplimiento.total} semanas con partido tienen sus tres documentos`}
-                  info={
-                    <>
-                      Cuentan las {cumplimiento.total} semanas con partido ya jugado{base}; la de ahora va en su tarjeta, debajo. Cada documento se reconoce por el nombre del archivo: tiene que llevar «convocatoria», «horario» o «plan»; lo subido con otro nombre cuenta como otro material.
-                      {cumplimiento.ultima ? ` La última completa: la ${cumplimiento.ultima.toLowerCase()}.` : ""} Toca un anillo para abrir la semana del último partido que lo tiene.
-                    </>
-                  }
-                >
-                  <div className="grid max-w-xl grid-cols-3 gap-2">
-                    {filas.map((f) => (
-                      <button
-                        key={f.clave}
-                        type="button"
-                        disabled={!f.ultimo}
-                        onClick={() => {
-                          if (f.ultimo) onSelectWeek?.(f.ultimo.id);
-                        }}
-                        title={f.ultimo ? `${f.rotulo}: el último, ${f.ultimo.partido ? f.ultimo.partido.split(" ")[0] : f.ultimo.nombre.toLowerCase()} · abre su semana` : `${f.rotulo}: ningún archivo con «${f.clave}» en el nombre`}
-                        className="flex min-w-0 flex-col items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.02] p-2 text-center transition enabled:hover:border-[#C8A96B]/50 disabled:cursor-default"
-                      >
-                        <Anillo
-                          pct={total ? (f.n / total) * 100 : 0}
-                          color={ORO_CP}
-                          dentro={<span className="text-[13px]">{`${f.n}/${total}`}</span>}
-                          etiqueta={`${f.rotulo}: ${f.n} de ${total} partidos`}
-                          tam={64}
-                        />
-                        <span className="text-[12px] font-medium leading-tight text-white/80">{f.rotulo}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {total ? (
-                    <details className="group mt-3">
-                      <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium" style={{ color: "var(--rmcf-gold-ink)" }}>
-                        <span aria-hidden className="transition group-open:rotate-90">›</span>
-                        {`Partido a partido${incompletos.length ? ` · ${incompletos.length} con algo pendiente` : ""}`}
-                      </summary>
-                      <div className="mt-2 max-w-full overflow-x-auto pb-1 [scrollbar-width:thin]">
-                        <table className="border-separate border-spacing-[3px] text-[12px]" aria-label="Cada partido jugado y sus tres documentos">
-                          <thead>
-                            <tr>
-                              <th className="sr-only">Documento</th>
-                              {partidos.map((p) => (
-                                <th key={p.id} scope="col" className="px-0.5 text-center font-mono font-semibold tabular-nums text-white/65" title={p.partido ?? p.nombre}>
-                                  {p.partido ? p.partido.split(" ")[0] : p.nombre.replace(/^semana\s*/i, "S")}
-                                </th>
-                              ))}
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {filas.map((f) => (
-                              <tr key={f.clave}>
-                                <th scope="row" className="sticky left-0 z-[1] whitespace-nowrap bg-[#121820] pr-2 text-left font-medium text-white/80">
-                                  {f.rotulo} <span className="font-mono font-normal tabular-nums text-white/60">{`${f.n}/${total}`}</span>
-                                </th>
-                                {partidos.map((p) => {
-                                  const tiene = !p.faltan.includes(f.clave);
-                                  return (
-                                    <td key={p.id} className="p-0">
-                                      <button
-                                        type="button"
-                                        onClick={() => onSelectWeek?.(p.id)}
-                                        title={`${p.partido ?? p.nombre} · ${f.rotulo}: ${tiene ? "subido" : "falta"} · abre su semana`}
-                                        aria-label={`${p.partido ?? p.nombre}, ${f.rotulo}: ${tiene ? "subido" : "falta"}`}
-                                        className={`flex h-7 w-7 items-center justify-center rounded-[6px] text-[12px] font-bold transition hover:scale-110 ${
-                                          tiene ? "bg-[#C8A96B] text-[#0B0F14]" : "border border-white/25 text-white/45"
-                                        }`}
-                                      >
-                                        {tiene ? <Check size={13} strokeWidth={3} aria-hidden /> : "·"}
-                                      </button>
-                                    </td>
-                                  );
-                                })}
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                      {incompletos.length ? (
-                        <ul className="mt-2 grid gap-1 sm:grid-cols-2">
-                          {incompletos.map((p) => (
-                            <li key={p.id} className="min-w-0">
-                              <button
-                                type="button"
-                                onClick={() => onSelectWeek?.(p.id)}
-                                title="Abre esa semana para subir lo que falta"
-                                className="flex min-h-9 w-full min-w-0 items-center gap-2 rounded-lg border border-white/10 px-2.5 py-1.5 text-left text-[12.5px] text-white/80 hover:border-[#C8A96B]/50"
-                              >
-                                <span className="shrink-0 font-semibold text-white/90">{p.nombre}</span>
-                                <span className="min-w-0 flex-1 truncate text-white/70">{p.partido ?? ""}</span>
-                                <Pastilla color={ESTADO.mal}>{`falta ${p.faltan.length === 3 ? "todo" : p.faltan.join(" y ")}`}</Pastilla>
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </details>
-                  ) : null}
-                </Bloque>
-              );
-            })()
-          : null}
 
         {cumplimiento && !general ? (
           <div className="mt-3 max-w-3xl">
@@ -514,262 +714,6 @@ export default function SeasonHeader({
           como acción principal y, si hay partido, el Plan y el ABP del rival
           con el rival ya elegido. La última semana con material, en pequeño.
         */}
-        {checklist && currentWeek ? (
-          <div className={`mt-3 rounded-xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.07] px-3.5 py-3 ${general ? "" : "max-w-3xl"}`}>
-            {(() => {
-              /* 06/12/2026: el plan escrito en la plataforma cuenta como hecho (no se marca «falta»). */
-              const faltan = checklist.filter((c) => !c.hecho && !c.enPlataforma);
-              const lista = faltan.map((c) => `${c.texto === "Convocatoria" ? "la" : "el"} ${c.texto.toLowerCase()}`);
-              const unidas = lista.length > 1 ? `${lista.slice(0, -1).join(", ")} y ${lista[lista.length - 1]}` : lista[0];
-              /* 27/11/2026 (jueces): un solo bloque con la cuenta y el partido («Faltan 3 cosas para la J14 en Rayo Majadahonda»); la lista con los botones va debajo. */
-              const cuantas = faltan.length === 1 ? "1 cosa" : `${faltan.length} cosas`;
-              const semanaRotulo = currentWeek.week.toLowerCase();
-              /* 27/11/2026 (marketing, ronda 9): una sola cifra de arranque, «0 de 3 subidas», con su base. */
-              const hechas = checklist.length - faltan.length;
-              const titular = faltan.length
-                ? general
-                  ? `Esta semana · ${hechas} de ${checklist.length} subidas${partidoActual ? ` para la ${partidoActual}` : ""}`
-                  : `${semanaRotulo.charAt(0).toUpperCase()}${semanaRotulo.slice(1)} · ${faltan.length === 1 ? "falta" : "faltan"} ${cuantas}${partidoActual ? ` para la ${partidoActual}` : ""}`
-                : `${semanaRotulo.charAt(0).toUpperCase()}${semanaRotulo.slice(1)} · ya está todo lo de cada semana`;
-
-              return (
-                <>
-                  {general ? (
-                    /* 17/12/2026 (estilo visual común): titular de una línea con la cifra; lo que falta y las fechas, al ⓘ. */
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#C8A96B]">Esta semana</h2>
-                      <InfoTip etiqueta="Lo que falta esta semana">
-                        {faltan.length
-                          ? `Falta${faltan.length === 1 ? "" : "n"} ${unidas} (${semanaRotulo}${weekRangeLabel(currentWeek) ? `, ${weekRangeLabel(currentWeek)}` : ""}). `
-                          : "Ya está todo lo de cada semana. "}
-                        Cada documento se reconoce por el nombre del archivo; se sube con el tipo ya elegido. JPG, PNG, WEBP o PDF, hasta 20 archivos por subida.
-                      </InfoTip>
-                      <p className="basis-full text-base font-semibold leading-snug text-white sm:text-lg">
-                        {`${partidoActual ? `${partidoActual.split(" (")[0]} · ` : ""}${hechas} de ${checklist.length} subidos`}
-                      </p>
-                    </div>
-                  ) : (
-                  <p className="text-[15px] font-semibold leading-snug text-white/90">
-                    {titular}
-                    {faltan.length ? (
-                      <span className="font-normal text-white/70">
-                        {general ? `: falta${faltan.length === 1 ? "" : "n"} ${unidas} (${semanaRotulo}${weekRangeLabel(currentWeek) ? `, ${weekRangeLabel(currentWeek)}` : ""}).` : `: ${unidas}.`}
-                      </span>
-                    ) : (
-                      "."
-                    )}
-                  </p>
-                  )}
-
-                  {/*
-                    20/11/2026 (ronda 7, los tres jueces): la lista de comprobación
-                    con casilla, y cada cosa que falta abre su propia subida con el
-                    tipo ya elegido. Fuera el botón «Subir a la semana N»: con la
-                    zona de abajo eran dos subidas iguales. El Plan de partido,
-                    además, lleva al plan de este rival para hacerlo o bajarlo.
-                  */}
-                  <input
-                    ref={entradaRef}
-                    type="file"
-                    multiple
-                    accept="image/jpeg,image/png,image/webp,application/pdf"
-                    className="hidden"
-                    onChange={(e) => {
-                      const archivos = Array.from(e.target.files ?? []);
-                      e.target.value = "";
-                      if (archivos.length) onSubirTipo?.(tipoRef.current, archivos);
-                    }}
-                  />
-                  <ul className={`mt-2.5 ${general ? "grid gap-2 lg:grid-cols-3" : "space-y-1.5"}`} aria-label="Lo que debería haber cada semana">
-                    {checklist.map((c) => (
-                      <li
-                        key={c.texto}
-                        className={`flex min-h-11 min-w-0 flex-col items-stretch gap-x-3 gap-y-1.5 rounded-lg border px-3 ${general ? "py-2.5 sm:flex-row sm:flex-wrap sm:items-center lg:flex-col lg:items-stretch" : "py-1.5 sm:flex-row sm:flex-wrap sm:items-center"} ${
-                          c.hecho ? "border-[#C8A96B]/50" : c.enPlataforma ? "border-[#3FA66B]/55" : "border-white/20"
-                        }`}
-                      >
-                        <span className="inline-flex min-w-0 flex-1 items-center gap-2 text-[14px] font-medium text-white/85">
-                          {/* 27/11/2026 (fútbol, ronda 11): en el repositorio general, un icono de estado y no una casilla vacía que parecía para marcar. */}
-                          {/* 17/12/2026 (estilo visual común): en el general el estado va en una Pastilla, detrás del nombre. */}
-                          {general ? null : (
-                            <span
-                              aria-hidden
-                              className={`inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] border ${
-                                c.hecho ? "border-[#C8A96B] bg-[#C8A96B] text-[#0B0F14]" : "border-white/45"
-                              }`}
-                            >
-                              {c.hecho ? <Check size={13} strokeWidth={3} /> : null}
-                            </span>
-                          )}
-                          {c.texto}
-                          {/* 06/12/2026 (fútbol): el plan ya escrito en la plataforma, en verde y sin «falta». */}
-                          {general ? (
-                            <span className="ml-auto shrink-0">
-                              <Pastilla color={c.hecho ? ESTADO.bien : c.enPlataforma ? ESTADO.bien : ESTADO.mal}>
-                                {c.hecho ? "subido" : c.enPlataforma ? "en la plataforma" : "falta"}
-                              </Pastilla>
-                            </span>
-                          ) : !c.hecho && c.enPlataforma ? (
-                            <span className="text-[12px] font-semibold" style={{ color: "var(--av-exito)" }}>
-                              · en la plataforma
-                            </span>
-                          ) : (
-                            <span className={`text-[12px] font-normal ${c.hecho ? "text-white/65" : "text-white/60"}`}>
-                              {c.hecho ? "· subido" : "· falta"}
-                            </span>
-                          )}
-                        </span>
-                        {c.texto === "Plan de partido" && c.href ? (
-                          <Link
-                            href={c.href}
-                            className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-[13px] transition ${
-                              c.enPlataforma
-                                ? "border-[#3FA66B]/60 bg-[#3FA66B]/10 font-semibold hover:bg-[#3FA66B]/20"
-                                : "border-white/15 font-medium text-white/80 hover:bg-white/[0.06] hover:text-white"
-                            }`}
-                            style={c.enPlataforma ? { color: "var(--av-exito)" } : undefined}
-                          >
-                            <ClipboardCheck size={14} className={c.enPlataforma ? "" : "text-[#C8A96B]"} aria-hidden />
-                            {c.enPlataforma ? "Abrir" : partidoActual ? `Hacer el de la ${partidoActual.split(" ")[0]} en la app` : "Hacer el plan en la app"}
-                          </Link>
-                        ) : null}
-                        {onSubirTipo && !c.hecho ? (
-                          <button
-                            type="button"
-                            disabled={subiendo}
-                            onClick={() => pideArchivos(c.texto)}
-                            /* 17/12/2026 (estilo visual común): en el general, un solo botón en oro (abajo); el de cada tarjeta, neutro y corto. */
-                            title={`Subir ${c.texto === "Convocatoria" ? "la" : "el"} ${c.texto.toLowerCase()}`}
-                            className={
-                              c.enPlataforma
-                                ? "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium text-white/70 underline decoration-white/25 underline-offset-2 transition hover:text-white disabled:opacity-50"
-                                : general
-                                  ? "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-white/15 px-3 text-[13px] font-medium text-white/85 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
-                                  : "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-[#C8A96B] px-3 text-[13px] font-semibold text-[#0B0F14] transition hover:brightness-110 disabled:opacity-50"
-                            }
-                          >
-                            {subiendo ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <UploadCloud size={14} className={general && !c.enPlataforma ? "text-[#C8A96B]" : ""} aria-hidden />}
-                            {general && !c.enPlataforma ? "Subir" : `Subir ${c.texto === "Convocatoria" ? "la" : "el"} ${c.texto.toLowerCase()}`}
-                          </button>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-
-                  {general && onSubirTipo ? (
-                    /*
-                      17/12/2026 (estilo visual común, los tres jueces: «tres botones
-                      en oro iguales compiten»): un solo botón en oro, con el tipo
-                      elegido en Segmentos (de entrada, el primero que falta); los
-                      accesos de «Preparar el partido», a un «Ir a ▾».
-                    */
-                    (() => {
-                      const primeroQueFalta = faltan.find((c) => !c.hecho)?.texto ?? "otro";
-                      const elegido = tipoSubida || primeroQueFalta;
-                      const opciones = [
-                        ...checklist.map((c) => ({ k: c.texto, t: c.texto === "Plan de partido" ? "Plan" : c.texto })),
-                        { k: "otro", t: "Otro" },
-                      ];
-                      return (
-                        <div className="mt-3 flex flex-wrap items-center gap-2">
-                          <Segmentos etiqueta="Qué se sube" valor={elegido} onCambia={setTipoSubida} opciones={opciones} pequeño />
-                          <button
-                            type="button"
-                            disabled={subiendo}
-                            onClick={() => pideArchivos(elegido === "otro" ? null : elegido)}
-                            title="JPG · PNG · WEBP · PDF · hasta 20 archivos"
-                            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#C8A96B] px-3.5 text-[13px] font-semibold text-[#0B0F14] transition hover:brightness-110 disabled:opacity-50"
-                          >
-                            {subiendo ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <UploadCloud size={15} aria-hidden />}
-                            {elegido === "otro" ? "Subir otro material" : `Subir ${elegido === "Convocatoria" ? "la" : "el"} ${elegido.toLowerCase()}`}
-                          </button>
-                          {enlacesRival.length ? (
-                            <span className="sm:ml-auto">
-                              <Desplegable etiqueta="Preparar el partido" boton={<>Preparar el partido ▾</>}>
-                                {(cierra) => (
-                                  <ul className="grid gap-0.5">
-                                    {enlacesRival.map((e) => (
-                                      <li key={e.href}>
-                                        <Link href={e.href} onClick={cierra} role="menuitem" className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-2.5 text-[13px] font-medium text-white/85 hover:bg-white/[0.06] hover:text-white">
-                                          {e.texto}
-                                          <ArrowRight size={14} className="text-white/45" aria-hidden />
-                                        </Link>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                )}
-                              </Desplegable>
-                            </span>
-                          ) : null}
-                        </div>
-                      );
-                    })()
-                  ) : (
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    {onSubirTipo ? (
-                      <button
-                        type="button"
-                        disabled={subiendo}
-                        onClick={() => pideArchivos(null)}
-                        title="JPG · PNG · WEBP · PDF · hasta 20 archivos"
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-[13px] font-medium text-white/80 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
-                      >
-                        <UploadCloud size={15} className="text-[#C8A96B]" aria-hidden />
-                        Otro material
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={onGoToCurrentWeek}
-                        className="inline-flex min-h-10 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#C8A96B] px-3.5 text-[13px] font-semibold text-[#0B0F14] transition hover:brightness-110 sm:w-auto"
-                      >
-                        <UploadCloud size={15} aria-hidden />
-                        {`Subir a la ${currentWeek.week.toLowerCase()}`}
-                      </button>
-                    )}
-                    {/* 27/11/2026 (fútbol y marketing, ronda 9): subir a la izquierda; los enlaces a otras pantallas, aparte, con su rótulo y su flecha. */}
-                    {enlacesRival.length ? (
-                      <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:ml-auto">
-                        <span className="text-[12px] font-semibold uppercase tracking-[0.1em] text-white/60">Preparar el partido</span>
-                        {/* 14/12/2026 (marketing): de texto suelto a botones con icono. */}
-                        {enlacesRival.map((e) => (
-                          <Link
-                            key={e.href}
-                            href={e.href}
-                            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#C8A96B]/35 px-2.5 text-[13px] font-semibold transition hover:bg-[#C8A96B]/10"
-                            style={{ color: "var(--rmcf-gold-ink)" }}
-                          >
-                            {e.texto}
-                            <ArrowRight size={14} aria-hidden />
-                          </Link>
-                        ))}
-                      </span>
-                    ) : null}
-                  </div>
-                  )}
-
-                  {onSubirTipo && !general ? (
-                    <p className="mt-2 text-[12px] text-white/65">JPG · PNG · WEBP · PDF · hasta 20 archivos por subida.</p>
-                  ) : null}
-
-                  {!onSubirTipo && actualVacia && ultimaConMaterial ? (
-                    <p className="mt-2 text-[12.5px] text-white/65">
-                      Último material:{" "}
-                      <button
-                        type="button"
-                        onClick={() => onSelectWeek?.(ultimaConMaterial.id)}
-                        className="font-medium text-white/80 underline decoration-white/25 underline-offset-2 hover:text-[#C8A96B]"
-                      >
-                        {ultimaConMaterial.week.toLowerCase()}
-                        {weekRangeLabel(ultimaConMaterial) ? ` (${weekRangeLabel(ultimaConMaterial)})` : ""}
-                      </button>
-                    </p>
-                  ) : null}
-                </>
-              );
-            })()}
-          </div>
-        ) : null}
 
         {!checklist && tiraSemanas.length > 1 && ultimaConMaterial && sinSubir >= 2 && actualVacia ? (
           <div className="mt-3 flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.07] px-3.5 py-2.5 text-[13.5px] leading-snug text-white/80">
@@ -809,11 +753,10 @@ export default function SeasonHeader({
                   <span className="block">Toca una semana para abrirla.</span>
                   <span className="mt-1.5 flex flex-col gap-1">
                     <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-[3px] bg-[#C8A96B]" /> con material (dentro, cuántos archivos)</span>
-                    <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-[3px] border border-white/30" /> sin material</span>
+                    <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-[3px] border border-white/30 shadow-[inset_0_-3px_0_rgba(220,80,70,0.8)]" /> falta algo: partido jugado sin convocatoria, horario o plan</span>
                     <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-[3px] border-2 border-[#C8A96B] bg-[#C8A96B]/30" /> esta semana</span>
-                    <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-[3px] border border-white/30 shadow-[inset_0_-3px_0_rgba(220,80,70,0.8)]" /> partido sin sus tres cosas</span>
-                    <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-[3px] border border-dashed border-white/30" /> sin partido</span>
                   </span>
+                  <span className="mt-1.5 block">Sin marca, una semana sin material. Cuatro o más seguidas sin subidas se juntan en una pieza; tócala para verlas una a una. Al pasar por encima de una semana, su partido.</span>
                 </InfoTip>
                 {ultimaCon >= 0 && sinSubir >= 2 ? (
                   <span className="text-[13px] text-white/65">
@@ -906,6 +849,24 @@ export default function SeasonHeader({
               aria-label="Semanas con y sin material"
             >
               {tiraSemanas.map((semana, i) => {
+                if (general && oculta[i]) return null;
+                const finHueco = juntar ? huecoDesde.get(i) : undefined;
+                if (general && finHueco !== undefined) {
+                  const n = finHueco - i + 1;
+                  const sinDocs = tiraSemanas.slice(i, finHueco + 1).filter((x) => x.faltaAlgo).length;
+                  return (
+                    <button
+                      key={`hueco-${semana.id}`}
+                      type="button"
+                      onClick={() => setHuecosAbiertos(true)}
+                      title={`Semanas ${i + 1} a ${finHueco + 1}: ${n} sin subidas${sinDocs ? `, ${sinDocs} con partido jugado sin sus documentos` : ""} · toca para ver una a una`}
+                      className={`col-span-4 flex h-12 min-w-0 flex-col items-center justify-center rounded-[8px] border border-white/30 bg-white/[0.04] px-2 leading-none text-white/80 transition hover:border-[#C8A96B]/60 sm:w-auto sm:px-3 ${sinDocs ? "shadow-[inset_0_-3px_0_rgba(220,80,70,0.8)]" : ""}`}
+                    >
+                      <span className="font-mono text-[13px] font-semibold tabular-nums">{`${i + 1}–${finHueco + 1}`}</span>
+                      <span className="mt-1 whitespace-nowrap text-[11px] font-medium">{`${n} sin subidas · abrir`}</span>
+                    </button>
+                  );
+                }
                 /* 20/11/2026 (análisis): qué hay dentro, no sólo si hay algo. */
                 const contenido = semana.conMaterial
                   ? [
@@ -938,9 +899,7 @@ export default function SeasonHeader({
                           ? "border-2 border-[#C8A96B] bg-[#C8A96B]/30 text-white"
                           : semana.conMaterial
                             ? "bg-[#C8A96B] text-[#0B0F14]"
-                            : semana.conPartido
-                              ? "border border-white/30 bg-white/[0.04] text-white/80"
-                              : "border border-dashed border-white/20 text-white/55"
+                            : "border border-white/25 bg-white/[0.04] text-white/75"
                       }`}
                     >
                       <span className="font-mono text-[14px] font-semibold">{i + 1}</span>
@@ -953,7 +912,7 @@ export default function SeasonHeader({
                           aria-hidden
                           /* En la rejilla del móvil, pegado al borde si cae en la primera o la última columna (no se sale de la pantalla). */
                           className={`pointer-events-none absolute -bottom-[18px] whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.08em] text-[#C8A96B] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 ${
-                            i % 8 === 7 ? "right-0" : i % 8 === 0 ? "left-0" : "left-1/2 -translate-x-1/2"
+                            (col[i] ?? i) % 8 === 7 ? "right-0" : (col[i] ?? i) % 8 === 0 ? "left-0" : "left-1/2 -translate-x-1/2"
                           }`}
                         >
                           {partidoActual ? `ahora · ${partidoActual.split(" ")[0]}` : "ahora"}
@@ -1003,6 +962,15 @@ export default function SeasonHeader({
                 );
               })}
             </div>
+            {general && huecosAbiertos && huecoDesde.size > 0 ? (
+              <button
+                type="button"
+                onClick={() => setHuecosAbiertos(false)}
+                className="-mt-2 mb-1 inline-flex min-h-8 items-center text-[12.5px] font-medium text-white/70 underline decoration-white/25 underline-offset-2 hover:text-white"
+              >
+                Juntar las semanas sin subidas
+              </button>
+            ) : null}
           </>
         )}
 

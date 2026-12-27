@@ -392,15 +392,25 @@ function ResumenUltimos({ ultimos, juegaFuera }: { ultimos: NonNullable<EquipoPo
   | «En casa») que un juez leyó como la forma repetida. Ahora UNA línea
   | compacta bajo sus cinco fichas, con sólo lo que las fichas no dicen.
   */
+  const lugar = juegaFuera ? "Fuera de casa" : "En casa"
+  const salidas = juegaFuera ? (alli.n === 1 ? "su última salida" : `sus ${alli.n} últimas salidas`) : alli.n === 1 ? "su último partido en casa" : `sus ${alli.n} últimos partidos en casa`
   return (
-    <p className="mt-2 text-[13px] leading-snug tabular-nums" style={{ color: "rgba(255,255,255,.9)" }}>
-      <span className="font-semibold" style={{ color: "#fff" }}>{todo.pts} de {todo.n * 3} pts</span>
-      {todo.favor != null && todo.contra != null ? ` · ${gol(todo.favor)} a favor, ${todo.contra} en contra` : ""}
-      {/* 18/11/2026 (ronda 23, fútbol): «fuera: 3 de 6» se leía como «ganó 3 de 6 fuera» y chocaba con la temporada de /rivals; ahora dice puntos y de cuántos partidos. */}
-      {alli.n > 0 && alli.n < todo.n
-        ? ` · ${juegaFuera ? "fuera" : "en casa"}: ${alli.pts} de ${alli.n * 3} pts en ${alli.n === 1 ? `su último partido ${juegaFuera ? "fuera" : "en casa"}` : `sus ${alli.n} últimos ${juegaFuera ? "fuera" : "en casa"}`}`
-        : ""}
-    </p>
+    <>
+      <p className="mt-2 text-[13px] leading-snug tabular-nums" style={{ color: "rgba(255,255,255,.9)" }}>
+        <span className="font-semibold" style={{ color: "#fff" }}>{todo.pts} de {todo.n * 3} pts</span>
+        {todo.favor != null && todo.contra != null ? ` · ${gol(todo.favor)} a favor, ${todo.contra} en contra` : ""}
+      </p>
+      {/* 18/11/2026 (ronda 23, fútbol): «fuera: 3 de 6» se leía como «ganó 3 de 6 fuera»; dice puntos y de cuántos partidos.
+          27/12/2026 (fútbol y marketing): es lo que más condiciona el plan (dónde se juega), así que va en su propia línea destacada; con tres partidos o menos, «tendencia». */}
+      {alli.n > 0 && alli.n < todo.n ? (
+        <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 text-[14px] font-semibold leading-snug tabular-nums" style={{ color: "#fff" }}>
+          <span>
+            {lugar}: <span style={{ color: "#F7D98B" }}>{alli.pts} de {alli.n * 3} puntos</span> en {salidas}
+          </span>
+          {alli.n <= 3 ? <span className="text-[11px] font-medium" style={{ color: "rgba(255,255,255,.6)" }}>tendencia</span> : null}
+        </p>
+      ) : null}
+    </>
   )
 }
 
@@ -668,11 +678,6 @@ export default function Home() {
       return Number.isFinite(fecha) && fecha >= limite
     }).length
   }, [seguimientoCastilla, ahora])
-
-  const cobertura =
-    totalJugadores > 0
-      ? Math.round((jugadoresSeguimiento / totalJugadores) * 100)
-      : 0
 
   // Estados de carga: evitan el parpadeo de ceros mientras llegan los datos.
   const [loadingSeguimiento, setLoadingSeguimiento] = useState(true)
@@ -1357,7 +1362,7 @@ export default function Home() {
             <AvisoConexionGoogle />
 
             {/* Lo que se ha salido de lo normal; las alertas miran la última vez de cada uno, aunque sea de antes del 21/10. */}
-            <AlertasPortada plantilla={plantilla} seguimiento={seguimientoTodo} />
+            <AlertasPortada plantilla={plantilla} seguimiento={seguimientoTodo} eficaciaArriba={!rivalSemana && nuestroXg?.diferencia != null && nuestroXg.goles != null} />
 
             {/* ======================= EL ÚLTIMO PARTIDO ======================= */}
 
@@ -1410,9 +1415,8 @@ export default function Home() {
                             label: "Con seguimiento",
                             value: jugadoresSeguimiento,
                             suffix: totalJugadores ? ` de ${totalJugadores}` : undefined,
-                            caption: totalJugadores
-                              ? `jugadores de campo con al menos un seguimiento · ${cobertura} % de la plantilla`
-                              : "jugadores de campo con al menos un seguimiento",
+                            /* 27/12/2026 (análisis, sigue de la ronda anterior): «18 de 18», el anillo y «100 % de la plantilla» decían tres veces lo mismo; queda la cifra con su base. */
+                            caption: "jugadores de campo con algún seguimiento",
                             /* 17/11/2026 (ronda 20, fútbol): con empate no se nombra a uno solo como «el que menos». */
                             destino: menosSeguido
                               ? (() => {
@@ -1427,7 +1431,8 @@ export default function Home() {
                               : "Abrir las fichas de nuestros jugadores",
                             loading: loadingSeguimiento || cargandoPlantilla,
                             icon: Users,
-                            progreso: totalJugadores ? (jugadoresSeguimiento / totalJugadores) * 100 : undefined,
+                            /* El anillo sólo cuando falta alguien: al 100 % repetía la cifra. */
+                            progreso: totalJugadores && jugadoresSeguimiento < totalJugadores ? (jugadoresSeguimiento / totalJugadores) * 100 : undefined,
                           },
                           {
                             href: "/calendar",

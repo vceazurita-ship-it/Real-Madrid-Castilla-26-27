@@ -47,6 +47,8 @@ type ThrowInFieldProps = {
   zonaConclusion?: number | null;
   /** 14/12/2026 (jueces, tercera vuelta): dentro de una lámina, sin marco propio ni relleno (era tarjeta dentro de tarjeta y dejaba hueco debajo). */
   plano?: boolean;
+  /** 27/12/2026 (jueces, análisis): la fuente de la lámina, dentro del ⓘ del mapa (la lámina ya no lleva un segundo ⓘ suelto). */
+  fuente?: string;
 };
 
 /** Desde cuántos saques una zona puede ser «la que menos recupera / conserva» del mapa. */
@@ -115,7 +117,7 @@ function destino(banda: Banda, zona: Zona, mode: Mode, salida: Salida) {
   };
 }
 
-export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = null, plano = false }: ThrowInFieldProps) {
+export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = null, plano = false, fuente }: ThrowInFieldProps) {
   /*
   | La zona elegida ya no es un estado de aquí: es el filtro de la página.
   |
@@ -268,11 +270,13 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
       | la cifra (antes «Situación global» + «Mapa de saques…» bajo la pregunta);
       | cómo se usa y cómo se lee el mapa, al ⓘ.
       */}
-      <div className={`${plano ? "mb-3" : "mb-5"} flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1`}>
+      {/* 27/12/2026 (jueces, análisis): el ⓘ, pegado a la última palabra del titular (a 390 px caía solo en su línea). */}
+      <div className={`${plano ? "mb-3" : "mb-5"} min-w-0`}>
         <h2 className="min-w-0 text-base font-semibold leading-snug text-white sm:text-lg">
-          {titularMapa || `Mapa de saques de banda ${isOffensive ? "ofensivos" : "defensivos"}`}
-        </h2>
+          {titularMapa || `Mapa de saques de banda ${isOffensive ? "ofensivos" : "defensivos"}`}{" "}
+          <span className="inline-block align-middle">
         <InfoTip etiqueta="Cómo se lee el mapa de saques">
+          {fuente ? <span className="block">{fuente}.</span> : null}
           <span className="block">
             {plano ? "Pulsa una zona: debajo salen sus saques, cada uno con su vídeo; otra vez para quitarla." : "Pulsa una zona o una flecha para filtrar la página; otra vez para quitarlo."}
           </span>
@@ -285,6 +289,8 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
               : ""}
           </span>
         </InfoTip>
+          </span>
+        </h2>
       </div>
 
       {/* 17/11/2026 (jueces, ronda 20): la dirección del ataque, en grande y encima del campo. */}
@@ -419,8 +425,11 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
                 {(peor && peor.key === node.key) || enConclusion(node) ? (
                   <circle cx={x} cy={y} r={radius + 2.1} fill="none" stroke="#C8A96B" strokeWidth={0.75} strokeDasharray="1.6 1.1" />
                 ) : null}
+                {/* 27/12/2026 (jueces, marketing): en el móvil, el disco más grande y con el % dentro (las píldoras del campo no se leían; la cuenta va en la lista de debajo). */}
+                <g className="max-sm:[transform-box:fill-box] max-sm:[transform-origin:center] max-sm:[transform:scale(1.3)]">
                 <circle cx={x} cy={y} r={radius} fill={color} fillOpacity="0.96" stroke="#FFF7E5" strokeWidth="0.35" />
                 <text
+                  className="hidden sm:inline"
                   x={x}
                   y={y + cuerpo * 0.35}
                   textAnchor="middle"
@@ -431,6 +440,19 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
                 >
                   {node.count}
                 </text>
+                <text
+                  className="sm:hidden"
+                  x={x}
+                  y={y + Math.min(3, (radius * 1.7) / 4) * 0.35}
+                  textAnchor="middle"
+                  fill={textoDisco}
+                  fontSize={Math.min(3, (radius * 1.7) / 4)}
+                  fontWeight="800"
+                  pointerEvents="none"
+                >
+                  {Math.round((node.favorables / node.count) * 100)}%
+                </text>
+                </g>
                 {/* 17/11/2026 (jueces, ronda 19): cada zona dice «n saques · % conservados» (o recuperados), hacia dentro del campo.
                     Ronda 20: sobre una píldora oscura, que sobre el césped claro del modo día no se leía. */}
                 {(() => {
@@ -452,7 +474,8 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
                   const xMarca = Math.max(anchoMarca / 2 + 0.5, Math.min(99.5 - anchoMarca / 2, x));
                   const yMarca = y < 50 ? yTexto + 5.6 : yTexto - 6;
                   return (
-                    <g pointerEvents="none">
+                    /* 27/12/2026 (jueces, marketing): en el móvil, sin marcas sobre el campo («menos conservamos», «nuestro tercio» no se leían): van en la lista. */
+                    <g pointerEvents="none" className="hidden sm:inline">
                       {/* 17/12/2026 (estilo visual común, 2.ª vuelta, marketing): en el móvil, sin la píldora «10/29 · 34 %» (se apilaba sobre el disco); la cifra de cada zona sigue en la lista «Por zona» de debajo y en el `title` del disco. */}
                       <g className="hidden sm:inline">
                         <rect x={x - ancho / 2} y={yTexto - 3.8} width={ancho} height={5.2} rx={2.6} style={{ fill: "#07111F", fillOpacity: 0.85 }} />
@@ -625,7 +648,7 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
                         </span>
                       ) : enConclusion(node) ? (
                         <span className="ml-1.5">
-                          <Pastilla color="#C8A96B">la conclusión</Pastilla>
+                          <Pastilla color="#C8A96B">{lugarConclusion}</Pastilla>
                         </span>
                       ) : null}
                     </span>
@@ -648,7 +671,12 @@ export function ThrowInField({ rows, mode, filtros, onFiltrar, zonaConclusion = 
       <div className="mt-3 flex min-w-0 flex-col gap-2 text-[12px] text-white/70 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         {/* 17/12/2026 (estilo visual común): la leyenda larga, al ⓘ del titular; aquí sólo lo que no se ve en el campo. */}
         <p className="min-w-0 text-white/60">
-          {nodes.length ? `Disco = saques · junto a él, ${verbo}/saques y %` : ""}
+          {nodes.length ? (
+            <>
+              <span className="sm:hidden">Disco = saques · dentro, % {verbo === "conservamos" ? "conservado" : "recuperado"}</span>
+              <span className="hidden sm:inline">Disco = saques · junto a él, {verbo}/saques y %</span>
+            </>
+          ) : null}
           {sinUbicar ? `${nodes.length ? " · " : ""}${sinUbicar} ${sinUbicar === 1 ? "saque" : "saques"} sin banda o zona apuntada, fuera del campo` : ""}
         </p>
         {nodes.length ? (

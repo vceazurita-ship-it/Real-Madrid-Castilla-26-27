@@ -102,7 +102,7 @@ import { planDeRegistro, sesionDeFecha } from "@/lib/sesion-dia/conexion";
 
 import { CabeceraSesion, SelectorDia, type Paso, type Siguiente } from "./CabeceraSesion";
 import { CAMPO, ObjetivoEditor, type TareaDelDia } from "./ObjetivoEditor";
-import { PanelVisual } from "./PanelVisual";
+import { PanelVisual, nombreCortoObjetivo } from "./PanelVisual";
 import { QueTocaDelPost } from "./QueTocaDelPost";
 import { RevisarAcciones } from "./RevisarAcciones";
 import { SesionDelDia } from "./SesionDelDia";
@@ -365,7 +365,7 @@ export default function AnalisisEntrenamientoPage() {
   const [saltoHecho, setSaltoHecho] = useState(() => (deLaDireccion("fecha") ?? deLaDireccion("dia")) !== null);
   /* Se abrió en otro día porque hoy no tiene objetivos: se dice junto a la tira, con el porqué de ese día. */
   const [saltoDesdeHoy, setSaltoDesdeHoy] = useState(false);
-  const [motivoSalto, setMotivoSalto] = useState<"validado" | "pendiente" | "analizado" | "objetivos">("analizado");
+  const [motivoSalto, setMotivoSalto] = useState<"validado" | "pendiente" | "analizado" | "objetivos" | "proxima" | "ultimaSesion">("analizado");
   const setFecha = (f: string) => {
     if (f === fecha) return;
 
@@ -498,6 +498,27 @@ export default function AnalisisEntrenamientoPage() {
       | objetivos de hoy»; el último analizado queda como enlace del resumen.
       */
       if (!conMuestraUltimo && Array.isArray(registro) && planDeRegistro(registro, hoyDia).length > 0) return;
+      /*
+      | 27/12/2026 (jueces de fútbol): el 27/12 abría en el 04/11 por UNA acción
+      | validada de 125. Un día con menos de 15 revisadas ya no gana: sin día con
+      | muestra, se abre la próxima sesión planificada (siete días como mucho) o,
+      | si no hay, la última hecha, con «Poner objetivos» de acción principal; el
+      | último día analizado queda como enlace del resumen.
+      */
+      if (!conMuestraUltimo && Array.isArray(registro)) {
+        const desplaza = (n: number) => new Date(Date.parse(`${hoyDia}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+        const proxima = Array.from({ length: 7 }, (_, i) => desplaza(i + 1)).find((f) => planDeRegistro(registro, f).length > 0);
+        const ultimaHecha = proxima ? null : Array.from({ length: 60 }, (_, i) => desplaza(-(i + 1))).find((f) => planDeRegistro(registro, f).length > 0);
+        const sesionDestino = proxima ?? ultimaHecha;
+
+        if (sesionDestino) {
+          setFechaEstado(sesionDestino);
+          setMotivoSalto(proxima ? "proxima" : "ultimaSesion");
+          setSaltoDesdeHoy(true);
+
+          return;
+        }
+      }
       const validado = conMuestraUltimo ?? ultimo(pasados.filter(conValidadas));
       /*
       | 27/11/2026 (jueces, ronda 9): el entreno sin analizar más reciente solía
@@ -868,7 +889,7 @@ export default function AnalisisEntrenamientoPage() {
       ? { texto: "El análisis no ha salido", tono: "aviso" }
       : analisis && vivas.length
         ? sinValidar.length
-          ? { texto: `${sinValidar.length} por revisar`, tono: "oro" }
+          ? /* 27/12/2026 (jueces): el «124 por revisar» queda en el botón y en la pestaña; aquí, el estado. */ { texto: "En revisión", tono: "oro" }
           : { texto: "Revisado", tono: "bien" }
         : analisis
           ? { texto: "Analizado", tono: "neutro" }
@@ -877,6 +898,32 @@ export default function AnalisisEntrenamientoPage() {
             : conTexto.length
               ? { texto: futuro ? "Preparado" : "Sin analizar", tono: "neutro" }
               : { texto: "Sin objetivos", tono: "neutro" };
+
+  /*
+  | EL TITULAR CON LA CIFRA (27/12/2026, jueces de fútbol y marketing). Era
+  | «Análisis del entreno», una etiqueta. Ahora la conclusión con su base:
+  | con 15 revisadas o más, «04/11: 40 de 62 correctas en Bloque bajo»; con
+  | menos, «Hércules, 04/11: 125 acciones medidas, 1 revisada»; sin análisis,
+  | «Mar 29/12 · MD-4: 3 tareas, objetivos por poner».
+  */
+  const titularPagina = (() => {
+    const cuenta = analisis && vivas.length ? cuentasDe(vivas, sesionV.validaciones) : null;
+    const rivalCorto = plan?.rival && !/^\s*(no|sin)\s+competici/i.test(plan.rival) ? plan.rival.trim() : "";
+
+    if (cuenta && cuenta.total >= MINIMO_PORCENTAJE) {
+      const medidos = conTexto.filter((o) => vivas.some((a) => a.objetivoId === o.id));
+
+      return `${ddmm(fecha)}: ${cuenta.correctas} de ${cuenta.total} correctas${medidos.length === 1 ? ` en ${nombreCortoObjetivo(medidos[0].objetivo)}` : ""}`;
+    }
+    if (cuenta) return `${rivalCorto ? `${rivalCorto}, ` : ""}${ddmm(fecha)}: ${vivas.length} ${vivas.length === 1 ? "acción medida" : "acciones medidas"}, ${cuenta.total} ${cuenta.total === 1 ? "revisada" : "revisadas"}`;
+    if (planDelDia.length) {
+      const dia = new Date(`${fecha}T12:00:00`).toLocaleDateString("es-ES", { weekday: "short" }).replace(".", "");
+
+      return `${dia.charAt(0).toUpperCase()}${dia.slice(1)} ${ddmm(fecha)}${plan?.md ? ` · ${plan.md}` : ""}: ${planDelDia.length} ${planDelDia.length === 1 ? "tarea" : "tareas"}, ${conTexto.length ? `${conTexto.length} ${conTexto.length === 1 ? "objetivo puesto" : "objetivos puestos"}` : "objetivos por poner"}`;
+    }
+
+    return "Análisis del entreno";
+  })();
 
   const pedir = (texto: string): Siguiente => ({
     texto,
@@ -947,7 +994,7 @@ export default function AnalisisEntrenamientoPage() {
             {/* 17/12/2026 (estilo visual común): la entradilla, al ⓘ. */}
             <AbpHeader
               area="RMCF Castilla · Entrenamiento"
-              title="Análisis del entreno"
+              title={titularPagina}
               aside={<InfoTip etiqueta="Qué es el análisis del entreno">Objetivos por jugador medidos en el vídeo de la sesión, con clips de lo que se hizo bien y de lo que hay que mejorar, y su evolución.</InfoTip>}
             />
 
@@ -966,8 +1013,9 @@ export default function AnalisisEntrenamientoPage() {
                       className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 font-mono text-[11px] tabular-nums ${d.fecha === fecha ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-white" : "border-white/10 text-white/70 hover:text-white"}`}
                     >
                       <span className="font-semibold">{ddmm(d.fecha)}</span>
-                      {` · ${d.fijados} obj.`}
-                      {d.revisadas ? ` · ${d.correctas}/${d.revisadas} ✓${d.revisadas < MINIMO_PORCENTAJE ? " ·t" : ""}` : ""}
+                      {/* 27/12/2026 (jueces): «04/11 · 2 obj. · 1/1 ✓ ·t» no se entendía sin pasar el ratón; ahora en palabras. */}
+                      {` · ${d.fijados} ${d.fijados === 1 ? "objetivo" : "objetivos"}`}
+                      {d.revisadas ? (d.revisadas < MINIMO_PORCENTAJE ? ` · ${d.revisadas} ${d.revisadas === 1 ? "revisada" : "revisadas"}` : ` · ${d.correctas} de ${d.revisadas} bien`) : ""}
                     </button>
                   ))}
                 </FilaConFundido>
@@ -1011,7 +1059,11 @@ export default function AnalisisEntrenamientoPage() {
                               ? "con sus objetivos listos para analizar"
                               : motivoSalto === "objetivos"
                                 ? "el último con objetivos"
-                                : "el último analizado"}
+                                : motivoSalto === "proxima"
+                                  ? "la próxima sesión"
+                                  : motivoSalto === "ultimaSesion"
+                                    ? "la última sesión"
+                                    : "el último analizado"}
                         </span>
                       ) : null}
                     </summary>
@@ -1049,7 +1101,11 @@ export default function AnalisisEntrenamientoPage() {
                     ? `${ddmm(fecha)}: el entrenamiento más reciente, aún sin analizar; ningún día tiene todavía acciones validadas.`
                     : motivoSalto === "objetivos"
                       ? `Último día con objetivos: ${ddmm(fecha)}.`
-                      : `Último día analizado: ${ddmm(fecha)}.`}{" "}
+                      : motivoSalto === "proxima"
+                        ? `${ddmm(fecha)}: la próxima sesión; ningún día tiene todavía ${MINIMO_PORCENTAJE} acciones revisadas.`
+                        : motivoSalto === "ultimaSesion"
+                          ? `${ddmm(fecha)}: la última sesión; ningún día tiene todavía ${MINIMO_PORCENTAJE} acciones revisadas.`
+                          : `Último día analizado: ${ddmm(fecha)}.`}{" "}
                 <button type="button" onClick={() => setFecha(hoyDia)} className="font-semibold text-[#C8A96B] underline-offset-2 hover:underline">
                   Ir a hoy
                 </button>

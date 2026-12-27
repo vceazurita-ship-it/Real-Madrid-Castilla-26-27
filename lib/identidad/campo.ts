@@ -757,7 +757,8 @@ export type CifraDelPrincipio = {
    * 16/11/2026: el valor de cada partido de la temporada, en orden, para el
    * gráfico de /game-model (cada partido frente a la mediana del grupo).
    */
-  serie: { valor: number; rival: string; fecha: string; jornada: number | null }[];
+  /** 27/12/2026 (/game-model): con su base («24 de 60») si la métrica es un %. */
+  serie: { valor: number; rival: string; fecha: string; jornada: number | null; base?: { de: number; total: number } | null }[];
 };
 
 /**
@@ -808,8 +809,12 @@ export function cifrasDelModelo(
 
       if (deLaLiga.length < 6) return [];
 
-      const num = m.numerador && !m.numerador.startsWith("@") ? fila?.datos[m.numerador] : undefined;
-      const den = m.denominador && !m.denominador.startsWith("@") ? fila?.datos[m.denominador] : undefined;
+      const baseDe = (fl: FilaPartido | null | undefined) => {
+        const n = m.numerador && !m.numerador.startsWith("@") ? fl?.datos[m.numerador] : undefined;
+        const d = m.denominador && !m.denominador.startsWith("@") ? fl?.datos[m.denominador] : undefined;
+
+        return Number.isFinite(n) && Number.isFinite(d) && (d as number) > 0 ? { de: Math.round(n as number), total: Math.round(d as number) } : null;
+      };
 
       return [{
         nombre: ind.etiqueta ?? m.nombre,
@@ -821,7 +826,7 @@ export function cifrasDelModelo(
           fecha: ultimaFila.fecha,
           jornada: partidoDeFecha(calendario, ultimaFila.fecha)?.jornada ?? null,
           orden: mias.length,
-          base: Number.isFinite(num) && Number.isFinite(den) && (den as number) > 0 ? { de: Math.round(num as number), total: Math.round(den as number) } : null,
+          base: baseDe(fila),
         },
         temporada,
         partidos: mias.length,
@@ -833,7 +838,7 @@ export function cifrasDelModelo(
 
           return v === null || !Number.isFinite(v)
             ? []
-            : [{ valor: v, rival: f.rival, fecha: f.fecha, jornada: partidoDeFecha(calendario, f.fecha)?.jornada ?? null }];
+            : [{ valor: v, rival: f.rival, fecha: f.fecha, jornada: partidoDeFecha(calendario, f.fecha)?.jornada ?? null, base: baseDe(fl) }];
         }),
       }];
     });

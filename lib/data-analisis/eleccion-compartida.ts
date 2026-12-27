@@ -38,3 +38,17 @@ export function useEquipoElegido(): string {
     () => "",
   );
 }
+
+/*
+| EL PARTIDO PEDIDO PARA «NUESTROS REMATES» (27/12/2026, jueces de fútbol: «Ver
+| nuestros remates» de las tres claves llevaba a los remates de la temporada).
+| La clave lo deja aquí antes de cambiar de área y los remates abren con ese
+| partido elegido en su selector «Partido». Se lee una vez al montar.
+*/
+let partidoRemates = "";
+export function ponPartidoRemates(clave: string) {
+  partidoRemates = clave;
+}
+export function partidoRematesPedido(): string {
+  return partidoRemates;
+}

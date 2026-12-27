@@ -54,9 +54,12 @@ const NARANJA = "#D95F02";
 export function AlertasPortada({
   plantilla,
   seguimiento,
+  eficaciaArriba = false,
 }: {
   plantilla: JugadorPlantilla[];
   seguimiento: FilaSeguimiento[];
+  /** 27/12/2026 (los tres jueces): la tarjeta «Goles frente a lo esperado» (Opta) ya está en pantalla. */
+  eficaciaArriba?: boolean;
 }) {
   const [deData, setDeData] = useState<Alerta[] | null>(null);
   const [abierto, setAbierto] = useState(false);
@@ -147,13 +150,20 @@ export function AlertasPortada({
   );
 
   /* «Goles menos xG» ya lo enseña la tarjeta de Data Análisis que está justo
-     encima: repetirlo aquí era contar dos veces lo mismo. */
+     encima: repetirlo aquí era contar dos veces lo mismo.
+     27/12/2026 (los tres jueces): tampoco el aspecto «Eficacia» (goles − xG de
+     Wyscout, −0,6 en 16 partidos) cuando arriba está la cifra de Opta (−0,3 en
+     17): una cifra, una fuente, y Opta es la que manda en xG. Su hueco lo
+     ocupa el siguiente destacado. */
   const alertas = useMemo(
     () =>
-      [...(deData ?? []).filter((a) => a.clave !== "goles-menos-xg" && !MANTENIMIENTO.has(a.clave)), ...otras].sort(
-        (a, b) => b.fuerza - a.fuerza,
-      ),
-    [deData, otras],
+      [
+        ...(deData ?? []).filter(
+          (a) => a.clave !== "goles-menos-xg" && !(eficaciaArriba && a.clave === "aspecto-eficacia") && !MANTENIMIENTO.has(a.clave),
+        ),
+        ...otras,
+      ].sort((a, b) => b.fuerza - a.fuerza),
+    [deData, otras, eficaciaArriba],
   );
   /*
   | 11/12/2026 (fútbol: «Datos destacados mezcla tareas del analista con cifras

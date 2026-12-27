@@ -15,6 +15,7 @@ import { METRICA, equipoQueCasa, posicionEn, tablaDe } from "@/lib/abp-ligas/mod
 import { mismoClub } from "@/lib/rivals/mismoClub";
 import { cargaOrdenRivales, enfrentamientoDe } from "@/lib/rivals/orden-calendario";
 import { EnlacesDelRival } from "@/components/abp/EnlacesDelRival";
+import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { hrefJugador } from "@/components/individual/EnlacesJugador";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, CalendarClock, Check, ChevronDown, FlaskConical, GraduationCap, Library, Route, Search, Shield, Sparkles, Users, X } from "lucide-react";
@@ -439,7 +440,18 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
 
   const porDefensa = defensa ? corners.find(({ x }) => x.defensa === defensa) : undefined;
 
-  const duro = concede?.percentil != null && concede.percentil >= 67;
+  /*
+  | 27/12/2026 (jueces, fútbol y análisis): «concede remate en más córners que la
+  | mediana» con 3,3 frente a 3,2. Además del percentil, una diferencia mínima de
+  | 0,3 de cada 10 (3 en la escala de la tabla, que va por cada 100): por debajo,
+  | en la mediana, y no hay «les cuesta» ni «lo defienden bien».
+  */
+  const DIF_MINIMA = 3;
+  const difClara = (p: { valor: number | null; mediana: number | null } | null | undefined) =>
+    p?.valor != null && p.mediana != null && Math.abs(p.valor - p.mediana) >= DIF_MINIMA;
+  const rivalClaro = difClara(concede);
+
+  const duro = rivalClaro && concede?.percentil != null && concede.percentil >= 67;
 
 
   const porDato = duro ? (corners.find(({ x }) => /corto/i.test(x.nombre)) ?? corners[0]) : (corners.find(({ x }) => /bloque/i.test(x.nombre)) ?? corners[0]);
@@ -450,16 +462,34 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
   | propone cuando lo defienden bien (en corto, para no ir al duelo) o les
   | cuesta (un bloqueo), o cuando su scouting dice cómo defienden.
   */
-  const enLaMedia = concede?.percentil != null && concede.percentil > 33 && concede.percentil < 67;
+  const enLaMedia = concede?.percentil != null && (!rivalClaro || (concede.percentil > 33 && concede.percentil < 67));
 
-  const encaje = porDefensa ?? (concede?.valor != null && !enLaMedia ? porDato : undefined);
+  /*
+  | 27/12/2026 (jueces, fútbol y análisis): sin scouting de su defensa y con el
+  | rival en la mediana, la rutina de bloqueo se propone por lo nuestro (de los
+  | que menos rematamos y con un rematador con nombre), y se dice así: «por quién
+  | remata mejor, no por su defensa».
+  */
+  const porNuestro =
+    !porDefensa && rematador && nuestro?.valor != null && nuestro.mediana != null && nuestro.valor < nuestro.mediana
+      ? (corners.find(({ x }) => /bloque/i.test(x.nombre)) ?? corners[0])
+      : undefined;
+
+  const porSuDato = concede?.valor != null && !enLaMedia ? porDato : undefined;
+  const encaje = porDefensa ?? porSuDato ?? porNuestro;
+  const modo: "defensa" | "dato" | "nuestro" | null = porDefensa ? "defensa" : porSuDato ? "dato" : porNuestro ? "nuestro" : null;
 
   const { r, x } = encaje ?? { r: null, x: null };
+
+  /* 27/12/2026 (marketing): «…Gabriel al segundo palo» es un jugador del Arsenal; con el nuestro elegido, su nombre. */
+  const nombreRutina = x ? (rematador && modo !== "defensa" ? x.nombre.replace(/\b(Gabriel|Pinnock)\b/, rematador.nombre) : x.nombre) : "";
 
   const frente =
     concede?.mediana == null || concede.percentil == null
       ? ""
-      : concede.percentil >= 67
+      : !rivalClaro
+        ? `en la línea de la mediana (${coma(concede.mediana / 10)})`
+        : concede.percentil >= 67
         ? `menos que la mediana (${coma(concede.mediana / 10)})`
         : concede.percentil <= 33
           ? `más que la mediana (${coma(concede.mediana / 10)})`
@@ -471,7 +501,7 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
       ? [{ clave: "rival", rotulo: `${nombre}: de cada 10 córners en contra, acaban en remate`, detalle: `${concede.puesto}.º de ${concede.de} (el 1.º es el que menos concede)${partidosRival > 0 ? ` · ${partidosRival} partidos` : ""}`, valor: concede.valor, mediana: concede.mediana, color: "bg-sky-400/80" }]
       : []),
     ...(nuestro?.valor != null && nuestro.mediana != null && nuestro.puesto != null
-      ? [{ clave: "nuestro", rotulo: "Castilla: de cada 10 córners a favor, acaban en remate", detalle: `${nuestro.puesto}.º de ${nuestro.de} (el 1.º es el que más saca)${partidosNuestros > 0 ? ` · ${partidosNuestros} partidos` : ""}`, valor: nuestro.valor, mediana: nuestro.mediana, color: "bg-[#C8A96B]", objetivo: nuestro.valor < nuestro.mediana }]
+      ? [{ clave: "nuestro", rotulo: "Castilla: de cada 10 córners a favor, acaban en remate", detalle: `${nuestro.puesto}.º de ${nuestro.de} (el 1.º es el que más saca)${partidosNuestros > 0 ? ` · ${partidosNuestros} partidos` : ""}${partidosNuestros > 0 && partidosRival > 0 && partidosNuestros !== partidosRival ? ` (${nombre}, ${partidosRival}: ${partidosNuestros < partidosRival ? "nos falta" : "le falta"} ${Math.abs(partidosRival - partidosNuestros) === 1 ? "un partido" : `${Math.abs(partidosRival - partidosNuestros)} partidos`} en la descarga de Wyscout)` : ""}`, valor: nuestro.valor, mediana: nuestro.mediana, color: "bg-[#C8A96B]", objetivo: nuestro.valor < nuestro.mediana }]
       : []),
   ];
   const rivalConcede = filasBarra.find((f) => f.clave === "rival");
@@ -485,7 +515,7 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
   | lo que se ve es lo mismo.
   */
   const franja = (p: { valor: number; mediana: number } | undefined, percentil: number | null | undefined): "alto" | "bajo" | "media" => {
-    if (!p || percentil == null || coma(p.valor / 10) === coma(p.mediana / 10)) return "media";
+    if (!p || percentil == null || !difClara(p)) return "media";
 
     return percentil >= 67 ? "alto" : percentil <= 33 ? "bajo" : "media";
   };
@@ -512,12 +542,16 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
   | mejor rematador» (sin nombre, no hay orden en el titular) y sin tocar la
   | mayúscula del nombre del rival («huesca está…»).
   */
-  const nosFalta = !encaje && nosotros && nuestro?.valor != null && nuestro.mediana != null && nuestro.valor < nuestro.mediana;
+  /*
+  | 27/12/2026 (jueces): el titular, en una línea de 15 palabras como mucho y con
+  | la conclusión: «Nos falta rematar córners: 2,2 de cada 10 (20.º de 20; mediana
+  | 3,2)». El rival va en su barra y la orden, en «Opción».
+  */
+  const nosFalta = (!encaje || modo === "nuestro") && nosotros && nuestro?.valor != null && nuestro.mediana != null && nuestro.valor < nuestro.mediana;
   const conclusionNuestra = nosFalta
-    ? `Nos falta rematar de córner: ${coma(nuestro.valor! / 10)} de cada 10, frente a ${coma(nuestro.mediana! / 10)} de mediana (${nuestro.puesto}.º de ${nuestro.de})${rematador ? ` → bloqueo para liberar a ${rematador.nombre}` : ""}`
+    ? `Nos falta rematar córners: ${coma(nuestro.valor! / 10)} de cada 10 (${nuestro.puesto}.º de ${nuestro.de}; mediana ${coma(nuestro.mediana! / 10)})`
     : "";
-  const parteRival = rivalConcede ? tituloBarra.split("; ")[0] : "";
-  const tituloCompleto = conclusionNuestra ? [conclusionNuestra, parteRival].filter(Boolean).join(". ") : tituloBarra;
+  const tituloCompleto = conclusionNuestra || tituloBarra;
   const baseBarra = [liga?.nombre ? `Wyscout · ${liga.nombre}${liga.temporada ? ` · ${liga.temporada}` : ""}` : "Wyscout", rivalConcede || nosotros ? `${(rivalConcede ? concede?.de : nuestro?.de) ?? 0} equipos` : ""]
     .filter(Boolean)
     .join(" · ");
@@ -592,29 +626,44 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
       {x && r ? (
         <p className="mt-2 text-[13.5px] leading-snug text-white/75">
           <span className="font-semibold text-[#C8A96B]">Opción: </span>
-          <span className="font-semibold text-white">{x.nombre}</span> ({firma(r)}).{" "}
-          {porDefensa && defensa
-            ? `Por qué: ${POR_QUE[defensa]}.`
-            : duro
-              ? "Lo defienden bien: en corto se evita el duelo en el área."
-              : rematador
-                ? (
-                    /* 05/12/2026 (marketing): el nombre lleva a su ficha y a su seguimiento, con él ya elegido. */
-                    <>
-                      Les cuesta: un bloqueo libera a{" "}
-                      <Link href={hrefJugador("ficha", { id: rematador.id, nombre: rematador.nombre })} className="font-semibold text-[#C8A96B] underline underline-offset-2 hover:text-white">
-                        {rematador.nombre}
-                      </Link>
-                      , nuestro mejor rematador por arriba en el once ({rematador.base}; Wyscout).{" "}
-                      <Link href={hrefJugador("seguimiento", { id: rematador.id, nombre: rematador.nombre })} className="whitespace-nowrap text-[12.5px] font-semibold text-[#C8A96B] underline-offset-2 hover:underline">
-                        Su seguimiento ›
-                      </Link>
-                    </>
-                  )
-                : /* 27/11/2026 (jueces): sin rematador no se habla de uno anónimo; la frase sólo con el dato de Wyscout de arriba (conceden más que la mediana). */
-                  concede?.percentil != null && concede.percentil <= 33
-                  ? "Les cuesta: a esta rutina de bloqueo le conceden remates por encima de la mediana."
-                  : ""}
+          <span className="font-semibold text-white">{nombreRutina}</span> ({nombreRutina !== x.nombre ? `la de ${firma(r)}, con el nuestro` : firma(r)}).{" "}
+          {modo === "defensa" && defensa ? (
+            `Por qué: ${POR_QUE[defensa]}.`
+          ) : modo === "dato" && duro ? (
+            "Por qué: lo defienden bien; en corto se evita el duelo en el área."
+          ) : modo === "dato" && concede?.valor != null && concede.mediana != null ? (
+            <>
+              Por qué: conceden remate en {coma(concede.valor / 10)} de cada 10 córners, frente a {coma(concede.mediana / 10)} de mediana
+              {rematador ? (
+                <>
+                  , y un bloqueo libera a{" "}
+                  <Link href={hrefJugador("ficha", { id: rematador.id, nombre: rematador.nombre })} className="font-semibold text-[#C8A96B] underline underline-offset-2 hover:text-white">
+                    {rematador.nombre}
+                  </Link>{" "}
+                  ({rematador.base}; Wyscout)
+                </>
+              ) : null}
+              .
+            </>
+          ) : modo === "nuestro" && rematador && nuestro?.valor != null ? (
+            /* 27/12/2026 (jueces): por lo nuestro, no por su defensa, y a comprobar en vídeo. */
+            <>
+              Por qué: por quién remata mejor, no por su defensa. Rematamos {coma(nuestro.valor / 10)} de cada 10 córners ({nuestro.puesto}.º de {nuestro.de}) y{" "}
+              <Link href={hrefJugador("ficha", { id: rematador.id, nombre: rematador.nombre })} className="font-semibold text-[#C8A96B] underline underline-offset-2 hover:text-white">
+                {rematador.nombre}
+              </Link>{" "}
+              es nuestro mejor rematador por arriba en el once ({rematador.base}; Wyscout).{" "}
+              <Link href={hrefJugador("seguimiento", { id: rematador.id, nombre: rematador.nombre })} className="whitespace-nowrap text-[12.5px] font-semibold text-[#C8A96B] underline-offset-2 hover:underline">
+                Su seguimiento ›
+              </Link>
+              <span className="mt-1 block text-[12.5px] text-white/65">
+                Su defensa del córner no está apuntada: comprobar en vídeo si defienden en zona ·{" "}
+                <BotonGolesEnVideo equipo={nombre} lado="contra" className="inline font-semibold text-[#C8A96B] underline underline-offset-2 hover:text-white">
+                  Cómo le marcan ›
+                </BotonGolesEnVideo>
+              </span>
+            </>
+          ) : null}
         </p>
       ) : null}
       {x && r && (
@@ -669,8 +718,8 @@ function EstaSemana({ onAlTaller }: { onAlTaller: (rutina: RutinaReferente, refe
         derecho que avisa de que la fila sigue.
       */}
       <div className="relative mt-3">
-        <EnlacesDelRival equipo={nombre} rivalId={rivalId} incluye={["abp", "goles", "pizarra", "microciclo"]} sinAnalisisDeGoles className="-mx-1 px-1 pb-1 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pr-8 max-sm:[&>*]:shrink-0 max-sm:[&>*]:whitespace-nowrap" />
-        <span className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[#0B0F14] to-transparent sm:hidden" aria-hidden />
+        {/* 27/12/2026 (marketing): a 390 px la tira se cortaba; en el móvil, rejilla de dos columnas. */}
+        <EnlacesDelRival equipo={nombre} rivalId={rivalId} incluye={["abp", "goles", "pizarra", "microciclo"]} sinAnalisisDeGoles className="pb-1 max-sm:grid max-sm:grid-cols-2 max-sm:[&>*]:min-w-0 max-sm:[&>*]:justify-center max-sm:[&>*]:text-center" />
       </div>
     </section>
   );

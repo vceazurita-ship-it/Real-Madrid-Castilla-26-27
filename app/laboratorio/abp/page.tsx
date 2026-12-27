@@ -38,6 +38,7 @@ import { Referentes } from "@/components/abp-lab/Referentes";
 import { Retos } from "@/components/abp-lab/Retos";
 import { Taller, borradorVacio, type Borrador } from "@/components/abp-lab/Taller";
 import { useJugadoresLab } from "@/components/abp-lab/comun";
+import { InfoTip } from "@/components/ui/kit";
 import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { traeTodas } from "@/hooks/useAbpAcciones";
@@ -386,12 +387,17 @@ export default function LaboratorioAbpPage() {
             <AbpHeader
               area="RMCF Castilla · Balón parado"
               title="Laboratorio ABP"
-              /* Las dos siglas, explicadas en la cabecera (30/10/2026, expertos). */
-              lead="ABP es el balón parado; los goles esperados, la probabilidad de gol de cada remate. Mira qué rutina encaja esta semana contra el próximo rival, ábrela en el taller y llévala al microciclo."
+              /* Las dos siglas, explicadas en la cabecera (30/10/2026, expertos).
+                 27/12/2026 (jueces): al ⓘ, como pide el estilo común; en el móvil empujaba la propuesta de la semana. */
               aside={
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C8A96B]/30 bg-[#C8A96B]/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">
-                  <FlaskConical size={12} />
-                  Sólo tú
+                <span className="inline-flex items-center gap-2">
+                  <InfoTip etiqueta="Qué es el laboratorio">
+                    ABP es el balón parado; los goles esperados, la probabilidad de gol de cada remate. Mira qué rutina encaja esta semana contra el próximo rival, ábrela en el taller y llévala al microciclo.
+                  </InfoTip>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C8A96B]/30 bg-[#C8A96B]/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">
+                    <FlaskConical size={12} />
+                    Sólo tú
+                  </span>
                 </span>
               }
             />

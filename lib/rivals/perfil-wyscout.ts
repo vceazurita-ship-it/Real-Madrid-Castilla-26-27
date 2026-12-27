@@ -161,6 +161,14 @@ const rasgo = (c: Candidato, minutos: number, fila?: FilaJugador): RasgoWyscout 
   };
 };
 
+/*
+| 27/12/2026 (los tres jueces: Gori, «Penaltis marcados %: más que el 98 %» como punto fuerte):
+| un porcentaje de pocos intentos y los penaltis no son un rasgo para defenderle. Fuera de fuertes,
+| flojos y del peor; se coge el siguiente.
+*/
+export const INTENTOS_MINIMOS = 15;
+export const rasgoFiable = (r: RasgoWyscout) => !/penalti/i.test(r.nombre) && !(r.unidad === "porcentaje" && r.intentos != null && r.intentos < INTENTOS_MINIMOS);
+
 /** Con un caso o dos, el percentil no dice nada de él. */
 const conCasos = (minutos: number) => (c: Candidato) => {
   const casos = casosDe(c, minutos);
@@ -227,16 +235,18 @@ export function perfilesDeEquipo(
       fuertes: [...validas]
         .sort((a, b) => b.percentil - a.percentil)
         .filter((f) => f.percentil >= PERCENTIL_FUERTE && !NO_ES_FORTALEZA.has(f.metrica.columna))
-        .slice(0, 3)
-        .map((f) => rasgo(f, minutos, fila)),
+        .map((f) => rasgo(f, minutos, fila))
+        .filter(rasgoFiable)
+        .slice(0, 3),
       flojos: [...validas]
         .sort((a, b) => a.percentil - b.percentil)
         .filter((f) => f.percentil <= PERCENTIL_FLOJO)
-        .slice(0, 3)
-        .map((f) => rasgo(f, minutos, fila)),
+        .map((f) => rasgo(f, minutos, fila))
+        .filter(rasgoFiable)
+        .slice(0, 3),
       peor: (() => {
         const lista = [...validas].sort((a, b) => a.percentil - b.percentil).map((f) => rasgo(f, minutos, fila));
-        return lista.find((r) => r.percentil < 50 && !(r.unidad === "porcentaje" && r.intentos != null && r.intentos < 15) && !/penalti/i.test(r.nombre)) ?? null;
+        return lista.find((r) => r.percentil < 50 && rasgoFiable(r)) ?? null;
       })(),
       delPuesto: validas
         .filter((f) => (METRICAS_DEL_PUESTO[puesto] ?? []).includes(f.metrica.columna))

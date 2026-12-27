@@ -19,7 +19,7 @@ export const FASES_CANON = [
   { nombre: "transición defensiva", re: /^tr(ansici[oó]n)?\.?\s*defens/i },
 ] as const;
 
-export type FilaCarencia = { micro: number; fase?: string | null; partido: boolean };
+export type FilaCarencia = { micro: number; fase?: string | null; partido: boolean; contenido?: string | null; fecha?: string | null };
 
 export type Carencia = {
   micro: number;
@@ -121,6 +121,62 @@ export function filasDeCarencia(filas: FilaCrudaCarencia[]): FilaCarencia[] {
   return separaSemanas(validas).map((f) => ({
     micro: f.micro,
     fase: f.fase ?? null,
+    contenido: f.contenidoPrincipal ?? null,
+    fecha: f.fecha || null,
     partido: esFilaDePartido({ md: f.md ?? "", fase: f.fase ?? "", tipo: f.tipo ?? "", contenidoPrincipal: f.contenidoPrincipal ?? "" }),
   }));
+}
+
+/*
+| LA FASE QUE SÓLO SALE EN EL CONTENIDO (27/12/2026, jueces de fútbol). El
+| titular del micro 27 decía «todavía no trabajamos transición defensiva» y el
+| viernes llevaba de contenido «Ritmo de juego, finalización y TAD» (TAD =
+| transición ataque-defensa, glosario de /micro_calendar). La fase de la hoja
+| manda para el reparto y para la media; pero si el contenido principal nombra
+| la fase que falta, no se dice que no se trabaja: se dice que sólo sale como
+| contenido, con cuántas tareas y qué días.
+*/
+export const CONTENIDO_DE_FASE: Record<string, RegExp> = {
+  "transición defensiva": /\bTAD\b|tras\s+(la\s+)?p[eé]rdida|transici[oó]n\s+defensiva|transici[oó]n\s+ataque\s*[-–/]?\s*defensa|\brepliegue/i,
+  "transición ofensiva": /\bTDA\b|tras\s+(el\s+)?robo|transici[oó]n\s+ofensiva|transici[oó]n\s+defensa\s*[-–/]?\s*ataque|contraataque|contragolpe/i,
+  "organización defensiva": /organizaci[oó]n\s+defensiva/i,
+  "organización ofensiva": /organizaci[oó]n\s+ofensiva/i,
+};
+
+export type FaseEnContenido = { fase: string; tareas: number; fechas: string[] };
+
+/** De las fases `fases` (las que faltan por la columna FASE), las que el contenido principal sí nombra en el micro. */
+export function fasesEnContenido(filas: FilaCarencia[], micro: number, fases: string[]): FaseEnContenido[] {
+  const salida: FaseEnContenido[] = [];
+
+  for (const fase of fases) {
+    const re = CONTENIDO_DE_FASE[fase];
+
+    if (!re) continue;
+    const suyas = filas.filter((f) => !f.partido && f.micro === micro && re.test(String(f.contenido ?? "")));
+
+    if (!suyas.length) continue;
+    salida.push({ fase, tareas: suyas.length, fechas: [...new Set(suyas.map((f) => String(f.fecha ?? "")).filter(Boolean))].sort() });
+  }
+
+  return salida;
+}
+
+const DIAS_SEMANA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+/** «2026-12-25» o «25/12/2026» → «viernes»; si no se entiende, la fecha tal cual. */
+export function diaDeLaSemana(fecha: string): string {
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(fecha);
+  const es = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(fecha);
+  const d = iso ? new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])) : es ? new Date(Number(es[3]), Number(es[2]) - 1, Number(es[1])) : null;
+
+  return d && !Number.isNaN(d.getTime()) ? DIAS_SEMANA[d.getDay()] : fecha;
+}
+
+/** «sólo como contenido del viernes (1 de 14)». */
+export function textoSoloContenido(e: FaseEnContenido, total: number): string {
+  const dias = e.fechas.map(diaDeLaSemana);
+  const lista = dias.length > 1 ? `${dias.slice(0, -1).join(", ")} y ${dias[dias.length - 1]}` : dias[0] ?? "";
+
+  return `sólo como contenido${lista ? ` del ${lista}` : ""} (${e.tareas} de ${total})`;
 }

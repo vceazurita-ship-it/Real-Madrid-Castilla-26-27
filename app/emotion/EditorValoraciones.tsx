@@ -84,7 +84,10 @@ export function EditorValoraciones({
   onGuardar,
   onCerrar,
   jugadorInicial = null,
+  cola = null,
 }: {
+  /** 27/12/2026 (fútbol): «Valorar ahora» abre con los 11 de la pizarra en cola y su avance («0 de 11»). */
+  cola?: string[] | null;
   /** 17/11/2026 (ronda 20): abre con ese jugador buscado y elegido («Valorar» desde la lectura). */
   jugadorInicial?: string | null;
   candidatos: CandidatoEmocional[];
@@ -116,6 +119,8 @@ export function EditorValoraciones({
     jugadorInicial && candidatos.some((c) => c.nombre === jugadorInicial) ? new Set([jugadorInicial]) : new Set(),
   );
   const [busqueda, setBusqueda] = useState(jugadorInicial ?? "");
+  const enCola = useMemo(() => (cola ?? []).filter((n) => candidatos.some((c) => c.nombre === n)), [cola, candidatos]);
+  const [soloCola, setSoloCola] = useState(() => !jugadorInicial && (cola?.length ?? 0) > 0);
 
   const [modo, setModo] = useState<Modo>("fijar");
   const [eje, setEje] = useState<MetricKey | "todos">("todos");
@@ -214,13 +219,14 @@ export function EditorValoraciones({
   /* ------------------------------------------------ Lista visible */
   const visibles = useMemo(() => {
     const q = normaliza(busqueda.trim());
-    const lista = q ? candidatos.filter((c) => normaliza(c.nombre).includes(q)) : candidatos;
+    const base = soloCola && enCola.length ? candidatos.filter((c) => enCola.includes(c.nombre)) : candidatos;
+    const lista = q ? base.filter((c) => normaliza(c.nombre).includes(q)) : base;
 
     /* El once primero, luego los valorados y al final quien aún no tiene valoración. */
     const peso = (c: CandidatoEmocional) => (c.titular ? 0 : c.origen === "sinValorar" ? 2 : 1);
 
     return [...lista].sort((a, b) => peso(a) - peso(b) || a.nombre.localeCompare(b.nombre, "es"));
-  }, [candidatos, busqueda]);
+  }, [candidatos, busqueda, soloCola, enCola]);
 
   const todosVisiblesElegidos = visibles.length > 0 && visibles.every((c) => elegidos.has(c.nombre));
 
@@ -311,7 +317,7 @@ export function EditorValoraciones({
 
   return (
     <Dialog
-      title="Editar valoraciones"
+      title={enCola.length ? "Valorar el once" : "Editar valoraciones"}
       subtitle="Lo que se cambia aquí manda sobre la hoja emocional, jugador a jugador."
       onClose={onCerrar}
       sinGuardar={pendientes > 0}
@@ -335,6 +341,22 @@ export function EditorValoraciones({
         </>
       }
     >
+      {/* 27/12/2026 (fútbol): el once en cola, con su avance; «Ver a todos» quita el filtro. */}
+      {enCola.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs">
+          <span className="font-semibold text-white">
+            El once de la pizarra:{" "}
+            <span className="font-mono tabular-nums">{enCola.filter((n) => borrador[n]?.tocado).length} de {enCola.length}</span> valorados
+          </span>
+          <span className="h-1.5 min-w-[80px] flex-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
+            <span className="block h-full rounded-full bg-[#C8A96B]" style={{ width: `${(enCola.filter((n) => borrador[n]?.tocado).length / enCola.length) * 100}%` }} />
+          </span>
+          <button type="button" onClick={() => setSoloCola((v) => !v)} className="rounded-full border border-white/12 px-2.5 py-1 text-[11px] text-white/70 transition hover:border-white/30 hover:text-white">
+            {soloCola ? "Ver a todos" : "Sólo el once"}
+          </button>
+        </div>
+      )}
+
       {/* ------------------------------------------- Aplicar a los elegidos */}
       <div ref={bloqueAplicar} className="mb-4 scroll-mt-2 rounded-xl border border-[#C8A96B]/25 bg-[#C8A96B]/[0.06] p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

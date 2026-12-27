@@ -16,6 +16,7 @@ import { Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
 
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { Lineas, NombreEquipo, Panel, Pastilla, S, type EnlaceJugador } from "@/components/sala/piezas";
+import { InfoTip } from "@/components/ui/kit";
 import { alMinuto, type Habitual } from "@/lib/sala/historial";
 import { nombreEquipoCorto, reloj, rotuloJugador, type Lado, type Partido, type Ventana } from "@/lib/sala/modelo";
 import { EVENTO_PASES_TRAMO, type PasesTramo } from "@/lib/sala/esteril";
@@ -480,8 +481,12 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
               La pareja que más se asocia: {nombre(m.pareja.a)} → {nombre(m.pareja.b)} <span className="font-mono" style={{ color: S.oro }}>{m.pareja.n} pases</span>
             </p>
           ) : null}
-          <p className="mb-1 text-[13px]" style={{ color: S.tenue }}>
-            Fila = quien pasa · columna = quien recibe (completados). Toca una casilla para ver esa pareja en el mapa, un nombre para todos sus pases o un dorsal de arriba para todo lo que recibe. Con menos de {MUESTRA_PASES} pases, su acierto es <i>tendencia</i>, no regla.
+          {/* 27/12/2026 (análisis): la explicación de la matriz, al ⓘ del kit. */}
+          <p className="mb-1 flex items-center gap-1 text-[13px]" style={{ color: S.tenue }}>
+            Quién pasa a quién
+            <InfoTip etiqueta="Cómo se lee la matriz">
+              Fila = quien pasa · columna = quien recibe (completados). Toca una casilla para ver esa pareja en el mapa, un nombre para todos sus pases o un dorsal de arriba para todo lo que recibe. Con menos de {MUESTRA_PASES} pases, su acierto es tendencia, no regla.
+            </InfoTip>
           </p>
           <button type="button" onClick={() => setVerMatriz((v) => !v)} aria-expanded={verMatriz} className="mb-1 inline-flex min-h-[32px] items-center rounded-full px-3 py-1 text-[13px] font-semibold lg:hidden" style={{ border: `1px solid ${S.borde}`, color: S.suave }}>
             {verMatriz ? "Ocultar la matriz" : "Ver la matriz de quién pasa a quién"}
@@ -648,8 +653,12 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
         )}
       </div>
 
-      <p className="mt-3 text-[12px]" style={{ color: S.tenue }}>
-        Opta, evento a evento hasta el minuto que se ve. Pase = Pass, BlockedPass y OffsidePass (los dos últimos, fallados). Último cuarto = x ≥ 75 de 100. «▶ Ver en Opta» abre ProVision en ese segundo con su vídeo (hace falta la sesión de Opta).
+      {/* 27/12/2026 (análisis): fuera el pie con inglés y jerga («Pass, BlockedPass y OffsidePass», «x ≥ 75 de 100»); en castellano y al ⓘ. */}
+      <p className="mt-3 flex items-center gap-1 text-[12px]" style={{ color: S.tenue }}>
+        De dónde sale
+        <InfoTip etiqueta="De dónde salen los pases" lado="arriba">
+          Opta, acción a acción hasta el minuto que se ve. Cuentan los pases completados, los bloqueados y los que acaban en fuera de juego (estos dos, como fallados). Último cuarto = los 26 m finales del campo. «▶ Ver en Opta» abre ProVision en ese segundo con su vídeo (hace falta la sesión de Opta).
+        </InfoTip>
       </p>
     </Panel>
   );

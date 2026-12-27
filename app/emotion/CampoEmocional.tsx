@@ -30,7 +30,7 @@ import { getPlayerPhotoSrc } from "@/lib/playerImages";
 import { nombrePuesto, posicionDe } from "@/lib/posiciones";
 import { chipInk } from "@/lib/theme";
 import { nombreVisible } from "@/lib/nombreJugador";
-import { EnlacesJugador } from "@/components/individual/EnlacesJugador";
+import { EnlacesJugador, NombreJugador } from "@/components/individual/EnlacesJugador";
 import estilos from "./campo.module.css";
 import type { Player as Ficha } from "@/types/player";
 
@@ -39,7 +39,7 @@ import { mejorCasado, onceDeLaProximaJornada, type OnceDeLaJornada } from "@/lib
 import { jugadorPedido } from "@/lib/jugador-url";
 
 import { Entrenar } from "@/components/ui/textos-analisis";
-import { ESTADO, Pastilla, Segmentos } from "@/components/ui/kit";
+import { ESTADO, Heroe, InfoTip, Pastilla, Segmentos } from "@/components/ui/kit";
 /* ------------------------------------------------------------------ */
 /*  HISTORIA EN EL APARATO                                             */
 /* ------------------------------------------------------------------ */
@@ -621,7 +621,7 @@ const ESQUINA = `pointer-events-none absolute h-5 w-5 border-[#E4C977]/80 ${esti
 function CampoTecnologico({ children, libre = false }: { children: React.ReactNode; libre?: boolean }) {
   return (
     <div
-      className={`${estilos.campo} relative w-full overflow-hidden rounded-[28px] ${libre ? "" : "aspect-[68/100] sm:aspect-[105/66]"}`}
+      className={`${estilos.campo} relative w-full overflow-hidden rounded-[28px] ${libre ? "" : "aspect-[68/108] sm:aspect-[105/66]"}`}
       style={{
         background: `var(--ce-fondo, ${[
           "radial-gradient(70% 55% at 50% 50%, rgba(54,218,255,.13), transparent 70%)",
@@ -667,7 +667,10 @@ const sitioDe = (c: Colocado) =>
     "--hx": `${c.largo}%`,
     "--hy": `${c.ancho}%`,
     "--vx": `${c.ancho}%`,
-    "--vy": `${100 - c.largo}%`,
+    /* 27/12/2026 (fútbol y marketing: en el móvil el portero quedaba tapado por los centrales y cortado
+       por el borde): de pie, el largo se comprime al 6-91 % (más aire entre portero y defensa y margen
+       abajo) y el campo es algo más alto. */
+    "--vy": `${Math.min(91, Math.max(8, 6 + (100 - c.largo) * 0.85))}%`,
   }) as React.CSSProperties;
 
 const COLOCA = "absolute left-[var(--vx)] top-[var(--vy)] -translate-x-1/2 -translate-y-1/2 sm:left-[var(--hx)] sm:top-[var(--hy)]";
@@ -683,13 +686,23 @@ function Campo({
   elegido: string | null;
   onElegir: (clave: string | null) => void;
 }) {
+  /* 27/12/2026 (los tres jueces: en el móvil los nombres se pisaban): en el teléfono, el apellido en una
+     línea; si dos titulares lo comparten, con la inicial del nombre («S. Martínez»). */
+  const ultimo = (n: string) => n.trim().split(/\s+/).at(-1) ?? n;
+  const cortos = new Map(
+    titulares.map((c) => {
+      const partes = c.nombre.trim().split(/\s+/);
+      const repetido = titulares.filter((o) => ultimo(o.nombre) === ultimo(c.nombre)).length > 1;
+      return [c.clave, partes.length < 2 ? c.nombre : repetido ? `${partes[0][0]}. ${partes.at(-1)}` : partes.at(-1)!] as const;
+    }),
+  );
   return (
     <CampoTecnologico>
       {cargando && titulares.length === 0 && <Girando />}
 
       {titulares.map((c) => (
         <div key={c.clave} className={`${COLOCA} transition-all duration-500`} style={sitioDe(c)}>
-          <FichaJugador c={c} elegido={elegido === c.clave} onElegir={onElegir} />
+          <FichaJugador c={c} corto={cortos.get(c.clave)} elegido={elegido === c.clave} onElegir={onElegir} />
         </div>
       ))}
     </CampoTecnologico>
@@ -928,9 +941,6 @@ function RadarLinea({
           </div>
         );
       })}
-      <p className="text-[11px] leading-tight" style={{ color: "var(--ce-tinta-apagada, rgba(226,246,255,.6))" }}>
-        n = {evaluados.length} {evaluados.length === 1 ? "jugador" : "jugadores"}: sin media de grupo, cada uno con su barra · raya: media de la plantilla
-      </p>
     </div>
   ) : mediaEje ? (
     <div className="space-y-1.5" aria-label={`Media de ${titulo} por eje`}>
@@ -957,10 +967,30 @@ function RadarLinea({
           </div>
         );
       })}
-      <p className="text-[11px] leading-tight" style={{ color: "var(--ce-tinta-apagada, rgba(226,246,255,.6))" }}>
-        n = {evaluados.length} {evaluados.length === 1 ? "jugador" : "jugadores"} · raya: media de la plantilla
-      </p>
     </div>
+  ) : null;
+
+  /* El eje más bajo de la línea: con media de grupo, el suyo; con dos jugadores, el más bajo de uno de ellos. */
+  const bajo = (() => {
+    if (mediaEje && !corta) {
+      const i = mediaEje.indexOf(Math.min(...mediaEje));
+      return `${AXES[i].corto.toLowerCase()} ${coma(mediaEje[i])}`;
+    }
+    if (corta) {
+      const filas = evaluados.flatMap((c) => AXES.map((a) => ({ c, a, v: c.dato[a.key] })));
+      const peor = filas.sort((x, y) => x.v - y.v)[0];
+      return peor ? `${peor.c.nombre}, ${peor.a.corto.toLowerCase()} ${coma(peor.v)}` : null;
+    }
+    return null;
+  })();
+  const plegable = barras ? (
+    <details className="group mt-2">
+      <summary className="cursor-pointer list-none text-[11px] font-semibold [&::-webkit-details-marker]:hidden" style={{ color: "var(--ce-titulo, #9FE9FF)" }}>
+        <span aria-hidden className="mr-1 inline-block transition group-open:rotate-90">›</span>
+        {corta ? "Por eje, cada jugador" : "Por eje"}
+      </summary>
+      <div className="mt-2">{barras}</div>
+    </details>
   ) : null;
 
   const lienzo = (clase: string, grande = false) => (
@@ -1059,7 +1089,7 @@ function RadarLinea({
         boxShadow: `var(--ce-tarjeta-sombra, inset 0 1px 0 rgba(255,255,255,.06), 0 0 28px ${tono}22)`,
       }}
     >
-      <div className={`min-w-0 ${tumbada ? "xl:w-[200px] xl:shrink-0" : ""}`}>
+      <div className={`min-w-0 ${tumbada ? "xl:w-[180px] xl:shrink-0" : ""}`}>
         <div className="flex items-baseline justify-between gap-2">
           {/* 16/11/2026 (jueces): sin recorte; «PORTERO Y DEFEN…» se cortaba. */}
           <p className="min-w-0 break-words text-[11px] font-semibold uppercase leading-tight tracking-[.12em]" style={{ color: "var(--ce-titulo, #9FE9FF)" }}>
@@ -1092,10 +1122,18 @@ function RadarLinea({
           </p>
         )}
 
+        {/* 27/12/2026 (análisis y fútbol: seis cajas de letra diminuta con los mismos jugadores repetidos):
+            en cada caja, el radar, la nota y el eje más bajo; las barras por eje, al tocar «Por eje». */}
+        {bajo && (
+          <p className="mt-1 text-[12px] leading-snug" style={{ color: "var(--ce-tinta-suave, rgba(236,248,255,.85))" }}>
+            Lo más bajo: <span className="font-bold" style={{ color: "var(--ce-tinta, rgba(240,250,255,.95))" }}>{bajo}</span>
+          </p>
+        )}
+
         {tumbada && (
           <div className="mt-2 hidden xl:block">
             <Nombres jugadores={jugadores} evaluados={evaluados} elegido={elegido} onElegir={onElegir} />
-            {barras && <div className="mt-2">{barras}</div>}
+            {plegable}
           </div>
         )}
       </div>
@@ -1110,7 +1148,7 @@ function RadarLinea({
         aria-label={`Ampliar el radar de ${titulo.toLowerCase()}`}
         className="block w-full cursor-zoom-in rounded-xl"
       >
-        {lienzo(tumbada ? "max-w-[300px] sm:max-w-[260px] xl:max-w-[248px]" : "max-w-[300px] sm:max-w-[286px]")}
+        {lienzo(tumbada ? "max-w-[300px] sm:max-w-[280px] xl:max-w-[320px]" : "max-w-[320px] sm:max-w-[320px]")}
       </button>
 
       {/* 27/11/2026 (análisis y marketing, ronda 11): debajo del radar, cada eje
@@ -1118,10 +1156,9 @@ function RadarLinea({
           plantilla; con dos jugadores se lee mejor que el rombo, sobre todo en
           el móvil. El radar se queda (petición del analista). Tumbada, en
           pantalla ancha, va en la columna del título. */}
-      {barras && <div className={tumbada ? "xl:hidden" : ""}>{barras}</div>}
-
       <div className={tumbada ? "xl:hidden" : ""}>
         <Nombres jugadores={jugadores} evaluados={evaluados} elegido={elegido} onElegir={onElegir} />
+        {plegable}
       </div>
 
       {ampliado && typeof document !== "undefined" && createPortal(
@@ -1231,7 +1268,10 @@ function FichaJugador({
   elegido,
   onElegir,
   pequena = false,
+  corto,
 }: {
+  /** En el campo, el nombre corto que se ve en el teléfono (una línea). */
+  corto?: string;
   c: Colocado;
   elegido: boolean;
   onElegir: (clave: string | null) => void;
@@ -1313,11 +1353,16 @@ function FichaJugador({
         /* 07/11/2026: hasta dos renglones; «Álvaro Lez…» se cortaba en el móvil.
            08/12/2026: la pastilla oscura, sólo sobre el campo; en el banquillo
            salía un recuadro negro en los nombres de dos renglones. */
-        className={`line-clamp-2 max-w-[84px] break-words rounded-lg px-2 py-[2px] text-center text-[12px] font-semibold leading-tight sm:max-w-[100px] ${pequena ? "text-white sm:text-[12px]" : "sm:text-[11px]"}`}
+        className={`line-clamp-2 max-w-[84px] break-words rounded-lg px-2 py-[2px] text-center text-[12px] font-semibold leading-tight sm:max-w-[100px] ${pequena ? "text-white sm:text-[12px]" : "sm:text-[11px]"} ${corto ? "max-sm:hidden" : ""}`}
         style={pequena ? undefined : { background: "rgba(3,8,17,.72)", color: "#F5F7FA" }}
       >
         {c.nombre}
       </span>
+      {corto && (
+        <span className="max-w-[84px] truncate whitespace-nowrap rounded-lg px-1.5 py-[1px] text-center text-[11px] font-semibold leading-tight sm:hidden" style={{ background: "rgba(3,8,17,.72)", color: "#F5F7FA" }} title={c.nombre}>
+          {corto}
+        </span>
+      )}
       {c.puesto && (
         <span className="-mt-0.5 max-w-[100px] text-center text-[11px] leading-tight text-white/55 [overflow-wrap:anywhere]">
           {c.puesto}
@@ -1337,6 +1382,10 @@ function Leyenda({ radares = false, plantilla = 0, anterior = null }: { radares?
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden className="h-0 w-5 border-t-2 border-dashed" style={{ borderColor: "#E4C977" }} />
           media de la plantilla{plantilla > 0 ? ` (${plantilla} jugadores evaluados)` : ""}
+          {/* 27/12/2026 (fútbol): «n = … · raya: media de la plantilla», un solo ⓘ común para los seis radares. */}
+          <InfoTip etiqueta="Cómo se leen los seis radares">
+            Cada radar es una línea del once de la pizarra. La nota grande es la media de sus jugadores valorados (n = los que tiene cada caja: con menos de 3, tendencia, en gris). Con 2 jugadores no hay media de grupo: cada uno lleva su barra en «Por eje». La raya dorada discontinua es la media de la plantilla. Pulsa un radar para verlo en grande.
+          </InfoTip>
         </span>
       )}
 
@@ -1485,27 +1534,32 @@ function LecturaDelOnce({
 
   return (
     <aside className={TARJETA}>
-      <p className="font-mono text-[11px] font-bold uppercase tracking-[.2em] text-[#C8A96B]">
-        {/* 10/12/2026 (análisis): la fecha va con las cifras también caducada, marcada «a revisar». */}
-        Lectura del once{fecha ? ` · valoración del ${diaCorto(fecha.slice(0, 10))}${caducada ? " (a revisar)" : ""}` : ""}
-      </p>
-
-      <div className="mt-3 flex items-end gap-3" style={{ opacity: vieja ? 0.6 : 1 }} title={vieja ? "Valoración de hace más de 30 días: cifra atenuada hasta valorar de nuevo" : undefined}>
-        {/* 17/12/2026 (estilo visual común, fútbol: «lavanda pálido, de poco contraste»): la cifra en tinta y Geist Mono, como el Heroe del kit; el nivel, en una Pastilla. */}
-        <span className="font-mono text-5xl font-bold tabular-nums leading-none tracking-tight text-white">
-          {coma(media)}
-          {/* 14/12/2026 (2.ª vuelta, marketing): la fecha pegada a la cifra grande. */}
-          {fecha && <span className="ml-1.5 align-baseline text-sm font-semibold text-white/60">a {diaCorto(fecha.slice(0, 10))}</span>}
-        </span>
-        <span className="pb-1 text-xs text-white/55">
-          {/* 20/11/2026 (ronda 4): la población y la base, en la propia cifra. */}
-          <Pastilla color={tono}>{bandFor(media).label}</Pastilla>
-          {evaluados.length < 3 ? <> <Pastilla color={ESTADO.neutro}>tendencia</Pastilla></> : null}
-          <span className="mt-1 block">media de {evaluados.length === titulares.length ? `los ${titulares.length}` : `${evaluados.length} de ${titulares.length}`} titulares valorados · una valoración por jugador</span>
-        </span>
+      {/* 27/12/2026 (fútbol y marketing: «7,3 a» y «1/11» partidos en dos renglones, y apagado): el título
+          con la fecha UNA vez en una Pastilla, la cifra en el Heroe del kit y con su opacidad normal. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="font-mono text-[11px] font-bold uppercase tracking-[.2em] text-[#C8A96B]">Lectura del once</p>
+        {fecha && (
+          <Pastilla color={caducada ? ESTADO.medio : ESTADO.bien} titulo={vieja ? "Valoración de hace más de 30 días: a revisar" : undefined}>
+            del {diaCorto(fecha.slice(0, 10))}{caducada ? " · a revisar" : ""}
+          </Pastilla>
+        )}
       </div>
 
-      <div className="mt-5 space-y-2.5" style={{ opacity: vieja ? 0.6 : 1 }}>
+      <div className="mt-3">
+        <Heroe
+          etiqueta="Media del once"
+          valor={<span className="whitespace-nowrap">{coma(media)}</span>}
+          delta={
+            <>
+              <Pastilla color={tono}>{bandFor(media).label}</Pastilla>
+              {evaluados.length < 3 ? <Pastilla color={ESTADO.neutro}>tendencia</Pastilla> : null}
+            </>
+          }
+          pie={`${evaluados.length === titulares.length ? `los ${titulares.length}` : `${evaluados.length} de ${titulares.length}`} titulares valorados · una valoración por jugador`}
+        />
+      </div>
+
+      <div className="mt-5 space-y-2.5">
         {AXES.map((axis) => {
           const valor = porEje.find((e) => e.axis.key === axis.key)?.valor ?? 0;
 
@@ -1595,42 +1649,36 @@ function LecturaDelOnce({
               cuenta y su objetivo (la media de la plantilla en ese eje). */}
           {/* 14/12/2026 (2.ª vuelta, análisis: no ordenar como carencia): por nombre, sin
               orden de trabajo; (marketing) con la fecha de su valoración y un solo botón. */}
+          {/* 27/12/2026 (marketing: «1 evaluación, del 1/11 · a confirmar» se repetía 5 veces): dicho una vez
+              en el título; cada fila en una línea: nombre (a su ficha), eje y nota (a su perfil) y «Registrar». */}
           <p className="text-[11px] uppercase tracking-[.2em] text-white/55">
-            A confirmar · su eje más bajo{fecha ? ` el ${diaCorto(fecha.slice(0, 10))}` : ""} · por nombre, sin orden
+            A confirmar · su eje más bajo{fecha ? ` el ${diaCorto(fecha.slice(0, 10))}` : ""}
+            {bajos.every((c) => !c.previo) ? " · 1 evaluación cada uno" : ""}
           </p>
-          {/* 14/12/2026 (análisis y marketing): una línea por jugador (nombre, eje
-              más bajo con la media de la plantilla al lado y «1 evaluación»); lo
-              que se cuenta en cada eje, una sola vez debajo de la lista. */}
-          <div className="mt-2 space-y-1.5">
+          <div className="mt-2 space-y-1">
             {[...bajos].sort((a, b) => a.nombre.localeCompare(b.nombre, "es")).map((c) => {
               const v = notas(c.dato);
               const i = v.indexOf(Math.min(...v));
               const ref = teamAverage ? teamAverage[AXES[i].key] : null;
 
               return (
-                <div key={c.clave} className="rounded-xl border border-white/10 px-3 py-1.5">
+                <div key={c.clave} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-white/10 px-3 py-1 text-xs">
+                  <NombreJugador jugador={{ nombre: c.nombre }} className="min-w-0 font-semibold text-white/85">
+                    {c.nombre}
+                  </NombreJugador>
                   <button
                     type="button"
                     onClick={() => onElegir(c.clave)}
-                    className="flex w-full min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-left text-xs text-white/80 transition hover:text-white"
+                    title={`Ver el perfil de ${c.nombre}${ref !== null ? ` · plantilla en ${AXES[i].corto.toLowerCase()}: ${coma(ref)}` : ""}`}
+                    className="whitespace-nowrap tabular-nums underline-offset-2 hover:underline"
+                    style={{ color: chipInk(bandFor(v[i]).tone) }}
                   >
-                    <span className="min-w-0 font-semibold">{c.nombre}</span>
-                    <span className="shrink-0 whitespace-nowrap tabular-nums" style={{ color: chipInk(bandFor(v[i]).tone) }}>
-                      {AXES[i].corto} {coma(v[i])}
-                      {ref !== null && ref > v[i] ? <span className="text-white/50"> · plantilla {coma(ref)}</span> : null}
-                    </span>
+                    {AXES[i].corto} {coma(v[i])}
                   </button>
-                  <div className="mt-1 flex flex-wrap items-center gap-1">
-                    {!c.previo && (
-                      <span className="mr-1 text-[11px] text-white/50">
-                        {`1 evaluación${fecha ? `, del ${diaCorto(fecha.slice(0, 10))}` : ""} · a confirmar`}
-                      </span>
-                    )}
-                    {/* 17/11/2026 (ronda 20, jueces): con texto, no sólo iconos; «Valorar» abre el editor con él elegido. */}
-                    {/* 27/11/2026 (marketing, ronda 11): a la vista, Ficha y Registrar;
-                        Dashboard Seguimiento, Valoraciones, Comparativa y Valorar, en «Más». */}
+                  {ref !== null && ref > v[i] ? <span className="whitespace-nowrap tabular-nums text-white/50">plantilla {coma(ref)}</span> : null}
+                  <span className="ml-auto">
                     <EnlacesJugador jugador={{ nombre: c.nombre }} destinos={["registrar"]} />
-                  </div>
+                  </span>
                 </div>
               );
             })}

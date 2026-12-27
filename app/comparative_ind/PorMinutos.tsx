@@ -23,6 +23,7 @@
 import { useMemo, useState } from "react";
 
 import { MEJOR, ORO, PEOR, tinta } from "@/components/data/graficas";
+import { InfoTip } from "@/components/ui/kit";
 import { esNuestro, puestoDe, PUESTOS, type Puesto } from "@/lib/data-analisis/individual";
 import type { FilaJugador } from "@/lib/data-analisis/leer";
 import { indiceDe, MINUTOS_PARA_INDICE, percentilesDe, REFERENCIAS, type Referencia } from "@/lib/comparativa-u21";
@@ -159,25 +160,33 @@ export function PorMinutos({
        minutos», para dejar un solo gráfico a la vista; con su población en el
        título (son menos que arriba: sólo los que tienen comparables en su franja). */
     <details id="x-idea-2123775341483491446-1" className="group mt-5 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+      {/* 27/12/2026 (análisis: «reducir la banda a “Ver ajustado por minutos” con la explicación al ⓘ»): plegado,
+          una línea con el rótulo, el ⓘ y el botón; la población y quién destaca, dentro. */}
       <summary className="flex min-h-[44px] cursor-pointer list-none flex-wrap items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
-        <h3 className="min-w-0 flex-1 text-sm font-semibold text-white [overflow-wrap:anywhere]">
-          {/* 27/11/2026 (análisis, ronda 10): la población en el título; cambia respecto al bloque de arriba. */}
-          Por minutos jugados · {filas.length} con {MINUTOS_PARA_INDICE}′ o más y comparables de su puesto en su franja
-          {destacan.length > 0
-            ? ` · destacan pese a jugar poco: ${destacan.map((d) => d.nombre).join(", ")}`
-            : ` · nadie con ${umbralPoco.split(" (")[0]} pasa de ${DESTACA} ajustado`}
-        </h3>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C8A96B]">Por minutos jugados</h3>
+          {/* El clic en el ⓘ no pliega ni despliega el bloque. */}
+          <span onClick={(e) => e.preventDefault()}>
+            <InfoTip etiqueta="Cómo se lee: por minutos jugados">
+              Cada uno contra los de su puesto que han jugado lo mismo que él. «Ajustado» acerca el percentil a 50 (la media del
+              puesto) cuantos menos minutos tiene, como si sumara {MINUTOS_PRIOR}′ de un jugador medio. En centrales, sólo duelos
+              defensivos y aéreos ganados: por eso su índice de la franja no es comparable con el del ranking de arriba, que usa
+              todas las métricas del puesto contra toda la categoría (un central puede tener 56 arriba y 21 aquí). «Destaca pese a
+              jugar poco»: {umbralPoco}, {DESTACA} o más ajustado y {FRANJA_CORTA} o más comparables.
+            </InfoTip>
+          </span>
+        </span>
         <span className="shrink-0 rounded-full border border-[#C8A96B]/50 px-3 py-1 text-xs font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)]">
           <span className="group-open:hidden">Ver ajustado por minutos</span>
           <span className="hidden group-open:inline">Plegar</span>
         </span>
       </summary>
-      <p className="mt-1 text-xs text-white/55">
-        Cada uno contra los de su puesto que han jugado lo mismo que él. «Ajustado» acerca el percentil a 50 (la media del
-        puesto) cuantos menos minutos tiene, como si sumara {MINUTOS_PRIOR}′ de un jugador medio. En centrales, sólo duelos
-        defensivos y aéreos ganados: por eso su índice de la franja no es comparable con el del ranking de arriba, que usa
-        todas las métricas del puesto contra toda la categoría (un central puede tener 56 arriba y 21 aquí). «Destaca pese a
-        jugar poco»: {umbralPoco}, {DESTACA} o más ajustado y {FRANJA_CORTA} o más comparables.
+      <p className="mt-1 text-sm font-semibold leading-snug text-white [overflow-wrap:anywhere]">
+        {/* 27/11/2026 (análisis, ronda 10): la población en el título; cambia respecto al bloque de arriba. */}
+        {filas.length} con {MINUTOS_PARA_INDICE}′ o más y comparables de su puesto en su franja
+        {destacan.length > 0
+          ? ` · destacan pese a jugar poco: ${destacan.map((d) => d.nombre).join(", ")}`
+          : ` · nadie con ${umbralPoco.split(" (")[0]} pasa de ${DESTACA} ajustado`}
       </p>
 
       <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Franja de minutos">

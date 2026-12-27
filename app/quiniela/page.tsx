@@ -573,9 +573,8 @@ function Quiniela() {
     ];
     if (segundo) {
       const dif = distanciaEntre(cifrasLider, { jugados: segundo.total.jugados, porcentaje: segundo.total.porcentaje, aciertos: segundo.total.aciertos });
+      /* 27/12/2026 (marketing): sin slug ni pct, la tarjeta no pinta la serie ni el «+5 pt vs media» del segundo, que no son de la cifra grande. */
       salida.push({
-        slug: segundo.slug,
-        pct: segundo.total.porcentaje,
         rotulo: "Al segundo",
         valor: dif.d > 0 ? dif.corto : "Empatados",
         nombre: `${nombre(segundo.slug)} · ${segundo.total.porcentaje.toFixed(0)} %`,
@@ -585,11 +584,11 @@ function Quiniela() {
     const comen = tablaBloque.filter((f) => f.invitado);
     if (comen.length && tablaBloque.some((f) => f.jugados > 0)) {
       salida.push({
-        rotulo: cerrado ? "Comen gratis" : "Comen gratis, por ahora",
+        rotulo: `${cerrado ? "Comen gratis" : "Comen gratis, por ahora"} · J${bloque.desde} a J${bloque.hasta}`,
         valor: String(comen.length),
         /* 07/12/2026 (juez de fútbol): «A. Isla, M. Chena y V. Cea», no «A. Isla y M. Chena y V. Cea». */
         nombre: juntaNombres(comen.map((f) => nombre(f.slug))),
-        base: `bloque de la jornada ${bloque.desde} a la ${bloque.hasta}`,
+        base: `sólo los ${tablaBloque.reduce((m, f) => Math.max(m, f.jugados), 0)} partidos de este bloque (jornada ${bloque.desde} a la ${bloque.hasta}), no la temporada`,
       });
     }
     return salida;
@@ -1046,7 +1045,7 @@ function Quiniela() {
                   cuánto está el segundo y quién come gratis en este bloque.
                 */}
                 {cifrasRanking.length > 0 ? (
-                  <div className="mb-4 grid w-full grid-cols-1 items-stretch gap-2 sm:grid-cols-3 sm:pr-14">
+                  <div className="mb-4 grid w-full grid-cols-1 items-stretch gap-2 sm:grid-cols-3">
                     {cifrasRanking.map((c) => {
                       /* Su acierto jornada a jornada (la última, en oro), con la raya en la media del grupo. */
                       const serie: PuntoMini[] | undefined = c.slug
@@ -1072,7 +1071,7 @@ function Quiniela() {
                 {lineasTop3.jornadas.length >= 2 && lineasTop3.series.length > 0 && <AciertoTop3 datos={lineasTop3} />}
                 {/* «=» delante del puesto: al ⓘ del bloque (17/12/2026). */}
                 {(
-                  <div className="min-w-0 overflow-x-auto overscroll-x-contain sm:pr-14">
+                  <div className="min-w-0 overflow-x-auto overscroll-x-contain">
                     {/* 13-14 px (11/11/2026, marketing): a 12 px no se leía en escritorio. */}
                     <table className="w-full text-[13px] sm:min-w-[520px] sm:text-[14px]">
                       <thead>
@@ -2269,7 +2268,15 @@ function Quiniela() {
                             corte ? "border-b border-dashed border-[#C8A96B]/50" : ""
                           }`}
                         >
-                          <span className="text-right text-[12px] font-semibold tabular-nums text-white/55">{indice + 1}</span>
+                          <span className="text-right text-[12px] font-semibold tabular-nums text-white/55">
+                            {(() => {
+                              /* 27/12/2026 (guionista): empatados en % y aciertos comparten puesto, como en el ranking de arriba. */
+                              const mismo = (o: (typeof tablaBloque)[number]) => o.jugados > 0 && o.porcentaje === fila.porcentaje && o.aciertos === fila.aciertos;
+                              const primero = tablaBloque.findIndex(mismo);
+                              const empate = fila.jugados > 0 && tablaBloque.filter(mismo).length > 1;
+                              return empate ? `=${primero + 1}` : indice + 1;
+                            })()}
+                          </span>
                           <Avatar slug={fila.slug} lado={22} />
                           {/* 14/12/2026 (marketing, 2.ª vuelta): el nombre lleva a su fila del ranking. */}
                           <a

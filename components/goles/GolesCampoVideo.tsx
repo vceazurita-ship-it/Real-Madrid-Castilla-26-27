@@ -34,6 +34,9 @@ import { franjaDe, type Franja } from "@/lib/goles/analisis";
 import { fechaCorta } from "@/lib/opta-analisis";
 import { ORO, tinta } from "@/components/data/graficas";
 
+/** Los goles de BeSoccer del equipo (todos, también en propia puerta), para casar el titular con las franjas. */
+export type TotalesGoles = { favor: { n: number; propia: number }; contra: { n: number; propia: number }; partidos: number };
+
 /** Un tramo pedido desde la gráfica de franjas («Ver en vídeo»): sólo los goles de ese tramo. */
 export type TramoVideo = { franja: Franja; lista: Franja[] };
 const enTramo = (r: Remate, t: TramoVideo) => r.parte === t.franja.parte && franjaDe(t.lista, r.minuto, 0, r.parte === 1 ? 1 : 2)?.clave === t.franja.clave;
@@ -80,6 +83,7 @@ export function GolesCampoVideo({
   ladoInicial = "favor",
   tramo = null,
   alQuitarTramo,
+  totales,
 }: {
   equipo: string;
   esCastilla: boolean;
@@ -87,12 +91,13 @@ export function GolesCampoVideo({
   ladoInicial?: LadoGoles;
   tramo?: TramoVideo | null;
   alQuitarTramo?: () => void;
+  totales?: TotalesGoles;
 }) {
   const { datos } = useOpta();
 
   if (!datos) return <Esqueleto />;
 
-  return <Cuerpo datos={datos} equipo={equipo} esCastilla={esCastilla} nombre={nombre} ladoInicial={ladoInicial} tramo={tramo} alQuitarTramo={alQuitarTramo} />;
+  return <Cuerpo datos={datos} equipo={equipo} esCastilla={esCastilla} nombre={nombre} ladoInicial={ladoInicial} tramo={tramo} alQuitarTramo={alQuitarTramo} totales={totales} />;
 }
 
 function Cuerpo({
@@ -103,6 +108,7 @@ function Cuerpo({
   ladoInicial,
   tramo,
   alQuitarTramo,
+  totales,
 }: {
   datos: DatosOpta;
   equipo: string;
@@ -111,6 +117,7 @@ function Cuerpo({
   ladoInicial: LadoGoles;
   tramo: TramoVideo | null;
   alQuitarTramo?: () => void;
+  totales?: TotalesGoles;
 }) {
   const { remates, cargando, hay } = useRemates(datos);
   const [lado, setLado] = useState<LadoGoles>(ladoInicial);
@@ -157,7 +164,19 @@ function Cuerpo({
   /* El titular: cuántos, desde dónde y cómo llegan; la base, en la fuente. */
   /* 14/12/2026 (jueces, partido): la base en el titular («17 goles en 15 partidos»), para que no choque con los 18 de BeSoccer de las franjas. */
   const enPartidos = ` en ${cuantos === nPartidos ? "" : "sus últimos "}${cuantos} ${cuantos === 1 ? "partido" : "partidos"}${tramo ? ` (tramo ${tramo.franja.nombre})` : ""}`;
-  const titular = goles.length
+  /*
+  | 27/12/2026 (los tres jueces, partido y visual): arriba decía 14 y las franjas
+  | 15. Cuando la diferencia con BeSoccer son justo sus goles en propia puerta
+  | (misma temporada y mismos partidos), el titular da el total y la división:
+  | «marca 15 goles en 17 partidos: 14 de remate (11 desde dentro del área) y 1
+  | en propia puerta». Si no cuadra, se queda como estaba.
+  */
+  const deBeSoccer = totales ? (lado === "favor" ? totales.favor : totales.contra) : null;
+  const casaConPropia =
+    deBeSoccer && tipo === "todos" && ultimos === "todos" && !tramo && totales?.partidos === nPartidos && deBeSoccer.propia > 0 && deBeSoccer.n === goles.length + deBeSoccer.propia;
+  const titular = casaConPropia && deBeSoccer
+    ? `${quien} ${verbo} ${deBeSoccer.n} goles en ${nPartidos} ${nPartidos === 1 ? "partido" : "partidos"}: ${goles.length} de remate (${deArea} desde dentro del área) y ${deBeSoccer.propia} en propia puerta`
+    : goles.length
     ? `${quien} ${verbo} ${goles.length} ${goles.length === 1 ? "gol" : "goles"}${tipo === "jugada" ? " en jugada" : tipo === "abp" ? " a balón parado" : ""}${enPartidos}${
         goles.length >= 2 ? `: ${deArea === goles.length ? "todos" : `${deArea} de ${goles.length}`} desde dentro del área${tipo === "todos" ? ` y ${deJugadaVistos === goles.length ? "todos" : deJugadaVistos} en jugada` : ""}` : ""
       }`
@@ -186,7 +205,7 @@ function Cuerpo({
     <Bloque
       titulo={lado === "favor" ? "¿Desde dónde marca y cómo son sus goles?" : "¿Desde dónde le marcan y cómo?"}
       frase={titular}
-      info={`Opta · ${cuantos} ${cuantos === 1 ? "partido" : "partidos"} con remates${ultimos === "todos" ? " esta temporada" : ", los últimos"}${cuantos < 15 ? " · tendencia" : ""} · sin goles en propia puerta (no son remates). Las franjas y la liga cuentan todos los partidos jugados (BeSoccer y Opta): puede haber uno más. Pincha un gol en el campo o en la lista para verlo en vídeo.`}
+      info={`Opta · ${cuantos} ${cuantos === 1 ? "partido" : "partidos"} con remates${ultimos === "todos" ? " esta temporada" : ", los últimos"}${cuantos < 15 ? " · tendencia" : ""} · sin goles en propia puerta (no son remates)${casaConPropia ? "; en el titular se suman, de BeSoccer" : ""}. Las franjas y la liga cuentan todos los partidos jugados (BeSoccer y Opta): puede haber uno más. Pincha un gol en el campo o en la lista para verlo en vídeo.`}
     >
       {/* 14/12/2026 (jueces, tercera vuelta): la carencia del titular atada a su métrica y a una tarea; sólo con «Qué entrenar y microciclo» encendido. */}
       {queEntrenamos ? (
@@ -355,8 +374,11 @@ function Goleadores({ goles }: { goles: Remate[] }) {
     if (ya) ya.n += 1;
     else cuenta.set(g.tirador, { g, n: 1 });
   }
-  const lista = [...cuenta.values()].sort((a, b) => b.n - a.n || a.g.tirador.localeCompare(b.g.tirador, "es")).slice(0, 8);
-  if (!lista.length) return null;
+  /* 27/12/2026 (jueces, fútbol y marketing): antes cortaba en 8 sin avisar y faltaban goleadores; ahora salen 8 y «y N más» despliega el resto. */
+  const todos = [...cuenta.values()].sort((a, b) => b.n - a.n || a.g.tirador.localeCompare(b.g.tirador, "es"));
+  const [enteros, setEnteros] = useState(false);
+  const lista = enteros ? todos : todos.slice(0, 8);
+  if (!todos.length) return null;
   return (
     <p className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-[12px] text-white/60">
       <span className="font-semibold uppercase tracking-[0.12em] text-[11px] text-white/50">Quién marca</span>
@@ -366,6 +388,11 @@ function Goleadores({ goles }: { goles: Remate[] }) {
           {n > 1 ? ` (${n})` : ""}
         </Link>
       ))}
+      {todos.length > 8 && (
+        <button type="button" onClick={() => setEnteros((v) => !v)} className="font-semibold text-[var(--rmcf-gold-ink)] hover:underline">
+          {enteros ? "ver menos" : `y ${todos.length - 8} más`}
+        </button>
+      )}
     </p>
   );
 }

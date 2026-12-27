@@ -60,7 +60,10 @@ export function CampoOpta({
   fecha,
   tramo,
   momento: momentoFijo,
+  enCasa = null,
 }: {
+  /** 27/12/2026 (jueces, fútbol): en casa o fuera, para el orden del acta (local primero) en el título y el marcador. */
+  enCasa?: boolean | null;
   datos: DatosOpta;
   partido: string;
   rival: string;
@@ -135,8 +138,8 @@ export function CampoOpta({
       <Campograma
         fichas={fichas}
         lado="partido"
-        titulo={`Castilla vs ${rival}${fecha ? ` · ${fechaEntera(fecha)}` : ""} (Opta)`}
-        subtitulo={`${marcador ? `${marcador}${tramo ? " en el tramo" : ""} · ` : ""}${tramo ? tramoFrase : "partido completo"}`}
+        titulo={`${enCasa === false ? `${rival} – Castilla` : `Castilla – ${rival}`}${fecha ? ` · ${fechaEntera(fecha)}` : ""} (Opta)`}
+        subtitulo={`${marcador ? `${enCasa === false ? marcador.replace(/^(\d+)-(\d+)/, "$2-$1") : marcador}${tramo ? " en el tramo" : ""} · ` : ""}${tramo ? tramoFrase : "partido completo"}`}
         conMedia
       />
       {fichas.some((f) => f.tendencia) && (

@@ -613,6 +613,8 @@ function Cuartos({ cuartos, resalta, color, movil }: { cuartos: NonNullable<Conc
 }
 
 const ICONO_ESTADO = { corregir: AlertTriangle, vigilar: Eye, bien: CheckCircle2 } as const;
+/* 27/12/2026 (análisis: «“MD+2” sin explicar en la primera lámina»): la primera vez, con lo que significa. */
+const conMd = (t: string) => t.replace(/\bMD\+2\b/, "MD+2 (dos días después del partido)");
 
 /* ---------------- EQUIPO · 1: RESUMEN ---------------- */
 
@@ -647,7 +649,7 @@ function DiapoResumen({ p, inf, movil, entrenar = false }: { p: PartidoCondicion
           {inf.titular.decision && (
             <div title={inf.titular.decision} style={{ display: "flex", flexDirection: movil ? "column" : "row", alignItems: movil ? "flex-start" : "baseline", gap: movil ? 2 : 12, marginTop: movil ? 6 : 10, minWidth: 0 }}>
               <span style={{ color: C.oro, fontWeight: 750, fontSize: movil ? 11.5 : 14, letterSpacing: "0.12em", textTransform: "uppercase", flex: "none" }}>El lunes</span>
-              <span style={movil ? { fontSize: 14, color: C.suave, fontWeight: 600, lineHeight: 1.3, minWidth: 0 } : { fontSize: 20, color: C.suave, fontWeight: 600, lineHeight: 1.25, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{inf.titular.decision}</span>
+              <span style={movil ? { fontSize: 14, color: C.suave, fontWeight: 600, lineHeight: 1.3, minWidth: 0 } : { fontSize: 20, color: C.suave, fontWeight: 600, lineHeight: 1.25, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{conMd(inf.titular.decision)}</span>
             </div>
           )}
         </div>

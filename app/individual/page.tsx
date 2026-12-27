@@ -913,7 +913,8 @@ function StatTile({
   return (
     <div className="relative flex min-w-0 flex-col gap-1.5 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4">
       <div className="flex min-w-0 items-center gap-1">
-        <span className="min-w-0 truncate font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/55">{label}</span>
+        {/* 27/12/2026: dos líneas como mucho, sin cortar con «…» a 390 px. */}
+        <span className="line-clamp-2 min-w-0 break-words font-mono text-[10px] font-bold uppercase leading-tight tracking-[0.1em] text-white/55 sm:tracking-[0.2em]">{label}</span>
         {hint && <InfoTip etiqueta={`Cómo se lee: ${label}`}>{hint}</InfoTip>}
       </div>
 
@@ -1702,14 +1703,17 @@ function MapaAtender({
   /* 14/12/2026 (2.ª vuelta, análisis y marketing: «Roberto» y los «41 d» seguían
      pegados a los puntos): sin nombres fijos por defecto; el nombre sale al
      pasar el ratón o tocar el punto, y las chips de debajo hacen de leyenda. */
-  const [modoRot, setModoRot] = useState<ModoRotulos>("ninguno");
+  /* 27/12/2026 (análisis y fútbol: «abre en “Ninguno” y son puntos sin nombre»): abre en «Destacados», con
+     4 nombres como mucho (el mejor valorado a atender, los dos con más días y el peor valorado), sin pisarse. */
+  const [modoRot, setModoRot] = useState<ModoRotulos>("destacados");
   const [encima, setEncima] = useState<string | null>(null);
   const puntos = filas.filter((f) => f.jugador.score > 0);
   if (puntos.length < 3) return null;
 
   const W = 320;
-  const H = 180;
-  const M = { l: 26, r: 10, t: 10, b: 26 };
+  /* 27/12/2026 (marketing: «los ejes no dicen qué miden»): margen para el nombre de cada eje. */
+  const H = 192;
+  const M = { l: 36, r: 10, t: 10, b: 38 };
   const notas = puntos.map((f) => f.jugador.score);
   const yMin = Math.max(0, Math.floor(Math.min(...notas) - 0.5));
   const yMax = Math.min(10, Math.ceil(Math.max(...notas) + 0.5));
@@ -1728,6 +1732,8 @@ function MapaAtender({
   const pasa = (d: number | null) => d === null || d > DIAS_SIN_SEGUIMIENTO;
 
   const atender = puntos.filter((f) => pasa(f.dias)).sort((a, b) => b.jugador.score - a.jugador.score);
+  /** Los de la lista de al lado (con o sin ficha de scout) que pasan de 14 días. */
+  const totalAtender = filas.filter((f) => pasa(f.dias)).length;
   const mejor = atender[0];
   const titular =
     atender.length === 0
@@ -1764,7 +1770,13 @@ function MapaAtender({
   /* 10/12/2026 (los jueces: aún se pisaban): en el gráfico, el nombre fijo
      sólo de los 5 mejor valorados de la franja; todos, con su nota y sus
      días, en la lista de debajo, que abre la ficha. */
-  const conRotulo = [...grupos].sort((a, b) => b.f.jugador.score - a.f.jugador.score).slice(0, 5);
+  const conRotulo = (() => {
+    const porNota = [...grupos].sort((a, b) => b.f.jugador.score - a.f.jugador.score);
+    const porDias = [...grupos].sort((a, b) => (b.f.dias ?? 9999) - (a.f.dias ?? 9999));
+    const elegidos: typeof grupos = [];
+    for (const g of [porNota[0], porDias[0], porDias[1], porNota[porNota.length - 1]]) if (g && !elegidos.includes(g)) elegidos.push(g);
+    return elegidos.slice(0, 4);
+  })();
   /* 14/12/2026 (análisis y marketing: «Roberto» pisaba «41 d»): las cifras de
      días de los puntos tras el corte también ocupan sitio. */
   const cajasDias = cortado
@@ -1838,7 +1850,20 @@ function MapaAtender({
     <figure className="min-w-0">
       {/* 17/12/2026 (estilo visual común): el titular en una línea; la conclusión y la base, al ⓘ. */}
       <figcaption className="flex min-w-0 flex-wrap items-center gap-x-2 text-[13px] font-semibold text-white/90">
-        <span className="min-w-0">{atender.length === 0 ? titular : <><span className="font-mono tabular-nums">{atender.length}</span> a atender; el mejor valorado, {nombreVisible(mejor.jugador.name)} <span className="font-mono tabular-nums">{coma(mejor.jugador.score)}</span></>}</span>
+        {/* 27/12/2026 (los tres jueces: «“13 a atender” convive con “15 de 18” sin explicación»): la base en el titular. */}
+        <span className="min-w-0">
+          {atender.length === 0 ? (
+            titular
+          ) : totalAtender > atender.length ? (
+            <>
+              <span className="font-mono tabular-nums">{atender.length}</span> de los <span className="font-mono tabular-nums">{totalAtender}</span> a atender tienen nota del scout; el mejor, {nombreVisible(mejor.jugador.name)} <span className="font-mono tabular-nums">{coma(mejor.jugador.score)}</span>
+            </>
+          ) : (
+            <>
+              <span className="font-mono tabular-nums">{atender.length}</span> a atender, todos con nota del scout; el mejor, {nombreVisible(mejor.jugador.name)} <span className="font-mono tabular-nums">{coma(mejor.jugador.score)}</span>
+            </>
+          )}
+        </span>
         <InfoTip etiqueta="Cómo se lee el mapa nota × días">
           <span className="block">{titular}.</span>
           {conclusion && <span className="mt-1 block">{conclusion}</span>}
@@ -1863,17 +1888,20 @@ function MapaAtender({
           </g>
         ))}
         <line x1={xRaya} x2={xRaya} y1={M.t} y2={H - M.b} style={{ stroke: "rgb(var(--rmcf-ink-rgb) / .55)" }} strokeWidth={1} strokeDasharray="3 3" />
-        <text x={M.l} y={H - 8} fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>0 d</text>
-        <text x={xRaya} y={H - 8} textAnchor="middle" fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{`${DIAS_SIN_SEGUIMIENTO} d`}</text>
+        {/* 27/12/2026 (marketing): el nombre de cada eje. */}
+        <text x={(M.l + W - M.r) / 2} y={H - 4} textAnchor="middle" fontSize={10.5} fontWeight={600} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .75)" }}>Días sin seguimiento</text>
+        <text x={10} y={(M.t + H - M.b) / 2} textAnchor="middle" fontSize={10.5} fontWeight={600} transform={`rotate(-90 10 ${(M.t + H - M.b) / 2})`} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .75)" }}>Nota del scout</text>
+        <text x={M.l} y={H - M.b + 14} fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>0 d</text>
+        <text x={xRaya} y={H - M.b + 14} textAnchor="middle" fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{`${DIAS_SIN_SEGUIMIENTO} d`}</text>
         {cortado ? (
           <>
-            <text x={x(CORTE)} y={H - 8} textAnchor="middle" fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{`≥${CORTE} d`}</text>
+            <text x={x(CORTE)} y={H - M.b + 14} textAnchor="middle" fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{`≥${CORTE} d`}</text>
             {/* La marca de corte del eje: lo de la derecha está más lejos de lo que se pinta. */}
             <text x={(x(CORTE) + x(ejeTope)) / 2} y={H - M.b + 4} textAnchor="middle" fontSize={12} fontWeight={700} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{"//"}</text>
             {/* 17/12/2026 (fútbol y marketing: «40 d82 d» pegado): tras el corte, sin la cifra del tope; cada punto de más allá ya lleva sus días. */}
           </>
         ) : (
-          <text x={W - M.r} y={H - 8} textAnchor="end" fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{`${tope} d`}</text>
+          <text x={W - M.r} y={H - M.b + 14} textAnchor="end" fontSize={10.5} style={{ fill: "rgb(var(--rmcf-ink-rgb) / .65)" }}>{`${tope} d`}</text>
         )}
         {cortado &&
           modoRot !== "ninguno" &&
@@ -3122,6 +3150,8 @@ export default function IndividualPage() {
   /* 20/11/2026 (ronda 5, marketing): la banda «A quién toca seguir» enseña
      los seis que más tiempo llevan; el resto, tras «Ver los N». */
   const [verTodosSeguir] = useState(false);
+  /* 27/12/2026 (fútbol: «dejar 6 filas con “Ver los 15”»): la lista de «A quién toca seguir», abierta o no. */
+  const [verLosAtrasados, setVerLosAtrasados] = useState(false);
 
   const sinSeguimiento = useMemo(() => {
     if (pendiente.seguimiento || pendiente.jugadores || trackingData.length === 0) return [];
@@ -4476,6 +4506,61 @@ export default function IndividualPage() {
                 </div>
               )}
 
+              {/* 27/12/2026 (fútbol: «la búsqueda queda por debajo de 15 filas, el mapa y tres tarjetas; quien entra
+                  aquí viene a abrir una ficha»): el buscador, bajo el título; con texto, los que casan a un toque
+                  (y la rejilla de abajo, filtrada igual). */}
+              <div className="mt-5 min-w-0 max-w-2xl">
+                <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.025] px-4 py-3 transition focus-within:border-[#C8A96B]/60">
+                  <Search size={16} className="shrink-0 text-white/30" />
+
+                  <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Buscar jugador o posición..."
+                    aria-label="Buscar jugador o posición"
+                    className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-white/25"
+                  />
+
+                  {search && (
+                    <button
+                      onClick={() => setSearch("")}
+                      aria-label="Borrar la búsqueda"
+                      className="shrink-0 text-white/30 transition hover:text-white"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+                {search.trim() && filtered.length > 0 && (
+                  <ul className="mt-2 flex min-w-0 flex-wrap gap-1.5" aria-label="Jugadores que casan con la búsqueda">
+                    {filtered.slice(0, 6).map((p) => (
+                      <li key={p.idJugador} className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => openPlayer(p)}
+                          className="inline-flex min-h-[32px] max-w-full items-center gap-1.5 rounded-full border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3 text-xs text-white/85 hover:text-white"
+                        >
+                          <span className="min-w-0 truncate font-semibold">{nombreVisible(p.name)}</span>
+                          <span className="shrink-0 text-white/55">{p.position}</span>
+                          <span aria-hidden>›</span>
+                        </button>
+                      </li>
+                    ))}
+                    {filtered.length > 6 && (
+                      <li>
+                        <button
+                          type="button"
+                          onClick={() => document.getElementById("plantilla-filtros")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                          className="inline-flex min-h-[32px] items-center rounded-full border border-white/15 px-3 text-xs font-semibold text-white/70 hover:text-white"
+                        >
+                          Ver los {filtered.length} ↓
+                        </button>
+                      </li>
+                    )}
+                  </ul>
+                )}
+              </div>
+
               {/* SIN SEGUIMIENTO EN 14 DÍAS (misma regla que /calendar).
                   16/11/2026 (ronda 18): un gráfico con su conclusión en el
                   título —días desde el último seguimiento de cada jugador de
@@ -4514,12 +4599,12 @@ export default function IndividualPage() {
                       sin bajar. El orden ya es de más a menos días. */}
                   {/* 20/11/2026 (ronda 7, análisis): de entrada sólo los que pasan de la raya, para que la lista y la cifra del titular sean los mismos. */}
                   <ul className="grid min-w-0 gap-y-1">
-                    {(verTodosSeguir || diasCampo.fuera === 0 ? diasCampo.filas : diasCampo.filas.filter((f) => f.dias === null || f.dias > DIAS_SIN_SEGUIMIENTO)).map(({ jugador, dias }) => {
+                    {(verTodosSeguir || diasCampo.fuera === 0 ? diasCampo.filas : diasCampo.filas.filter((f) => f.dias === null || f.dias > DIAS_SIN_SEGUIMIENTO)).slice(0, verLosAtrasados ? undefined : 6).map(({ jugador, dias }, i) => {
                       const pasa = dias === null || dias > DIAS_SIN_SEGUIMIENTO;
                       const ancho = dias === null ? 100 : Math.max(2, (dias / diasCampo.tope) * 100);
                       const color = dias === null || dias >= 2 * DIAS_SIN_SEGUIMIENTO ? ESTADO.mal : pasa ? "#C8A96B" : "rgb(var(--rmcf-ink-rgb) / .28)";
                       return (
-                        <li key={jugador.idJugador} className="grid min-w-0 grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_auto] items-center gap-2 text-[11px] sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto]">
+                        <li key={jugador.idJugador} className="group grid min-w-0 grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_auto] items-center gap-2 text-[11px] sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto]">
                           <button
                             type="button"
                             onClick={() => openPlayer(jugador)}
@@ -4549,7 +4634,9 @@ export default function IndividualPage() {
                                   openTrackingForm();
                                 }}
                                 title={`Nuevo seguimiento de ${jugador.name}`}
-                                className="inline-flex items-center gap-1 rounded-full border border-[#C8A96B]/50 bg-[#C8A96B]/15 px-2 py-0.5 font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/25"
+                                /* 27/12/2026 (marketing, pendiente de la ronda anterior: «15 botones “+ Registrar” iguales»): a la vista
+                                   en los 3 primeros; en el resto, al pasar o tocar la fila (y con el teclado). */
+                                className={`inline-flex items-center gap-1 rounded-full border border-[#C8A96B]/50 bg-[#C8A96B]/15 px-2 py-0.5 font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/25 ${i < 3 ? "" : "opacity-0 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"}`}
                               >
                                 <Plus size={11} aria-hidden />
                                 Registrar
@@ -4560,6 +4647,19 @@ export default function IndividualPage() {
                       );
                     })}
                   </ul>
+                  {(() => {
+                    const n = verTodosSeguir || diasCampo.fuera === 0 ? diasCampo.filas.length : diasCampo.filas.filter((f) => f.dias === null || f.dias > DIAS_SIN_SEGUIMIENTO).length;
+                    return n > 6 ? (
+                      <button
+                        type="button"
+                        onClick={() => setVerLosAtrasados((v) => !v)}
+                        aria-expanded={verLosAtrasados}
+                        className="mt-2 mr-2 inline-flex min-h-[36px] items-center rounded-full border border-[#C8A96B]/50 px-3 text-[11px] font-semibold text-[color:var(--rmcf-gold-ink,#C8A96B)] transition hover:bg-[#C8A96B]/10 sm:min-h-[28px]"
+                      >
+                        {verLosAtrasados ? "Ver sólo los 6 primeros" : `Ver los ${n}`}
+                      </button>
+                    ) : null;
+                  })()}
                   {/* 27/11/2026 (análisis, ronda 11): «Ver los 18» repetía la lista de
                       abajo; ahora la ordena por días sin seguimiento y baja a ella. */}
                   {diasCampo.fuera > 0 && diasCampo.filas.length > diasCampo.fuera && (
@@ -4697,6 +4797,8 @@ export default function IndividualPage() {
                   >
                     {/* La leyenda del distintivo de las fichas, dentro de su tarjeta (07/11/2026),
                         con cuántos de campo hay en cada color (ronda 11). */}
+                    {/* 27/12/2026 (análisis: «el 6,7 no lleva base»): la base, junto a la cifra. */}
+                    <p className="text-[11px] leading-snug text-white/60">media de {stats.scoutCampo.n} jugadores de campo con ficha</p>
                     {/* 17/12/2026 (estilo visual común, fútbol): el reparto por tramos, en una barra apilada (cuántos de campo en cada color). */}
                     {(() => {
                       const tramos = ([8, 6.5, 5, 0] as const).map((v, i) => ({ v, n: stats.scoutCampo.bandas[i] ?? 0 }));
@@ -4729,26 +4831,6 @@ export default function IndividualPage() {
               {/* FILTROS */}
 
               <div id="plantilla-filtros" className="mt-6 grid min-w-0 scroll-mt-24 gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
-                <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.025] px-4 py-3 transition focus-within:border-[#C8A96B]/60">
-                  <Search size={16} className="shrink-0 text-white/30" />
-
-                  <input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Buscar jugador o posición..."
-                    className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-white/25"
-                  />
-
-                  {search && (
-                    <button
-                      onClick={() => setSearch("")}
-                      className="shrink-0 text-white/30 transition hover:text-white"
-                    >
-                      <X size={14} />
-                    </button>
-                  )}
-                </div>
-
                 <div className="flex min-w-0 flex-wrap items-center gap-3">
                   {/* 17/12/2026 (estilo visual común): el ámbito con Segmentos del kit. */}
                   <Segmentos

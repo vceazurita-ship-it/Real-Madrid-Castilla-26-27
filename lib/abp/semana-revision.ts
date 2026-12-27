@@ -650,10 +650,20 @@ export function revisaSemana({
     });
   } else {
     /* 14/12/2026 (fútbol): una sola carencia, también con su cifra en el título. */
+    /*
+    | 27/12/2026 (marketing): la orden delante y la cifra corta: «No se entrena
+    | la falta directa a portería en contra (peligro en 4 de 17, tendencia)», no
+    | «… (4 de 17 con peligro suyo, tendencia): no entran en la semana».
+    */
+    const articulo = (nombre: string) => (/^penaltis/i.test(nombre) ? "los" : /^falta/i.test(nombre) ? "la" : "el");
     puntos.push(
-      ...carencias.map((p) =>
-        cifraCarencia.get(p.id) ? { ...p, titulo: p.titulo.replace(/: no entran en la semana$/, ` (${cifraCarencia.get(p.id)}): no entran en la semana`) } : p,
-      ),
+      ...carencias.map((p) => {
+        const nombre = p.titulo.replace(/: no entran en la semana$/, "");
+        const cifra = cifraCarencia.get(p.id)?.replace(/^(\d+ de \d+) con peligro(?: suyo)?/, "peligro en $1");
+        const minus = nombre.charAt(0).toLowerCase() + nombre.slice(1);
+
+        return { ...p, titulo: `No se entrena${/^penaltis/i.test(nombre) ? "n" : ""} ${articulo(nombre)} ${minus}${cifra ? ` (${cifra})` : ""}` };
+      }),
     );
   }
 
