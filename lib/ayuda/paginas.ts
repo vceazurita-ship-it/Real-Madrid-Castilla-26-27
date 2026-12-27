@@ -11285,11 +11285,12 @@ export const AYUDAS: AyudaDePagina[] = [
       "Lo nuevo de cada semana en GitHub, X, Opta/Wyscout/Hudl, el stack de la app y metodología que puede mejorar la plataforma, con la pantalla que mejoraría, el esfuerzo y una propuesta; sólo el administrador.",
     origen:
       "scripts/radar-semanal.mjs cada lunes a las 6:15 (tarea «RMCF Castilla - Radar semanal»): Claude con búsqueda web y tope de gasto. Documentos radar:semana-<año-semana> y radar:indice, leídos por /api/radar.",
-    revisada: "2026-12-26",
+    revisada: "2026-12-27",
     bloques: [
       {
         titulo: "Qué hay",
         filas: [
+          { que: "Hecha y dónde está (27/12/2026)", es: "Cuando una novedad está hecha, su tarjeta pone «Hecha», una línea con lo que se hizo y «Ver dónde está», que lleva a la pantalla y al bloque donde se ve. El titular suma «· N hechas». Si no queda nada por decidir, la pantalla abre directamente en «Pedidos»." },
           { que: "Titular", es: "«N novedades de la semana WW · M se pueden hacer solas»; en el ⓘ, cómo funciona el radar" },
           { que: "Semanas", es: "Segmentos con las últimas 8 semanas (S52, S01…) y cuántos hallazgos trae cada una; ?semana=2026-52 abre una en concreto" },
           { que: "Lo nuevo de la semana", es: "La frase resumen, una barra apilada con cuántos hallazgos hay de cada fuente y el filtro Por decidir / Me interesa / Pedidos / Descartados / Todos. En el ⓘ, las fechas, el modelo, el coste y qué se miró" },
