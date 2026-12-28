@@ -130,7 +130,7 @@ type SesionDia = {
   /** Lo del plan que no se hizo (con equipos hechos): «Juego de Posesión». */
   noHechas?: string[];
   /** 20/11/2026: los minutos y el contenido de cada tarea de la copia de lo hecho, por código («L-T1»). */
-  porTarea?: Record<string, { contenido: string; minutos: number }>;
+  porTarea?: Record<string, { contenido: string; minutos: number; fase?: string }>;
   /** 17/11/2026 (r20): la carga (UA = minutos × intensidad) de las tareas con las dos cosas, y cuántas son de cuántas. */
   ua?: number;
   conCarga?: number;
@@ -412,14 +412,30 @@ export default function CalendarGeneralPage() {
     */
     if (hoyKey) {
       mapa.forEach((dia, key) => {
+        /*
+        | 28/12/2026 (jueces de fútbol): lo que llega del microciclo con fecha
+        | posterior a hoy aún no se ha entrenado: «Planificada · n tareas», con
+        | borde discontinuo, como en /micro_calendar (antes salía como hecho).
+        */
+        if (key > hoyKey) {
+          mapa.set(key, { ...dia, planificado: true });
+          return;
+        }
+
         const estado = estadoDelDia(key, hoyKey, registro, almacenEquipos, dia.minutos, true);
         const fuera = Object.entries(dia.porTarea ?? {}).filter(([codigo]) => estado.noHechas.has(codigo));
 
         if (!fuera.length) return;
 
         const porContenido = { ...dia.porContenido };
+        /* 28/12/2026 (jueces de fútbol): también la fase; el 3/12 la barra llevaba transición ofensiva por un «Ataque CR» que no se hizo. */
+        const porFase = { ...(dia.porFase ?? {}) };
 
         for (const [, t] of fuera) {
+          if (t.fase && porFase[t.fase] !== undefined) {
+            porFase[t.fase] -= Math.max(1, t.minutos);
+            if (porFase[t.fase] <= 0) delete porFase[t.fase];
+          }
           if (!t.contenido) continue;
           porContenido[t.contenido] = (porContenido[t.contenido] ?? 0) - Math.max(1, t.minutos);
           if (porContenido[t.contenido] <= 0) delete porContenido[t.contenido];
@@ -428,6 +444,7 @@ export default function CalendarGeneralPage() {
         mapa.set(key, {
           ...dia,
           porContenido,
+          porFase,
           principal: Object.entries(porContenido).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "",
           minutos: Math.max(0, dia.minutos - fuera.reduce((s, [, t]) => s + t.minutos, 0)),
           noHechas: fuera.map(([, t]) => t.contenido).filter(Boolean),
@@ -499,11 +516,12 @@ export default function CalendarGeneralPage() {
           const codigo = String(fila.Tarea ?? "").trim();
           const porTarea = { ...(previa?.porTarea ?? {}) };
 
-          if (codigo) porTarea[codigo] = { contenido, minutos };
-
           const principal = Object.entries(porContenido).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
           const porFase = { ...(previa?.porFase ?? {}) };
           const fase = faseDe(String(fila.Fase ?? ""));
+
+          /* 28/12/2026 (jueces de fútbol): la fase de cada tarea, para restarla de porFase si no se hizo. */
+          if (codigo) porTarea[codigo] = { contenido, minutos, fase: fase && fase.clave !== "GLOBAL" ? fase.clave : undefined };
 
           if (fase && fase.clave !== "GLOBAL") porFase[fase.clave] = (porFase[fase.clave] ?? 0) + (minutos || 1);
 
@@ -1569,8 +1587,9 @@ export default function CalendarGeneralPage() {
               ) : null}
             </div>
           ),
+          /* 28/12/2026 (jueces de fútbol): con casaVisible; un partido de la casa en un día sin nada del Castilla no salía («La casa 14» y se veían 10). */
           children:
-            eventosVisibles.length > 0 || autoVisible.length > 0 || (verSesiones && sesionDia && (sesionDia.minutos > 0 || sesionDia.principal)) ? (
+            eventosVisibles.length > 0 || autoVisible.length > 0 || casaVisible.length > 0 || (verSesiones && sesionDia && (sesionDia.minutos > 0 || sesionDia.principal)) ? (
               <>
                 {/* 07/11/2026: la sesión con su contenido principal y minutos, también en la agenda del móvil. */}
                 {/* 16/11/2026: un punto con el color de la fase que manda (como /micro_calendar) y,

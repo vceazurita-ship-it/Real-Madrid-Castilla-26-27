@@ -510,7 +510,11 @@ export default function TacticsBoard({
   const [nombresEnMovilElegido, setNombresEnMovil] = useState<boolean | null>(null);
   const conDosOnces =
     scene.tokens.filter((t) => t.kind === "away").length >= 5 && scene.tokens.filter((t) => t.kind === "home").length >= 5;
-  const nombresEnMovil = nombresEnMovilElegido ?? !conDosOnces;
+  /* 28/12/2026 (los tres jueces: «a 390 px el campo sólo muestra números»): en el
+     móvil, el apellido bajo cada ficha también con los dos onces. El que se
+     pisaría con otro se pasa encima de su ficha y, si tampoco cabe, se queda en
+     el dorsal (`sitioDelNombre`). El chip «Nombres en el móvil» sigue mandando. */
+  const nombresEnMovil = nombresEnMovilElegido ?? true;
 
   /* Prefijo de los degradados de las figuras: en /pizarra hay dos tableros en la misma página. */
   const prefijoFiguras = `pz${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -846,6 +850,47 @@ export default function TacticsBoard({
       (a, b) => planeDepth(pose, a.x, a.y) - planeDepth(pose, b.x, b.y)
     );
   }, [camera.render, camera.pose, exporting, visibleTokens]);
+
+  /*
+  | DÓNDE VA CADA NOMBRE EN EL MÓVIL (28/12/2026, jueces): con la letra a ~3,3
+  | unidades, dos apellidos de fichas cercanas se montaban («Enol CotoNil
+  | Ruiz»). Se colocan de uno en uno: debajo de su ficha; si choca con un
+  | nombre ya puesto o con otra ficha, encima; si tampoco, sin nombre (queda el
+  | dorsal y el nombre al tocarla). Sólo en el campo plano y sin exportar.
+  */
+  const sitioDelNombre = useMemo(() => {
+    const sitio = new Map<string, "abajo" | "arriba" | null>();
+
+    if (!muyEstrecho || exporting || camera.render === "3d" || !nombresVisibles || !nombresEnMovil || figurasVisibles) return sitio;
+
+    const letra = 3.3;
+    const cajas: { x0: number; x1: number; y0: number; y1: number }[] = [];
+    const fichas = paintedTokens.filter((t) => t.kind === "home" || t.kind === "away");
+    const radio = TOKEN_STYLE.home.radius;
+    const choca = (c: { x0: number; x1: number; y0: number; y1: number }, propia: string) =>
+      cajas.some((o) => c.x0 < o.x1 && o.x0 < c.x1 && c.y0 < o.y1 && o.y0 < c.y1) ||
+      fichas.some((f) => f.id !== propia && c.x0 < f.x + radio && f.x - radio < c.x1 && c.y0 < f.y + radio && f.y - radio < c.y1);
+
+    for (const t of fichas) {
+      const completo = nombreDePlantilla(t);
+      if (!completo) continue;
+      const corto = nombreCorto(completo);
+      const texto = conDosOnces && corto.includes(" ") ? corto.split(" ").slice(-1)[0] : corto;
+      const medio = (texto.length * letra * 0.56) / 2;
+      const abajo = { x0: t.x - medio, x1: t.x + medio, y0: t.y + radio + 2.1 - letra * 0.8, y1: t.y + radio + 2.1 + letra * 0.25 };
+      const arriba = { x0: t.x - medio, x1: t.x + medio, y0: t.y - radio - 1 - letra * 0.8, y1: t.y - radio - 1 + letra * 0.25 };
+
+      if (!choca(abajo, t.id)) {
+        cajas.push(abajo);
+        sitio.set(t.id, "abajo");
+      } else if (!choca(arriba, t.id)) {
+        cajas.push(arriba);
+        sitio.set(t.id, "arriba");
+      } else sitio.set(t.id, null);
+    }
+
+    return sitio;
+  }, [muyEstrecho, exporting, camera.render, nombresVisibles, nombresEnMovil, figurasVisibles, paintedTokens, nombreDePlantilla, conDosOnces]);
 
   /** Las elegidas que siguen en la escena (una escena nueva no hereda nada raro). */
   const elegidasVivas = useMemo(() => {
@@ -2578,7 +2623,7 @@ export default function TacticsBoard({
                     <Chip
                       activo={nombresEnMovil}
                       onClick={() => setNombresEnMovil(!nombresEnMovil)}
-                      title="En el móvil, el nombre bajo cada ficha también (si no, sólo el dorsal y el nombre de la que se toca)"
+                      title="En el móvil, el apellido bajo cada ficha (encima si no cabe); apagado, sólo el dorsal y el nombre de la que se toca"
                     >
                       <Tag size={12} />
                       Nombres en el móvil
@@ -3249,9 +3294,10 @@ export default function TacticsBoard({
               const anclaY = figura ? 0 : style.radius * 0.55;
 
               const nombreFicha = nombreDePlantilla(token);
-              const nombreLargo = nombreFicha && nombresVisibles && (!muyEstrecho || exporting || elegida || nombresEnMovil) ? nombreCorto(nombreFicha) : "";
-              /* En el móvil, con la letra a ~11 px, el apellido solo si el nombre pasa de 9 letras («Chema Núñez» → «Núñez»): sin pisarse con el de al lado. */
-              const nombre = muyEstrecho && !exporting && nombreLargo.length > 9 && nombreLargo.includes(" ") ? nombreLargo.split(" ").slice(-1)[0] : nombreLargo;
+              const lugarNombre = sitioDelNombre.get(token.id);
+              const nombreLargo = nombreFicha && nombresVisibles && (!muyEstrecho || exporting || elegida || (nombresEnMovil && lugarNombre !== null)) ? nombreCorto(nombreFicha) : "";
+              /* En el móvil, con la letra a ~11 px, el apellido solo si el nombre pasa de 9 letras («Chema Núñez» → «Núñez») o si están los dos onces: sin pisarse con el de al lado. */
+              const nombre = muyEstrecho && !exporting && (nombreLargo.length > 9 || conDosOnces) && nombreLargo.includes(" ") ? nombreLargo.split(" ").slice(-1)[0] : nombreLargo;
 
               return (
                 <g
@@ -3437,7 +3483,7 @@ export default function TacticsBoard({
 
                   {nombre && !figura && (
                     <text
-                      y={style.radius + 2.1}
+                      y={lugarNombre === "arriba" ? -(style.radius + 1) : style.radius + 2.1}
                       textAnchor="middle"
                       fontSize={1.55}
                       /* En el móvil el campo mide 350 px y 1,55 eran unos 5 px: se sube a ~9 px (10/11/2026, jueces) y a ~11 px (20/11/2026, ronda 5). */

@@ -546,7 +546,7 @@ export function VideosDelCanal({
 
   /* ------------------------- QUÉ LISTA ES ------------------------ */
 
-  const lista = useMemo(() => {
+  const listaElegida = useMemo(() => {
     const listas = estado.fase === "listo" ? estado.listas : [];
 
     if (listas.length === 0) return null;
@@ -574,19 +574,24 @@ export function VideosDelCanal({
   | propósito, la única defensa es decirlo: si el nombre de la lista no se
   | parece al del equipo, se avisa y se quita de un clic.
   */
-  const puestaAMano = Boolean(
-    lista && elegidas.porEquipo?.[clave] === lista.id,
-  );
-
-  const sospechosa = puestaAMano && lista ? parecido(lista.nombre, equipo) < 0.6 && !buscaLista([lista], equipo, jornadasDelEquipo) : false;
+  /*
+  | 28/12/2026 (los tres jueces): ya no hace falta que esté puesta a mano para
+  | sospechar. Una lista cuyo nombre no es el de este equipo ni la encuentra
+  | `buscaLista` para él no se pinta NUNCA: ni sus vídeos, ni su cuenta («16
+  | vídeos», «Todos los vídeos 16»), ni el bloque «Otro partido». Para la
+  | pantalla es como si no hubiera lista (`lista` = null); el aviso y «Quitar
+  | el emparejado» quedan para el administrador, plegados.
+  */
+  const sospechosa = listaElegida ? parecido(listaElegida.nombre, equipo) < 0.6 && !buscaLista([listaElegida], equipo, jornadasDelEquipo) : false;
+  const lista = sospechosa ? null : listaElegida;
 
   /*
   | 27/12/2026 (los tres jueces): con una lista que no es de este rival («J17
   | Huesca» puesta para el CE Europa) no se asigna NINGÚN corte a sus jugadores:
-  | casados por dorsal, los del Huesca salían con nombres del Europa. Sus cortes
-  | van aparte, con el nombre de ese partido, y no cuentan en la radiografía.
+  | casados por dorsal, los del Huesca salían con nombres del Europa. Desde el
+  | 28/12/2026 esa lista ni se pinta (`lista` = null arriba).
   */
-  const conQuienCasar = useMemo(() => (sospechosa ? [] : plantilla), [sospechosa, plantilla]);
+  const conQuienCasar = plantilla;
 
   const olvidaLaLista = () =>
     setElegidas((actual) => {
@@ -1021,16 +1026,18 @@ export function VideosDelCanal({
     );
   }
 
-  /* El aviso de una lista puesta a mano que no parece de este rival: en las dos pestañas. */
+  /* El aviso de una lista emparejada que no es de este rival: sólo el administrador, plegado (28/12/2026). */
   const avisoSospechosa =
-    sospechosa && lista ? (
-      <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-400/30 bg-amber-400/[0.07] px-4 py-3">
-        <AlertTriangle size={15} className="shrink-0 text-amber-300" />
-
+    admin && sospechosa && listaElegida ? (
+      <details className="mt-3 rounded-2xl border border-amber-400/30 bg-amber-400/[0.07] px-4 py-2">
+        <summary className="flex cursor-pointer list-none items-center gap-2 py-1 text-[12px] font-semibold text-white/75">
+          <AlertTriangle size={14} className="shrink-0 text-amber-300" aria-hidden />
+          Emparejado que no es de {equipo}
+        </summary>
+        <div className="flex flex-wrap items-center gap-3 pb-2 pt-1">
         <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-white/70">
-          «{lista.nombre}» no es la lista de <strong>{equipo}</strong> (está
-          puesta a mano): sus cortes van aparte, abajo, y no se asignan a
-          ningún jugador de {equipo}.
+          «{listaElegida.nombre}» no es la lista de <strong>{equipo}</strong>: no
+          se enseña a nadie ni se asigna a sus jugadores.
         </p>
 
         <button
@@ -1040,7 +1047,8 @@ export function VideosDelCanal({
         >
           Quitar el emparejado
         </button>
-      </div>
+        </div>
+      </details>
     ) : null;
 
   /*
@@ -1159,22 +1167,25 @@ export function VideosDelCanal({
       | último partido (los tres de `VideosDelRival`), y la lista del canal. Ya
       | no se dice «No hay cortes de la J18»: cada ficha dice de qué lista es.
       */}
-      {!cargandoVideos && !falloVideos && (!lista || videos.length === 0 || sospechosa) && (
-        <div className="mt-3 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-4">
-          <p className="text-sm font-medium text-white/85">
-            {(!lista || sospechosa ? `Los cortes de ${equipo} aún no están en el canal` : `La lista «${etiquetaLista}» todavía no tiene cortes`) +
-              (golesArriba ? "." : ": ver sus goles en vídeo.")}
-          </p>
-          <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
+      {/*
+      | 28/12/2026 (los tres jueces): sin la frase de lo que falta («Los cortes
+      | de … aún no están»). Sólo los botones que abren vídeo, con el título
+      | «{equipo} en vídeo»; si ya salen arriba (radiografía), aquí nada. «Abrir
+      | la lista del canal» es para emparejar: sólo el administrador.
+      */}
+      {!cargandoVideos && !falloVideos && (!lista || videos.length === 0) && (!golesArriba || (admin && onIrALista)) && (
+        <div className="mt-3 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
+          {!golesArriba && <p className="text-sm font-semibold text-white/85">{equipo} en vídeo</p>}
+          <div className={`flex min-w-0 flex-wrap items-center gap-2 ${golesArriba ? "" : "mt-2"}`}>
             {!golesArriba && <VideosDelRival rival={equipo} etiqueta={`${equipo} · vídeo`} />}
-            {onIrALista && (
+            {admin && onIrALista && (
               <button
                 type="button"
                 onClick={onIrALista}
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 text-[13px] font-semibold text-white/80 transition hover:border-[#C8A96B] hover:text-white"
               >
                 <ListVideo size={13} aria-hidden />
-                Abrir la lista del canal
+                {lista ? "Abrir la lista del canal" : "Emparejar la lista del canal"}
               </button>
             )}
           </div>
@@ -1322,7 +1333,7 @@ export function VideosDelCanal({
             })}
             {grupos.sueltos.length > 0 && (
               <option value={SUELTOS} className="bg-[#11161C]">
-                {sospechosa ? "Otro partido" : "Del equipo"} ({grupos.sueltos.length})
+                Del equipo ({grupos.sueltos.length})
               </option>
             )}
           </select>
@@ -1370,7 +1381,7 @@ export function VideosDelCanal({
             <Chip
               activo={soloDe === SUELTOS}
               onClick={() => setSoloDe(soloDe === SUELTOS ? "" : SUELTOS)}
-              texto={sospechosa ? "Otro partido" : "Del equipo"}
+              texto="Del equipo"
               cuenta={grupos.sueltos.length}
             />
           )}
@@ -1581,7 +1592,8 @@ export function VideosDelCanal({
       | sus clips de Hudl para ver o bajar: ningún titular se queda sin vídeo
       | si lo hay en Hudl. Sale también sin lista en el canal.
       */}
-      {!cargandoVideos && !falloVideos && !soloDe && !termino && (() => {
+      {/* 28/12/2026 (marketing): con la radiografía arriba (golesArriba), sus filas ya llevan ficha, duelo, etiquetas y ▶ Su vídeo: sin rejilla repetida. */}
+      {!golesArriba && !cargandoVideos && !falloVideos && !soloDe && !termino && (() => {
         const conVideo = new Set(grupos.jugadores.map((g) => g.jugador));
         const resto = plantilla
           .filter((j) => j.titular && !conVideo.has(j.nombre))
@@ -1591,7 +1603,7 @@ export function VideosDelCanal({
       })()}
 
       {/* Sin cortes en el canal, el resto de la plantilla (los titulares ya van arriba). */}
-      {!cargandoVideos && (!lista || sospechosa || (!falloVideos && videos.length === 0)) && <PlantillaSinVideos equipo={equipo} plantilla={plantilla} />}
+      {!cargandoVideos && (!lista || (!falloVideos && videos.length === 0)) && <PlantillaSinVideos equipo={equipo} plantilla={plantilla} />}
 
       {!cargandoVideos &&
         agrupado &&
@@ -1601,7 +1613,7 @@ export function VideosDelCanal({
             <header className="mb-3 flex flex-wrap items-baseline gap-2">
               <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/60">
                 <Users size={13} />
-                {sospechosa ? `Otro partido · ${etiquetaLista || lista?.nombre || ""}` : "Del equipo"}
+                Del equipo
               </h2>
 
               <span className="text-[11px] text-white/35">
@@ -1610,7 +1622,7 @@ export function VideosDelCanal({
               </span>
 
               <span className="w-full text-[11px] leading-relaxed text-white/30 sm:w-auto">
-                {sospechosa ? `No son de ${equipo}: no se asignan a sus jugadores.` : "Partidos enteros, balón parado, análisis de bloque."}
+                Partidos enteros, balón parado, análisis de bloque.
                 <Explicativo>
                   {" "}Lo que no habla de un jugador concreto. Si alguno sí es de uno, basta con
                   poner su nombre en el título del vídeo en YouTube.

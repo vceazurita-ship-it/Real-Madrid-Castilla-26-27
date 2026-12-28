@@ -575,6 +575,20 @@ export default function ScoutRivalIndividual() {
     return { claves: new Set(claves.filter((c) => !fuera.some((j) => j.clave === c))), fuente };
   }, [squads, equipo, clavesDe, filasDe, onceDe, informes, probable]);
 
+  /* Con el dorsal repetido, ¿cuántos titulares del once lo llevan? Uno: se le queda; dos o más: a nadie. */
+  const dorsalDeLaFila = useCallback(
+    (dorsal: string, titular: boolean) => {
+      if (!dorsal || !dorsalesRepetidos.has(dorsal)) return dorsal;
+      if (!titular) return "";
+      const titularesConEl = (dorsalesRepetidos.get(dorsal) ?? []).filter((nombre) => {
+        const clave = clavesDe[`${equipo}|${nombre}`];
+        return Boolean(clave) && once.claves.has(clave!);
+      });
+      return titularesConEl.length === 1 ? dorsal : "";
+    },
+    [dorsalesRepetidos, clavesDe, equipo, once],
+  );
+
   /* Dónde cae cada titular en su once, con la cuenta del campograma de /rivals (la de Duelos). */
   /* Con los titulares (18/11/2026): uno por hueco, el mismo once de /rivals (11 en 11, nunca dos laterales derechos). Desde el 27/11, el mismo cálculo. */
   const colocacion = probable.colocacion;
@@ -619,14 +633,20 @@ export default function ScoutRivalIndividual() {
         /* Como en Plantillas, con tildes y en caja de nombre: «SAMU VAZQUEZ» → «Samu Vázquez» (07/11/2026). */
         nombre: conTildes(comoNombre(jugador.nombre)),
         hoja: jugador.nombre,
-        dorsal: dorsalesRepetidos.has(String(jugador.dorsal ?? "").trim()) ? "" : jugador.dorsal,
+        /*
+        | 28/12/2026 (fútbol): Alex Cano y A. Campeny salían sin dorsal y la Ficha
+        | les da el 4 y el 5. El dorsal repetido se queda en el único titular que
+        | lo lleva (el otro es suplente); sólo si lo llevan dos titulares no se
+        | pinta en ninguno (error de la hoja RIVALES, que corrige el analista).
+        */
+        dorsal: dorsalDeLaFila(String(jugador.dorsal ?? "").trim(), titular) || undefined,
         /* El rótulo de Plantillas rivales: «MEDIO CENTRO» → «Mediocentro» (08/11/2026, jueces). */
         puesto,
         etiquetas: etiquetasDe[`${equipo}|${jugador.nombre}`] ?? [],
         titular,
         };
       }),
-    [squads, equipo, etiquetasDe, clavesDe, once, colocacion, filasDe, statsDoc, dorsalesRepetidos, perfilPorFicha, minutosOpta, xgPorFicha],
+    [squads, equipo, etiquetasDe, clavesDe, once, colocacion, filasDe, statsDoc, dorsalDeLaFila, perfilPorFicha, minutosOpta, xgPorFicha],
   );
 
   const titulares = useMemo(() => plantilla.filter((j) => j.titular), [plantilla]);

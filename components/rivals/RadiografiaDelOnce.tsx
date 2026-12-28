@@ -15,13 +15,14 @@
 | el nombre baja a su tarjeta.
 */
 
-import { useMemo } from "react";
+import Link from "next/link";
+import { useMemo, useState } from "react";
 
 import { VideosDelRival } from "@/components/portada/VideosDelRival";
-import { useCuentaHudl } from "@/components/rivals/ClipsDeHudl";
+import { ClipsHudlJugador, useCuentaHudl } from "@/components/rivals/ClipsDeHudl";
 import { EXPLOTABLE, LINEAS, PELIGRO, anclaDe, rangoDePuesto } from "@/components/rivals/VideosDelCanal";
 import { Bloque, ESTADO, Pastilla } from "@/components/ui/kit";
-import type { JugadorPlantilla, RasgoCorto } from "@/lib/rivals/youtube-listas";
+import { esEtiquetaDebil, etiquetaEnCaseta, type JugadorPlantilla, type RasgoCorto } from "@/lib/rivals/youtube-listas";
 import { LEYENDA_JERARQUIA, MINUTOS_TENDENCIA, jerarquiaDelOnce } from "@/lib/rivals/metricas-del-puesto";
 import { dibujoDeCampo } from "@/lib/rivals/campograma-motor";
 import { dibujoDeLasClaves, lineasDelDibujo, puestoDelBloque } from "@/lib/rivals/colocacion-once";
@@ -47,6 +48,24 @@ function EscalaPista() {
   );
 }
 
+/*
+| 28/12/2026 (análisis): un percentil medio no es explotable. Teto Martín salía
+| en verde con remates en P34: su cifra más baja, pero en la media. El verde
+| sólo con P30 o menos; por encima, su cifra más baja va en gris.
+*/
+const TECHO_EXPLOTABLE = 30;
+const GRIS = "rgb(148 163 184)";
+const colorFlojo = (r: RasgoCorto) => (r.percentil <= TECHO_EXPLOTABLE ? EXPLOTABLE : GRIS);
+
+/** «10 de 20» de un porcentaje con sus intentos (la base lo trae como «10 de 20 intentos»). */
+const deIntentos = (r: RasgoCorto) => /(\d+ de \d+) intentos/.exec(r.base)?.[1] ?? "";
+
+/** Sin percentil ni cifra de Opta: va a la línea final «También en su once». */
+const sinFila = (j: JugadorPlantilla) => !j.rasgos?.some((r) => r.signo === "▲" || r.signo === "▼") && !j.cifraOpta;
+
+/** El ancla de su fila en la radiografía (la de su tarjeta de cortes es `anclaDe`). */
+const anclaFila = (nombre: string) => `fila-${anclaDe(nombre)}`;
+
 /** La pista de percentil: 0 a la izquierda, 100 a la derecha, la mediana en medio. */
 function Pista({ fuerte, flojo }: { fuerte?: RasgoCorto; flojo?: RasgoCorto }) {
   return (
@@ -55,7 +74,7 @@ function Pista({ fuerte, flojo }: { fuerte?: RasgoCorto; flojo?: RasgoCorto }) {
       {flojo && (
         <span
           className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[0_0_0_2px_rgb(0_0_0_/_0.35)]"
-          style={{ left: `${Math.max(2, Math.min(98, flojo.percentil))}%`, background: EXPLOTABLE }}
+          style={{ left: `${Math.max(2, Math.min(98, flojo.percentil))}%`, background: colorFlojo(flojo) }}
         />
       )}
       {fuerte && (
@@ -131,6 +150,8 @@ export function RadiografiaDelOnce({
   }, [titulares, colocacion]);
 
   const ordenados = useMemo(() => grupos.flatMap((g) => g.jugadores.map((x) => x.j)), [grupos]);
+  /* Los clips de Hudl abiertos bajo una fila («▶ Su vídeo» de quien no tiene cortes del canal). */
+  const [abierto, setAbierto] = useState<string | null>(null);
 
   if (!ordenados.length) return null;
 
@@ -182,6 +203,8 @@ export function RadiografiaDelOnce({
         ? capital(lectura.join("; "))
         : `Su once probable: ${ordenados.length} titulares`;
   const sinCortesSuyos = cortes !== null && conCorte.length === 0;
+  const tambien = ordenados.filter(sinFila);
+  const conPista = ordenados.some((j) => j.rasgos?.some((r) => r.signo === "▲" || r.signo === "▼"));
   const detalle = [
     cortes && deOtros > 0 ? `${deOtros} más de otros jugadores` : "",
     soloHudl > 0 ? `${soloHudl === ordenados.length - conCorte.length && conCorte.length > 0 ? "los otros " : ""}${soloHudl} con sus clips de Hudl` : "",
@@ -197,9 +220,9 @@ export function RadiografiaDelOnce({
   const pastilla = (tipo: "peligro" | "explotable", x: { j: JugadorPlantilla; r: RasgoCorto }) => (
     <a
       key={`${tipo}-${x.j.hoja ?? x.j.nombre}`}
-      href={`#${anclaDe(x.j.nombre)}`}
+      href={`#${anclaFila(x.j.nombre)}`}
       onClick={(e) => {
-        const destino = document.getElementById(anclaDe(x.j.nombre));
+        const destino = document.getElementById(anclaFila(x.j.nombre));
 
         if (!destino) return;
         e.preventDefault();
@@ -228,7 +251,7 @@ export function RadiografiaDelOnce({
           <>
             <span className="block">{fuente}.</span>
             <span className="mt-1 block">
-              En cada fila, ● su mejor cifra (rojo: su peligro) y ● la peor (verde: lo explotable) entre las métricas clave de su puesto, contra los de su puesto en la categoría (Wyscout, esta temporada): percentil de 0 a 100, a la derecha mejor; la raya es la mediana (P50). Quien no tiene minutos para el percentil lleva su cifra de Opta. Pasa el ratón por el puesto para ver contra cuántos se le compara y sus minutos.
+              En cada fila, ● su mejor cifra (rojo: lo que hace bien) y ● la peor entre las métricas clave de su puesto, contra los de su puesto en la categoría (Wyscout, esta temporada): percentil de 0 a 100, a la derecha mejor; la raya es la mediana (P50). La peor sólo es explotable (verde) con P30 o menos; si no, va en gris. En los porcentajes, entre paréntesis, de cuántos intentos sale («10 de 20»). Debajo, contra cuántos de su puesto se le compara y sus minutos en Wyscout. Quien no tiene minutos para el percentil lleva su cifra de Opta, o va al final en «También en su once».
             </span>
             <span className="mt-1 block">Peligro y explotable: {LEYENDA_JERARQUIA}.</span>
             {peligros.length > 0 && <span className="mt-1 block">▲ {lista(peligros.map(frase))}.</span>}
@@ -237,12 +260,13 @@ export function RadiografiaDelOnce({
         }
       >
         {/*
-        | SIN CORTES SUYOS, LO QUE SÍ HAY (27/12/2026, los tres jueces): sus
-        | goles, cómo le marcan y su último partido abren la pantalla, no al final.
+        | SIN CORTES SUYOS, LO QUE SÍ HAY (27/12/2026, los tres jueces; 28/12/2026):
+        | sin la frase de lo que falta. Sólo el título y los botones que abren
+        | vídeo: sus goles, cómo le marcan y su último partido.
         */}
         {sinCortesSuyos && (
           <div className="mb-3 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-3">
-            <p className="text-[13px] font-medium text-white/85">Los cortes de {equipo} aún no están: ver sus goles en vídeo.</p>
+            <p className="text-[13px] font-semibold text-white/85">{equipo} en vídeo</p>
             <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
               <VideosDelRival rival={equipo} etiqueta={`${equipo} · vídeo`} />
             </div>
@@ -258,44 +282,43 @@ export function RadiografiaDelOnce({
           </div>
         )}
 
+        {/*
+        | LA LEYENDA, ENCIMA DEL PRIMER GRÁFICO (28/12/2026, análisis): antes sólo
+        | estaba en el ⓘ del final y la pista se leía sin saber qué era cada bola.
+        */}
+        {conPista && (
+          <p className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/70">
+            <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: PELIGRO }} aria-hidden />rojo = lo que hace bien</span>
+            <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: EXPLOTABLE }} aria-hidden />verde = explotable (P{TECHO_EXPLOTABLE} o menos)</span>
+            <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: GRIS }} aria-hidden />gris = su cifra más baja, en la media</span>
+          </p>
+        )}
+
         {/* Por líneas del dibujo (18/11/2026): las mismas filas del campograma de /rivals. */}
         <ol className="mt-3 min-w-0 space-y-3">
-          {grupos.map((grupo) => (
+          {grupos.map((grupo) => {
+            const filas = grupo.jugadores.filter(({ j }) => !sinFila(j));
+
+            if (!filas.length) return null;
+
+            return (
             <li key={grupo.titulo} className="min-w-0">
               {/*
-              | 17/12/2026 (2.ª vuelta del estilo común, fútbol): «mejor que 8 de
-              | cada 10» no decía contra quién. El título de cada línea dice la
-              | población («frente a 127 centrales y 117 laterales de la
-              | categoría») y cada cifra va en percentil (P80).
+              | 28/12/2026 (fútbol): el título de la línea mezclaba poblaciones
+              | («118 laterales; 91 delanteros y 143 bandas») y no se sabía con
+              | quién iba cada uno. Ahora la población va en cada fila.
               */}
-              <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C8A96B]">
-                <span>
-                  {grupo.titulo} · <span className="tabular-nums">{grupo.jugadores.length}</span>
-                </span>
-                {(() => {
-                  const contra = [
-                    ...new Set(
-                      grupo.jugadores
-                        .map(({ j }) => /se le compara con (\d+ [^\s(·]+)/.exec(j.poblacion ?? "")?.[1] ?? "")
-                        .filter(Boolean),
-                    ),
-                  ];
-
-                  return contra.length ? (
-                    <span className="min-w-0 font-normal normal-case tracking-normal text-white/55">
-                      percentil frente a <span className="tabular-nums">{lista(contra)}</span> de la categoría (Wyscout)
-                    </span>
-                  ) : null;
-                })()}
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C8A96B]">
+                {grupo.titulo} · <span className="tabular-nums">{filas.length}</span>
               </p>
-              {grupo.jugadores.some(({ j }) => j.rasgos?.some((r) => r.signo === "▲" || r.signo === "▼")) && (
+              {filas.some(({ j }) => j.rasgos?.some((r) => r.signo === "▲" || r.signo === "▼")) && (
                 <div className="mt-1 grid min-w-0 grid-cols-1 gap-x-6 lg:grid-cols-2">
                   <EscalaPista />
-                  {grupo.jugadores.length > 1 && <span className="hidden lg:block"><EscalaPista /></span>}
+                  {filas.length > 1 && <span className="hidden lg:block"><EscalaPista /></span>}
                 </div>
               )}
               <ol className="grid min-w-0 grid-cols-1 gap-x-6 lg:grid-cols-2">
-                {grupo.jugadores.map(({ j, codigo, hueco }) => {
+                {filas.map(({ j, codigo, hueco }) => {
                   const fuerte = j.rasgos?.find((r) => r.signo === "▲");
                   const flojo = j.rasgos?.find((r) => r.signo === "▼");
                   const canal = cortes?.[j.nombre] ?? 0;
@@ -304,73 +327,127 @@ export function RadiografiaDelOnce({
                   const puesto = j.rol || hueco || j.puesto;
                   const veredicto = veredictos.get(j.hoja ?? j.nombre);
                   const tendencia = (j.minutosWyscout ?? MINUTOS_TENDENCIA) < MINUTOS_TENDENCIA;
-                  const baseFila = capital([puesto, j.poblacion].filter(Boolean).join("; ")) + (!j.poblacion && j.minutosWyscout ? ` · ${j.minutosWyscout}′ en Wyscout` : "");
+                  const contra = (j.poblacion ?? "").replace(/^se le compara con /, "frente a ").replace(/ · tendencia$/, "");
+                  const minutos = !contra && j.minutos ? `${j.minutos.toLocaleString("es-ES")}′` : "";
+                  const portero = /portero|guardameta/i.test(`${j.rol ?? ""} ${j.puesto ?? ""}`);
+                  const enCaseta = (j.etiquetas ?? []).map((e) => ({ texto: etiquetaEnCaseta(e, j, plantilla), debil: esEtiquetaDebil(e) })).filter((e) => e.texto);
+                  const clave = j.hoja ?? j.nombre;
+                  const conVideo = canal > 0 || deHudl > 0;
+                  const boton = "inline-flex min-h-8 items-center rounded-full border border-white/15 px-2.5 text-[12px] font-semibold text-white/80 transition hover:border-[#C8A96B]/60 hover:text-white";
 
                   return (
-                    <li key={j.hoja ?? j.nombre} className="min-w-0 border-t border-white/[0.06] py-2">
+                    <li key={clave} id={anclaFila(j.nombre)} className="min-w-0 scroll-mt-24 border-t border-white/[0.06] py-2">
                       <div className="flex min-w-0 items-center gap-2">
                         <span className="w-8 shrink-0 font-mono text-[11px] font-semibold uppercase tracking-wide text-white/45" title={hueco || grupo.titulo}>
                           {codigo}
                         </span>
                         {j.dorsal && <span className="shrink-0 font-mono text-[12px] font-semibold tabular-nums text-white/70">{j.dorsal}</span>}
-                        <a
-                          href={`#${anclaDe(j.nombre)}`}
-                          onClick={(e) => {
-                            const destino = document.getElementById(anclaDe(j.nombre));
-
-                            if (!destino) return;
-                            e.preventDefault();
-                            destino.scrollIntoView({ behavior: "smooth", block: "start" });
-                          }}
-                          className="min-w-0 shrink truncate text-sm font-semibold text-white hover:text-[#C8A96B] hover:underline"
-                        >
-                          {j.nombre}
-                        </a>
+                        <span className="min-w-0 shrink truncate text-sm font-semibold text-white">{j.nombre}</span>
                         {puesto && (
-                          <span className="hidden min-w-0 truncate text-[11px] text-white/50 sm:inline" title={baseFila}>
+                          <span className="hidden min-w-0 truncate text-[11px] text-white/50 sm:inline" title={puesto}>
                             {capital(puesto)}
                           </span>
                         )}
                         {veredicto && <Pastilla color={veredicto === "peligro" ? PELIGRO : EXPLOTABLE}>{veredicto === "peligro" ? "Peligro" : "Explotable"}</Pastilla>}
                         {tendencia && <Pastilla color={ESTADO.neutro} titulo={`${j.minutosWyscout ?? 0}′ en Wyscout: muestra corta`}>tendencia</Pastilla>}
-                        <span className="ml-auto flex shrink-0 gap-1.5 font-mono text-[11px] tabular-nums text-white/60">
-                          {canal > 0 && <span title="Cortes suyos en la lista del canal">▶ {canal}</span>}
-                          {deHudl > 0 && <span title="Clips suyos de Hudl para ver o bajar">⬇ {deHudl}</span>}
-                        </span>
                       </div>
+                      {/* A 390 px el puesto en su propia línea y entero, con salto de línea (28/12/2026: «Carrilero izquierdo en su once (lateral izquierdo de o…»). */}
+                      {puesto && <p className="ml-10 text-[12px] leading-snug text-white/55 sm:hidden">{capital(puesto)}</p>}
                       {(fuerte || flojo) && (
                         <div className="ml-10 min-w-0">
                           <Pista fuerte={fuerte} flojo={flojo} />
-                          <p className="flex min-w-0 flex-wrap gap-x-3 text-[12px] leading-snug text-white/75" title={baseFila}>
+                          <p className="flex min-w-0 flex-wrap gap-x-3 text-[12px] leading-snug text-white/75">
                             {fuerte && (
                               <span className="min-w-0">
                                 <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: PELIGRO }} aria-hidden />
-                                {fuerte.corta} <span className="font-mono tabular-nums text-white/55" title={fuerte.marca.replace(/^\s*·\s*/, "")}>P{Math.round(fuerte.percentil)}</span>
+                                {fuerte.corta}
+                                {deIntentos(fuerte) && <span className="font-mono tabular-nums text-white/55"> ({deIntentos(fuerte)})</span>}{" "}
+                                <span className="font-mono tabular-nums text-white/55" title={fuerte.marca.replace(/^\s*·\s*/, "")}>P{Math.round(fuerte.percentil)}</span>
                               </span>
                             )}
                             {flojo && (
                               <span className="min-w-0">
-                                <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: EXPLOTABLE }} aria-hidden />
-                                {flojo.corta} <span className="font-mono tabular-nums text-white/55" title={flojo.marca.replace(/^\s*·\s*/, "")}>P{Math.round(flojo.percentil)}</span>
+                                <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: colorFlojo(flojo) }} aria-hidden />
+                                {flojo.corta}
+                                {deIntentos(flojo) && <span className="font-mono tabular-nums text-white/55"> ({deIntentos(flojo)})</span>}{" "}
+                                <span className="font-mono tabular-nums text-white/55" title={flojo.marca.replace(/^\s*·\s*/, "")}>P{Math.round(flojo.percentil)}</span>
                               </span>
                             )}
                           </p>
                         </div>
                       )}
+                      {/* Sin percentil (27/12/2026): su cifra de Opta. */}
+                      {!fuerte && !flojo && j.cifraOpta && <p className="ml-10 min-w-0 text-[12px] leading-snug text-white/75">{j.cifraOpta}</p>}
+                      {/* Contra quién y con cuántos minutos, en cada fila (28/12/2026, análisis y fútbol). */}
+                      {(contra || minutos) && <p className="ml-10 mt-0.5 min-w-0 text-[11.5px] leading-snug text-white/55">{contra || minutos}</p>}
                       {/*
-                      | Sin percentil (27/12/2026, análisis y fútbol): ni barra vacía ni
-                      | el puesto otra vez. Su cifra de Opta si la hay; si no, el puesto
-                      | sólo en el móvil, donde la cabecera no lo enseña.
+                      | 28/12/2026 (marketing y fútbol): el once salía dos veces (estas
+                      | filas y once tarjetas debajo). Las etiquetas del analista y los
+                      | botones de la tarjeta vienen aquí: Su ficha, Su duelo y ▶ Su
+                      | vídeo (sus cortes del canal o sus clips de Hudl, sólo si los hay).
                       */}
-                      {!fuerte && !flojo && j.cifraOpta && <p className="ml-10 min-w-0 text-[12px] leading-snug text-white/75" title={baseFila}>{j.cifraOpta}</p>}
-                      {!fuerte && !flojo && !j.cifraOpta && puesto && <p className="ml-10 truncate text-[12px] text-white/50 sm:hidden" title={baseFila}>{capital(puesto)}</p>}
+                      <div className="ml-10 mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5">
+                        {enCaseta.map((e, i) => (
+                          <Pastilla key={`${e.texto}-${i}`} color={e.debil ? EXPLOTABLE : PELIGRO} titulo={`${e.debil ? "Explotable" : "Hace bien"}: ${e.texto}`}>
+                            <span className="sr-only">{e.debil ? "Explotable: " : "Hace bien: "}</span>
+                            {e.texto.split(":")[0].trim()}
+                          </Pastilla>
+                        ))}
+                        <Link href={`/rivals?equipo=${encodeURIComponent(equipo)}${j.clave ? `&jugador=${encodeURIComponent(j.clave)}` : ""}`} className={boton}>
+                          Su ficha
+                        </Link>
+                        {!portero && (
+                          <Link href={`/duelos?equipo=${encodeURIComponent(equipo)}&jugador=${encodeURIComponent(j.nombre)}`} className={boton}>
+                            Su duelo
+                          </Link>
+                        )}
+                        {conVideo && (
+                          <button
+                            type="button"
+                            className={boton}
+                            aria-expanded={canal > 0 ? undefined : abierto === clave}
+                            title={canal > 0 ? `Sus ${canal} cortes del canal` : `Sus ${deHudl} clips de Hudl`}
+                            onClick={() => {
+                              const destino = canal > 0 ? document.getElementById(anclaDe(j.nombre)) : null;
+
+                              if (destino) destino.scrollIntoView({ behavior: "smooth", block: "start" });
+                              else setAbierto((a) => (a === clave ? null : clave));
+                            }}
+                          >
+                            ▶ Su vídeo <span className="ml-1 font-mono tabular-nums text-white/55">{canal > 0 ? canal : deHudl}</span>
+                          </button>
+                        )}
+                      </div>
+                      {abierto === clave && deHudl > 0 && (
+                        <ClipsHudlJugador className="ml-10 mt-2" equipo={equipo} jugador={{ nombres: [j.nombre, j.hoja], dorsal: j.dorsal }} plantilla={paraHudl} />
+                      )}
                     </li>
                   );
                 })}
               </ol>
             </li>
-          ))}
+            );
+          })}
         </ol>
+
+        {/*
+        | SIN CIFRAS, EN UNA LÍNEA (28/12/2026, fútbol y análisis): Joan Puig y
+        | Tito salían con la fila vacía. Quien no tiene percentil ni cifra de
+        | Opta va al final, con su puesto y sus minutos.
+        */}
+        {tambien.length > 0 && (
+          <p className="mt-3 min-w-0 border-t border-white/[0.06] pt-2 text-[12px] leading-snug text-white/70">
+            <span className="font-semibold text-white/85">También en su once</span>, sin minutos para el percentil:{" "}
+            {lista(
+              tambien.map((j) => {
+                const datos = [j.rol || j.puesto ? capital(j.rol || j.puesto || "") : "", j.minutos ? `${j.minutos.toLocaleString("es-ES")}′` : ""].filter(Boolean).join(", ");
+
+                return `${j.dorsal ? `${j.dorsal} ` : ""}${j.nombre}${datos ? ` (${datos})` : ""}`;
+              }),
+            )}
+            .
+          </p>
+        )}
       </Bloque>
     </div>
   );

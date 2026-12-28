@@ -48,7 +48,7 @@ import {
   DIBUJO_DE_PARTIDA,
 } from "@/lib/tactics/dosOnces";
 import { emptyDoc, normalizeDoc, tacticId } from "@/lib/tactics/helpers";
-import { bajasDelRival, escenasSinNumeroRepetido, fichasDeSuOnceMarcado, idEscenaOnces, onceIncompleto, oncesDeLaSemana, semanaActual, tableroSinTocar } from "@/lib/tactics/oncesSemana";
+import { bajasDelRival, escenasSinNumeroRepetido, fichasDeSuOnceMarcado, idEscenaOnces, onceIncompleto, oncesDeLaSemana, semanaActual, semanaSinHuella, tableroSinTocar } from "@/lib/tactics/oncesSemana";
 import type { RivalSquad } from "@/lib/tactics/rivals";
 import type { TacticsDoc } from "@/lib/tactics/types";
 import { cn } from "@/lib/utils";
@@ -862,7 +862,8 @@ function BoardEditor({
         const previo = normalizeDoc(docVivo.current, nombre);
         const conNombre = (tokens: TacticsDoc["scenes"][number]["tokens"] | undefined) => (tokens ?? []).filter((t) => (t.nombre ?? "").trim()).length;
         const mejora = (base: TacticsDoc) => conNombre(onces.tokens) > conNombre(base.scenes[0]?.tokens);
-        const toca = (base: TacticsDoc) => forzar || base.semanaOnces !== onces.semana || (siCompleta && mejora(base));
+        /* 28/12/2026: la marca lleva detrás la huella de su colocación; aquí sólo cuenta la semana (lo de la colocación lo decide el aviso). */
+        const toca = (base: TacticsDoc) => forzar || semanaSinHuella(base.semanaOnces) !== semanaSinHuella(onces.semana) || (siCompleta && mejora(base));
 
         if (toca(previo)) setAntesDelRelleno(previo);
 
@@ -1025,6 +1026,12 @@ function BoardEditor({
           if (!vivo) return;
           if (esperado && mismoClub(esperado.rival, partido.rival)) {
             distinto = esperado.tokens.some((t) => t.kind === "away" && t.id.startsWith("rival-") && !tablero.has(t.id));
+            /*
+            | 28/12/2026 (jueces): los mismos once pero en otro sitio (Coto de
+            | central y Campeny de carrilero, al revés que la Ficha) también es
+            | otro once: la huella de su colocación va en la marca.
+            */
+            if (!distinto && semanaSinHuella(esperado.semana) === semanaSinHuella(semana)) distinto = esperado.semana !== semana;
           }
         }
 
@@ -1107,7 +1114,7 @@ function BoardEditor({
     void semanaActual().then((s) => {
       if (!s) return;
 
-      if (s.semana !== doc.semanaOnces) void rellenaSemana(false);
+      if (s.semana !== semanaSinHuella(doc.semanaOnces)) void rellenaSemana(false);
       /* Misma semana pero con menos de once en un equipo: no se da por bueno (29/10/2026). */
       else if (onceIncompleto(doc.scenes[0]?.tokens)) void rellenaSemana(false, true);
     });
@@ -1255,8 +1262,8 @@ function BoardEditor({
         <div className="flex flex-wrap items-center gap-2">
         {deLaSemana && suOnceDistinto && suOnceDistinto === doc.semanaOnces && !rellenando && (
           <span className="inline-flex items-center gap-1">
-            <Pastilla color={ESTADO.medio} titulo="Su once del tablero no es el de Plantillas y Duelos">Su once no es el de Plantillas</Pastilla>
-            <InfoTip etiqueta="Por qué sale este aviso">Su once del tablero no es el de Plantillas y Duelos (el once probable guardado del rival). Actualízalo para que la charla enseñe el mismo.</InfoTip>
+            <Pastilla color={ESTADO.medio} titulo="Su once del tablero, o dónde juega cada uno, no es el de la Ficha y Duelos">Su once no es el de la Ficha</Pastilla>
+            <InfoTip etiqueta="Por qué sale este aviso">Su once del tablero no es el de la Ficha del rival y Duelos: faltan titulares o alguno está en otro sitio (la colocación del campograma de /rivals). Actualízalo para que la charla enseñe el mismo.</InfoTip>
             <button
               type="button"
               onClick={() => {

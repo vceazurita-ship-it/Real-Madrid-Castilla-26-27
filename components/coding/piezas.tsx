@@ -225,7 +225,8 @@ export function PanelJugadores({
     : jugadores;
 
   return (
-    <div className="space-y-2">
+    /* 28/12/2026 (jueces de análisis y fútbol): dos columnas sólo si el panel mide más de 26 rem (en la columna estrecha de 1440 px la tecla cortaba «A. CAMPEN»). */
+    <div className="@container space-y-2">
       {conBuscador && (
         <label className="block">
           <span className="sr-only">Buscar jugador por nombre o dorsal</span>
@@ -245,7 +246,7 @@ export function PanelJugadores({
         </p>
       )}
 
-    <ul className="grid gap-1.5 sm:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-1.5 @[26rem]:grid-cols-2">
       {visibles.map((jugador) => {
         const seleccionado = jugador.id === activo;
         const tecla = teclas[jugador.id] ?? "";
@@ -280,11 +281,19 @@ export function PanelJugadores({
               | tecla, pequeña y con aspecto de tecla, a la derecha y sólo con
               | teclado (en una pantalla táctil no sirve).
               */}
-              <span
-                aria-label={dorsal != null ? `Dorsal ${dorsal}` : undefined}
-                className={`w-7 shrink-0 text-center font-mono text-base font-bold tabular-nums ${seleccionado ? "text-white" : "text-white/80"}`}
-              >
-                {dorsal ?? ""}
+              {/* 28/12/2026 (jueces): la tecla va bajo el dorsal, no a la derecha: el nombre y el puesto caben enteros. */}
+              <span className="flex w-7 shrink-0 flex-col items-center gap-0.5">
+                <span
+                  aria-label={dorsal != null ? `Dorsal ${dorsal}` : undefined}
+                  className={`text-center font-mono text-base font-bold leading-none tabular-nums ${seleccionado ? "text-white" : "text-white/80"}`}
+                >
+                  {dorsal ?? ""}
+                </span>
+                {teclaVisible ? (
+                  <span className="hidden sm:pointer-fine:inline-flex" aria-label={`Tecla ${teclaVisible}`}>
+                    <Tecla activa={seleccionado}>{teclaVisible}</Tecla>
+                  </span>
+                ) : null}
               </span>
 
               {jugador.foto ? (
@@ -333,11 +342,6 @@ export function PanelJugadores({
                 </span>
               )}
 
-              {teclaVisible ? (
-                <span className="hidden shrink-0 sm:pointer-fine:inline-flex" aria-label={`Tecla ${teclaVisible}`}>
-                  <Tecla activa={seleccionado}>{teclaVisible}</Tecla>
-                </span>
-              ) : null}
             </button>
           </li>
         );
@@ -628,9 +632,10 @@ export function MarcadorCoding({
             </span>
             {total + aparte > 0 ? (
               /* 17/11/2026 (ronda 20, análisis): el mismo recuento que la lista: los del partido y, aparte, los clips de jugador. */
-              <span className="flex min-w-0 items-baseline gap-2" title={aparte > 0 ? (total > 0 ? `${total} de partido, ${aparte} ${aparte === 1 ? "vídeo entero" : "vídeos enteros"} de jugador` : aparte === 1 ? "Es un vídeo entero de jugador" : `Son ${aparte} vídeos enteros de jugador`) : undefined}>
-                <b className="font-mono text-2xl font-bold leading-none tabular-nums text-white">{total + aparte}</b>
-                <span className="text-[12px] text-white/60">{total + aparte === 1 ? "corte" : "cortes"}</span>
+              /* 28/12/2026 (jueces de análisis): un vídeo entero de jugador no es un corte; la cifra cuenta sólo los cortes («0 cortes · 1 vídeo entero de jugador»). */
+              <span className="flex min-w-0 items-baseline gap-2">
+                <b className="font-mono text-2xl font-bold leading-none tabular-nums text-white">{total}</b>
+                <span className="text-[12px] text-white/60">{total === 1 ? "corte" : "cortes"}</span>
                 {duracion ? (
                   <>
                     <span className="text-white/30" aria-hidden>·</span>
@@ -643,16 +648,7 @@ export function MarcadorCoding({
 
           {total + aparte > 0 && (aparte > 0 || pie) ? (
             <p className="mt-1 truncate text-right text-[11px] text-white/55">
-              {[
-                aparte > 0
-                  ? total > 0
-                    ? `${total} de partido, ${aparte} ${aparte === 1 ? "vídeo entero" : "vídeos enteros"} de jugador`
-                    : aparte === 1
-                      ? "un vídeo entero de jugador"
-                      : `${aparte} vídeos enteros de jugador`
-                  : "",
-                pie ?? "",
-              ]
+              {[aparte > 0 ? `${aparte} ${aparte === 1 ? "vídeo entero" : "vídeos enteros"} de jugador` : "", pie ?? ""]
                 .filter(Boolean)
                 .join(" · ")}
             </p>

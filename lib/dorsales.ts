@@ -79,6 +79,22 @@ const POR_NOMBRE = new Map(
   DORSALES.map((uno) => [normalizePlayerName(uno.nombre), uno.dorsal]),
 );
 
+/*
+| LA GRAFÍA DEL CLUB (28/12/2026, jueces de análisis y fútbol): la hoja escribe
+| «Óscar Nassei» y el club, Opta y Wyscout «Naasei»; ABP del rival ponía
+| «Ó. Nassei» en las marcas y Área del rival «Naasei». Lo que se ENSEÑA sale
+| con la grafía del club; el cruce con la hoja sigue siendo por su nombre.
+*/
+const GRAFIA_CLUB: Record<string, string> = {
+  [normalizePlayerName("Óscar Nassei")]: "Óscar Naasei",
+  [normalizePlayerName("Oscar Nassei")]: "Óscar Naasei",
+};
+
+/** El nombre con la grafía del club («Óscar Nassei» de la hoja → «Óscar Naasei»); el resto, tal cual. */
+export function nombreDelClub(nombre: string): string {
+  return GRAFIA_CLUB[normalizePlayerName(nombre)] ?? nombre;
+}
+
 /** El dorsal de un jugador por su nombre de la hoja, si se sabe. */
 export function dorsalDe(nombre: string): number | undefined {
   return POR_NOMBRE.get(normalizePlayerName(nombre));

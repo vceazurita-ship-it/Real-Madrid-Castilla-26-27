@@ -29,7 +29,7 @@ import { nombreDeRival } from "@/lib/rivals/nombre-jugador";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import type { FilaJugador } from "@/lib/data-analisis/leer";
 import { traeJson } from "@/lib/hojaCsv";
-import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
+import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, num, type TablaOpta } from "@/lib/opta";
 import { leeEventos, leeJugadores } from "@/lib/opta-directo-mapas";
 import { casaEquipo, pistaDe, rematesDe } from "@/lib/opta-eventos";
 import { MAX_PARTIDOS_MAPA } from "@/lib/rivals/por-arriba";
@@ -52,6 +52,8 @@ import {
 } from "@/lib/rivals/su-nueve";
 
 const ID_IDEA = "x-idea-2127672677372776618-1";
+/** Con menos goles sin penalti, su acierto es tendencia (28/12/2026). */
+const GOLES_TENDENCIA = 5;
 const NARANJA = PEOR;
 
 const coma = (v: number, d = 2) => v.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -76,6 +78,8 @@ type Archivo = { partidos?: { partido?: string; fecha?: string; equipos?: string
 type DocDirecto = { eventos?: TablaOpta; jugadores?: TablaOpta };
 
 type FilaHoja = Record<string, unknown>;
+/* Sus goles en Opta (liga): para cuadrarlos con los de Wyscout y con los de la Ficha (28/12/2026). */
+type GolesOpta = { jugador: string; goles: number; penaltis: number; minutos: number };
 const txt = (v: unknown) => String(v ?? "").trim();
 
 /* `plantilla`: sus filas de la hoja de Plantillas rivales, para sacar el 9 de su once probable (27/12/2026). */
@@ -100,24 +104,28 @@ function useNueveDelOnce(equipo: string, plantilla: FilaHoja[], jugadores: FilaJ
   const listo = once.listo && !cargandoOpta && jugadores !== null;
 
   return useMemo(() => {
-    if (!listo || !jugadores || !plantilla.length) return { listo, nueve: null as PuntoNueve | null, ficha: null as FilaHoja | null };
+    if (!listo || !jugadores || !plantilla.length) return { listo, nueve: null as PuntoNueve | null, ficha: null as FilaHoja | null, opta: null as GolesOpta | null };
     const clave = claveDeFila;
     const bloque = (f: FilaHoja) => once.colocacion.get(clave(f)) ?? "";
     const delanteros = plantilla
       .filter((f) => once.titulares.has(clave(f)) && BLOQUES_NUEVE.includes(bloque(f)))
       .sort((a, b) => BLOQUES_NUEVE.indexOf(bloque(a)) - BLOQUES_NUEVE.indexOf(bloque(b)) || Number(txt(b.DORSAL) === "9") - Number(txt(a.DORSAL) === "9"));
     const ficha = delanteros[0] ?? null;
-    if (!ficha) return { listo, nueve: null, ficha: null };
+    if (!ficha) return { listo, nueve: null, ficha: null, opta: null };
     /* Su nombre de Opta, como alias para llegar a Wyscout. */
     const filasEq = aObjetos(tEquipos).map((f) => ({ teamId: String(f.teamId ?? ""), equipo: String(f.equipo ?? "") }));
     const teamId = filasEq.length ? casaEquipo(equipo, filasEq) : null;
-    const optaSuyos = teamId ? aObjetos(tJugadores).filter((f) => String(f.teamId ?? "") === teamId).map((f) => ({ jugador: String(f.jugador ?? "") })) : [];
+    const optaSuyos: GolesOpta[] = teamId
+      ? aObjetos(tJugadores)
+          .filter((f) => String(f.teamId ?? "") === teamId)
+          .map((f) => ({ jugador: String(f.jugador ?? ""), goles: Math.round(num(f.Goal) ?? 0), penaltis: Math.max(0, Math.round((num(f.Goal) ?? 0) - (num(f.GoalExPn) ?? num(f.Goal) ?? 0))), minutos: Math.round(num(f.Min) ?? 0) }))
+      : [];
     const deOpta = asignaPerfiles(plantilla, optaSuyos, clave);
     const wy = asignaPerfiles(plantilla, puntosDelRival(jugadores, equipo), clave, (f) => {
       const o = deOpta.get(clave(f));
       return o?.jugador ? [o.jugador] : [];
     });
-    return { listo, nueve: wy.get(clave(ficha)) ?? null, ficha };
+    return { listo, nueve: wy.get(clave(ficha)) ?? null, ficha, opta: deOpta.get(clave(ficha)) ?? null };
   }, [listo, jugadores, plantilla, once, equipo, tEquipos, tJugadores]);
 }
 
@@ -211,6 +219,8 @@ function Bloque({ equipo, plantilla }: { equipo: string; plantilla: FilaHoja[] }
   /* El nombre de su ficha («K. Noureddine»), no el de Wyscout («Khalid»). */
   const esElDelOnce = !!delOnce.nueve && nueve.jugador === delOnce.nueve.jugador && !!fichaNombre;
   const nombreNueve = esElDelOnce ? fichaNombre : apellido(nueve.jugador);
+  const golesSinPenalti = Math.round((nueve.npg * nueve.minutos) / 90);
+  const opta9 = esElDelOnce ? delOnce.opta : null;
   const titular = esElDelOnce ? titular0.replace(apellido(nueve.jugador), fichaNombre) : titular0;
 
   return (
@@ -245,8 +255,20 @@ function Bloque({ equipo, plantilla }: { equipo: string; plantilla: FilaHoja[] }
           />
         )}
         <Heroe etiqueta="xG sin penaltis /90" valor={coma(nueve.npxg)} pie={`${rXg.puesto}.º de ${rXg.de} · mediana ${coma(plano.medianaNpxg)}`} />
-        <Heroe etiqueta="Goles sin penaltis /90" valor={coma(nueve.npg)} pie={`${nueve.minutos}′ jugados`} />
+        {/* 28/12/2026 (análisis y fútbol): los goles en número, con «tendencia» si son pocos, y cuadrados con Opta y con la Ficha. */}
+        <Heroe
+          etiqueta="Goles sin penaltis /90"
+          valor={coma(nueve.npg)}
+          delta={golesSinPenalti < GOLES_TENDENCIA ? <Pastilla color={ESTADO.neutro} titulo={`Menos de ${GOLES_TENDENCIA} goles: tendencia, no patrón`}>tendencia</Pastilla> : undefined}
+          pie={`${golesSinPenalti} ${golesSinPenalti === 1 ? "gol" : "goles"} sin penalti en ${nueve.minutos}′ · Wyscout`}
+        />
       </div>
+      {opta9 && (
+        <p className="mt-2 text-[12px] leading-snug text-white/65">
+          <span className="font-semibold text-white/80">Sus goles, por fuente:</span> Wyscout, {golesSinPenalti} sin penalti en {nueve.minutos}′ · Opta, {opta9.goles} {opta9.goles === 1 ? "gol" : "goles"} ({opta9.penaltis === 0 ? "ninguno" : opta9.penaltis} de penalti) en {opta9.minutos}′, liga.{" "}
+          La Ficha del rival da los de BeSoccer, que cuentan toda su temporada y pueden sumar otra competición u otro equipo.
+        </p>
+      )}
 
       {plano.suyos.length > 1 && (
         <div className="mt-3 min-w-0">
@@ -275,7 +297,7 @@ function Bloque({ equipo, plantilla }: { equipo: string; plantilla: FilaHoja[] }
           <Arriba equipo={equipo} nueve={nueve} />
           {central && (
             <div className="portada-celda min-w-0 px-3 py-2.5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Quién le marca · nuestro mejor central por arriba</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Quién le marca en juego abierto · nuestro mejor central por arriba</p>
               <p className="fuente-club mt-0.5 text-[22px] font-bold uppercase leading-tight" style={{ color: ORO }}>
                 {apellido(central.jugador)}
               </p>

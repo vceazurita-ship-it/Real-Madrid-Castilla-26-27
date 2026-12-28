@@ -27,12 +27,18 @@ import { usePlayers } from "@/hooks/usePlayers";
 import { useRivalInforme } from "@/hooks/useRivalInforme";
 import Link from "next/link";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
-import { aObjetos, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
-import { casaEquipo } from "@/lib/opta-eventos";
+import { aObjetos, DOCS_OPTA, num, type TablaOpta } from "@/lib/opta";
+import { casaEquipo, pistaDe, rematesDe, saquesDe } from "@/lib/opta-eventos";
 import { golesAbpOpta, gruposDePartidos } from "@/lib/opta-abp";
+import { comoMarca } from "@/lib/abp/corner-como-marca";
+import { lanzadorAusente, SIN_JUGAR_AVISO } from "@/lib/abp/lanzador-ausente";
+import { nombreDelClub } from "@/lib/dorsales";
+import { asignaPerfiles } from "@/lib/rivals/perfil-wyscout";
+import type { FilaJugador } from "@/lib/data-analisis/leer";
+import type { PorDondeAtaca as DatosBandas } from "@/lib/rivals/por-donde-ataca";
 
 import { Entrenar } from "@/components/ui/textos-analisis";
-import { ESTADO, InfoTip, Pastilla } from "@/components/ui/kit";
+import { ESTADO, Heroe, InfoTip, Pastilla } from "@/components/ui/kit";
 import { useAmenazaDelRival } from "@/components/rivals/AmenazaDelRival";
 /* Un color por origen del gol (24/11/2026); la jugada, neutra. */
 const ORIGEN_GOL = [
@@ -529,8 +535,13 @@ function queHacemosConCentros(
   | seis líneas. A la vista, la orden con su base corta («26,0 % rematados, 71
   | de 273, 2.º de 20»); la frase entera, al ⓘ.
   */
+  /*
+  | 28/12/2026 (fútbol): «26,0 % de los centros que le hacen, rematados» estaba
+  | mal dicho: la cifra es de centros precisos (los que llegan a un compañero
+  | del que centra), no de remates.
+  */
   const cortoAcierta = aciertoRecibe
-    ? `${cifra1(aciertoRecibe.valor, aciertoRecibe.unidad)} de los centros que le hacen, rematados${aciertoRecibe.base ? `: ${Math.round(aciertoRecibe.base.arriba)} de ${Math.round(aciertoRecibe.base.abajo)}` : ""}${aciertoRecibe.puesto != null ? `; ${aciertoRecibe.puesto}.º de ${aciertoRecibe.de ?? equipos}` : ""}`
+    ? `${aciertoRecibe.valor < aciertoRecibe.mediana ? "sólo " : ""}el ${cifra1(aciertoRecibe.valor, aciertoRecibe.unidad)} de los centros que le hacen llega a un compañero del que centra${aciertoRecibe.base || aciertoRecibe.puesto != null ? ` (${[aciertoRecibe.base ? `${Math.round(aciertoRecibe.base.arriba)} de ${Math.round(aciertoRecibe.base.abajo)}` : "", aciertoRecibe.puesto != null ? `${aciertoRecibe.puesto}.º de ${aciertoRecibe.de ?? equipos}` : ""].filter(Boolean).join("; ")})` : ""}`
     : "";
   /* El objetivo con su decimal y su unidad: «14,5 centros por partido» (16/11/2026). */
   const objetivoCentros = (n: number, unidad: Unidad) => `${cifra1(n, unidad)} centros por partido`;
@@ -583,7 +594,7 @@ function queHacemosConCentros(
     : defiendeMal
       ? {
           rotulo: "Nuestro ataque · cuando les centramos",
-          frase: `defiende mal el centro (${cortoAcierta}): atacar el área con centro y tres rematadores`,
+          frase: `defiende mal el centro, ${cortoAcierta}: atacar el área con centro y tres rematadores`,
           detalle: `Como ${cuantoAcierta}, defiende mal el centro.`,
           tarea: `centro lateral con tres rematadores atacando primer palo, punto de penalti y segundo palo; objetivo en el partido: ${volumenObjetivo(
             Math.max(recibe.valor, recibe.mediana),
@@ -600,7 +611,7 @@ function queHacemosConCentros(
           ? {
               rotulo: "Nuestro ataque · cuando les centramos",
               frase: defiendeBien
-                ? `defiende bien el centro (${cortoAcierta}): probar primero por dentro y centrar sólo con el área cargada`
+                ? `defiende bien el centro, ${cortoAcierta}: probar primero por dentro y centrar sólo con el área cargada`
                 : `alternar el centro con el juego por dentro y centrar con el área cargada (tendencia, no rasgo)`,
               detalle: defiendeBien
                 ? `Le hacen ${cuantoRecibe}, cerca de lo normal en la liga, y ${cuantoAcierta}.`
@@ -681,22 +692,96 @@ function queHacemosConCentros(
 | dónde» era un recuadro de 5 líneas. Ahora la orden con su base en una línea, y
 | el dato entero, la consigna general y la fuente, al ⓘ.
 */
+/*
+| DE QUIÉN ES LA BANDA (28/12/2026, los tres jueces): «Cerrar la derecha antes
+| del centro» parecía contradecir el «por fuera, la izquierda» de «Por dónde
+| ataca». Son dos cuentas: allí, todas sus acciones por carril; aquí, sólo los
+| centros y desde qué lado sale cada uno. La orden dice de quién es la banda
+| («su derecha, nuestra izquierda»), y debajo, los centros de cada banda con la
+| otra cuenta al lado. La base («281 centros · 17 partidos…»), al ⓘ.
+*/
+const NUESTRA: Record<string, string> = { derecha: "izquierda", izquierda: "derecha" };
+const conDueno = (texto: string) => texto.replace(/\bla (derecha|izquierda)\b/g, (_, b: string) => `su ${b} (nuestra ${NUESTRA[b]})`);
+
+function useBandas(equipo: string, activo: boolean) {
+  const [estado, setEstado] = useState<{ equipo: string; datos: DatosBandas | null }>({ equipo: "", datos: null });
+
+  useEffect(() => {
+    if (!equipo || !activo) return;
+    let vivo = true;
+    /* La misma petición (y la misma caché) que «Por dónde ataca» y «Cómo nos hacen daño». */
+    traeJson<{ ok?: boolean } & Partial<DatosBandas>>(`/api/data-analisis?bandas=${encodeURIComponent(equipo)}`)
+      .then((r) => {
+        if (vivo) setEstado({ equipo, datos: r?.ok && Array.isArray(r.bandas) && r.total ? (r as DatosBandas) : null });
+      })
+      .catch(() => {
+        if (vivo) setEstado({ equipo, datos: null });
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [equipo, activo]);
+
+  return estado.equipo === equipo ? estado.datos : null;
+}
+
 function OrdenConQuien({ equipo, general, extra }: { equipo: string; general: string; extra?: ReactNode }) {
   const punto = useAmenazaDelRival(equipo).find((p) => p.clave === "centros");
-  const orden = punto?.orden || general;
+  const orden = conDueno(punto?.orden || general);
+  const bandas = useBandas(equipo, true);
+
+  /* Sus centros por banda (desde dónde sale cada uno) y su reparto de todas las acciones por carril, el de «Por dónde ataca». */
+  const reparto = (() => {
+    if (!bandas || !(bandas.total.centros > 0)) return null;
+    const de = (b: "izquierda" | "derecha" | "centro") => bandas.bandas.find((x) => x.banda === b);
+    const centros = (b: "izquierda" | "derecha") => de(b)?.acciones.centros ?? 0;
+    const acciones = (b: "izquierda" | "derecha" | "centro") => {
+      const p = de(b);
+      return p ? p.acciones.centros + p.acciones.regates + p.acciones.pasesArea + p.acciones.progresivas : 0;
+    };
+    const totalAcc = acciones("izquierda") + acciones("centro") + acciones("derecha");
+    const pctAcc = (b: "izquierda" | "derecha") => (totalAcc > 0 ? Math.round((acciones(b) / totalAcc) * 100) : 0);
+    const izq = centros("izquierda");
+    const der = centros("derecha");
+    if (izq + der === 0) return null;
+    const masCentros = der >= izq ? "derecha" : "izquierda";
+    const masAcciones = pctAcc("izquierda") >= pctAcc("derecha") ? "izquierda" : "derecha";
+    return { total: bandas.total.centros, izq, der, masCentros, masAcciones, pctIzq: pctAcc("izquierda"), pctDer: pctAcc("derecha") } as const;
+  })();
 
   return (
-    <p className="flex min-w-0 flex-wrap items-center gap-x-1.5">
-      <b className="text-white">Qué hacemos:</b>
-      <span className="min-w-0">{orden.charAt(0).toUpperCase() + orden.slice(1)}.</span>
-      {punto?.base && <span className="font-mono text-[12px] tabular-nums text-white/55">{punto.base}</span>}
-      <InfoTip etiqueta="De dónde sale la orden">
-        {punto && <span className="block">Quién y por dónde: {punto.dato}.</span>}
-        {punto && general && <span className="mt-1 block">Consigna general: {general}.</span>}
-        <span className="mt-1 block">La cifra es de Wyscout; la decisión y la tarea son criterio de juego a partir de ella.</span>
-        {extra}
-      </InfoTip>
-    </p>
+    <>
+      <p className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+        <b className="text-white">Qué hacemos:</b>
+        <span className="min-w-0">{orden.charAt(0).toUpperCase() + orden.slice(1)}.</span>
+        <InfoTip etiqueta="De dónde sale la orden">
+          {punto && <span className="block">Quién y por dónde: {punto.dato}.</span>}
+          {punto?.base && <span className="mt-1 block">Base: {punto.base}.</span>}
+          {punto && general && <span className="mt-1 block">Consigna general: {general}.</span>}
+          <span className="mt-1 block">
+            Izquierda y derecha son siempre las suyas: su derecha es nuestra izquierda. «Por dónde ataca» reparte todas sus acciones (centros, regates, pases al área y progresivas) por el carril del puesto de quien las hace; esta orden cuenta sólo los centros y el lado desde el que sale cada uno, así que pueden señalar bandas distintas.
+          </span>
+          <span className="mt-1 block">La cifra es de Wyscout; la decisión y la tarea son criterio de juego a partir de ella.</span>
+          {extra}
+        </InfoTip>
+      </p>
+      {reparto && (
+        <p className="min-w-0 text-[13px] leading-snug text-white/75">
+          {reparto.masAcciones !== reparto.masCentros ? (
+            <>
+              Llegan más por su {reparto.masAcciones} (<span className="font-mono tabular-nums">{reparto.masAcciones === "izquierda" ? reparto.pctIzq : reparto.pctDer} %</span> de sus acciones), pero centran más por su {reparto.masCentros}:{" "}
+            </>
+          ) : (
+            <>Centran más por su {reparto.masCentros}: </>
+          )}
+          <span className="font-mono tabular-nums text-white">{reparto.masCentros === "derecha" ? reparto.der : reparto.izq}</span> de sus{" "}
+          <span className="font-mono tabular-nums">{reparto.total}</span> centros (su {reparto.masCentros} = nuestra {NUESTRA[reparto.masCentros]}).{" "}
+          <span className="font-mono text-[12px] tabular-nums text-white/55">
+            Su izquierda {reparto.izq} · su derecha {reparto.der}
+          </span>
+        </p>
+      )}
+    </>
   );
 }
 
@@ -801,8 +886,63 @@ export function AbpWyscoutRival({
         porPartidoGrupo: suma.partidos ? suma.abp / suma.partidos : null,
       };
     };
-    return { ...propio, grupo: { aFavor: lado("aFavor"), enContra: lado("enContra") } };
+    return { ...propio, corners: Math.max(0, Math.round(num(fila.Corners) ?? 0)), grupo: { aFavor: lado("aFavor"), enContra: lado("enContra") } };
   }, [equipo, equiposOptaT, partidosOptaT]);
+
+  /*
+  | QUIÉN SACA SI NO JUEGA EL DE SIEMPRE Y QUIÉN REMATA SUS CÓRNERS, DE OPTA
+  | (28/12/2026, los tres jueces). Gori Gracia (CE Europa) salía con sus ≈44
+  | córners sin decir que no había jugado sus tres últimas jornadas; y la tabla
+  | «Rematan» salía de etiquetas a mano cuando Opta, en «Cómo marca de córner»,
+  | daba a Cano 6 remates de córner, a Campeny 4 y a Noureddine 3. Los mismos
+  | documentos (y la misma caché) que «Cómo marca de córner», más los minutos
+  | de cada partido.
+  */
+  const { docs: docsAbpOpta } = useDocsOpta<[TablaOpta, TablaOpta, TablaOpta, TablaOpta, TablaOpta]>(
+    ...(ambito === "abp" ? [DOCS_OPTA.abpEventos, DOCS_OPTA.remates, DOCS_OPTA.jugadores, DOCS_OPTA.castilla, DOCS_OPTA.jugadoresPartidos] : []),
+  );
+  const [abpOptaT, rematesOptaT, jugadoresOptaT, castillaOptaT, jugPartidosOptaT] = docsAbpOpta;
+  const optaCorner = useMemo(() => {
+    if (ambito !== "abp" || !equipo || !equiposOptaT || !jugadoresOptaT) return null;
+    const id = casaEquipo(equipo, aObjetos(equiposOptaT).map((f) => ({ teamId: String(f.teamId ?? ""), equipo: String(f.equipo ?? "") })));
+    if (!id) return null;
+    const jugadores = aObjetos(jugadoresOptaT);
+    const suyos = jugadores.filter((f) => String(f.teamId ?? "") === id).map((f) => String(f.jugador ?? "")).filter(Boolean);
+    /* Remates de córner por tirador: la cuenta de «Cómo marca de córner» (misma jugada o rechace). */
+    let remates: Map<string, number> | null = null;
+    if (abpOptaT && rematesOptaT) {
+      const pista = pistaDe(jugadores, aObjetos(castillaOptaT));
+      const corners = saquesDe(abpOptaT, rematesDe(rematesOptaT, pista), pista).filter((s) => s.abp === "corner" && s.teamId === id);
+      remates = new Map();
+      for (const r of comoMarca(corners).remates) if (r.tirador) remates.set(r.tirador, (remates.get(r.tirador) ?? 0) + 1);
+    }
+    const ausente =
+      partidosOptaT && jugPartidosOptaT
+        ? lanzadorAusente({ teamId: id, partidos: aObjetos(partidosOptaT), jugadores, jugPartidos: aObjetos(jugPartidosOptaT), abp: abpOptaT })
+        : null;
+    return { remates, ausente, suyos };
+  }, [ambito, equipo, equiposOptaT, jugadoresOptaT, abpOptaT, rematesOptaT, castillaOptaT, partidosOptaT, jugPartidosOptaT]);
+
+  /*
+  | EL DATO AÉREO QUE FALTABA (28/12/2026, fútbol): K. Noureddine salía sin %
+  | de duelos aéreos ganados, que sí estaba en Vídeos y en Sus centros: Wyscout
+  | lo escribe «Khalid» y el cruce por apellido no llegaba. Se busca su fila de
+  | Wyscout como allí (`asignaPerfiles`, con su nombre de Opta como alias).
+  */
+  const [wyDe, setWyDe] = useState<{ equipo: string; filas: FilaJugador[] }>({ equipo: "", filas: [] });
+
+  useEffect(() => {
+    if (ambito !== "abp" || !equipo) return;
+    let vivo = true;
+    traeJson<{ jugadores?: FilaJugador[] }>("/api/data-analisis")
+      .then((r) => {
+        if (vivo) setWyDe({ equipo, filas: (r.jugadores ?? []).filter((j) => j.temporada === "actual" && mismoClub(j.equipo, equipo)) });
+      })
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [ambito, equipo]);
 
   useEffect(() => {
     if (ambito !== "abp") return;
@@ -1029,7 +1169,7 @@ export function AbpWyscoutRival({
   const nuestroVisible = (m: Marcador) => {
     const ficha = players.find((p) => p.id === m.playerId);
 
-    return `${ficha?.dorsal ? `${ficha.dorsal} ` : ""}${inicialApellido(ficha?.nombre || m.nombre)}`;
+    return `${ficha?.dorsal ? `${ficha.dorsal} ` : ""}${inicialApellido(nombreDelClub(ficha?.nombre || m.nombre))}`;
   };
   const suyoVisible = (a: Atacante) => `${String(a.dorsal ?? "").trim() ? `${String(a.dorsal).trim()} ` : ""}${nombreVisible(a.nombre)}`;
 
@@ -1104,6 +1244,37 @@ export function AbpWyscoutRival({
     fuera: boolean;
   };
   const atacantesWy = marcasDe?.equipo === equipo ? marcasDe.atacantes : [];
+
+  /* Su % de duelos aéreos de Wyscout, cruzado como en Vídeos y Sus centros (28/12/2026): por el nombre de Plantillas, con el de Opta de alias. */
+  const aereoWy = (() => {
+    const mapa = new Map<string, { aereoPct: number; duelos: number | null }>();
+    const filas = wyDe.equipo === equipo ? wyDe.filas : [];
+    if (!filas.length || !plantilla.length) return mapa;
+    const suyosOpta = (optaCorner?.suyos ?? []).map((jugador) => ({ jugador }));
+    const fichas = plantilla.map((uno) => ({ JUGADOR: uno.nombre, clave: normalizePlayerName(uno.nombre) }));
+    const asignados = asignaPerfiles(fichas, filas, (f) => f.clave, (f) => {
+      const o = suyosOpta.length ? casaNombre(f.JUGADOR, suyosOpta, (x) => x.jugador) : null;
+      return o ? [o.jugador] : [];
+    });
+    for (const [clave, wy] of asignados) {
+      const pct = wy.datos["Duelos aéreos ganados, %"];
+      const por90 = wy.datos["Duelos aéreos en los 90"];
+      if (typeof pct === "number" && pct > 0) mapa.set(clave, { aereoPct: pct, duelos: typeof por90 === "number" && por90 > 0 ? (por90 * wy.minutos) / 90 : null });
+    }
+    return mapa;
+  })();
+  const aereoDe = (nombre: string) => aereoWy.get(normalizePlayerName(nombreVisible(nombre))) ?? null;
+
+  /* Remates de córner de Opta por jugador, con el nombre de Plantillas. */
+  const rematesCorner = new Map<string, { nombre: string; n: number }>();
+  for (const [tirador, n] of optaCorner?.remates ?? []) {
+    const nombre = nombreVisible(tirador);
+    const k = normalizePlayerName(nombre);
+    rematesCorner.set(k, { nombre, n: (rematesCorner.get(k)?.n ?? 0) + n });
+  }
+  const remCornerDe = (nombre: string) => rematesCorner.get(normalizePlayerName(nombre))?.n ?? 0;
+  const conRematesCorner = rematesCorner.size > 0;
+
   const filasRemata: FilaRemata[] = [];
   const yaEsta = (nombre: string) => filasRemata.some((f) => normalizePlayerName(f.nombre) === normalizePlayerName(nombre));
 
@@ -1112,14 +1283,16 @@ export function AbpWyscoutRival({
 
     if (yaEsta(nombre)) continue;
 
+    const relleno = f.suyo.duelos ? null : aereoDe(f.suyo.nombre);
+
     filasRemata.push({
       clave: f.suyo.clave || nombre,
       dorsal: String(f.suyo.dorsal ?? "").trim(),
       nombre,
       altura: f.suyo.altura,
       alturaHoja: f.suyo.alturaHoja,
-      aereoPct: f.suyo.duelos ? f.suyo.aereoPct : null,
-      duelos: f.suyo.duelos,
+      aereoPct: relleno ? relleno.aereoPct : f.suyo.duelos ? f.suyo.aereoPct : null,
+      duelos: relleno ? relleno.duelos : f.suyo.duelos,
       remates: f.suyo.remates,
       fuera: false,
     });
@@ -1129,6 +1302,7 @@ export function AbpWyscoutRival({
     if (yaEsta(uno.nombre)) continue;
 
     const wy = casaNombre(uno.nombre, atacantesWy, (a) => a.nombre);
+    const relleno = wy?.duelos ? null : aereoDe(uno.nombre);
 
     filasRemata.push({
       clave: uno.id || uno.nombre,
@@ -1136,11 +1310,37 @@ export function AbpWyscoutRival({
       nombre: uno.nombre,
       altura: alturaDe(uno) || wy?.altura || null,
       alturaHoja: uno.alturaHoja,
-      aereoPct: wy?.duelos ? wy.aereoPct : null,
-      duelos: wy?.duelos ?? null,
+      aereoPct: relleno ? relleno.aereoPct : wy?.duelos ? wy.aereoPct : null,
+      duelos: relleno ? relleno.duelos : (wy?.duelos ?? null),
       remates: uno.remates,
       fuera: !!titulares && esTitular(uno) === false,
     });
+  }
+
+  /* Los que más rematan sus córneres en Opta y no tenían etiqueta (Campeny, 28/12/2026): dos o más remates. */
+  for (const { nombre, n } of [...rematesCorner.values()].sort((a, b) => b.n - a.n)) {
+    if (n < 2 || yaEsta(nombre)) continue;
+    const ficha = casaNombre(nombre, plantilla, (p) => p.nombre);
+    const wy = casaNombre(nombre, atacantesWy, (a) => a.nombre);
+    const relleno = wy?.duelos ? null : aereoDe(nombre);
+
+    filasRemata.push({
+      clave: ficha?.id || nombre,
+      dorsal: String(ficha?.dorsal ?? wy?.dorsal ?? "").trim(),
+      nombre: ficha?.nombre ?? nombre,
+      altura: (ficha ? alturaDe(ficha) : 0) || wy?.altura || null,
+      alturaHoja: ficha?.alturaHoja,
+      aereoPct: relleno ? relleno.aereoPct : wy?.duelos ? wy.aereoPct : null,
+      duelos: relleno ? relleno.duelos : (wy?.duelos ?? null),
+      remates: ficha?.remates ?? 0,
+      fuera: !!titulares && !!ficha && esTitular(ficha) === false,
+    });
+  }
+
+  /* Ordenada por remates de córner de Opta (28/12/2026, fútbol); a igualdad, como venía (marcas primero, luego por altura). */
+  if (conRematesCorner) {
+    const antes = new Map(filasRemata.map((f, i) => [f.clave, i]));
+    filasRemata.sort((a, b) => remCornerDe(b.nombre) - remCornerDe(a.nombre) || (antes.get(a.clave) ?? 0) - (antes.get(b.clave) ?? 0));
   }
 
   const conRemates = filasRemata.some((uno) => uno.remates > 0);
@@ -1157,6 +1357,27 @@ export function AbpWyscoutRival({
   | Núñez» pasa a «vigilar los córners de Javi Moreno (≈23) y Joel Jorquera
   | (≈18); las faltas, Chema Núñez (≈8)».
   */
+  /*
+  | EL LANZADOR QUE NO JUEGA (28/12/2026, los tres jueces): si el que más
+  | córners saca (Opta) lleva dos o más partidos seguidos sin jugar, se dice
+  | junto a su nombre y la orden nombra a quien los sacó en esos partidos.
+  */
+  const ausente = optaCorner?.ausente && optaCorner.ausente.sinJugar >= SIN_JUGAR_AVISO ? optaCorner.ausente : null;
+  const ausenteVisible = ausente ? nombreVisible(ausente.lanzador) : "";
+  /* El mismo jugador: el mismo nombre de Plantillas o, por apellido, con la misma inicial si los dos traen nombre de pila («Gori» casa con «Gori Gracia»). */
+  const mismaPersona = (a: string, b: string) => {
+    const x = normalizePlayerName(a).split(" ");
+    const y = normalizePlayerName(b).split(" ");
+    return x.length < 2 || y.length < 2 || x[0].charAt(0) === y[0].charAt(0);
+  };
+  const esAusente = (nombre: string) =>
+    !!ausente && (normalizePlayerName(nombre) === normalizePlayerName(ausenteVisible) || (!!casaNombre(ausente.lanzador, [{ nombre }], (x) => x.nombre) && mismaPersona(ausente.lanzador, nombre)));
+  const sinJugarTxt = ausente ? `sin jugar ${ausente.sinJugar === 1 ? "el último partido" : `los últimos ${ausente.sinJugar}`}` : "";
+  const ordenSustituto =
+    ausente?.sustituto
+      ? `Si no juega ${ausenteVisible}, prepararse para los córners de ${nombreVisible(ausente.sustituto.lanzador)}: sacó ${ausente.sustituto.corners} de los ${ausente.sustituto.de} de su equipo en esos ${ausente.sinJugar} partidos (Opta)`
+      : "";
+
   const conY = (lista: string[]) => (lista.length <= 1 ? lista.join("") : `${lista.slice(0, -1).join(", ")} y ${lista[lista.length - 1]}`);
   const vigilar = (() => {
     if (!lanzaDeWyscout) return sacan.length > 0 ? `vigilar los saques de ${conY(sacan.map((uno) => uno.nombre))}` : "";
@@ -1164,7 +1385,7 @@ export function AbpWyscoutRival({
     const deCorner = porLanzador.filter((u) => u.corner > 0).sort((a, b) => b.corner - a.corner);
     const deFalta = porLanzador.filter((u) => u.falta > 0).sort((a, b) => b.falta - a.falta);
     const partes = [
-      deCorner.length ? `vigilar los córners de ${conY(deCorner.map((u) => `${u.nombre} (≈${u.corner})`))}` : "",
+      deCorner.length ? `vigilar los córners de ${conY(deCorner.map((u) => `${u.nombre} (≈${u.corner}${esAusente(u.nombre) ? `; ${sinJugarTxt}` : ""})`))}` : "",
       deFalta.length ? `${deCorner.length ? "las faltas, " : "vigilar las faltas de "}${conY(deFalta.map((u) => `${u.nombre} (≈${u.falta})`))}` : "",
     ].filter(Boolean);
 
@@ -1179,12 +1400,18 @@ export function AbpWyscoutRival({
   | pizarra.
   */
   const parejasMarca = marcas
-    ? marcas.filas.map((f) => ({ nuestro: nuestroVisible(f.nuestro), suyo: suyoVisible(f.suyo), motivo: motivoAtacante(f.suyo) }))
+    ? marcas.filas.map((f) => {
+        /* El dato aéreo que faltaba, de la misma fuente que la tabla (28/12/2026). */
+        const relleno = f.suyo.duelos ? null : aereoDe(f.suyo.nombre);
+        return { nuestro: nuestroVisible(f.nuestro), suyo: suyoVisible(f.suyo), motivo: motivoAtacante(relleno ? { ...f.suyo, ...relleno } : f.suyo) };
+      })
     : [];
+
   const accionesConsigna = [
     !marcas && principales.length ? `En el córner, ${principales.map((uno, i) => `${ORDINAL[i]} con ${conCm(uno)}`).join(" y ")}` : "",
     ...rematanFuera.slice(0, 2).map((uno) => `Si entra ${conCm(uno)}, lo coge quien marcaba al que sale`),
     vigilar ? vigilar.charAt(0).toLocaleUpperCase("es-ES") + vigilar.slice(1) : "",
+    ordenSustituto,
   ].filter(Boolean);
   const consigna = parejasMarca.length > 0 || accionesConsigna.length > 0;
 
@@ -1274,12 +1501,37 @@ export function AbpWyscoutRival({
     `/scout-rival-individual?equipo=${encodeURIComponent(equipo)}&jugador=${encodeURIComponent(nombre)}`;
 
   /* La lectura de cada celda de volumen: con menos de 15 casos, tendencia sin flecha ni puesto. */
-  const leeVolumen = (fila: Fila) => {
+  /*
+  | CANTIDAD, NO CALIDAD (28/12/2026, fútbol): «el peor de los 20» en córners
+  | y «mejor que 8 de cada 10» en los que le sacan sonaban a calidad y son
+  | cantidad. La frase dice cuánto: «el que menos saca de los 20», «le sacan
+  | pocas: 3.ª que menos». El color (para nosotros) no cambia.
+  */
+  const textoVolumen = (fila: Fila, lado: "favor" | "contra", nombre: string, base: string) => {
+    const de = fila.de ?? nEquipos;
+    if (fila.puesto == null || !(de >= 2)) return base;
+    /* Puesto desde el que más: con «menos es mejor» (lo que le sacan) el 1.º es al que menos; si no, el que más. */
+    const desdeMas = fila.mejorAlto === false ? de + 1 - fila.puesto : fila.puesto;
+    const desdeMenos = de + 1 - desdeMas;
+    const fem = nombre.startsWith("Faltas");
+    const muchos = fem ? "muchas" : "muchos";
+    const pocos = fem ? "pocas" : "pocos";
+    const ord = fem ? "ª" : "º";
+    const verbo = lado === "favor" ? (nombre === "Penaltis" ? "tiene" : "saca") : "le sacan";
+    const punta = Math.round(de * 0.3);
+    if (desdeMas === 1) return lado === "favor" ? `el que más ${verbo} de los ${de}` : `al que más le sacan de los ${de}`;
+    if (desdeMenos === 1) return lado === "favor" ? `el que menos ${verbo} de los ${de}` : `al que menos le sacan de los ${de}`;
+    if (desdeMas <= punta) return `${lado === "favor" ? verbo : "le sacan"} ${muchos}: ${desdeMas}.${ord} que más de ${de}`;
+    if (desdeMenos <= punta) return `${lado === "favor" ? verbo : "le sacan"} ${pocos}: ${desdeMenos}.${ord} que menos de ${de}`;
+    return `en la media de la liga (${desdeMas}.${ord} de ${de}, de más a menos)`;
+  };
+  const leeVolumen = (fila: Fila, lado: "favor" | "contra", nombre: string) => {
     const casos = fila.partidos ? Math.round(fila.valor * fila.partidos) : null;
     const corta = casos != null && casos < POCOS_CASOS;
+    const base = lectura(fila.percentil, nEquipos, fila.mejorAlto, fila);
     const lee = corta
       ? { texto: `tendencia: sólo ${casos} en ${fila.partidos} partidos`, bueno: null as boolean | null }
-      : lectura(fila.percentil, nEquipos, fila.mejorAlto, fila);
+      : { ...base, texto: textoVolumen(fila, lado, nombre, base.texto) };
 
     return { corta, lee };
   };
@@ -1461,11 +1713,19 @@ export function AbpWyscoutRival({
 
                     return (
                       <>
-                        {porque && (
-                          <Pastilla color={ESTADO.medio} fuerte>
-                            {porque.charAt(0).toUpperCase() + porque.slice(1)}
-                          </Pastilla>
-                        )}
+                        {/* 28/12/2026 (los tres jueces): a 390 px la pastilla se cortaba («…3.º en acie…»); el veredicto en la pastilla y los puestos, debajo, en texto que salta de línea. */}
+                        {porque && (() => {
+                          const partes = /^(.*?)\s*\((.+)\)$/.exec(porque);
+                          const veredicto = partes ? partes[1] : porque;
+                          return (
+                            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                              <Pastilla color={ESTADO.medio} fuerte>
+                                {veredicto.charAt(0).toUpperCase() + veredicto.slice(1)}
+                              </Pastilla>
+                              {partes && <span className="min-w-0 font-mono text-[12px] tabular-nums text-white/60">{partes[2]}</span>}
+                            </span>
+                          );
+                        })()}
                         {ambito === "area" && suAtaque ? (
                           <OrdenConQuien equipo={equipo} general={general} extra={extra} />
                         ) : (
@@ -1533,27 +1793,71 @@ export function AbpWyscoutRival({
       {salenQuien && lado !== "defensivo" && (
         <Panel
           title={sacan.length > 0 && filasRemata.length > 0 ? "Quién lo lanza y quién remata" : sacan.length > 0 ? "Quién lo lanza" : "Quién remata"}
-          subtitle={`${lanzaDeWyscout ? "Lanzan: Wyscout, estimado (≈) con lanzamientos por 90 × minutos" : "Lanzan: etiquetas de la plantilla"}. Rematan: etiquetas de Ficha del rival${conRemates ? " y remates contados en nuestras hojas de ABP" : ""}${titulares ? ", cruzados con su once probable" : ""}.`}
+          subtitle={`${lanzaDeWyscout ? "Lanzan: Wyscout, estimado (≈) con lanzamientos por 90 × minutos" : "Lanzan: etiquetas de la plantilla"}. Rematan: etiquetas de Ficha del rival${conRemates ? " y remates contados en nuestras hojas de ABP" : ""}${conRematesCorner ? "; remates de córner, Opta (los de «Cómo marca de córner»)" : ""}${titulares ? ", cruzados con su once probable" : ""}.`}
           icon={BarChart3}
         >
           {/*
           | 17/12/2026 (2.ª vuelta del estilo común, fútbol): un titular de una
           | línea con la cifra antes de «Qué hacemos»: quién lanza y cuántos.
           */}
+          {/*
+          | 28/12/2026 (análisis): antes de la tabla, un bloque visual con las tres
+          | cifras de su córner, cada una con su base y su referencia.
+          */}
+          {(() => {
+            const cornersFila = abpOf?.filas.find((f) => f.nombre === "Córners");
+            const conRemateFila = abpOf?.filas.find((f) => f.nombre === "Córners con remate %");
+            const golesCorner = golesOpta ? golesOpta.aFavor.corner : null;
+            const piezas = [
+              cornersFila && (
+                <Heroe
+                  key="c"
+                  etiqueta="Córners a favor por partido"
+                  valor={cifra1(cornersFila.valor, cornersFila.unidad)}
+                  pie={`mediana ${cifra1(cornersFila.mediana, cornersFila.unidad)}${cornersFila.partidos ? ` · ${Math.round(cornersFila.valor * cornersFila.partidos)} en ${cornersFila.partidos} partidos` : ""} · Wyscout`}
+                />
+              ),
+              golesCorner != null && golesOpta && golesOpta.corners > 0 && (
+                <Heroe
+                  key="g"
+                  etiqueta="Goles de córner"
+                  valor={golesCorner}
+                  delta={golesCorner < 10 ? <Pastilla color={ESTADO.neutro} titulo="Menos de 10 goles: tendencia, no patrón">tendencia</Pastilla> : undefined}
+                  pie={`en ${golesOpta.corners} córners · ${golesOpta.partidos} partidos · Opta`}
+                />
+              ),
+              conRemateFila?.base && (
+                <Heroe
+                  key="r"
+                  etiqueta="Córners con remate"
+                  valor={`${Math.round(conRemateFila.base.arriba)} de ${Math.round(conRemateFila.base.abajo)}`}
+                  pie={`${cifra1(conRemateFila.valor, conRemateFila.unidad)} · mediana ${cifra1(conRemateFila.mediana, conRemateFila.unidad)} · Wyscout`}
+                />
+              ),
+            ].filter(Boolean);
+            return piezas.length >= 2 ? <div className="mb-3 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3">{piezas}</div> : null;
+          })()}
           {(() => {
             const primero = lanzaDeWyscout ? [...porLanzador].sort((a, b) => b.corner - a.corner)[0] : undefined;
             const total = totalEquipo("Córners");
 
             return primero && primero.corner > 0 ? (
-              <p className="mb-2 text-base font-semibold leading-snug text-white sm:text-lg">
-                {primero.nombre} lanza <span className="font-mono tabular-nums">≈ {primero.corner}</span>
-                {total ? (
-                  <>
-                    {" "}
-                    de sus <span className="font-mono tabular-nums">{total}</span> córners
-                  </>
-                ) : (
-                  " córners"
+              <p className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold leading-snug text-white sm:text-lg">
+                <span className="min-w-0">
+                  {primero.nombre} lanza <span className="font-mono tabular-nums">≈ {primero.corner}</span>
+                  {total ? (
+                    <>
+                      {" "}
+                      de sus <span className="font-mono tabular-nums">{total}</span> córners
+                    </>
+                  ) : (
+                    " córners"
+                  )}
+                </span>
+                {esAusente(primero.nombre) && (
+                  <Pastilla color={ESTADO.medio} titulo="Opta: minutos de cada partido de su equipo">
+                    {sinJugarTxt}
+                  </Pastilla>
                 )}
               </p>
             ) : null;
@@ -1568,17 +1872,19 @@ export function AbpWyscoutRival({
                     <span className="w-4 shrink-0 font-semibold tabular-nums text-[#C8A96B]">1.</span>
                     <span className="min-w-0">
                       Marcas en el córner:
-                      <span className="mt-1 flex flex-wrap gap-1.5">
+                      {/* 28/12/2026 (análisis y marketing): una tarjeta por marca en dos líneas (pareja arriba, su motivo debajo); a 390 px salían tres columnas estrechas. */}
+                      <span className="mt-1 grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
                         {parejasMarca.map((par) => (
                           <span
                             key={`${par.nuestro}-${par.suyo}`}
-                            title={par.motivo || undefined}
-                            className="inline-flex items-center gap-1 rounded-lg border border-white/12 bg-white/[0.04] px-2 py-1 text-[12px]"
+                            className="flex min-w-0 flex-col gap-0.5 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-[13px]"
                           >
-                            <b className="font-semibold text-white">{par.nuestro}</b>
-                            <span aria-label="marca a" className="text-white/45">→</span>
-                            <span className="text-white/85">{par.suyo}</span>
-                            {par.motivo && <span className="text-[11px] text-white/55">· {par.motivo}</span>}
+                            <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+                              <b className="font-semibold text-white">{par.nuestro}</b>
+                              <span aria-label="marca a" className="text-white/45">→</span>
+                              <span className="font-semibold text-white/90">{par.suyo}</span>
+                            </span>
+                            {par.motivo && <span className="min-w-0 break-words font-mono text-[11px] tabular-nums text-white/60">{par.motivo}</span>}
                           </span>
                         ))}
                       </span>
@@ -1604,7 +1910,7 @@ export function AbpWyscoutRival({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {sacan.length > 0 && (
-              <div className="min-w-0">
+              <div className="min-w-0 overflow-x-auto">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">Lanzan</p>
                 {lanzaDeWyscout ? (
                   <>
@@ -1626,6 +1932,11 @@ export function AbpWyscoutRival({
                               <Link href={fichaYClips(uno.nombre)} title={`${uno.nombre}: su ficha y sus vídeos`} className="hover:underline">
                                 {uno.nombre}
                               </Link>
+                              {esAusente(uno.nombre) && (
+                                <span className="ml-1 inline-flex max-w-full align-middle">
+                                  <Pastilla color={ESTADO.medio} titulo="Opta: minutos de cada partido de su equipo">{sinJugarTxt}</Pastilla>
+                                </span>
+                              )}
                             </td>
                             <td className="py-1 pr-2 text-right tabular-nums">{uno.corner > 0 ? `≈${uno.corner}` : ""}</td>
                             <td className="py-1 pr-2 text-right tabular-nums">{uno.falta > 0 ? `≈${uno.falta}` : ""}</td>
@@ -1646,7 +1957,7 @@ export function AbpWyscoutRival({
             )}
 
             {filasRemata.length > 0 && (
-              <div className="min-w-0">
+              <div className="min-w-0 overflow-x-auto">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/50">Rematan</p>
                 {/* Sin remates contados, la columna no sale (11/11/2026, fútbol): lo que no tiene dato no se nombra. */}
                 <table className="mt-1 w-full text-sm text-white/85">
@@ -1655,6 +1966,7 @@ export function AbpWyscoutRival({
                       <th className="py-0.5 pr-2 font-semibold">Jugador</th>
                       <th className="py-0.5 pr-2 text-right font-semibold">Altura</th>
                       {conAereos && <th className="py-0.5 pr-2 text-right font-semibold">Aéreos ganados</th>}
+                      {conRematesCorner && <th className="py-0.5 pr-2 text-right font-semibold">Remates de córner</th>}
                       {conRemates && <th className="py-0.5 text-right font-semibold">Remates ABP</th>}
                     </tr>
                   </thead>
@@ -1681,6 +1993,7 @@ export function AbpWyscoutRival({
                             ) : null}
                           </td>
                         )}
+                        {conRematesCorner && <td className="py-1 pr-2 text-right font-mono tabular-nums">{remCornerDe(uno.nombre) > 0 ? remCornerDe(uno.nombre) : ""}</td>}
                         {conRemates && <td className="py-1 text-right tabular-nums">{uno.remates > 0 ? uno.remates : ""}</td>}
                       </tr>
                     ))}
@@ -1793,6 +2106,17 @@ export function AbpWyscoutRival({
                   Cada barra es su cifra por partido frente a la mediana de la liga (la raya). ▲ le conviene · ▼ no le conviene: más a favor es mejor para él, más en contra es peor. El punto de color es para nosotros: verde, nos conviene; rojo, no. Con menos de {POCOS_CASOS} casos, tendencia sin flecha. Estos córners por partido son de Wyscout; los de «Volumen o acierto en el córner», de Opta: cada proveedor cuenta sus córners y los partidos que tiene bajados, por eso pueden diferir en una décima.
                 </InfoTip>
               </div>
+              {/* 28/12/2026 (análisis): «el que menos saca» salía en verde sin decir por qué; la clave del color, a la vista. */}
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-white/60">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-2 w-2 rounded-full" style={{ background: ESTADO.bien }} aria-hidden />
+                  bueno para nosotros
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-2 w-2 rounded-full" style={{ background: ESTADO.mal }} aria-hidden />
+                  malo para nosotros
+                </span>
+              </p>
               <table className="mt-1.5 w-full table-fixed text-sm text-white/85">
                 <thead>
                   <tr className="text-left text-[11px] text-white/55">
@@ -1813,7 +2137,7 @@ export function AbpWyscoutRival({
                         | con ▲ como una fortaleza. Con menos de 15 casos en la temporada,
                         | sin flecha ni color y rotulado «tendencia».
                         */
-                        const { corta, lee } = leeVolumen(fila);
+                        const { corta, lee } = leeVolumen(fila, i === 0 ? "favor" : "contra", v.nombre);
                         const total = v.nombre === "Penaltis" && !corta && fila.partidos ? Math.round(fila.valor * fila.partidos) : null;
 
                         return (

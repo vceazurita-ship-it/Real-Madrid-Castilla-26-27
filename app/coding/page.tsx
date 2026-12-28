@@ -292,7 +292,7 @@ function parteNombreVideo(
 | nada (y de una tabla casi vacía como primera lectura), la guía de cuatro
 | pasos con sus teclas; el paso hecho se marca.
 */
-function GuiaPasos({ hayVideo, hayCortes }: { hayVideo: boolean; hayCortes: boolean }) {
+function GuiaPasos({ hayVideo, hayCortes, plegada = hayCortes }: { hayVideo: boolean; hayCortes: boolean; plegada?: boolean }) {
   const pasos: { n: number; titulo: string; teclas: string[]; texto: string; hecho: boolean }[] = [
     { n: 1, titulo: "Abrir el vídeo", teclas: [], texto: "En el panel del vídeo: su último partido de la carpeta, otro partido, las listas de Hudl, el ordenador o un enlace.", hecho: hayVideo },
     { n: 2, titulo: "Marcar la acción", teclas: ["I", "O"], texto: "Inicio y cierre, o Intro para un corte de un toque. Espacio reproduce o para.", hecho: hayCortes },
@@ -301,7 +301,8 @@ function GuiaPasos({ hayVideo, hayCortes }: { hayVideo: boolean; hayCortes: bool
   ];
   return (
     /* 05/12/2026 (jueces): con el primer corte hecho, la guía se pliega. */
-    <details open={!hayCortes} className="mt-4 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3" aria-label="Cómo se codifica, en cuatro pasos">
+    /* 28/12/2026 (jueces de análisis): con sólo vídeos enteros de jugador, plegada pero sin «el primer corte ya está» (un vídeo entero no es un corte). */
+    <details open={!plegada} className="mt-4 min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3" aria-label="Cómo se codifica, en cuatro pasos">
       <summary className="cursor-pointer text-[13px] font-semibold leading-snug text-white">Codificar en cuatro pasos{hayCortes ? " · el primer corte ya está" : ""}</summary>
       <ol className="mt-2.5 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {pasos.map((p) => (
@@ -412,7 +413,7 @@ function ResumenCortes({ clips, categorias, hayVideo = false, primerVideo }: { c
   /* 05/12/2026 (jueces, análisis y marketing): sin vídeo y sin cortes ya está «Para empezar» en la lista; la guía de cuatro pasos repetía lo mismo. */
   /* 17/12/2026 (estilo visual común, jueces): con el primer corte hecho, la guía ya no ocupa sitio: los cuatro pasos están en el ⓘ de la cabecera. */
   /* 25/12/2026 (los jueces): con vídeos enteros ya en la lista, la guía sale plegada (abierta tapaba medio móvil). */
-  if (cortes.length < 2) return (clips.length === 0 && !hayVideo) || cortes.length > 0 ? null : <GuiaPasos hayVideo={hayVideo} hayCortes={clips.length > 0} />;
+  if (cortes.length < 2) return (clips.length === 0 && !hayVideo) || cortes.length > 0 ? null : <GuiaPasos hayVideo={hayVideo} hayCortes={false} plegada={clips.length > 0} />;
   const sueltos = clips.length - cortes.length;
   const porCat = porCategoria(cortes, categorias).filter((f) => f.clave !== "sin-categoria").slice(0, 5);
   const porJug = porJugador(cortes).slice(0, 5);
@@ -1216,6 +1217,36 @@ function Coding() {
       : estado.duracionMs > 0 || (cargaVideo.src === src && cargaVideo.estado === "listo")
         ? "listo"
         : "cargando";
+  /* 28/12/2026 (jueces de fútbol): con el vídeo roto no se reproduce ni se marca (cortes a 00:00.000 sobre un vídeo que no existe). */
+  const videoRoto = estadoCarga === "error";
+  /*
+  | 28/12/2026 (jueces de fútbol y marketing): el nombre de la fuente, nunca
+  | una «v» suelta. Con menos de tres letras, el jugador de sus cortes; si no,
+  | el partido (rival y fecha) o el rival.
+  */
+  const respaldoVideo = (() => {
+    if (ambito === "partido" && partido?.opponent) {
+      const [a, m, d] = String(partido.date ?? "").slice(0, 10).split("-");
+      return [`Partido con ${partido.opponent}`, d && m && a ? `${d}/${m}/${a}` : ""].filter(Boolean).join(" · ");
+    }
+    return rival?.nombre ? `Vídeo · ${rival.nombre}` : "";
+  })();
+  /* El nombre de cualquier vídeo de la sesión, con el mismo respaldo si no dice nada («v.mp4»). */
+  const nombreDeVideo = (nombre: string) => {
+    const crudo = nombreLimpio(nombre ?? "");
+    return (crudo.match(/\p{L}/gu)?.length ?? 0) >= 3 ? crudo : respaldoVideo || crudo;
+  };
+  const nombreFuente = (() => {
+    const fuente = sesion.sesion.fuente;
+    if (!fuente) return "";
+    const crudo = nombreLimpio(fuente.nombre ?? "");
+    if ((crudo.match(/\p{L}/gu)?.length ?? 0) >= 3) return crudo;
+    const delJugador = sesion.sesion.clips.find(
+      (c) => c.video === fuente.nombre && c.jugadorId !== SUJETO_VIDEO_COMPLETO.id && c.sujeto !== "colectivo" && c.jugadorNombre,
+    )?.jugadorNombre;
+    if (delJugador) return `Vídeo de ${delJugador}`;
+    return respaldoVideo;
+  })();
   useEffect(() => {
     if (!src || estadoCarga !== "cargando") return;
     const t = window.setTimeout(
@@ -2349,6 +2380,11 @@ function Coding() {
   | es lo que hay que hacer a continuación.
   */
   const marcaInicio = useCallback(() => {
+    if (videoRoto) {
+      toast.error("El vídeo no se abre: vuelve a abrirlo o elige otro para marcar.");
+      return;
+    }
+
     if (!sujetoActivo) {
       toast.error(SIN_SUJETO);
       setEligiendoMarca(true);
@@ -2356,7 +2392,7 @@ function Coding() {
     }
 
     setInicioMs(tiempoAhoraMs());
-  }, [sujetoActivo, tiempoAhoraMs]);
+  }, [sujetoActivo, tiempoAhoraMs, videoRoto]);
 
   const marcaFinal = useCallback(() => {
     if (inicioMs === null) {
@@ -2417,6 +2453,11 @@ function Coding() {
   | lo que se quería.
   */
   const marcaToque = useCallback(() => {
+    if (videoRoto) {
+      toast.error("El vídeo no se abre: vuelve a abrirlo o elige otro para marcar.");
+      return;
+    }
+
     if (inicioMs !== null) {
       marcaFinal();
       return;
@@ -2462,6 +2503,7 @@ function Coding() {
     sesion,
     sujeto,
     tiempoAhoraMs,
+    videoRoto,
   ]);
 
   /*
@@ -4732,7 +4774,7 @@ function Coding() {
     if (!video) return null;
     const listo = video.tipo !== "local" || Boolean(srcPorVideo[video.nombre]);
     return {
-      nombre: nombreLimpio(video.nombre),
+      nombre: nombreDeVideo(video.nombre),
       onClick: () => {
         if (!listo) {
           toast("Vuelve a abrir ese vídeo", {
@@ -5089,7 +5131,7 @@ function Coding() {
                   : undefined;
               const info = (
                 <InfoTip etiqueta="Qué cuenta cada cifra">
-                  Cortes del partido: acciones marcadas con entrada y salida sobre el vídeo del partido; el tiempo es lo cortado de ellas. Clips de jugador: vídeos enteros de un jugador, subidos aparte, que se cuentan en el total pero no en el tiempo.
+                  Cortes del partido: acciones marcadas con entrada y salida sobre el vídeo del partido; el tiempo es lo cortado de ellas. Vídeos enteros de jugador: subidos aparte; no son cortes, así que no entran en la cifra ni en el tiempo y se cuentan debajo.
                 </InfoTip>
               );
 
@@ -5298,6 +5340,9 @@ function Coding() {
                   className={`relative mx-auto min-w-0 ${
                     enPantallaCompleta
                       ? "overflow-hidden rounded-none border-0 bg-black"
+                      : videoRoto
+                        ? /* 28/12/2026 (jueces de marketing): roto, una franja de unos 120 px en el flujo, sin fondo negro ni pegada arriba en el móvil. */
+                          "overflow-hidden rounded-2xl border border-amber-400/35 bg-amber-400/[0.06]"
                       : src
                         ? "overflow-hidden rounded-2xl border border-white/10 bg-black max-sm:sticky max-sm:top-0 max-sm:z-30 max-sm:-mx-4 max-sm:max-w-none! max-sm:rounded-none max-sm:border-x-0 max-sm:shadow-[0_12px_24px_rgba(0,0,0,0.45)]"
                         : /* 25/12/2026 (ronda 2): sin vídeo, el sitio del reproductor es el panel para elegirlo (colores del tema: se lee en modo día). */
@@ -5333,7 +5378,7 @@ function Coding() {
                        vídeo se queda con el 55 % de arriba y todo el ancho.
                        Los 320 px son ANCHO_PANEL_COMPLETA. */
                     /* Sin fuente sigue montado (el reloj se arma con él), pero oculto: en su sitio va el panel para elegir el vídeo. */
-                    className={`${src ? "aspect-video" : "hidden"} w-full bg-black ${
+                    className={`${src && !videoRoto ? "aspect-video" : "hidden"} w-full bg-black ${
                       enPantallaCompleta && src
                         ? `h-full ${panelCompleta ? "landscape:w-[calc(100%-320px)] portrait:h-[55%]" : ""}`
                         : ""
@@ -5352,36 +5397,42 @@ function Coding() {
                   />
 
                   {/* 27/12/2026 (jueces): mientras abre, el nombre y «Abriendo el vídeo…»; si no se abre, la salida en el propio recuadro. */}
-                  {src && estadoCarga !== "listo" && (
+                  {src && estadoCarga === "cargando" && (
                     <div role="status" aria-live="polite" className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/80 p-4 text-center">
-                      {sesion.sesion.fuente?.nombre ? (
-                        <span className="max-w-full break-words text-[13px] font-semibold text-white/90">{nombreLimpio(sesion.sesion.fuente.nombre)}</span>
-                      ) : null}
-                      {estadoCarga === "cargando" ? (
-                        <span className="inline-flex items-center gap-2 text-[13px] text-white/75">
-                          <span aria-hidden className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/25 border-t-[#C8A96B] motion-reduce:animate-none" />
-                          Abriendo el vídeo…
-                        </span>
-                      ) : (
-                        <>
-                          <span className="text-[14px] font-semibold text-white">Este vídeo no se abre</span>
-                          <span className="flex flex-wrap items-center justify-center gap-2">
-                            <button type="button" onClick={reabreVideo} className="inline-flex min-h-10 items-center rounded-lg bg-[#C8A96B] px-3 text-[13px] font-semibold text-[#0B0F14] hover:brightness-110">
-                              Volver a abrir
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setCambiandoVideo(true);
-                                window.setTimeout(() => document.getElementById("coding-el-video")?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
-                              }}
-                              className="inline-flex min-h-10 items-center rounded-lg border border-white/25 px-3 text-[13px] font-semibold text-white/90 hover:text-white"
-                            >
-                              Elegir otro
-                            </button>
-                          </span>
-                        </>
-                      )}
+                      {nombreFuente ? <span className="max-w-full break-words text-[13px] font-semibold text-white/90">{nombreFuente}</span> : null}
+                      <span className="inline-flex items-center gap-2 text-[13px] text-white/75">
+                        <span aria-hidden className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/25 border-t-[#C8A96B] motion-reduce:animate-none" />
+                        Abriendo el vídeo…
+                      </span>
+                    </div>
+                  )}
+                  {/*
+                  | 28/12/2026 (jueces de fútbol y marketing): el vídeo que no se abre
+                  | ya no deja un recuadro negro de media pantalla: una franja de unos
+                  | 120 px con su nombre, «Volver a abrir» y «Elegir otro», para que
+                  | los cortes se vean sin bajar.
+                  */}
+                  {src && videoRoto && (
+                    <div role="alert" className="flex min-h-[120px] min-w-0 flex-col justify-center gap-2 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-4">
+                      <div className="min-w-0">
+                        <p className="text-[14px] font-semibold text-white">Este vídeo no se abre</p>
+                        {nombreFuente ? <p className="mt-0.5 line-clamp-2 break-words text-[12px] text-white/65" title={sesion.sesion.fuente?.nombre}>{nombreFuente}</p> : null}
+                      </div>
+                      <span className="flex shrink-0 flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCambiandoVideo(true);
+                            window.setTimeout(() => document.getElementById("coding-el-video")?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
+                          }}
+                          className="inline-flex min-h-10 items-center rounded-lg bg-[#C8A96B] px-3 text-[13px] font-semibold text-[#0B0F14] hover:brightness-110"
+                        >
+                          Elegir otro
+                        </button>
+                        <button type="button" onClick={reabreVideo} className="inline-flex min-h-10 items-center rounded-lg border border-white/25 px-3 text-[13px] font-semibold text-white/90 hover:text-white">
+                          Volver a abrir
+                        </button>
+                      </span>
                     </div>
                   )}
 
@@ -5436,9 +5487,9 @@ function Coding() {
                   | salen por portal al hueco de debajo del vídeo. `key` = la fuente:
                   | otro vídeo, otra calibración.
                   */}
-                  {src && admin ? <AnalisisVisual key={src} video={elemento} fuente={src} panel={hostAnalisisVisual} /> : null}
+                  {src && admin && !videoRoto ? <AnalisisVisual key={src} video={elemento} fuente={src} panel={hostAnalisisVisual} /> : null}
 
-                  {src && (
+                  {src && !videoRoto && (
                     <PizarraVideo
                       video={elemento}
                       escenas={escenasEnPantalla}
@@ -5673,7 +5724,7 @@ function Coding() {
                         .map((video) => {
                           const cuantos = clipsPorFuente.get(video.nombre) ?? 0;
                           const listo = video.tipo !== "local" || Boolean(srcPorVideo[video.nombre]);
-                          const partes = parteNombreVideo(nombreLimpio(video.nombre), [
+                          const partes = parteNombreVideo(nombreDeVideo(video.nombre), [
                             ...config.categorias.map((una) => una.nombre),
                             ...config.comportamientos.map((uno) => uno.nombre),
                           ]);
@@ -5783,7 +5834,7 @@ function Coding() {
 
                               {(() => {
                                 const partes = parteNombreVideo(
-                                  nombreLimpio(video.nombre),
+                                  nombreDeVideo(video.nombre),
                                   [
                                     ...config.categorias.map((una) => una.nombre),
                                     ...config.comportamientos.map((uno) => uno.nombre),
@@ -5879,6 +5930,8 @@ function Coding() {
                     <Button
                       icon={estado.reproduciendo ? Pause : Play}
                       onClick={reproductor.alterna}
+                      disabled={videoRoto}
+                      title={videoRoto ? "El vídeo no se abre" : undefined}
                     >
                       {/* 16/11/2026: en español y sin abreviar (expertos). */}
                       {estado.reproduciendo ? "Pausa" : "Reproducir"}
@@ -5887,6 +5940,7 @@ function Coding() {
                     <Button
                       icon={SkipBack}
                       onClick={() => reproductor.fotograma(-1)}
+                      disabled={videoRoto}
                       title="Un fotograma atrás · tecla ← (⇧← diez)"
                     >
                       Fotograma ‹
@@ -5895,6 +5949,7 @@ function Coding() {
                     <Button
                       icon={SkipForward}
                       onClick={() => reproductor.fotograma(1)}
+                      disabled={videoRoto}
                       title="Un fotograma adelante · tecla → (⇧→ diez)"
                     >
                       Fotograma ›
@@ -6098,7 +6153,7 @@ function Coding() {
                     }
                     categoria={categoriaElegida ?? null}
                     formatea={formateaMs}
-                    listo={Boolean(src)}
+                    listo={Boolean(src) && !videoRoto}
                     onInicio={marcaInicio}
                     onFinal={marcaFinal}
                     onCancelar={() => {
@@ -6239,10 +6294,11 @@ function Coding() {
                     const ms = totalCodificadoMs(clipsDeLaLista);
                     const seg = Math.round(ms / 1000);
                     const cuanto = seg < 60 ? `${seg} s` : formateaTotal(ms);
-                    const cortes = `${n} ${n === 1 ? "corte" : "cortes"}`;
-                    /* 14/12/2026 (jueces, segunda vuelta): el mismo reparto que la barra de arriba y el marcador («6 cortes · 1 de partido, 5 vídeos enteros de jugador»). */
-                    if (enteros === n) return `${cortes} · ${n === 1 ? "vídeo entero" : "vídeos enteros"} de jugador · ${cuanto}`;
-                    return `${cortes} · ${n - enteros} de partido${enteros ? `, ${enteros} ${enteros === 1 ? "vídeo entero" : "vídeos enteros"} de jugador` : ""} · ${cuanto}`;
+                    /* 14/12/2026 (jueces, segunda vuelta): el mismo reparto que el marcador. */
+                    /* 28/12/2026 (jueces de análisis): un vídeo entero de jugador no es un corte: «0 cortes · 1 vídeo entero de jugador». */
+                    const c = n - enteros;
+                    const cortes = `${c} ${c === 1 ? "corte" : "cortes"}`;
+                    return `${cortes}${enteros ? ` · ${enteros} ${enteros === 1 ? "vídeo entero" : "vídeos enteros"} de jugador` : ""} · ${cuanto}`;
                   })()}
                   subtitle={
                     listaGuardada
@@ -6613,6 +6669,7 @@ function Coding() {
                   ) : (
                   <ListaClips
                     clips={clipsDeLaLista}
+                    respaldoEntero={respaldoVideo}
                     miniaturaDe={miniaturaDe}
                     /* 17/11/2026 (ronda 20, marketing): cada corte con jugador lleva a su ficha (la nuestra o la del rival). */
                     fichaDe={(clip) =>
@@ -6934,7 +6991,7 @@ function Coding() {
                 >
                 <Panel
                   title="Jugadores"
-                  subtitle="Dorsal, nombre y puesto · con teclado, su tecla a la derecha"
+                  subtitle="Dorsal, nombre y puesto · con teclado, su tecla bajo el dorsal"
                   icon={BookOpen}
                   action={
                     src ? (

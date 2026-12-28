@@ -152,13 +152,14 @@ function Cuerpo({ equipo, nombres }: { equipo: string; nombres: string[] }) {
   | 14 de sus 24 remates de córner»), «tendencia» si son menos de 15, y la orden
   | aparte, debajo.
   */
-  const NOMBRE: Record<GrupoCorner, string> = { primer: "Primer contacto", segunda: "Segunda jugada", corto: "Córner en corto" };
+  const COMO_LLEGA: Record<GrupoCorner, string> = { primer: "al primer contacto", segunda: "en segunda jugada", corto: "tras el córner en corto" };
   const remArma = arma ? eq.grupos[arma.grupo].remates : 0;
   const consigna =
     totalRem === 0
       ? "Sus córners casi no acaban en remate: el peligro no está aquí."
       : arma
-        ? `${NOMBRE[arma.grupo]}: ${remArma} de sus ${totalRem} remates de córner (liga ${pct(arma.ligaParte)})${conGoles(arma.grupo)}`
+        ? /* 28/12/2026 (marketing): porcentaje y misma unidad que la liga: «58 % de sus remates de córner llegan en segunda jugada (14 de 24; liga 48 %)». */
+          `${pct(arma.parte)} de sus remates de córner llegan ${COMO_LLEGA[arma.grupo]} (${remArma} de ${totalRem}; liga ${pct(arma.ligaParte)})${conGoles(arma.grupo)}`
         : "Remata como la media de la liga en los tres tipos de saque: defenderlo bien es suficiente.";
   /* Los tres que más rematan sus córners, rotulados en el campo (análisis). */
   const top3 = (() => {
@@ -265,11 +266,12 @@ function Cuerpo({ equipo, nombres }: { equipo: string; nombres: string[] }) {
           </div>
           <p className="font-mono text-4xl font-bold leading-none tabular-nums text-white">
             {eq.goles}
-            {golesOpta != null && golesOpta >= eq.goles && <span className="ml-1 font-sans text-[12px] font-normal text-white/55">de {golesOpta}</span>}
+            {golesOpta != null && golesOpta >= eq.goles && <span className="ml-1 font-sans text-[12px] font-normal text-white/55">de sus {golesOpta} {golesOpta === 1 ? "gol" : "goles"} de córner</span>}
           </p>
           <p className="font-mono text-[11px] tabular-nums text-white/60">
             {golesOpta != null && golesOpta >= eq.goles
-              ? `${eq.goles === 1 ? "gol atado" : "goles atados"} a su córner de los ${golesOpta} de córner · ${eq.corners} córners`
+              ? /* 28/12/2026 (marketing): «1 de 2 · gol atado a su córner de los 2 de córner» no se entendía. */
+                `${eq.goles === 1 ? "se ha podido" : "se han podido"} seguir jugada a jugada (${eq.corners} córners)`
               : `${eq.goles === 1 ? "gol" : "goles"} en ${eq.corners} córners · ${eq.partidos} ${eq.partidos === 1 ? "partido" : "partidos"}`}
           </p>
         </div>
@@ -312,6 +314,8 @@ function Cuerpo({ equipo, nombres }: { equipo: string; nombres: string[] }) {
               <Punto color={SOBRE_CESPED.puerta}>Primer contacto</Punto>
               <Punto color={pesa ? AMBAR_CESPED : "rgba(255,255,255,0.85)"}>Segunda jugada</Punto>
               <Punto color={SOBRE_CESPED.tenue}>En corto</Punto>
+              {/* 28/12/2026 (análisis): «Alex Cano 6» en el campo y «3» en el rechace parecían contradecirse; cada cifra dice qué cuenta. */}
+              {top3.length > 0 && <span>Nombre · cifra = sus remates de córner</span>}
               <InfoTip etiqueta="Cómo se lee el campo" lado="arriba">
                 Aro dorado: gol; tamaño: xG. Visto desde quien saca: ataca hacia arriba. Frontal = a más de 12 m de la línea de fondo; segundo palo = más allá del poste lejano al saque.
                 {eq.tardios ? ` ${eq.tardios} ${eq.tardios === 1 ? "remate llega" : "remates llegan"} pasados 10 s y no entran.` : ""} Pincha un punto para ver el vídeo.
@@ -340,7 +344,7 @@ function Cuerpo({ equipo, nombres }: { equipo: string; nombres: string[] }) {
                           <span className="block h-full rounded-full" style={{ width: `${(q.remates / maxRem) * 100}%`, background: pesa ? ESTADO.medio : ORO_CP }} />
                         </span>
                         <span className="shrink-0 font-mono tabular-nums text-white/70">
-                          {q.remates}
+                          {q.remates} en el rechace
                           {q.goles ? ` · ${q.goles} ${q.goles === 1 ? "gol" : "goles"}` : ""}
                           <span className="hidden font-sans text-white/50 sm:inline"> · {zona[0]}</span>
                         </span>

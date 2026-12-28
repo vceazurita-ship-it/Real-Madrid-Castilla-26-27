@@ -31,6 +31,8 @@ const GRUPOS = {
   buscador: ["/buscador"],
   planificacion: ["/microcycles", "/micro_calendar", "/laboratorio/microciclo", "/jugadores-sesion", "/analisis-entrenamiento", "/calendar_general", "/desplazamiento"],
   rival: ["/rivals", "/scout-rival-collective", "/scout-rival-individual", "/scout-rival-abp", "/scout-rival-area", "/match-preparation", "/duelos", "/pizarra-tactica"],
+  /* 28/12/2026: segunda ronda de las pantallas con nota más baja. */
+  bajas: ["/scout-rival-individual", "/scout-rival-abp", "/scout-rival-area", "/pizarra-tactica", "/laboratorio/apuestas", "/coding", "/calendar_general"],
   abp: ["/setpieces", "/setpieces_def", "/throw-ins", "/throw-ins-def", "/abp-microciclo", "/abp-pizarra"],
   partido: ["/coding", "/match-plans", "/laboratorio/transiciones", "/laboratorio/perdidas", "/laboratorio/faltas", "/analisis-goles", "/collective_history", "/data-analisis"],
   jugadores: ["/individual", "/dashboard-plantilla", "/ratings", "/calendar", "/individual_proc", "/comparative_ind", "/emotion"],

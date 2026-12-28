@@ -37,6 +37,7 @@ import { DIBUJO_DE_PARTIDA, numerosDelOnce } from "./dosOnces";
 import { nombreCortoUnico } from "./nombreCorto";
 import { fuenteUltimoOnce, huecosDelUltimoOnce } from "./ultimoOnce";
 import { rivalTokenId } from "./rivals";
+import { separaParaExportar } from "./separa";
 import { PITCH_HEIGHT, type TacticToken } from "./types";
 import { dibujoDeCampo, type BloqueOnce } from "@/lib/rivals/campograma-motor";
 
@@ -116,7 +117,20 @@ async function leeDoc<T>(key: string): Promise<T | null> {
 | parten la marca por «|» siguen leyendo día y rival en [0] y [1].
 */
 /* 14/12/2026 (3.ª vuelta, fútbol): «duelos-dibujo», el rival ya va en SU dibujo; el cambio de marca rellena una vez (con «Deshacer»). */
-const MOTOR_ONCES = "duelos-dibujo";
+/*
+| 28/12/2026 (jueces de análisis, fútbol y marketing): «campograma-2». La
+| pizarra ponía a Enol Coto de central y a A. Campeny de carrilero, al revés
+| que la Ficha y Duelos: el tablero se rellenó con una colocación vieja y,
+| dentro de la misma semana, no se volvía a mirar. Ahora `oncesDeLaSemana`
+| añade a la marca un cuarto trozo, la huella de la colocación del rival
+| (`huellaColocacion`): si cambia su once o su sitio en el campograma de
+| /rivals, la pizarra lo ve (se pone al día sola si nadie la ha tocado; si no,
+| sale «Actualizar»). Los lectores siguen leyendo día y rival en [0] y [1].
+*/
+const MOTOR_ONCES = "campograma-2";
+
+/** La marca sin la huella de la colocación: «día|rival|motor», la que da `semanaActual`. */
+export const semanaSinHuella = (marca: string | undefined) => String(marca ?? "").split("|").slice(0, 3).join("|");
 
 /** La semana del próximo partido, sin cargar nada más: para saber si hay que rellenar. */
 export async function semanaActual(): Promise<{ semana: string; rival: string; fecha: string; lado: "casa" | "fuera"; anteriorCuando: string | null; jornada: number } | null> {
@@ -388,10 +402,22 @@ export async function oncesDeLaSemana(plantilla: Player[]): Promise<OncesSemana 
     return { x: 100 - sitio.x, y: PITCH_HEIGHT - sitio.y };
   };
   const conJugador = Object.entries(onceSuyo).filter((par): par is [string, JugadorDuelo] => Boolean(par[1]));
+  /*
+  | SIN DORSAL CONFIRMADO, SU PUESTO (28/12/2026, fútbol y marketing): Joan
+  | Puig salía con el 1, el número de relleno, y parecía el portero. Sin dorsal
+  | en la hoja, o con un dorsal que la hoja da a dos de su once (Puig y Cano,
+  | los dos con el 4), la ficha lleva el código de su bloque del campograma
+  | («CAR», «DFC») o, sin bloque, sus iniciales. Nunca un número inventado.
+  */
+  const bloquesSuyos = bloquesDelOnce(probable.dibujo, probable.colocacion, onceSuyo);
+  const dorsalesSuyos = new Map<string, number>();
+  for (const [, suyo] of conJugador) if (suyo.dorsal) dorsalesSuyos.set(suyo.dorsal, (dorsalesSuyos.get(suyo.dorsal) ?? 0) + 1);
+  const etiquetaSuya = (clave: string, suyo: JugadorDuelo) =>
+    suyo.dorsal && (dorsalesSuyos.get(suyo.dorsal) ?? 0) < 2 ? suyo.dorsal : bloquesSuyos.get(clave)?.bloque.code || inicialesDe(suyo.nombre) || "";
   const suyasFichas: TacticToken[] = conJugador.map(([clave, suyo]) => ({
     id: rivalTokenId(idHoja.get(suyo.clave) || `${equipo}-${suyo.nombre}`),
     kind: "away" as const,
-    label: suyo.dorsal || NUMERO_DEL_HUECO[clave] || "",
+    label: etiquetaSuya(clave, suyo),
     nombre: suyo.nombre,
     foto: suyo.foto,
     posicion: suyo.posicion,
@@ -410,9 +436,11 @@ export async function oncesDeLaSemana(plantilla: Player[]): Promise<OncesSemana 
   ];
 
   return {
-    semana: semana.semana,
+    /* La huella de su colocación va en la marca (28/12/2026): cambia su once o su sitio → la pizarra lo sabe. */
+    semana: `${semana.semana}|${huellaColocacion(probable.dibujo, probable.colocacion, onceSuyo)}`,
     rival: equipo,
-    tokens: [...sinNumeroRepetido(tokens.filter((t) => t.kind === "home")), ...sinNumeroRepetido(tokens.filter((t) => t.kind === "away"))],
+    /* Fichas que se tocan, abiertas lo justo (lib/tactics/separa.ts, 28/12/2026: «Enol Coto» y «Nil Ruiz» se fundían). */
+    tokens: separaParaExportar([...sinNumeroRepetido(tokens.filter((t) => t.kind === "home")), ...sinNumeroRepetido(tokens.filter((t) => t.kind === "away"))], DIAMETRO_CON_HOLGURA),
     fuenteNuestra: `${fuenteUltimoOnce(reparto)}${Object.keys(aMano.nuestro).length ? ", con lo cambiado en Duelos" : ""}`,
     fuenteSuya: `${baseSuya.fuente}${Object.keys(aMano.suyo).length ? ", con lo cambiado en Duelos" : ""}`,
     asiSalen: asiSalenDe(probable.dibujo, probable.colocacion, onceSuyo),
@@ -454,7 +482,13 @@ function sitiosEnSuDibujo(dibujo: string, colocacion: Map<string, string>, onceS
     const bloque = bloques.get(clave);
     if (!bloque) continue;
     /* Lo hondo, en el % del largo de `lib/formations` (12 el portero, 87 el delantero). */
-    const hondo = 12 + ((0.93 - bloque.anchorY) / 0.83) * 75;
+    /*
+    | 28/12/2026 (fútbol, ya pedido en la ronda anterior): en el 3-4-3 el central
+    | del medio (anchorY 0,8) caía a 5 unidades del portero y a su misma altura,
+    | y los nombres se pisaban. La defensa no baja de 30 (unas 8,5 unidades por
+    | delante del portero, más que nuestra línea de cuatro).
+    */
+    const hondo = clave === "por" ? 12 : Math.max(HONDO_MIN_DEFENSA, 12 + ((0.93 - bloque.anchorY) / 0.83) * 75);
 
     huecos.forEach((hueco, i) => {
       const abre = huecos.length > 1 ? (i - (huecos.length - 1) / 2) * 0.12 : 0;
@@ -465,6 +499,40 @@ function sitiosEnSuDibujo(dibujo: string, colocacion: Map<string, string>, onceS
   }
 
   return salida;
+}
+
+/** Lo más hondo que se pinta un defensa suyo, en el % del largo (el portero va en 12). */
+const HONDO_MIN_DEFENSA = 30;
+
+/** Dos fichas (radio 2,4) y un margen: lo mínimo entre centros para que no se toquen. */
+const DIAMETRO_CON_HOLGURA = 5.6;
+
+/** «Joan Puig» → «JP»; «Tito» → «TI». */
+function inicialesDe(nombre: string) {
+  const palabras = nombre.replace(/[^\p{L}\s]/gu, " ").trim().split(/\s+/).filter(Boolean);
+
+  if (!palabras.length) return "";
+
+  return (palabras.length > 1 ? `${palabras[0][0]}${palabras[palabras.length - 1][0]}` : palabras[0].slice(0, 2)).toUpperCase();
+}
+
+/**
+ * La huella de su colocación (28/12/2026): su dibujo y, de cada uno de su
+ * once, la clave y el bloque del campograma. Va en la marca de la semana.
+ */
+function huellaColocacion(dibujo: string, colocacion: Map<string, string>, onceSuyo: Record<string, JugadorDuelo | undefined>): string {
+  const cadena = [
+    dibujo,
+    ...Object.values(onceSuyo)
+      .filter((j): j is JugadorDuelo => Boolean(j))
+      .map((j) => `${j.clave}:${colocacion.get(j.clave) ?? ""}`)
+      .sort(),
+  ].join("|");
+  let h = 5381;
+
+  for (let i = 0; i < cadena.length; i++) h = ((h * 33) ^ cadena.charCodeAt(i)) >>> 0;
+
+  return `c${h.toString(36)}`;
 }
 
 const NUMERO_EN_LETRA = ["", "uno", "dos", "tres", "cuatro", "cinco", "seis"];
@@ -630,7 +698,8 @@ export function sinNumeroRepetido(tokens: TacticToken[]): TacticToken[] {
 
   const cuenta = new Map<string, number>();
 
-  for (const token of tokens) cuenta.set(token.label, (cuenta.get(token.label) ?? 0) + 1);
+  /* Sólo los números: dos «DFC» (su puesto, sin dorsal confirmado) no son un dorsal repetido (28/12/2026). */
+  for (const token of tokens) if (/^\d+$/.test(token.label)) cuenta.set(token.label, (cuenta.get(token.label) ?? 0) + 1);
 
   if ([...cuenta.values()].every((veces) => veces < 2)) return tokens;
 
@@ -653,12 +722,18 @@ export function sinNumeroRepetido(tokens: TacticToken[]): TacticToken[] {
 
     let numero = huecoDe(token);
 
+    /*
+    | 28/12/2026 (fútbol y marketing): sin hueco propio (las fichas del rival)
+    | se cogía el número libre más bajo, el 1, y Joan Puig parecía el portero.
+    | Ahora sus iniciales; sólo sin nombre, un número libre desde el 2.
+    */
     if (!numero || usados.has(numero)) {
-      let libre = 1;
+      const iniciales = token.nombre ? inicialesDe(token.nombre) : "";
+      let libre = 2;
 
       while (usados.has(String(libre))) libre += 1;
 
-      numero = String(libre);
+      numero = iniciales && !usados.has(iniciales) ? iniciales : String(libre);
     }
 
     usados.add(numero);

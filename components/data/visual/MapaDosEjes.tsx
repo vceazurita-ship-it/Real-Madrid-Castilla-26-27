@@ -134,10 +134,29 @@ export function MapaDosEjes({
   ]);
   const letraOtros = todos ? letra - (estrecho ? 3 : 2) : letra;
 
+  /*
+  | 28/12/2026 (jueces de análisis, Área del rival a 390 px): «Mucho, sin
+  | acierto» caía encima del punto de Hércules. El rótulo de esa esquina sube
+  | hasta el primer hueco sin ningún punto debajo.
+  */
+  const ySoloX = (() => {
+    const t = estrecho ? letra - 2 : letra;
+    const w = rotulos.soloX.length * t * 0.68;
+    const base = estrecho ? py(3) - 16 : py(3);
+    const puntosCaja: Caja[] = puntos.map((p) => {
+      const r = radioDe(p);
+      return { x0: px(p.x) - r, x1: px(p.x) + r, y0: py(p.y) - r, y1: py(p.y) + r };
+    });
+    for (let paso = 0; paso <= 6; paso++) {
+      const y = base - paso * (t + 4);
+      if (!choca({ x0: px(99) - w, x1: px(99), y0: y - t, y1: y + 3 }, puntosCaja)) return y;
+    }
+    return base;
+  })();
   /* Los nombres de las esquinas, como cajas ocupadas desde el principio. */
   const esquinas = [
     { texto: `↑ ${rotulos.soloY.toUpperCase()}`, x: px(0), y: estrecho ? M.t - 32 : M.t - 14, fin: false, color: undefined, peso: 700, t: estrecho ? letra - 2 : letra },
-    { texto: rotulos.soloX.toUpperCase(), x: px(99), y: estrecho ? py(3) - 16 : py(3), fin: true, color: undefined, peso: 700, t: estrecho ? letra - 2 : letra },
+    { texto: rotulos.soloX.toUpperCase(), x: px(99), y: ySoloX, fin: true, color: undefined, peso: 700, t: estrecho ? letra - 2 : letra },
     { texto: (estrecho ? rotulos.nadaCorto ?? rotulos.nada.split(" ").slice(0, 2).join(" ") : rotulos.nada).toUpperCase(), x: px(2), y: estrecho ? py(6) - 12 : py(6), fin: false, color: undefined, peso: 700, t: estrecho ? letra - 2 : letra },
   ];
   const ocupadas: Caja[] = esquinas.map((e) => {

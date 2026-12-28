@@ -88,9 +88,10 @@ function quienYQue(fichero: string) {
 }
 
 /** 27/12/2026 (jueces: la columna Categoría enseñaba una «v» suelta, el nombre del fichero): con menos de tres letras legibles, «Vídeo entero». */
-function rotuloEntero(fichero: string) {
+/* 28/12/2026 (jueces de marketing): sin nombre legible, el respaldo que da la página («Vídeo · CE Europa»). */
+function rotuloEntero(fichero: string, respaldo = "") {
   const leido = fichero ? quienYQue(fichero) : "";
-  return (leido.match(/\p{L}/gu)?.length ?? 0) >= 3 ? leido : "Vídeo entero";
+  return (leido.match(/\p{L}/gu)?.length ?? 0) >= 3 ? leido : respaldo || "Vídeo entero";
 }
 
 /** «J. Moreno · 1 contra 1 y dribling» → «J. Moreno»: el jugador del clip suelto, si el nombre del vídeo lo dice (27/11/2026). */
@@ -116,10 +117,13 @@ export function ListaClips({
   libre = false,
   miniaturaDe,
   fichaDe,
+  respaldoEntero = "",
   tituloBorrar = "Eliminar (se deshace con Retroceso o el botón de deshacer)",
 }: {
   /** La ficha del jugador de un corte (la nuestra o la del rival), o null. */
   fichaDe?: (clip: ClipCoding) => string | null;
+  /** 28/12/2026: el nombre de un vídeo entero cuyo fichero no dice nada («v.mp4»): el rival o el partido. */
+  respaldoEntero?: string;
   clips: ClipCoding[];
   /** Una lista guardada: se reordena sin mirar de qué vídeo es cada corte. */
   libre?: boolean;
@@ -355,7 +359,7 @@ export function ListaClips({
           {/* 14/12/2026 (jueces, tercera vuelta): sin la columna «Vídeo» la celda salía vacía; el nombre del clip. */}
           {(() => {
             const leido = nombreDelVideo(clip) ? quienDelVideo(nombreLegible(nombreDelVideo(clip))) || nombreLegible(nombreDelVideo(clip)) : "";
-            return (leido.match(/\p{L}/gu)?.length ?? 0) >= 3 ? leido : clip.jugadorNombre;
+            return (leido.match(/\p{L}/gu)?.length ?? 0) >= 3 ? leido : respaldoEntero || clip.jugadorNombre;
           })()}
         </span>
       ) : fichaDe && clip.sujeto !== "colectivo" && fichaDe(clip) ? (
@@ -471,7 +475,14 @@ export function ListaClips({
 
                 {/* 01/12/2026 (S23): dos renglones; el nombre arriba, entero, y el número y la duración debajo. */}
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  {conQuien ? <span className="min-w-0">{quien(fila.clip)}</span> : null}
+                  {/* 28/12/2026 (jueces de marketing): con sólo vídeos enteros, el móvil también dice de quién o de qué es. */}
+                  {conQuien ? (
+                    <span className="min-w-0">{quien(fila.clip)}</span>
+                  ) : esCompleto(fila.clip) ? (
+                    <span className="min-w-0 truncate text-[12px] font-medium text-white/80" title={nombreDelVideo(fila.clip) || undefined}>
+                      {rotuloEntero(nombreDelVideo(fila.clip), respaldoEntero)}
+                    </span>
+                  ) : null}
                   <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-[11px] tabular-nums">
                     <span className="text-white/35">{String(indice + 1).padStart(3, "0")}</span>
                     <span className="font-mono text-white/75">
@@ -691,7 +702,7 @@ export function ListaClips({
                       {/* 14/12/2026 (jueces, segunda vuelta): el vídeo entero no deja la columna vacía: dice qué es. */}
                       {/* 14/12/2026 (jueces, tercera vuelta): sin la píldora de tres renglones; el nombre del clip, en texto. */}
                       {/* 25/12/2026 (los jueces): un clip de Hudl «RIVAL - JUGADOR - nn - …» dice quién y qué («Sergi Enrich · Duelos aéreos»), no el fichero otra vez. */}
-                      {!fila.categoria && esCompleto(clip) ? <span className="block max-w-[220px] truncate text-[11px] text-white/60" title={nombreDelVideo(clip) || undefined}>{rotuloEntero(nombreDelVideo(clip))}</span> : null}
+                      {!fila.categoria && esCompleto(clip) ? <span className="block max-w-[220px] truncate text-[11px] text-white/60" title={nombreDelVideo(clip) || undefined}>{rotuloEntero(nombreDelVideo(clip), respaldoEntero)}</span> : null}
                       {chapaTags(fila.clip)}
                     </span>
                   </td>

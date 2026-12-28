@@ -45,6 +45,9 @@ const coma = (n: number, d = 1) => n.toFixed(d).replace(".", ",");
 
 export type PerfilCorner = "volumen" | "acierto" | "ambos" | "poco" | "media";
 
+/** Con menos goles de córner, el acierto es tendencia (28/12/2026; la misma vara que los goles a balón parado de la pantalla). */
+const GOLES_TENDENCIA = 10;
+
 /** Lectura del rival frente a las dos medias (exportada para la ayuda y pruebas). */
 export function perfilCorner(p: { x: number; y: number; goles: number }, mediaX: number, mediaY: number): PerfilCorner {
   const muchos = p.x > mediaX * 1.1;
@@ -215,6 +218,8 @@ export function VolumenAciertoCorner({ equipo, id }: { equipo: string; id?: stri
           <span className="font-mono tabular-nums">{rival.goles}</span> {rival.goles === 1 ? "gol" : "goles"} en{" "}
           <span className="font-mono tabular-nums">{rival.corners}</span> córners ({coma(rival.y)} por 100; {puestoY}.º)
         </p>
+        {/* 28/12/2026 (análisis): el acierto con tan pocos goles es tendencia, y se dice en el titular. */}
+        {rival.goles < GOLES_TENDENCIA && <Pastilla color={ESTADO.neutro} titulo={`Menos de ${GOLES_TENDENCIA} goles de córner: el acierto es tendencia, no patrón`}>tendencia</Pastilla>}
         <InfoTip etiqueta="Cómo se lee: volumen o acierto en el córner">
           <span className="block">{l.frase}</span>
           <span className="mt-1.5 block">{cifras}.</span>

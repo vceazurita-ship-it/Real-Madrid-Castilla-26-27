@@ -82,12 +82,16 @@ export function PorDondeAtaca({
   const enlaces = useMemo(() => {
     const mapa = new Map<string, string>();
     const puestos = new Map<string, string>();
+    /* El de la hoja, sólo si Wyscout no trae puesto. */
+    const puestosHoja = new Map<string, string>();
     /* El nombre de su ficha (27/11/2026, ronda 10, fútbol): «Jeremy José», no el «Jeremy Jorge» de Wyscout. */
     const vistos = new Map<string, string>();
     /* Los de Wyscout que no están en su once probable (sólo si se conoce el once). */
     const fuera = new Set<string>();
+    /* Los de su once probable (con el once conocido): quien de verdad carga el carril el sábado. */
+    const titulares = new Set<string>();
 
-    if (!datos?.nombres?.length || !plantilla.length) return { mapa, puestos, vistos, fuera };
+    if (!datos?.nombres?.length || !plantilla.length) return { mapa, puestos, puestosHoja, vistos, fuera, titulares };
 
     const asignados = asignaPerfiles(
       plantilla,
@@ -105,15 +109,23 @@ export function PorDondeAtaca({
         const conOnce = once.titulares.size >= 7;
         const titular = conOnce && once.titulares.has(clave);
         const p = puestoDelRival(String(ficha["POSICIÓN"] ?? ""), titular ? once.colocacion.get(clave) ?? null : null);
-        const enSuOnce = p.enElOnce || p.origen;
+        /*
+        | 28/12/2026 (análisis y marketing): Adria Padillo salía «extremo derecho»
+        | (la hoja) cargando la banda izquierda, y la Ficha le llama carrilero
+        | izquierdo (Wyscout). El carril sale del puesto de Wyscout, así que quien
+        | no está en su once lleva el de Wyscout (en `nombre`); el titular, el de su once.
+        */
+        const enSuOnce = titular ? p.enElOnce || p.origen : "";
         if (enSuOnce) puestos.set(casado.jugador, enSuOnce);
+        else if (p.origen) puestosHoja.set(casado.jugador, p.origen);
         if (conOnce && !titular) fuera.add(casado.jugador);
+        if (titular) titulares.add(casado.jugador);
         const suyo = String(ficha["NOMBRE DEPORTIVO"] ?? "").trim() || String(ficha.JUGADOR ?? "").trim();
         if (suyo) vistos.set(casado.jugador, conTildes(nombrePropio(suyo)));
       }
     }
 
-    return { mapa, puestos, vistos, fuera };
+    return { mapa, puestos, puestosHoja, vistos, fuera, titulares };
   }, [datos, plantilla, equipo, once]);
 
   if (!datos) return null;
@@ -182,7 +194,7 @@ export function PorDondeAtaca({
   const nombre = (jugador: string, posicion: string, clase: string, conVideo = true) => {
     const href = enlaces.mapa.get(jugador);
     /* Primero el de la plantilla; sin cruce, la sigla de Wyscout en castellano. */
-    const puesto = enlaces.puestos.get(jugador) || puestoEnPalabras(posicion.split(",")[0]) || posicion.split(",")[0].trim();
+    const puesto = enlaces.puestos.get(jugador) || puestoEnPalabras(posicion.split(",")[0]) || enlaces.puestosHoja.get(jugador) || posicion.split(",")[0].trim();
     const texto = (
       <>
         {visto(jugador)}
@@ -301,7 +313,23 @@ export function PorDondeAtaca({
               lideres.set(l.jugador, v);
             }
           const lider = [...lideres.values()].sort((a, b) => b.n - a.n)[0] ?? null;
-          return { key, label, suma, lider };
+          /*
+          | 28/12/2026 (fútbol): en la izquierda sólo salía Adria Padillo y en el
+          | centro Gori Gracia, los dos fuera de su once. Si el que más carga no
+          | es titular, también el de su once que más carga ese carril: a quien
+          | vamos a defender.
+          */
+          const candidatos = new Map<string, { jugador: string; posicion: string; n: number }>();
+          if (parte && lider && enlaces.fuera.has(lider.jugador)) {
+            for (const c of [...(parte.centros ?? []), ...TIPOS_ACCION.map((t) => parte.lider[t.key]).filter((x): x is NonNullable<typeof x> => !!x)]) {
+              if (!enlaces.titulares.has(c.jugador)) continue;
+              const v = candidatos.get(c.jugador) ?? { jugador: c.jugador, posicion: c.posicion, n: 0 };
+              v.n = Math.max(v.n, c.acciones);
+              candidatos.set(c.jugador, v);
+            }
+          }
+          const deSuOnce = [...candidatos.values()].sort((a, b) => b.n - a.n)[0] ?? null;
+          return { key, label, suma, lider, deSuOnce };
         })}
         nombre={nombre}
       />
@@ -367,7 +395,7 @@ function CampoCarriles({
   partes,
   nombre,
 }: {
-  partes: { key: string; label: string; suma: number; lider: { jugador: string; posicion: string; n: number } | null }[];
+  partes: { key: string; label: string; suma: number; lider: { jugador: string; posicion: string; n: number } | null; deSuOnce?: { jugador: string; posicion: string; n: number } | null }[];
   nombre: (jugador: string, posicion: string, clase: string) => React.ReactNode;
 }) {
   const total = partes.reduce((x, p) => x + p.suma, 0);
@@ -416,6 +444,11 @@ function CampoCarriles({
           .map((p) => (
             <li key={p.key} className="min-w-0">
               <span className="font-semibold text-white/70">{p.label}:</span> lo carga {nombre(p.lider!.jugador, p.lider!.posicion, "font-semibold text-white")}
+              {p.deSuOnce && (
+                <span className="mt-0.5 block text-[12px] text-white/70">
+                  De su once: {nombre(p.deSuOnce.jugador, p.deSuOnce.posicion, "font-semibold text-white/90")}
+                </span>
+              )}
             </li>
           ))}
       </ul>

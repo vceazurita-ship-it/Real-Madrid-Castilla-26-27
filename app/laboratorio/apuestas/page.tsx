@@ -1515,7 +1515,7 @@ function Tarjeta({
         type="button"
         aria-expanded={abierta}
         onClick={() => setAbierta((v) => !v)}
-        className="-m-1 flex items-start gap-3 rounded-xl p-1 text-left transition hover:bg-white/[0.03]"
+        className={`-m-1 flex items-start gap-x-3 gap-y-1.5 rounded-xl p-1 text-left transition hover:bg-white/[0.03] ${estado === "abierta" ? "" : "flex-wrap sm:flex-nowrap"}`}
       >
         <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-white sm:text-[16px]">
           «{apuesta.prediccion}»
@@ -1526,12 +1526,14 @@ function Tarjeta({
             <span className="block text-[12px] text-white/60">{fechaLarga(apuesta.comprobar)}</span>
           </span>
         ) : (
-          <span className="flex shrink-0 flex-col items-end gap-0.5 text-right">
+          // 28/12/2026 (marketing y guionista): en el móvil el estado baja a su propia línea, debajo
+          // del titular y a todo el ancho; antes, con shrink-0 al lado, partía la predicción palabra a palabra.
+          <span className="order-last flex basis-full flex-wrap items-center gap-x-2 gap-y-0.5 sm:order-none sm:basis-auto sm:shrink-0 sm:flex-col sm:items-end sm:text-right">
             <Pastilla color={CHIP[estado].color}>{CHIP[estado].texto}</Pastilla>
-            {/* 27/12/2026 (guionista): desde cuándo se espera el veredicto. */}
+            {/* 27/12/2026 (guionista): desde cuándo se espera el veredicto; corto, con la fecha entera al pasar. */}
             {estado === "a-comprobar" && (
-              <span className="text-[12px] leading-tight text-white/60">
-                Se decidía el {fechaLarga(apuesta.comprobar)}
+              <span className="text-[12px] leading-tight text-white/60" title={`Se decidía el ${fechaLarga(apuesta.comprobar)}`}>
+                Era el {fechaLarga(apuesta.comprobar).replace(/ \d{4}$/, "")}
                 {dias < 0 ? ` · hace ${-dias === 1 ? "1 día" : `${-dias} días`}` : ""}
               </span>
             )}

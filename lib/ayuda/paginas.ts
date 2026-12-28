@@ -5175,13 +5175,22 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Pizarra táctica",
     resumen: "Dibujar una idea con fichas, flechas y escenas, presentarla moviéndose y montar el once de la semana, que usa toda la app.",
     origen: "Las fichas propias salen de la plantilla (con su nombre corto, el mismo de Duelos y del Plan) y las rivales de Plantillas rivales, con sus tildes. El tablero «Once 4-2-3-1» se rellena solo cada semana con nuestro último once (Valoraciones) y el teórico del rival (Duelos → Plantillas → BeSoccer). Pizarras, bajas y once se guardan en Supabase.",
-    revisada: "2026-12-27",
+    revisada: "2026-12-28",
     bloques: [
+      {
+        titulo: "Repaso de los expertos (28/12/2026)",
+        filas: [
+          { que: "Su once, colocado como en la Ficha", es: "Las fichas del rival y la frase «Así salen…» salen de la misma colocación que la Ficha del rival y Duelos (el campograma de /rivals): cada uno en su bloque y en su banda. Si cambia su once o el sitio de alguno, la pizarra lo ve: se pone al día sola si nadie ha tocado el tablero y, si no, sale «Su once no es el de la Ficha» con «Actualizar»", cuenta: "onceProbableDelRival → colocacionDelCampograma (lib/duelos-onces.ts). La marca de la semana (semanaOnces) lleva detrás la huella de su dibujo y del bloque de cada titular (huellaColocacion, lib/tactics/oncesSemana.ts); motor «campograma-2», que rellena una vez los tableros viejos (con «Deshacer»)" },
+          { que: "Sin dorsal confirmado, su puesto", es: "Un rival sin dorsal en la hoja, o con un dorsal que la hoja da a dos de su once (Puig y Cano, los dos con el 4), lleva en la ficha el código de su puesto en el campograma («CAR», «DFC») o sus iniciales; nunca un número de relleno como el 1. Se arregla escribiendo el dorsal bueno en la hoja RIVALES", cuenta: "etiquetaSuya y sinNumeroRepetido (lib/tactics/oncesSemana.ts): sólo los números cuentan como dorsal repetido" },
+          { que: "Fichas que no se pisan", es: "La defensa del rival va al menos unas 8 unidades por delante de su portero (en un 3-4-3 el central del medio se pegaba a él) y las fichas que se tocan se abren lo justo, como mucho 2,2 unidades", cuenta: "HONDO_MIN_DEFENSA = 30 % del largo en sitiosEnSuDibujo y separaParaExportar (lib/tactics/separa.ts) con 5,6 unidades entre centros" },
+          { que: "Nombres en el móvil", es: "A menos de 500 px cada ficha lleva su apellido también con los dos onces. Si se pisaría con otro nombre o con otra ficha va encima de la suya, y si tampoco cabe queda el dorsal (el nombre sale al tocarla). «Nombres en el móvil» lo apaga", cuenta: "sitioDelNombre en components/tactics/TacticsBoard.tsx: caja de cada apellido con la letra a 3,3 unidades, de una en una" },
+        ],
+      },
       {
         titulo: "Repaso de los expertos (27/12/2026)",
         filas: [
           { que: "Once del rival sin marcar en Plantillas", es: "El tablero de los onces rellenado solo y sin tocar se compara también con el once probable del motor (el de Ficha y Duelos) cuando nadie ha marcado su once en Plantillas, y se pone al día solo. Antes sólo se comparaba si había once marcado, y el del CE Europa se quedó con Tito y Teto Martín", cuenta: "app/pizarra-tactica/page.tsx: sin once marcado, la lista de marcadas es vacía y manda la comparación con oncesDeLaSemana" },
-          { que: "Dorsal repetido", es: "Si la hoja RIVALES da el mismo dorsal a dos jugadores (Puig y Cano, el 4), uno de los dos lleva en el tablero un número libre para no repetir. Se arregla escribiendo el dorsal bueno en la hoja" },
+          { que: "Dorsal repetido", es: "Si la hoja RIVALES da el mismo dorsal a dos jugadores de su once (Puig y Cano, el 4), ninguno lleva número: va su puesto (desde el 28/12/2026). Se arregla escribiendo el dorsal bueno en la hoja" },
         ],
       },
       {
@@ -5313,8 +5322,18 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Coding",
     resumen: "Marcar las acciones de nuestro partido o de un rival y sacar los cortes en vídeo.",
     origen: "El vídeo lo pone el usuario (carpeta de partidos, listas de Hudl del rival, su ordenador o un enlace); los cortes, las listas y la configuración se guardan solos en Supabase («coding:…»). Partidos, del calendario de BeSoccer; rivales y plantillas, de la hoja RIVALES; minutos y perfil de cada jugador rival, de las descargas de Wyscout de la categoría.",
-    revisada: "2026-12-27",
+    revisada: "2026-12-28",
     bloques: [
+      {
+        titulo: "Arreglos de los expertos (28/12/2026)",
+        filas: [
+          { que: "Vídeo que no se abre", es: "En vez del recuadro negro de media pantalla, una franja de unos 120 px con «Este vídeo no se abre», su nombre, «Elegir otro» y «Volver a abrir»; los cortes se ven sin bajar", cuenta: "Fallo = evento error del <video> o 15 s sin metadatos" },
+          { que: "Mandos con el vídeo roto", es: "Reproducir, Fotograma ‹ ›, Marcar inicio y Un toque se apagan (también las teclas I e Intro), para no marcar cortes a 00:00.000 sobre un vídeo que no existe" },
+          { que: "Nombre del vídeo", es: "Nunca una «v» suelta: si el nombre del fichero tiene menos de tres letras, sale el jugador de sus cortes («Vídeo de …»), el partido con su fecha («Partido con … · dd/mm/aaaa») o el rival («Vídeo · …»). Lo mismo en la lista de cortes, en escritorio y en el móvil" },
+          { que: "Cortes y vídeos enteros", es: "La cifra del marcador y el título de la lista cuentan sólo cortes; los vídeos enteros de jugador van aparte: «0 cortes · 1 vídeo entero de jugador». La guía de cuatro pasos ya no dice «el primer corte ya está» si sólo hay vídeos enteros", cuenta: "Corte = clip con entrada y salida marcadas; vídeo entero = el vídeo de un jugador tal cual (sujeto «Vídeo completo»)" },
+          { que: "Jugadores", es: "La tecla va bajo el dorsal y el nombre y el puesto caben enteros; el panel pasa a dos columnas sólo si mide más de 26 rem", cuenta: "components/coding/piezas.tsx (PanelJugadores)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (27/12/2026): el reproductor avisa y el panel de teclas dice el dorsal",
         filas: [
@@ -6524,8 +6543,19 @@ export const AYUDAS: AyudaDePagina[] = [
       "Su balón parado: cuánto peligro tiene, quién lo lanza y lo remata, qué repite, la proyección del próximo partido y el material de la jornada (clips, apuntes y láminas).",
     origen:
       "Scouting propio registrado aquí (documento «abp-rival-scout» de Supabase) o, si no lo hay, lo deducido de nuestras cuatro hojas de ABP. Sin acciones registradas, Wyscout y las etiquetas de Plantillas rivales. La proyección y el plano «Volumen o acierto en el córner», de Opta. Las estaturas, de BeSoccer por encima de la hoja.",
-    revisada: "2026-12-27",
+    revisada: "2026-12-28",
     bloques: [
+      {
+        titulo: "Mejoras con los expertos (28/12/2026)",
+        filas: [
+          { que: "Su córner en tres cifras", es: "«Quién lo lanza y quién remata» abre con tres cifras grandes: córners a favor por partido con la mediana de la liga y su total, goles de córner con sus córners y partidos («tendencia» con menos de 10) y córners con remate «x de y» con su % y la mediana", cuenta: "Córners y córners con remate, Wyscout (su balón parado a favor); goles de córner, GoalCrnrs y Corners de opta:equipos" },
+          { que: "El lanzador que no juega", es: "Si el que más córners saca lleva dos o más partidos seguidos sin jugar, se dice junto a su nombre («sin jugar los últimos 3», en el titular, en la tabla «Lanzan» y en «Vigilar») y se añade la orden «Si no juega …, prepararse para los córners de …», con quien los sacó en esos partidos y cuántos", cuenta: "Opta: el lanzador principal, el de más Corners de la temporada (opta:jugadores); partidos sin jugar, seguidos desde el último de su equipo, con los minutos de opta:jugadores-partidos (un partido cuyos minutos no han llegado corta la cuenta); el que los sacó, sus córners en esos partidos en opta:abp-eventos (el saque es de su equipo si el lanzador jugó con él) — lib/abp/lanzador-ausente.ts" },
+          { que: "Rematan, por remates de córner", es: "La tabla se ordena por remates de córner de Opta, con su columna, y suma a quien remata dos o más sin estar etiquetado (Campeny); el % aéreo que faltaba (Noureddine, que Wyscout escribe «Khalid») sale ya en la tabla y en su marca", cuenta: "Remates de córner: los mismos de «Cómo marca de córner» (misma jugada o rechace; lib/abp/corner-como-marca.ts). El aéreo, de Wyscout, casado por el nombre de Plantillas con el de Opta como alias (asignaPerfiles)" },
+          { que: "Marcas en el córner", es: "Una tarjeta por marca en dos líneas: la pareja («5 J. Martínez → 4 Álex Cano») y debajo su altura, remates y aéreos; en el móvil, una debajo de otra. Nuestro central se escribe «Naasei», como el club, Opta y Wyscout (la hoja dice «Nassei»)", cuenta: "nombreDelClub de lib/dorsales.ts" },
+          { que: "Cuánto balón parado hay, en cantidad", es: "La lectura dice cuánto, no lo bien que lo hace: «el que menos saca de los 20», «le sacan pocas: 3.ª que menos». Encima de la tabla, la clave del color: verde, bueno para nosotros; rojo, malo", cuenta: "El puesto de Wyscout contado desde el que más (en lo que le sacan, al revés); entre los 6 primeros o los 6 últimos, «muchos/pocos»" },
+          { que: "Volumen o acierto y Cómo marca de córner", es: "«tendencia» en el titular de «Volumen o acierto» con menos de 10 goles de córner. El de «Cómo marca» va en %: «58 % de sus remates de córner llegan en segunda jugada (14 de 24; liga 48 %)». Los goles atados: «1 de sus 2 goles de córner · se ha podido seguir jugada a jugada (62 córners)». En el campo, la cifra junto al nombre son sus remates de córner; en el rechace, «3 en el rechace»", cuenta: "components/abp/VolumenAciertoCorner.tsx y ComoMarcaCorner.tsx" },
+        ],
+      },
       {
         titulo: "Mejoras con los expertos (27/12/2026)",
         filas: [
@@ -6731,8 +6761,18 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sus centros laterales: cuánto centran y con qué acierto, cuántos reciben, qué hacemos en cada caso y las láminas de la jornada.",
     origen:
       "Wyscout (sus centros frente a los equipos de la liga y los delanteros de la categoría), Opta (los remates de su 9 y los balones que recibe en el área), el texto del Scout Colectivo para contrastar y la carpeta de centros de cada jornada, con las láminas que se dibujan aquí (Supabase).",
-    revisada: "2026-12-27",
+    revisada: "2026-12-28",
     bloques: [
+      {
+        titulo: "Mejoras con los expertos (28/12/2026)",
+        filas: [
+          { que: "Cerrar su banda, con su cifra", es: "La orden de «Su ataque · cuando nos centran» dice de quién es la banda («cerrar su derecha (nuestra izquierda) antes del centro») y debajo los centros de cada banda: «Llegan más por su izquierda (32 % de sus acciones), pero centran más por su derecha: N de sus 281 centros (su derecha = nuestra izquierda) · Su izquierda N · su derecha N». La base («281 centros · 17 partidos…»), al ⓘ", cuenta: "Wyscout por /api/data-analisis?bandas= (la de «Por dónde ataca»): centros por el lado desde el que salen; el % de acciones, todas (centros, regates, pases al área y progresivas) por el carril del puesto de quien las hace" },
+          { que: "Nuestro ataque, bien dicho", es: "«Defiende bien el centro, sólo el 26,0 % de los centros que le hacen llega a un compañero del que centra (71 de 273; 2.º de 20)»: la cifra es de centros precisos, no de remates", cuenta: "Wyscout: «Acierto de los centros que recibe %»" },
+          { que: "Pastilla sin cortar", es: "«Centra mucho y bien» en la pastilla y los puestos («5.º en volumen y 3.º en acierto») al lado, en texto que salta de línea a 390 px. En el mapa de dos ejes, el rótulo de la esquina «Mucho, sin acierto» sube si hay un punto debajo", cuenta: "components/abp/AbpWyscoutRival.tsx y components/data/visual/MapaDosEjes.tsx" },
+          { que: "Por dónde ataca: puesto y su once", es: "Quien no está en su once lleva el puesto de Wyscout, el mismo que decide su carril y el de la Ficha (Adria Padillo, carrilero izquierdo; la hoja decía extremo derecho). Si el que más carga un carril no es titular, debajo «De su once: …», el titular que más carga ese carril", cuenta: "Titulares: su once probable (hooks/useOnceProbableRival.ts); el de su once, el titular con más acciones en ese carril entre los que centran desde él y los líderes de cada tipo de acción" },
+          { que: "Su 9: sus goles por fuente", es: "La cifra de goles sin penaltis por 90 lleva debajo sus goles («3 goles sin penalti en 1217′ · Wyscout») y «tendencia» con menos de 5. Una línea los cuadra: Wyscout, Opta (goles y de penalti, liga) y la Ficha del rival, que da los de BeSoccer de toda su temporada. «Quién le marca» pasa a «Quién le marca en juego abierto» (en el córner, la marca es la de Su balón parado)", cuenta: "Goles Wyscout = goles s/p por 90 × minutos ÷ 90; Opta, Goal y Goal − GoalExPn de opta:jugadores" },
+        ],
+      },
       {
         titulo: "Mejoras con los expertos (27/12/2026)",
         filas: [
@@ -7607,8 +7647,15 @@ export const AYUDAS: AyudaDePagina[] = [
       "Uno lanza una predicción y dice qué se juega; los demás se ponen a favor o en contra, y el día señalado se comprueba quién tenía razón.",
     origen:
       "Las escribe el cuerpo técnico aquí mismo, con la misma cuenta que la quiniela. Viven en un documento propio de Supabase («apuestas-staff»); no salen de ninguna hoja.",
-    revisada: "2026-12-27",
+    revisada: "2026-12-28",
     bloques: [
+      {
+        titulo: "Segunda ronda de los expertos (28/12/2026)",
+        filas: [
+          { que: "Cabecera en el móvil", es: "Cuando la apuesta ya no está abierta, la pastilla de estado y la fecha bajan a su propia línea, debajo de la predicción y a todo el ancho: antes iban al lado y partían el titular palabra a palabra a 390 px" },
+          { que: "Espera veredicto", es: "Fecha corta, «Era el 15 dic · hace 12 días»; la fecha entera, al pasar el ratón" },
+        ],
+      },
       {
         titulo: "Repaso de los expertos (27/12/2026)",
         filas: [
@@ -9470,8 +9517,16 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Calendario del club",
     resumen: "El mes del equipo en un sitio: partidos, viajes, sesiones, eventos del staff y documentos del Área General.",
     origen: "Partidos: calendario de BeSoccer. Partidos del primer equipo, el Real Madrid C y el Juvenil A: el calendario oficial de realmadrid.com (/api/club/partidos, lib/club/partidos-casa.ts); el día y la hora del Real Madrid C, del PDF semanal de horarios de Segunda Federación de rfef.es (lib/club/horarios-rfef.ts). Viajes: lo guardado en /desplazamiento. Sesiones: hoja de microciclos. Eventos del staff: documento propio en Supabase. Imágenes y PDF: los subidos al Área General.",
-    revisada: "2026-12-27",
+    revisada: "2026-12-28",
     bloques: [
+      {
+        titulo: "Arreglos de los expertos (28/12/2026)",
+        filas: [
+          { que: "Partidos de la casa en días sin nada del Castilla", es: "Salen siempre: antes, un partido del primer equipo, del Real Madrid C o del Juvenil A en un día sin sesión, partido ni evento no se pintaba (el filtro decía «La casa 14» y se veían 10)" },
+          { que: "Barra de fases sin lo que no se hizo", es: "La tarea que no se hizo resta también sus minutos de su fase; la barra ya no lleva color de una tarea quitada", cuenta: "minutos por fase de la hoja de microciclos menos los de las tareas que no casan con los equipos del día (lib/sesion-dia/estado-dia.ts)" },
+          { que: "Días que aún no han llegado", es: "Toda sesión con fecha posterior a hoy sale «Planificada · n tareas · fase», con borde discontinuo y sin los iconos de equipos y análisis, como en /micro_calendar" },
+        ],
+      },
       {
         titulo: "Mejoras de los expertos (27/12/2026)",
         filas: [
@@ -11571,14 +11626,25 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Sus jugadores en vídeo",
     resumen: "Los cortes de cada rival que montamos en el coding, repartidos por jugador, y cuántas veces se ven.",
     origen: "El canal de YouTube del club, con una lista por rival, y los clips de Hudl de cada jugador (hudl:clips-rival). La plantilla, el puesto y las etiquetas (campo IMPACTO) salen de la hoja de plantillas rivales; partidos y minutos, de BeSoccer; las cifras contra su puesto, de Wyscout; el once probable, de Plantillas rivales (Supabase) o, sin marcar, su último once de BeSoccer.",
-    revisada: "2026-12-27",
+    revisada: "2026-12-28",
     bloques: [
+      {
+        titulo: "Repaso de los expertos (28/12/2026)",
+        filas: [
+          { que: "Lista de otro rival", es: "Una lista del canal que no es de este rival («J17 Huesca» con el CE Europa) no se enseña: ni sus vídeos, ni su cuenta, ni el bloque «Otro partido». El aviso y «Quitar el emparejado» los ve sólo el administrador, plegados", cuenta: "VideosDelCanal: si el nombre de la lista no se parece al del equipo (parecido < 0,6) y buscaLista no la da por suya, la lista es nula para la pantalla" },
+          { que: "Sin cortes suyos", es: "Sin frases de lo que falta: el título «CE Europa en vídeo» y los botones que sí abren vídeo (sus goles, cómo le marcan y su último partido)", cuenta: "VideosDelRival (components/portada/VideosDelRival.tsx)" },
+          { que: "Cada fila del once", es: "Su mejor cifra (rojo, lo que hace bien) y la peor (verde sólo si es explotable, P30 o menos; si no, gris) con su percentil, en los porcentajes de cuántos intentos sale («10 de 20»), y debajo contra cuántos de su puesto se le compara y sus minutos en Wyscout. La leyenda va encima del primer gráfico", cuenta: "Wyscout, esta temporada (lecturaDelPuesto); la población, la de su puesto en Wyscout, que se dice si no es la de su puesto en la hoja" },
+          { que: "Ficha, duelo y vídeo en la fila", es: "Cada titular lleva en su fila sus etiquetas del analista, «Su ficha», «Su duelo» (no el portero) y «▶ Su vídeo» si tiene cortes del canal (baja a ellos) o clips de Hudl (se abren debajo). Ya no se repite el once en tarjetas", cuenta: "Etiquetas: campo IMPACTO de la hoja RIVALES; clips: lista del canal y hudl:clips-rival" },
+          { que: "También en su once", es: "Quien no tiene minutos para el percentil ni cifra de Opta va al final, en una línea, con su puesto y sus minutos", cuenta: "Minutos de Opta (o BeSoccer de reserva)" },
+          { que: "Dorsal repetido", es: "Si la hoja da el mismo dorsal a un titular y a un suplente, se queda en el titular. Si lo llevan dos titulares, no se pinta en ninguno hasta corregir la hoja RIVALES", cuenta: "dorsalDeLaFila (app/scout-rival-individual/page.tsx)" },
+        ],
+      },
       {
         titulo: "Lo nuevo (27/12/2026): sólo cortes de este rival",
         filas: [
-          { que: "Lista de otro rival", es: "Si la lista del canal puesta a mano no es de este rival («J17 Huesca» para el CE Europa), ningún corte se asigna a sus jugadores: van aparte, en «Otro partido · …», y no cuentan arriba. Ni «▶ 1» en el once ni «El once seguido».", cuenta: "El aviso de lista sospechosa (el nombre no se parece al del equipo y no es la lista de su jornada) vacía la plantilla con la que se casan los títulos." },
+          { que: "Lista de otro rival (27/12; desde el 28/12 ni se enseña)", es: "Si la lista del canal puesta a mano no es de este rival («J17 Huesca» para el CE Europa), ningún corte se asigna a sus jugadores: van aparte, en «Otro partido · …», y no cuentan arriba. Ni «▶ 1» en el once ni «El once seguido».", cuenta: "El aviso de lista sospechosa (el nombre no se parece al del equipo y no es la lista de su jornada) vacía la plantilla con la que se casan los títulos." },
           { que: "El dorsal no decide solo", es: "Un corte se asigna por dorsal sólo si el nombre que sigue al número en el título es el del jugador que lo lleva. «3 IVAN RGUEZ» ya no sale como Marcel Sgró.", cuenta: "jugadorDelTitulo (lib/rivals/youtube-listas.ts): las dos palabras tras el dorsal deben coincidir (o casi, una letra) con su nombre; si no, sólo un nombre y apellido enteros deciden." },
-          { que: "Sin cortes suyos", es: "Lo primero, «Los cortes de … aún no están: ver sus goles en vídeo» con «Sus goles», «Cómo le marcan» y «Su último partido». Ya no se dice «No hay cortes de la J18»: cada ficha dice de qué lista es." },
+          { que: "Sin cortes suyos (27/12; desde el 28/12 sin la frase)", es: "Lo primero, «Los cortes de … aún no están: ver sus goles en vídeo» con «Sus goles», «Cómo le marcan» y «Su último partido». Ya no se dice «No hay cortes de la J18»: cada ficha dice de qué lista es." },
           { que: "Titular del once", es: "«N de 11 titulares con vídeo (X clips)», contando sólo la lista de este rival; con ninguno, el titular es la lectura del once: su peligro y lo explotable con su percentil." },
           { que: "Escala de las pistas", es: "Encima de cada línea, P0, «P50 · mediana» y P100: dónde caen las dos bolas." },
           { que: "Colores", es: "Peligro en rojo y explotable en verde, los mismos de la Ficha del rival; también en las bolas (rojo, su mejor cifra; verde, la peor) y en la lectura de las fichas de vídeo." },
