@@ -100,7 +100,7 @@ export function EnDirecto({ lista, actual, grande, onElige, onCastilla, escudoDe
           ))}
         </ul>
         {onCastilla && (
-          <button type="button" onClick={onCastilla} className="mt-3 min-h-[32px] text-[13px] font-semibold underline decoration-dotted underline-offset-2" style={{ color: S.suave }}>
+          <button type="button" onClick={onCastilla} className="mt-3 min-h-[32px] pointer-coarse:min-h-[44px] text-[13px] font-semibold underline decoration-dotted underline-offset-2" style={{ color: S.suave }}>
             O ver el último partido del Castilla
           </button>
         )}
@@ -129,7 +129,7 @@ export function EnDirecto({ lista, actual, grande, onElige, onCastilla, escudoDe
             type="button"
             onClick={() => onElige(v)}
             aria-pressed={es}
-            className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-semibold"
+            className="inline-flex min-h-[32px] pointer-coarse:min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-semibold"
             style={{ background: es ? "rgba(255,77,109,0.22)" : "rgba(255,255,255,0.03)", color: es ? S.texto : S.suave, border: `1px solid ${es ? "rgba(255,90,120,0.7)" : S.borde}` }}
             title={`${etiqueta(v)} · ${nombre(v.equipos[0] ?? "")} – ${nombre(v.equipos[1] ?? "")}${cuando(v) ? ` · ${cuando(v)}` : ""}`}
           >

@@ -26,7 +26,7 @@
 | de equipo o de tramo, y «ataca…» se lee en el móvil.
 */
 
-import { createContext, useContext, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowLeftRight, Flame, Zap } from "lucide-react";
 
@@ -57,6 +57,7 @@ import {
   lecturaTramo,
   nombreEquipoCorto,
   oficialEntre,
+  ORDEN_DOMINIO,
   porcentaje,
   porcentajes3,
   ppda,
@@ -242,6 +243,7 @@ export function Marcador({
   aviso,
   enlace,
   conVideo = false,
+  tv = false,
 }: {
   p: Partido;
   t: number;
@@ -259,6 +261,8 @@ export function Marcador({
   enlace?: EnlaceJugador;
   /** «▶ Ver gol» con el corte de Opta ya en B2 (sólo Primera RFEF). */
   conVideo?: boolean;
+  /** 28/12/2026 (análisis, sala para el directo): en modo tele, el marcador compacto como en directo. */
+  tv?: boolean;
 }) {
   const [modoEquipo] = useModoEquipo();
   const escudoDe = useEscudoSala();
@@ -269,6 +273,17 @@ export function Marcador({
   const R = 34;
   const circ = 2 * Math.PI * R;
   const final = modo === "final";
+  /*
+   * 28/12/2026 (análisis, sala para el directo): en directo y en la tele, la escalera del xG y la ficha de
+   * cada gol van plegadas tras un botón (con los goles en una línea), para que «En una mirada» y «Lo que
+   * pasa» se vean sin bajar a 1440×900. Acabado o en la repetición, abiertas como siempre.
+   */
+  const compacto = modo === "vivo" || tv;
+  const [abierto, setAbierto] = useState<boolean | null>(null);
+  const desplegado = abierto ?? !compacto;
+  /* Sin goles ni escalera (los primeros minutos) no hay nada que desplegar: sin botón. */
+  const conEscalera = useMemo(() => curvaXg(p, t).length >= 3, [p, t]);
+  const conPlegable = fichas.length > 0 || conEscalera;
 
   const equipo = (l: Lado) => {
     const e = l === "L" ? p.local : p.visitante;
@@ -325,7 +340,7 @@ export function Marcador({
   const partes = titular.texto.split(titular.clave);
 
   return (
-    <section className="relative overflow-hidden rounded-3xl px-3 py-5 sm:px-8 sm:py-6 sala-entra" style={{ background: "radial-gradient(120% 140% at 50% 0%, rgba(40,80,160,0.38), rgba(5,12,26,0.65) 60%)", border: `1px solid ${S.borde}` }}>
+    <section className={`relative overflow-hidden rounded-3xl px-3 sm:px-8 sala-entra ${compacto ? "py-3 sm:py-4" : "py-4 sm:py-5"}`} style={{ background: "radial-gradient(120% 140% at 50% 0%, rgba(40,80,160,0.38), rgba(5,12,26,0.65) 60%)", border: `1px solid ${S.borde}` }}>
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-40" style={{ background: `linear-gradient(90deg, ${p.local.color}22, transparent 35%, transparent 65%, ${p.visitante.color}22)` }} />
       {modo === "vivo" && <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-1/3 sala-barrido" style={{ background: "linear-gradient(90deg, transparent, rgba(120,190,255,0.06), transparent)" }} />}
       {aviso}
@@ -333,7 +348,7 @@ export function Marcador({
         {equipo("L")}
         <div className="flex flex-col items-center">
           <div className="flex items-center gap-1.5 sm:gap-5">
-            <span key={`L${c.L.goles}`} className="fuente-club text-[clamp(38px,9vw,128px)] leading-none tabular-nums sala-destello" style={{ color: S.texto, textShadow: `0 0 30px ${p.local.color}` }}>
+            <span key={`L${c.L.goles}`} className={`fuente-club leading-none tabular-nums sala-destello ${compacto ? "text-[clamp(38px,6vw,84px)]" : "text-[clamp(38px,7vw,104px)]"}`} style={{ color: S.texto, textShadow: `0 0 30px ${p.local.color}` }}>
               {c.L.goles}
             </span>
             <div className="relative grid place-items-center">
@@ -352,7 +367,7 @@ export function Marcador({
                 {relojEn(p, final ? Math.max(0, t - 0.01) : t)}
               </span>
             </div>
-            <span key={`V${c.V.goles}`} className="fuente-club text-[clamp(38px,9vw,128px)] leading-none tabular-nums sala-destello" style={{ color: S.texto, textShadow: `0 0 30px ${p.visitante.color}` }}>
+            <span key={`V${c.V.goles}`} className={`fuente-club leading-none tabular-nums sala-destello ${compacto ? "text-[clamp(38px,6vw,84px)]" : "text-[clamp(38px,7vw,104px)]"}`} style={{ color: S.texto, textShadow: `0 0 30px ${p.visitante.color}` }}>
               {c.V.goles}
             </span>
           </div>
@@ -365,7 +380,7 @@ export function Marcador({
       </div>
 
       {/* EL PARTIDO EN UNA FRASE. */}
-      <div className="relative mx-auto mt-5 max-w-[46rem] text-center">
+      <div className={`relative mx-auto max-w-[46rem] text-center ${compacto ? "mt-2" : "mt-3"}`}>
         <p className="fuente-club text-[clamp(20px,2.6vw,32px)] leading-tight tracking-[0.02em]" style={{ color: S.texto }}>
           {partes.length > 1 ? (
             <>
@@ -387,11 +402,26 @@ export function Marcador({
         <span aria-hidden className="mx-auto mt-2 block h-[2px] w-24 rounded-full" style={{ background: `linear-gradient(90deg, transparent, ${S.oro}, transparent)` }} />
       </div>
 
+      {/* 28/12/2026 (análisis): plegado, los goles en una línea y un botón que abre la escalera y la ficha de cada gol. */}
+      {(compacto || abierto != null) && conPlegable && (
+        <div className="relative mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[13px] sm:text-[14px]">
+          {!desplegado &&
+            fichas.map((g, i) => (
+              <span key={i} className="whitespace-nowrap font-mono tabular-nums" style={{ color: S.suave }}>
+                ⚽ {reloj(g.reloj, g.parte)} <b style={{ color: colorDe(p, g.lado) }}>{g.goleador}</b>
+              </span>
+            ))}
+          <button type="button" onClick={() => setAbierto(!desplegado)} aria-expanded={desplegado} className="inline-flex min-h-[36px] items-center rounded-full px-3.5 py-1 text-[13px] font-semibold" style={{ background: "rgba(255,255,255,0.04)", color: S.suave, border: `1px solid ${S.borde}` }}>
+            {desplegado ? "Plegar el xG acumulado y los goles ▴" : fichas.length ? "Cómo llegó cada gol y el xG acumulado ▾" : "El xG acumulado ▾"}
+          </button>
+        </div>
+      )}
+
       {/* 28/11/2026 (jueces de estilo): el primer gráfico, la escalera del xG acumulado con los goles. */}
-      <EscaleraXg p={p} t={t} hitos={hitos} />
+      {desplegado && <EscaleraXg p={p} t={t} hitos={hitos} />}
 
       {/* LA FICHA DE CADA GOL (experto de fútbol): de dónde nace, cuánto tarda y desde dónde se remata. */}
-      {fichas.length > 0 && (
+      {desplegado && fichas.length > 0 && (
         <ul className="relative mx-auto mt-3 grid max-w-[58rem] gap-1.5" aria-label="Cómo llegó cada gol">
           {fichas.map((g, i) => (
             <li key={i} className="rounded-lg px-3 py-1.5 text-[13px] leading-snug sm:text-[14px]" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${colorDe(p, g.lado)}`, color: S.suave }}>
@@ -440,8 +470,8 @@ export function Marcador({
       )}
 
       {/* Probabilidad en vivo o resultado justo: cifras grandes a los lados, barra en medio. */}
-      <div className="relative mt-4">
-        <p className="mb-1.5 text-center text-[12px] font-semibold uppercase tracking-[0.16em]" style={{ color: S.suave }}>
+      <div className={`relative ${compacto ? "mt-2" : "mt-3"}`}>
+        <p className="mb-1 text-center text-[12px] font-semibold uppercase tracking-[0.16em]" style={{ color: S.suave }}>
           {final ? "Resultado justo según las ocasiones (cada remate, gol con la probabilidad de su xG)" : "Probabilidad de cada resultado ahora"}
         </p>
         <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:gap-3">
@@ -571,7 +601,10 @@ export function SinAcciones({ p, enJuego, onUltimo, analisisHref }: { p: Partido
         <p className="text-[15px] leading-snug" style={{ color: S.suave }}>
           {final
             ? "Opta todavía no ha publicado las acciones de este partido; en cuanto lleguen se verán aquí."
-            : "Opta aún no ha dado ninguna acción de este partido; la sala se llena sola en cuanto llegue la primera (se mira cada 30 s)."}
+            : /* 28/12/2026 (fútbol): en la 1.ª RFEF Opta no da acciones en juego; decir que llegan al acabar, no «en cuanto llegue la primera». */
+              /rfef/i.test(p.liga) || [p.local.nombre, p.visitante.nombre].includes("Real Madrid II")
+              ? "Opta publica las acciones de esta categoría al acabar el partido; entonces se verán aquí solas (se mira cada 30 s)."
+              : "Opta aún no ha dado ninguna acción de este partido; la sala se llena sola en cuanto llegue la primera (se mira cada 30 s)."}
         </p>
         {final && (onUltimo || analisisHref) && (
           <div className="mt-3 flex flex-wrap justify-center gap-2">
@@ -599,9 +632,8 @@ export function SinAcciones({ p, enJuego, onUltimo, analisisHref }: { p: Partido
 /*
 | Bajo el marcador, el desarrollo del partido de un vistazo: cada remate sube
 | la escalera de su equipo lo que vale su xG, y cada gol es un balón sobre ella.
-| Sin cifras al final: el xG del partido ya va en grande en el marcador (el
-| oficial de Opta, que junta los remates de una misma jugada y puede no ser la
-| suma exacta de la escalera).
+| 28/12/2026 (análisis): cada línea lleva al final su total («Castilla 1,82»),
+| la misma suma que el marcador (xgSuma, que junta los remates de una jugada).
 */
 export function EscaleraXg({ p, t, hitos }: { p: Partido; t: number; hitos: Hito[] }) {
   const xg = useMemo(() => curvaXg(p, t), [p, t]);
@@ -622,8 +654,17 @@ export function EscaleraXg({ p, t, hitos }: { p: Partido; t: number; hitos: Hito
    * en el móvil más estrecho y alto (unos 170 px, letras de 0′/45′/90′ legibles); en pantalla
    * grande, el de siempre.
    */
+  /*
+   * 4.ª ronda (los tres jueces: el balón del 90+4′ tapaba «Huesca 0,63» y la línea tachaba «Castilla 1,82»):
+   * a la derecha se reserva el ancho del rótulo más largo y cada total se escribe después del final de su
+   * línea, pasado el radio del balón, y encima de todo (se pinta después de los balones).
+   */
+  const ultimo = xg[xg.length - 1];
+  const rotuloDe = (k: Lado) => `${cortoDe(p, k)} ${fmt(ultimo[k], 2)}`;
   const dibujo = (W: number, H: number, letra: number, clase: string) => {
-    const X = (m: number) => 34 + (m / fin) * (W - 50);
+    const hueco = (letra + 5) * 0.6;
+    const margen = hueco + Math.max(rotuloDe("L").length, rotuloDe("V").length) * letra * 0.58 + 6;
+    const X = (m: number) => 34 + (m / fin) * (W - 50 - margen);
     const Y = (v: number) => H - letra - 9 - (v / maxXg) * (H - letra - 23);
     const linea = (k: Lado) => xg.map((q, i) => `${i ? "L" : "M"}${X(q.min)},${Y(q[k])}`).join(" ");
     return (
@@ -646,6 +687,21 @@ export function EscaleraXg({ p, t, hitos }: { p: Partido; t: number; hitos: Hito
             <title>{`${reloj(g.reloj, g.parte)} · ${g.jugador}`}</title>
           </text>
         ))}
+        {/* 28/12/2026 (análisis: «la curva no tiene escala»): cada línea rotulada al final con su total, «Castilla 1,82». */}
+        {(() => {
+          const u = ultimo;
+          const alto: Lado = u.L >= u.V ? "L" : "V";
+          const junto = Math.abs(Y(u.L) - Y(u.V)) < letra + 4;
+          return (["L", "V"] as Lado[]).map((k) => {
+            /* Juntas, la de arriba sube y la de abajo baja; si no, cada una a la altura del final de su línea. */
+            const y = !junto ? Y(u[k]) + letra * 0.35 : k === alto ? Y(u[k]) - 2 : Y(u[k]) + letra + 2;
+            return (
+              <text key={`fin-${k}`} x={X(u.min) + hueco} y={Math.max(letra, Math.min(H - letra - 10, y))} textAnchor="start" fontSize={letra} fontWeight={700} style={{ fill: colorDe(p, k), paintOrder: "stroke", stroke: S.fondo, strokeWidth: 3 }}>
+                {rotuloDe(k)}
+              </text>
+            );
+          });
+        })()}
       </svg>
     );
   };
@@ -696,6 +752,39 @@ export function SelectorTramo({ valor, onCambia, disponibles }: { valor: TramoCl
 }
 
 /* ------------------------------------------------------------------ */
+/*  LO NUEVO (28/12/2026)                                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Lo que acaba de entrar en el directo (28/12/2026, juez de fútbol, pedido en la
+ * primera ronda): un gol, una roja o un aviso que no estaba en la lectura
+ * anterior. Lo calcula la sala (SalaPartido) y lo enseña 10 s en su barra fija;
+ * `AvisoNovedad` se puede montar también en la cabecera del Banquillo.
+ */
+export type Novedad = { clave: string; reloj: string; texto: string; bloque: string; tono: "favor" | "aviso" | "info"; tipo: "gol" | "roja" | "aviso" };
+
+export function AvisoNovedad({ n, onIr, className = "" }: { n: Novedad; onIr?: (n: Novedad) => void; className?: string }) {
+  const color = n.tono === "favor" ? S.favor : n.tono === "aviso" ? S.aviso : S.info;
+  return (
+    <button
+      type="button"
+      role="status"
+      aria-live="polite"
+      onClick={() => onIr?.(n)}
+      className={`sala-entra inline-flex min-h-[32px] min-w-0 max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-left text-[13px] font-semibold pointer-coarse:min-h-[44px] ${className}`}
+      style={{ background: `color-mix(in srgb, ${color} 18%, #030812)`, border: `1px solid ${color}`, color: S.texto }}
+      title="Ir a su bloque"
+    >
+      <span className="shrink-0 rounded-full px-1.5 py-px text-[10px] font-bold uppercase tracking-[0.12em]" style={{ background: color, color: "#031020" }}>
+        Nuevo
+      </span>
+      <span className="shrink-0 font-mono tabular-nums" style={{ color }}>{n.reloj}</span>
+      <span className="min-w-0 truncate">{n.texto}</span>
+    </button>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /*  QUÉ TOCAMOS (28/11/2026)                                           */
 /* ------------------------------------------------------------------ */
 
@@ -707,7 +796,32 @@ const BLOQUE_DE: { re: RegExp; id: string; texto: string }[] = [
   { re: /^ppda/, id: "sala-duelo", texto: "el cara a cara" },
   { re: /^tocar-ataque/, id: "sala-campo", texto: "los remates" },
   { re: /^mirada-/, id: "sala-mirada", texto: "en una mirada" },
+  /* 28/12/2026: el relleno de «Qué tocamos» que En una mirada no enseña lleva a su bloque. */
+  { re: /^resto-sala-tendencia/, id: "sala-tendencia", texto: "la tendencia" },
+  { re: /^resto-sala-duelos/, id: "sala-duelos", texto: "los duelos" },
+  { re: /^resto-sala-plan/, id: "sala-plan", texto: "el plan" },
 ];
+
+/**
+ * El salto a un bloque con la flecha hacia donde está (28/12/2026, marketing:
+ * «ver en una mirada ↓» apuntaba abajo con el bloque arriba). Se mide tras montar.
+ */
+function SaltoBloque({ id, texto }: { id: string; texto: string }) {
+  const ref = useRef<HTMLAnchorElement>(null);
+  const [arriba, setArriba] = useState(false);
+  useEffect(() => {
+    const yo = ref.current;
+    const el = document.getElementById(id);
+    if (!yo || !el) return;
+    const encima = el.getBoundingClientRect().top < yo.getBoundingClientRect().top;
+    void Promise.resolve().then(() => setArriba(encima));
+  }, [id]);
+  return (
+    <a ref={ref} href={`#${id}`} className="ml-1.5 whitespace-nowrap text-[12px] font-semibold underline decoration-dotted underline-offset-2" style={{ color: S.suave }}>
+      ver {texto} {arriba ? "↑" : "↓"}
+    </a>
+  );
+}
 
 /**
  * Lo que se entrena el martes (experto de fútbol): antes iba en la tercera
@@ -779,11 +893,7 @@ export function QueTocamos({ lista, final, planHref, planTexto, apoyo, p }: { li
                     <span style={{ color: S.oro }}>▶ Ver el gol</span>
                   </BotonGolesEnVideo>
                 )}
-                {b && (
-                  <a href={`#${b.id}`} className="ml-1.5 whitespace-nowrap text-[12px] font-semibold underline decoration-dotted underline-offset-2" style={{ color: S.suave }}>
-                    ver {b.texto} ↓
-                  </a>
-                )}
+                {b && <SaltoBloque id={b.id} texto={b.texto} />}
                 {/* 14/12/2026 (3.ª vuelta, marketing): la métrica que la sostiene, con su «suele» y su base. */}
                 {apoyo?.[x.clave] && (
                   <span className="mt-0.5 block text-[13px]" style={{ color: S.tenue }}>
@@ -831,10 +941,10 @@ export function QueTocamos({ lista, final, planHref, planTexto, apoyo, p }: { li
 | entrena, no «cortarle el ritmo» ni «falta táctica».
 */
 const ORDEN_AVISO: { re: RegExp; nos: string; riv: string; fin: { nos: string; riv: string } }[] = [
-  { re: /^manda-/, nos: "seguir cargando por donde nace la amenaza", riv: "tener el balón, juntar líneas y cortarle el ritmo", fin: { nos: "repetir en la semana cómo nacía esa amenaza", riv: "entrenar el tramo de sufrimiento: bloque junto y salida con pausa" } },
-  { re: /^xg-/, nos: "mantener el volumen y afinar la última decisión", riv: "cerrar el carril por el que llega y salir antes a la presión", fin: { nos: "finalización: afinar la última decisión", riv: "cerrar el carril por el que llegó y saltar antes a la presión" } },
+  /* 28/12/2026 (análisis): el apretón final (antes «manda» y «racha») lleva una sola orden en toda la sala. */
+  { re: /^manda-/, nos: ORDEN_DOMINIO.nos, riv: ORDEN_DOMINIO.riv, fin: { nos: ORDEN_DOMINIO.finNos, riv: ORDEN_DOMINIO.finRiv } },
+  { re: /^xg-/, nos: "mantener el volumen y afinar la última decisión", riv: "cerrar el carril por el que llega y salir antes a la presión", fin: { nos: "mantener el volumen de ocasiones", riv: "cerrar el carril por el que llegó y saltar antes a la presión" } },
   { re: /^eficaz-/, nos: "no fiarse: volver a generar ocasiones claras", riv: "quitarle los remates de calidad: cerrar el pase atrás", fin: { nos: "no fiarse del acierto: generar más ocasiones claras", riv: "defensa del pase atrás y del remate de calidad" } },
-  { re: /^racha-/, nos: "seguir apretando arriba tras pérdida", riv: "romper su racha: balón, falta táctica o bajar revoluciones", fin: { nos: "mantener la presión tras pérdida que dio la racha", riv: "entrenar los últimos minutos con ventaja: conservar y juntar líneas" } },
   { re: /^previa-/, nos: "seguir por esa vía: es lo que le hace daño", riv: "cortar esa vía: vigilancias y bloque más junto", fin: { nos: "repetir esa vía: es lo que hizo daño", riv: "vigilancias y bloque más junto ante esa vía" } },
   { re: /^ppda-baja-/, nos: "adelantar la primera línea y juntar el bloque", riv: "aprovechar que no aprieta: atraer en corto y salir jugando", fin: { nos: "presión tras pérdida: adelantar la primera línea con el bloque junto", riv: "salida en corto para atraer cuando no aprieten" } },
   { re: /^ppda-/, nos: "mantener la presión arriba con el bloque junto", riv: "saltar su presión: envío largo o por fuera", fin: { nos: "mantener esa presión alta con el bloque junto", riv: "salida ante presión alta: envío largo o por fuera" } },
@@ -850,15 +960,59 @@ const ordenAviso = (a: Alerta, p: Partido, final = false) => {
   const nuestro = a.lado === p.nuestro;
   return final ? (nuestro ? o.fin.nos : o.fin.riv) : nuestro ? o.nos : o.riv;
 };
+/**
+ * UN SOLO AVISO DEL MARCADOR FRENTE A LAS OCASIONES (28/12/2026, juez de fútbol: con 3 goles y 1,82 de xG
+ * salían seguidas «no fiarse del acierto: generar más ocasiones claras» y «afinar la última decisión»).
+ * Si el mismo equipo tiene `eficaz-` y `xg-`, se funden en uno (la clave y la orden, las de `eficaz-`;
+ * las dos cifras en el texto). La sala lo aplica a sus avisos, así que el Banquillo y el Descanso lo ven igual.
+ */
+export function fundeEficaz(lista: Alerta[]): Alerta[] {
+  const fuera = new Set<string>();
+  const out = lista.map((a) => {
+    if (!/^eficaz-/.test(a.clave) || !a.lado) return a;
+    const xg = lista.find((x) => x.clave === `xg-${a.lado}`);
+    if (!xg) return a;
+    fuera.add(xg.clave);
+    return { ...a, titulo: `${xg.titulo}, y además marca más de lo que genera`, texto: `${xg.texto} · ${a.texto}`, fuerza: Math.max(a.fuerza, xg.fuerza) };
+  });
+  return out.filter((a) => !fuera.has(a.clave));
+}
+
 /** Muestra corta dicha en la propia línea, no sólo entre paréntesis. */
-const marcaMuestra = (a: Alerta) => (/acierto puntual/.test(a.texto) ? "acierto puntual" : /, tendencia\b/.test(a.texto) ? "tendencia" : "");
+const marcaMuestra = (a: Alerta) => (/acierto puntual/.test(a.texto) ? "acierto puntual" : a.tendencia || /, tendencia\b/.test(a.texto) ? "tendencia" : "");
+
+/**
+ * De qué habla un aviso (28/12/2026, marketing): la misma regla que `temaDe` de
+ * Banquillo.tsx, para que «Lo que pasó» no cuente dos veces el mismo tramo.
+ */
+function temaAviso(a: Alerta): string {
+  const t = `${a.titulo}`.toLowerCase();
+  if (/entran por|llega por|último tercio/.test(t)) return "carril";
+  if (/presion|ppda/.test(t)) return "presion";
+  if (/córner|corner/.test(t)) return "corner";
+  if (/pérdidas? en salida|salida/.test(t)) return "salida";
+  if (/remates? seguidos|manda|aprieta/.test(t)) return "dominio";
+  return a.clave;
+}
 
 export function Alertas({ lista: entrada, p, final = false }: { lista: Alerta[]; p: Partido; final?: boolean }) {
   /* 14/12/2026 (3.ª vuelta, fútbol): en los partidos del Castilla, sólo las líneas que llevan su orden. */
-  const lista = p.nuestro ? entrada.filter((a) => tieneOrden(a, p)) : entrada;
+  /* 4.ª ronda (análisis): acabado, fuera «X gana y lo merece»: repite el titular, el xG y los remates de arriba. */
+  const lista = (p.nuestro ? entrada.filter((a) => tieneOrden(a, p)) : entrada).filter((a) => !(final && a.clave.startsWith("xg-") && /gana y lo merece/.test(a.titulo)));
   /* Los de vigilar primero, luego por fuerza (el experto de comunicación: «lo importante se perdía»). */
-  const orden = [...lista].sort((a, b) => Number(b.tono === "aviso") - Number(a.tono === "aviso") || b.fuerza - a.fuerza);
-  const [principal, ...resto] = orden;
+  /* 28/12/2026: uno por tema (el más fuerte), y la tarjeta grande nunca para una tendencia (menos de 5 remates). */
+  const vistos = new Set<string>();
+  const orden = [...lista]
+    .sort((a, b) => Number(b.tono === "aviso") - Number(a.tono === "aviso") || b.fuerza - a.fuerza)
+    .filter((a) => {
+      const tema = temaAviso(a);
+      if (vistos.has(tema)) return false;
+      vistos.add(tema);
+      return true;
+    });
+  const firmes = orden.filter((a) => !marcaMuestra(a));
+  const principal = firmes[0];
+  const resto = orden.filter((a) => a !== principal);
   const colorTono = (a: Alerta) => (a.tono === "favor" ? S.favor : a.tono === "aviso" ? S.aviso : S.info);
   /* La ventana sólo cuando es un tramo («61′-71′», «desde el 82′»): «todo el partido» repetido en cada tarjeta era ruido. */
   const chip = (a: Alerta) => {
@@ -881,15 +1035,16 @@ export function Alertas({ lista: entrada, p, final = false }: { lista: Alerta[];
   };
   /* La orden, detrás de la conclusión y en su color (como Tendencia). */
   /* 27/12/2026 (fútbol y marketing): con muestra corta («tendencia», «acierto puntual») la línea sale sin orden, como En una mirada. */
+  /* 28/12/2026 (análisis y marketing): acabado, «Lo que pasó» sólo cuenta hechos; las órdenes salen de «Qué tocamos esta semana». */
   const conOrden = (a: Alerta) => {
-    if (marcaMuestra(a)) return null;
+    if (final || marcaMuestra(a)) return null;
     const o = ordenAviso(a, p, final);
     return o ? <span style={{ color: colorTono(a) }}>{` → ${o}`}</span> : null;
   };
   return (
     /* 11/12/2026 (fútbol): «amenaza» se define la primera vez que sale, con el texto del bloque Jugadores. */
-    <Panel titulo={final ? "Lo que pasó" : "Lo que está pasando"} info={`${final ? (p.nuestro ? "Lo que se salió de lo normal en el partido. Verde, bueno para nosotros; naranja, malo." : "Lo que se salió de lo normal en el partido, frente a lo que suele hacer cada uno.") : p.nuestro ? "Verde, bueno para nosotros; naranja, a vigilar. Se recalcula a cada minuto." : "Lo que se sale de lo normal en el partido. Se recalcula a cada minuto."}${lista.some((a) => /amenaza/i.test(`${a.titulo} ${a.texto}`)) ? " Amenaza = goles esperados de sus remates + valor de sus demás acciones (xPV, de Opta)." : ""}`}>
-      {!principal && (
+    <Panel id="sala-avisos" titulo={final ? "Lo que pasó" : "Lo que está pasando"} info={`${final ? (p.nuestro ? "Lo que se salió de lo normal en el partido, sólo los hechos: las órdenes, en «Qué tocamos esta semana». Verde, bueno para nosotros; naranja, malo." : "Lo que se salió de lo normal en el partido, frente a lo que suele hacer cada uno.") : p.nuestro ? "Verde, bueno para nosotros; naranja, a vigilar. Se recalcula a cada minuto." : "Lo que se sale de lo normal en el partido. Se recalcula a cada minuto."}${lista.some((a) => /amenaza/i.test(`${a.titulo} ${a.texto}`)) ? " Amenaza = goles esperados de sus remates + valor de sus demás acciones (xPV, de Opta)." : ""}`}>
+      {!orden.length && (
         <p className="py-6 text-center text-[14px]" style={{ color: S.tenue }}>
           Nada fuera de lo normal todavía.
         </p>
@@ -912,8 +1067,8 @@ export function Alertas({ lista: entrada, p, final = false }: { lista: Alerta[];
         </div>
       )}
       {resto.length > 0 && (
-        <ul className="mt-2 grid gap-1.5">
-          {resto.slice(0, 4).map((a) => (
+        <ul className={`${principal ? "mt-2 " : ""}grid gap-1.5`}>
+          {resto.slice(0, principal ? 4 : 5).map((a) => (
             <li key={a.clave} className="flex min-w-0 items-start gap-2.5 rounded-lg px-3 py-2 sala-entra" style={{ background: "rgba(255,255,255,0.025)", borderLeft: `3px solid ${colorTono(a)}` }}>
               <div className="min-w-0 flex-1">
                 <p className="text-[14px] font-semibold leading-snug" style={{ color: S.texto }}>
@@ -2041,12 +2196,13 @@ export function Linea({ p, t, max, hitos, final, onCambia, enlace }: { p: Partid
           h,
           i,
           <span aria-hidden className="block h-2.5 w-1.5 rounded-[1px]" style={{ background: h.tipo === "amarilla" ? "#F5D547" : h.tipo === "roja" ? "#FF3B4E" : "rgba(255,255,255,0.7)", outline: elegida === h ? `2px solid ${S.oro}` : undefined }} />,
-          "grid h-4 w-4 place-items-center",
+          /* 28/12/2026 (análisis): en tableta, 32 px de zona de toque con la marca en el mismo sitio. */
+          "grid h-4 w-4 place-items-center pointer-coarse:-mt-2 pointer-coarse:h-8 pointer-coarse:w-8",
           { top: h.lado === "L" ? -3 : 30 },
         ),
       )}
       {goles.map((h, i) =>
-        visto(h) ? marca(h, i, <span aria-hidden>⚽</span>, "text-[14px] leading-none", { top: h.lado === "L" ? -4 : 28 }) : null,
+        visto(h) ? marca(h, i, <span aria-hidden>⚽</span>, "text-[14px] leading-none pointer-coarse:-mt-[9px] pointer-coarse:grid pointer-coarse:h-8 pointer-coarse:w-8 pointer-coarse:place-items-center", { top: h.lado === "L" ? -4 : 28 }) : null,
       )}
       <span aria-hidden className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${(t / max) * 100}%`, background: "#fff", boxShadow: "0 0 14px rgba(160,210,255,0.9)" }} />
       {elegida && (

@@ -22,11 +22,12 @@ import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import Link from "next/link";
 import { useState } from "react";
 
+import { InfoTip } from "@/components/ui/kit";
 import { NombreEquipo, Panel, S, useEscudoSala, type EnlaceJugador } from "@/components/sala/piezas";
 import type { DuelosInforme, VeredictoDuelo } from "@/lib/informe-partido/modelo";
 import { DUELOS } from "@/lib/duelos";
-import { ZONA_DUELO, alMinuto, duelosEnVivo, enElCampo, huella, type DueloVivo, type EnCampo, type Habitual, type Huella } from "@/lib/sala/historial";
-import { nombreEquipoCorto, relojEn, type Lado, type Partido } from "@/lib/sala/modelo";
+import { ZONA_DUELO, alMinuto, duelosEnVivo, enElDuelo, huella, type DueloVivo, type EnCampo, type Habitual, type Huella } from "@/lib/sala/historial";
+import { alDia, nombreEquipoCorto, relojEn, type Lado, type Partido } from "@/lib/sala/modelo";
 import { BLOQUES } from "@/lib/sala/pases";
 import { ESTERIL_POSESION, EVENTO_PASES_TRAMO, dominioEsteril, mediaPorTramo, type PasesTramo } from "@/lib/sala/esteril";
 import type { Cruce } from "@/lib/sala/rumbo";
@@ -52,9 +53,28 @@ export type Conclusion = {
   /** 14/12/2026 (marketing): la base («media de sus 5 últimos partidos de Opta»), que se dice una vez en el panel. */
   base?: string;
   /** 14/12/2026 (3.ª vuelta, análisis y marketing): los jugadores que cita (para su ficha y su seguimiento). */
-  jugadores?: { lado: Lado; nombre: string; /** Lo que se pinta (con dorsal si el apellido se repite). */ rotulo?: string }[];
+  jugadores?: { lado: Lado; nombre: string; /** Lo que se pinta (con dorsal si el apellido se repite). */ rotulo?: string; /** 28/12/2026: acabado y con relevo, los minutos que jugó ese duelo. */ minutos?: number }[];
   /** Habla de ellos (su ataque o su tendencia): lleva a sus goles en vídeo. */
   deEllos?: boolean;
+  /**
+   * 28/12/2026 (marketing y análisis): la cifra de la tarjeta, hoy frente a lo esperado (una sola
+   * referencia), para la barra pequeña con las dos cifras en grande. `nota`: lo que antes iba
+   * en la línea («suele», «concede»), ahora al ⓘ de la tarjeta.
+   */
+  /* 28/12/2026 (los tres jueces): `que` es la unidad que se cuenta («pases buenos y regates en el último tercio por nuestra derecha»); `titulo`, el nombre del duelo, que va al ⓘ. */
+  medida?: { que: string; titulo?: string; hoy: number; esperado: number; pct?: boolean; nota?: string; /** 4.ª ronda: la base de un % («189 de 290»). */ base?: string };
+};
+
+/** 28/12/2026 (análisis y marketing): «contra», no «vs», en lo que se lee. */
+const contra = (x: string) => x.replace(/\s+vs\.?\s+/gi, " contra ");
+
+/**
+ * La unidad de un duelo (28/12/2026, los tres jueces: «12 hoy frente a 37,3 esperados» no decía 12 qué):
+ * la misma frase que usa `d.v.texto` (ZONA_DUELO de lib/sala/historial.ts). En el medio, la cifra es un %.
+ */
+const unidadDuelo = (clave: string) => {
+  const q = ZONA_DUELO[clave]?.que ?? "";
+  return clave === "medio" ? `de los ${q}, nuestros` : q;
 };
 
 /** Menos acciones que esto en un duelo de zona: tendencia. */
@@ -75,6 +95,29 @@ const ORDEN_DUELO: Record<string, { mal: [string, string]; bien: [string, string
   "band-lati": { mal: ["No ganamos nuestra banda derecha", "doblaje del lateral derecho"], bien: ["Ganamos nuestra banda derecha", "seguir cargando ese lado"] },
   "bani-latd": { mal: ["No ganamos nuestra banda izquierda", "doblaje del lateral izquierdo"], bien: ["Ganamos nuestra banda izquierda", "seguir cargando ese lado"] },
   "del-cen": { mal: ["No llegamos a su área", "más gente dentro en cada centro"], bien: ["Llegamos a su área", "seguir metiendo balones al área"] },
+};
+
+/*
+| LA ORDEN DE SEMANA (28/12/2026, juez de análisis: «acabado el partido, órdenes de
+| semana, no “seguir metiendo balones al área”»). Misma clave y tono que las de juego.
+*/
+const SEMANA_DUELO: Record<string, { mal: string; bien: string }> = {
+  "lati-band": { mal: "trabajar las ayudas del interior al lateral izquierdo (2 contra 1 en banda)", bien: "mantener en la semana las ayudas en esa banda" },
+  "latd-bani": { mal: "trabajar las ayudas del interior al lateral derecho (2 contra 1 en banda)", bien: "mantener en la semana las ayudas en esa banda" },
+  "cen-del": { mal: "trabajar el cierre del centro antes de que salga y los centrales juntos", bien: "mantener en la semana la altura de la línea" },
+  "piv-media": { mal: "trabajar la distancia del pivote a los centrales", bien: "mantener al pivote cerca de los centrales" },
+  medio: { mal: "trabajar los apoyos cerca del balón y la vigilancia del rechace", bien: "seguir trabajando el juego por dentro" },
+  "media-piv": { mal: "trabajar la recepción del mediapunta a la espalda del pivote rival para girarse", bien: "seguir buscando al mediapunta entre líneas" },
+  "band-lati": { mal: "trabajar el doblaje del lateral derecho", bien: "repetir en la semana la carga por esa banda" },
+  "bani-latd": { mal: "trabajar el doblaje del lateral izquierdo", bien: "repetir en la semana la carga por esa banda" },
+  "del-cen": { mal: "trabajar la ocupación del área en cada centro: más gente dentro", bien: "repetir en la semana las llegadas al área: centro y segunda línea" },
+};
+const SEMANA_TENDENCIA: Record<string, Record<"nos" | "riv", { mal: string; bien: string }>> = {
+  pase: { nos: { mal: "trabajar la salida con apoyos cerca y un toque más de seguridad", bien: "mantener la circulación" }, riv: { mal: "trabajar la presión al receptor", bien: "mantener la presión al pase" } },
+  prog: { nos: { mal: "trabajar el pase vertical del pivote antes del tercer toque", bien: "seguir trabajando el pase vertical" }, riv: { mal: "trabajar el cierre de las líneas de pase por dentro", bien: "mantener las líneas juntas" } },
+  cuarto: { nos: { mal: "trabajar desmarques a la espalda de los laterales", bien: "repetir en la semana las llegadas al último cuarto" }, riv: { mal: "trabajar el bloque junto y las vigilancias arriba", bien: "mantener la altura del bloque" } },
+  sec: { nos: { mal: "trabajar las asociaciones cerca del balón en campo rival", bien: "seguir con las asociaciones" }, riv: { mal: "trabajar la presión tras pérdida", bien: "mantener la presión tras pérdida" } },
+  area: { nos: { mal: "trabajar la ocupación del área en cada centro", bien: "repetir en la semana las llegadas al área" }, riv: { mal: "trabajar el cierre del centro antes de que salga", bien: "mantener la línea" } },
 };
 
 /*
@@ -132,7 +175,7 @@ function veredictoCruzado(clave: string, previsto: VeredictoDuelo | null, v: Due
 export function duelosCruzados(p: Partido, t: number, yo: Habitual | null, el: Habitual | null, previstos: DuelosInforme | null) {
   {
     if (!p.nuestro) return [];
-    const vivos = duelosEnVivo(p, p.nuestro, t, yo, el);
+    const vivos = duelosEnVivo(p, p.nuestro, t, yo, el, !!p.acabado && alDia(p, t));
     /* 30/11/2026: un duelo sin medida en vivo (clave nueva en /duelos sin zona) no rompe la sala: se queda fuera. */
     return DUELOS.flatMap((def) => {
       const v = vivos.find((x) => x.clave === def.clave);
@@ -141,7 +184,9 @@ export function duelosCruzados(p: Partido, t: number, yo: Habitual | null, el: H
       const rival: Lado = p.nuestro === "L" ? "V" : "L";
       const nos: Lado = p.nuestro === "L" ? "L" : "V";
       /* 27/12/2026: sin repetir jugador (dos nombres de /duelos podían caer en el mismo de Opta). */
-      const lista = (nombres: string[], lado: Lado) => nombres.map((n) => enElCampo(p, lado, n, t)).filter((x): x is EnCampo => !!x).filter((x, i, a) => a.findIndex((y) => y.nombre === x.nombre) === i);
+      /* 28/12/2026 (fútbol): acabado, quien más minutos jugó ese duelo y, si hubo relevo, los dos con sus minutos. */
+      const final = !!p.acabado && alDia(p, t);
+      const lista = (nombres: string[], lado: Lado) => nombres.flatMap((n) => enElDuelo(p, lado, n, t, final)).filter((x, i, a) => a.findIndex((y) => y.nombre === x.nombre) === i);
       const quien = pr ? { nuestros: lista(pr.nuestros, nos), suyos: lista(pr.suyos, rival) } : null;
       return [{ def, v, pr, quien, cruzado: veredictoCruzado(def.clave, pr?.veredicto ?? null, v) }];
     });
@@ -151,7 +196,7 @@ export type DueloCruzado = ReturnType<typeof duelosCruzados>[number];
 
 
 /** Los que juegan el duelo: el nombre y, en gris, la nota del cambio («entró por Yáñez, 75′»). */
-function Quienes({ lista }: { lista: EnCampo[] }) {
+function Quienes({ lista }: { lista: (EnCampo & { minutos?: number })[] }) {
   return (
     <>
       {lista.map((j, i) => (
@@ -203,7 +248,7 @@ export function DuelosVivo({ p, lista, cargando, fallo, fuenteSuya, href, cargan
                   const q = d.quien;
                   return (
                     <li key={d.def.clave} className="rounded-xl px-3 py-2 text-[16px] leading-snug" style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${color(d.cruzado.tono)}` }} title={d.pr?.resumen ?? ""}>
-                      <p className="font-semibold" style={{ color: S.texto }}>{d.def.titulo}</p>
+                      <p className="font-semibold" style={{ color: S.texto }}>{contra(d.def.titulo)}</p>
                       {/* 30/11/2026: los que lo juegan de verdad a este minuto (cambios incluidos), con su equipo. */}
                       {q && (q.nuestros.length > 0 || q.suyos.length > 0) && (
                         <p className="text-[14px]" style={{ color: S.suave }}>
@@ -247,13 +292,13 @@ export function DuelosVivo({ p, lista, cargando, fallo, fuenteSuya, href, cargan
 /*  TENDENCIA: HOY CONTRA SUS PARTIDOS PREVIOS                         */
 /* ------------------------------------------------------------------ */
 
-type Fila = { clave: string; que: string; hoy: number; hab: number | null; concede: number | null; pct?: boolean; texto: (x: number) => string };
+type Fila = { clave: string; que: string; hoy: number; hab: number | null; concede: number | null; pct?: boolean; texto: (x: number) => string; /** 4.ª ronda (análisis): la base del % de hoy, «189 de 290», como en el bloque Pases. */ base?: string };
 
 function filas(h: Huella, hab: Habitual | null, conc: Habitual | null, t: number): Fila[] {
   const al = (f: (x: Huella) => number, x: Habitual | null, lado: "hace" | "concede") => (x ? alMinuto(f(x[lado]), x[lado], t) : null);
   const pctPase = (x: Huella) => (x.intentos ? x.ok / x.intentos : 0);
   return [
-    { clave: "pase", que: "Acierto en el pase", hoy: pctPase(h), hab: hab ? pctPase(hab.hace) : null, concede: conc ? pctPase(conc.concede) : null, pct: true, texto: pc },
+    { clave: "pase", que: "Acierto en el pase", hoy: pctPase(h), hab: hab ? pctPase(hab.hace) : null, concede: conc ? pctPase(conc.concede) : null, pct: true, texto: pc, base: h.intentos ? `${h.ok} de ${h.intentos}` : undefined },
     { clave: "prog", que: "Pases progresivos", hoy: h.progresivos, hab: al((x) => x.progresivos, hab, "hace"), concede: al((x) => x.progresivos, conc, "concede"), texto: uno },
     { clave: "cuarto", que: "Pases al último cuarto", hoy: h.alCuarto, hab: al((x) => x.alCuarto, hab, "hace"), concede: al((x) => x.alCuarto, conc, "concede"), texto: uno },
     { clave: "sec", que: "Secuencias 3+ al último cuarto", hoy: h.sec3, hab: al((x) => x.sec3, hab, "hace"), concede: al((x) => x.sec3, conc, "concede"), texto: uno },
@@ -471,7 +516,7 @@ function DominioEsteril({ p, t, yo, el, cargando, nuestroN, rivalN }: { p: Parti
 /*  EN UNA MIRADA                                                      */
 /* ------------------------------------------------------------------ */
 
-export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: DueloCruzado[], tend: Tendencia | null, /** De cuántos partidos previos sale el «esperado» (el menor de los dos equipos). */ nPrevios?: number): Conclusion[] {
+export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: DueloCruzado[], tend: Tendencia | null, /** De cuántos partidos previos sale el «esperado» (el menor de los dos equipos). */ nPrevios?: number, /** 28/12/2026: todas las candidatas, sin el tope de dos por fuente (para rellenar «Qué tocamos» sin repetir En una mirada). */ todas = false): Conclusion[] {
   if (!p.nuestro || t < 15) return [];
   /* 11/12/2026 (análisis): la base en cada línea, y «tendencia» si sale de menos de 3 partidos. */
   const base = nPrevios ? `media de sus ${nPrevios === 1 ? "último partido" : `${nPrevios} últimos partidos`} de Opta${nPrevios < 3 ? " · tendencia" : ""}` : "";
@@ -480,6 +525,26 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
   const nuestroN = nombreEquipoCorto((p.nuestro === "L" ? p.local : p.visitante).nombre);
   const rivalN = nombreEquipoCorto((p.nuestro === "L" ? p.visitante : p.local).nombre);
   const salida: (Conclusion & { peso: number })[] = [];
+  /* 28/12/2026 (análisis): acabado y en el último minuto, la orden de semana en vez de la de juego. */
+  const final = !!p.acabado && alDia(p, t);
+  /*
+   * 28/12/2026 (análisis): «a la espalda de su lateral», ¿de cuál? El de la banda que ganamos en Duelos y, si no
+   * lo dice, el de la banda por la que más entramos al último tercio (de nuestra derecha, su lateral izquierdo).
+   */
+  const ganada = (clave: string) => duelos.some((d) => d.def.clave === clave && d.cruzado.tono === "bien");
+  const lateral = ((): string => {
+    if (ganada("band-lati") !== ganada("bani-latd")) return ganada("band-lati") ? "su lateral izquierdo (le ganamos esa banda)" : "su lateral derecho (le ganamos esa banda)";
+    const c = tend?.hy.carril;
+    if (!c || c[0] + c[2] < 4 || Math.max(c[0], c[2]) < 1.3 * Math.min(c[0], c[2])) return "sus laterales";
+    const der = c[0] > c[2];
+    /* 28/12/2026 (análisis: el «57 % por la izquierda» parecía la prueba de «llegamos poco al último cuarto» y no lo es): sin cifra, sólo por qué ese lateral. */
+    return `su lateral ${der ? "izquierdo" : "derecho"} (por nuestra ${der ? "derecha" : "izquierda"} entramos más al último tercio)`;
+  })();
+  /* 4.ª ronda (los tres jueces): acabado, la tarea es de semana y el lateral de un rival ya jugado no se nombra. */
+  const conLateral = (x: string | undefined) => (final ? x : x?.replace("a la espalda de su lateral", `a la espalda de ${lateral}`));
+  /* 28/12/2026 (análisis: «19 frente a 14,7» salía en Duelo y en Tendencia): la cifra que ya va en un duelo no se repite. */
+  const cifrasDuelo: [number, number][] = [];
+  const misma = (a: number, b: number) => Math.round(a * 10) === Math.round(b * 10);
   for (const d of duelos) {
     if (d.cruzado.tono === "neutro") continue;
     const peso = d.v.esperado ? Math.abs(d.v.hoy - d.v.esperado) / Math.max(1, d.v.esperado) : 0.1;
@@ -494,17 +559,22 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
       tono: d.cruzado.tono,
       peso: peso + (d.pr && d.pr.veredicto !== "parejo" ? 0.3 : 0),
       /* 14/12/2026 (3.ª vuelta, análisis): con pocas acciones la cifra no sostiene la frase: «Posible: …». */
-      texto: poca ? `Posible: ${(o ? o[0] : `${d.def.titulo}: ${d.cruzado.base ?? d.cruzado.t}`).replace(/^./, (x) => x.toLowerCase())}` : o ? o[0] : `${d.def.titulo}: ${d.cruzado.base ?? d.cruzado.t}`,
+      texto: poca ? `Posible: ${(o ? o[0] : `${contra(d.def.titulo)}: ${d.cruzado.base ?? d.cruzado.t}`).replace(/^./, (x) => x.toLowerCase())}` : o ? o[0] : `${contra(d.def.titulo)}: ${d.cruzado.base ?? d.cruzado.t}`,
       /* 14/12/2026 (2.ª vuelta, análisis): con pocas acciones, sin orden (es tendencia). */
-      orden: poca ? undefined : o?.[1],
+      orden: poca ? undefined : final ? (SEMANA_DUELO[d.def.clave]?.[d.cruzado.tono] ?? o?.[1]) : o?.[1],
       /* 14/12/2026 (3.ª vuelta, análisis y marketing): una sola base por tarjeta, la misma en todas, en la línea de la cifra. */
-      detalle: [o ? d.def.titulo : "", d.v.texto, baseCorta].filter(Boolean).join(" · "),
+      detalle: [o ? contra(d.def.titulo) : "", d.v.texto, baseCorta].filter(Boolean).join(" · "),
+      /* 28/12/2026 (marketing): la barra hoy / esperado; el texto largo, al ⓘ. */
+      /* 28/12/2026 (los tres jueces): la unidad junto a la cifra; el nombre del duelo, al ⓘ. */
+      medida: d.v.esperado != null ? { que: unidadDuelo(d.def.clave) || contra(d.def.titulo), titulo: contra(d.def.titulo), hoy: d.v.hoy, esperado: d.v.esperado, pct: d.def.clave === "medio", nota: `${contra(d.def.titulo)}: ${d.v.texto}. Esperado = la media de lo que suele hacer el que ataca esa zona y lo que suele conceder el otro, llevada a este minuto${base ? ` (${base})` : ""}.${final && d.quien && [...d.quien.nuestros, ...d.quien.suyos].some((x) => x.minutos != null) ? " Los minutos de las fichas: los de Opta y, si no los trae, el reloj con añadidos; la misma cuenta que «Cómo acabaron» del banquillo." : ""}` } : undefined,
       poca,
       base,
       deEllos: d.def.zona === "defensa",
       /* 27/12/2026 (análisis): el nombre de Opta, sin la nota del cambio (antes la frase entera iba a la ficha y no casaba). */
-      jugadores: d.quien ? [...d.quien.nuestros.map((n) => ({ lado: p.nuestro as Lado, nombre: n.nombre, rotulo: n.rotulo })), ...d.quien.suyos.map((n) => ({ lado: (p.nuestro === "L" ? "V" : "L") as Lado, nombre: n.nombre, rotulo: n.rotulo }))] : undefined,
+      /* 28/12/2026 (fútbol): acabado y con relevo, los dos con sus minutos («Yáñez, 75′ · Meso, 21′»). */
+      jugadores: d.quien ? [...d.quien.nuestros.map((n) => ({ lado: p.nuestro as Lado, nombre: n.nombre, rotulo: n.rotulo, minutos: n.minutos })), ...d.quien.suyos.map((n) => ({ lado: (p.nuestro === "L" ? "V" : "L") as Lado, nombre: n.nombre, rotulo: n.rotulo, minutos: n.minutos }))] : undefined,
     });
+    if (d.v.esperado != null) cifrasDuelo.push([d.v.hoy, d.v.esperado]);
   }
   if (tend) {
     for (const [lista, esNuestro] of [[tend.nuestras, true], [tend.suyas, false]] as const) {
@@ -516,11 +586,19 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
         const e = refs.reduce((a, b) => a + b, 0) / refs.length;
         const ot = ORDEN_TENDENCIA[f.clave]?.[esNuestro ? "nos" : "riv"]?.[bueno ? "bien" : "mal"];
         if (!ot) continue;
+        if (cifrasDuelo.some(([h, x]) => misma(h, f.hoy) && misma(x, e))) continue;
+        const semana = SEMANA_TENDENCIA[f.clave]?.[esNuestro ? "nos" : "riv"]?.[bueno ? "bien" : "mal"];
         salida.push({
           de: "Tendencia",
           ancla: "sala-tendencia",
           tono: bueno ? "bien" : "mal",
-          peso: Math.abs(d),
+          /*
+           * 28/12/2026 (análisis y fútbol: el 65 % de acierto frente al 85 % no salía arriba): en los %, la
+           * diferencia va en puntos (0,20) y en las cuentas en proporción (0,33), así que un hundimiento de 20
+           * puntos en el pase perdía siempre. Se pondera ×2,5: 4 puntos pesan 0,1 y 20 puntos, 0,5.
+           * Las dos cifras se cuentan igual (huella de lib/sala/historial.ts, sin saques, fallados incluidos).
+           */
+          peso: f.pct ? Math.abs(d) * 2.5 : Math.abs(d),
           /*
            * 30/11/2026 (jueces): el mismo «suele» y «concede» que el bloque Pases de ese
            * equipo, y de quién es la cifra, delante: antes salía «21 (la media 9)» del rival
@@ -530,9 +608,18 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
           /* 11/12/2026 (fútbol): primero la conclusión en lenguaje de vestuario; la cifra y su base, detrás. */
           /* 14/12/2026 (2.ª vuelta, fútbol): conclusión → orden, como el Duelo; la cifra, detrás. */
           texto: `${esNuestro ? nuestroN : rivalN}: ${ot[0]}`,
-          orden: ot[1],
+          orden: conLateral(final ? (semana ?? ot[1]) : ot[1]),
           deEllos: !esNuestro,
-          detalle: [`${f.que} ${f.texto(f.hoy)} · se esperaban ${f.texto(e)}`, f.hab != null ? `suele ${f.texto(f.hab)}` : "", f.concede != null ? `${esNuestro ? rivalN : nuestroN} concede ${f.texto(f.concede)}` : "", baseCorta].filter(Boolean).join(" · "),
+          /* 28/12/2026 (análisis: «se esperaban 46» y «suele 51,8» juntos sin explicar): una sola referencia, el esperado; «suele» y «concede», al ⓘ. */
+          detalle: [`${f.que}: ${f.texto(f.hoy)} frente a ${f.texto(e)} esperados`, baseCorta].filter(Boolean).join(" · "),
+          medida: {
+            que: f.que,
+            hoy: f.hoy,
+            esperado: e,
+            pct: f.pct,
+            base: f.base,
+            nota: `Esperado ${f.texto(e)} = la media de ${[f.hab != null ? `lo que suele ${esNuestro ? nuestroN : rivalN} (${f.texto(f.hab)})` : "", f.concede != null ? `lo que concede ${esNuestro ? rivalN : nuestroN} (${f.texto(f.concede)})` : ""].filter(Boolean).join(" y ")}${base ? `, ${base}` : ""}${f.pct ? "" : ", llevada a este minuto"}. Sin saques; los pases fallados cuentan igual hoy y en los previos.`,
+          },
           base,
         });
       }
@@ -544,6 +631,7 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
   }
   /* Lo malo primero (es lo que se corrige), y de cada fuente como mucho dos. */
   salida.sort((a, b) => Number(a.tono === "bien") - Number(b.tono === "bien") || b.peso - a.peso);
+  if (todas) return salida;
   /* 11/12/2026 (fútbol): los duelos, antes que las tendencias (antes salían mezclados). */
   const ORDEN = { Duelo: 0, Tendencia: 1, Plan: 2 } as const;
   /*
@@ -561,7 +649,31 @@ export function conclusiones(p: Partido, t: number, plan: Cruce[], duelos: Duelo
   return elegidas.slice(0, 6).sort((a, b) => ORDEN[a.de] - ORDEN[b.de] || Number(a.tono === "bien") - Number(b.tono === "bien") || b.peso - a.peso);
 }
 
-export function EnUnaMirada({ lista, cargando, planHref = "", rival = "", partido: _partido = "", enlace, golesRivalHref = "" }: { lista: Conclusion[]; cargando: boolean; /** El plan de partido con el rival ya elegido: cierra cada duelo. */ planHref?: string; /** 14/12/2026 (2.ª vuelta, análisis): sus goles en vídeo, con el rival ya elegido. */ rival?: string; /** El id de Opta del partido, para los goles del partido. */ partido?: string; /** 14/12/2026 (3.ª vuelta): ficha y seguimiento del jugador citado (por nombre). */ enlace?: EnlaceJugador; /** Los goles del rival en vídeo, con el equipo ya elegido. */ golesRivalHref?: string }) {
+/**
+ * HOY FRENTE A LO ESPERADO (28/12/2026, marketing): las dos cifras en grande y
+ * una barra pequeña (hoy, relleno; esperado, la raya blanca), como en Duelos.
+ */
+function HoyEsperado({ m, color }: { m: NonNullable<Conclusion["medida"]>; color: string }) {
+  const f = m.pct ? pc : uno;
+  const tope = Math.max(m.hoy, m.esperado, m.pct ? 0.01 : 1) * 1.15;
+  return (
+    <span className="mt-1 block">
+      {/* 28/12/2026 (los tres jueces): qué se cuenta, pegado a la cifra: «12 pases buenos y regates… hoy · esperados 37,3». */}
+      <span className="flex flex-wrap items-baseline gap-x-1.5 text-[13px]" style={{ color: S.tenue }}>
+        <b className="fuente-club text-[22px] leading-none tabular-nums" style={{ color }}>{f(m.hoy)}</b>
+        <span style={{ color: S.suave }}>{m.que.replace(/^./, (x) => x.toLowerCase())} hoy{m.base ? <span className="tabular-nums" style={{ color: S.tenue }}> ({m.base})</span> : null}</span>
+        <span>· esperado{m.pct ? "" : "s"}</span>
+        <b className="fuente-club text-[22px] leading-none tabular-nums" style={{ color: S.texto }}>{f(m.esperado)}</b>
+      </span>
+      <span className="relative mt-1 block h-2 w-full rounded-full" style={{ background: "rgba(255,255,255,0.06)" }} aria-hidden>
+        <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.min(100, (100 * m.hoy) / tope)}%`, background: color }} />
+        <span className="absolute -inset-y-1 w-0.5" style={{ left: `${Math.min(100, (100 * m.esperado) / tope)}%`, background: S.texto }} />
+      </span>
+    </span>
+  );
+}
+
+export function EnUnaMirada({ lista, cargando, planHref = "", rival = "", partido: _partido = "", enlace, golesRivalHref = "", final = false }: { lista: Conclusion[]; cargando: boolean; /** 28/12/2026 (análisis y marketing): acabado, sólo el diagnóstico; las órdenes, en «Qué tocamos esta semana». */ final?: boolean; /** El plan de partido con el rival ya elegido: cierra cada duelo. */ planHref?: string; /** 14/12/2026 (2.ª vuelta, análisis): sus goles en vídeo, con el rival ya elegido. */ rival?: string; /** El id de Opta del partido, para los goles del partido. */ partido?: string; /** 14/12/2026 (3.ª vuelta): ficha y seguimiento del jugador citado (por nombre). */ enlace?: EnlaceJugador; /** Los goles del rival en vídeo, con el equipo ya elegido. */ golesRivalHref?: string }) {
   /* 14/12/2026 (3.ª vuelta, análisis y marketing a 390 px): dos tarjetas y «ver las demás». Antes del return (regla de los hooks). */
   const [todas, setTodas] = useState(false);
   if (!lista.length && !cargando) return null;
@@ -578,7 +690,7 @@ export function EnUnaMirada({ lista, cargando, planHref = "", rival = "", partid
       /* 27/12/2026 (análisis y fútbol): la leyenda (cuatro líneas, seis en el móvil), al ⓘ del kit. */
       info={
         <>
-          {colores.length ? `${colores.join("; ").replace(/^./, (x) => x.toUpperCase())}. ` : ""}Cada línea lleva a su bloque.{bases.length ? ` «Suele» y «esperado»: ${bases.join("; ")}.` : ""} Esperado = la media de lo que suele hacer ese equipo y lo que suele conceder el otro en sus últimos partidos de Opta, llevada a este minuto y sin saques.
+          {colores.length ? `${colores.join("; ").replace(/^./, (x) => x.toUpperCase())}. ` : ""}Cada línea lleva a su bloque.{bases.length ? ` «Esperado»: ${bases.join("; ")}.` : ""} Esperado = la media de lo que suele hacer ese equipo y lo que suele conceder el otro en sus últimos partidos de Opta, llevada a este minuto y sin saques. La barra: hoy (relleno) frente a lo esperado (raya blanca); el ⓘ de cada tarjeta da el «suele» y el «concede».{final ? " Los minutos de cada ficha, con la misma cuenta que «Cómo acabaron» del banquillo: los de Opta y, si no los trae, el reloj con añadidos." : ""}
         </>
       }
     >
@@ -593,7 +705,8 @@ export function EnUnaMirada({ lista, cargando, planHref = "", rival = "", partid
               .map((j) => ({ ...j, e: enlace?.(j.lado, j.nombre) ?? null }))
               .filter((j) => j.e)
               .filter((j, k, a) => a.findIndex((x) => x.e!.ficha === j.e!.ficha) === k)
-              .slice(0, 2);
+              /* 28/12/2026 (fútbol): con relevo en el duelo salen los dos (y el rival), cada uno con sus minutos. */
+              .slice(0, (c.jugadores ?? []).some((j) => j.minutos != null) ? 3 : 2);
             return (
             <li key={i} className={`min-w-0 rounded-xl ${i >= 2 && !todas ? "hidden md:block" : ""}`} style={{ background: "rgba(255,255,255,0.035)", borderLeft: `3px solid ${c.poca ? S.tenue : c.tono === "bien" ? BIEN : MAL}` }}>
               <a href={`#${c.ancla}`} className="block px-3 pt-2 text-[16px] leading-snug" style={{ color: S.texto }}>
@@ -604,9 +717,13 @@ export function EnUnaMirada({ lista, cargando, planHref = "", rival = "", partid
                   </span>
                 )}
                 <b className="font-semibold">{c.texto}</b>
-                {c.orden && <span style={{ color: c.poca ? S.suave : c.tono === "bien" ? BIEN : MAL }}>{` → ${c.orden}`}</span>}
-                {/* 11/12/2026 (análisis): la cifra y su base en cada línea, también en el móvil. */}
-                {c.detalle && <span className="mt-0.5 block text-[13px]" style={{ color: S.tenue }}>{c.detalle}</span>}
+                {c.orden && !final && <span style={{ color: c.poca ? S.suave : c.tono === "bien" ? BIEN : MAL }}>{` → ${c.orden}`}</span>}
+                {/* 11/12/2026 (análisis): la cifra y su base en cada línea, también en el móvil. 28/12/2026: con medida, la barra hoy / esperado. */}
+                {c.medida ? (
+                  <HoyEsperado m={c.medida} color={c.poca ? S.info : c.tono === "bien" ? BIEN : MAL} />
+                ) : (
+                  c.detalle && <span className="mt-0.5 block text-[13px]" style={{ color: S.tenue }}>{c.detalle}</span>
+                )}
               </a>
               <span className="flex flex-wrap gap-x-3 gap-y-0.5 px-3 pb-2">
                 {c.de === "Duelo" && planHref ? (
@@ -621,18 +738,27 @@ export function EnUnaMirada({ lista, cargando, planHref = "", rival = "", partid
                   </a>
                 ) : null}
                 {/* 14/12/2026 (3.ª vuelta, análisis y marketing): la ficha y el seguimiento de los jugadores que cita, por nombre. */}
+                {/* 28/12/2026 (marketing): «Ficha de Meso · Su seguimiento» y, del rival, «Ficha de Aznar (Huesca)». */}
                 {fichas.map((j) => (
-                  <span key={`${j.lado}${j.nombre}`} className="inline-flex flex-wrap gap-x-1.5">
+                  <span key={`${j.lado}${j.nombre}`} className="inline-flex flex-wrap items-baseline gap-x-1.5">
                     <Link href={j.e!.ficha} className={enlaceCls} style={{ color: S.oro }} title={`Ficha de ${j.nombre}`}>
-                      {j.rotulo ?? j.nombre} ›
+                      Ficha de {j.rotulo ?? j.nombre}
+                      {j.minutos != null ? ` (${j.minutos}′)` : ""}
+                      {!j.e!.seguimiento && rivalCorto ? ` (${rivalCorto})` : ""}
                     </Link>
                     {j.e!.seguimiento ? (
-                      <Link href={j.e!.seguimiento} className={enlaceCls} style={{ color: S.suave }}>
-                        seguimiento
-                      </Link>
+                      <>
+                        <span aria-hidden style={{ color: S.tenue }}>·</span>
+                        <Link href={j.e!.seguimiento} className={enlaceCls} style={{ color: S.suave }}>
+                          Su seguimiento
+                        </Link>
+                      </>
                     ) : null}
                   </span>
                 ))}
+                {c.medida?.nota ? (
+                  <InfoTip etiqueta={`De dónde sale el esperado: ${c.medida.titulo ?? c.medida.que}`}>{c.medida.nota}</InfoTip>
+                ) : null}
                 {/* 14/12/2026 (3.ª vuelta, análisis): las tarjetas que hablan de ellos llevan a sus goles en vídeo, con el equipo ya elegido. */}
                 {c.deEllos && golesRivalHref ? (
                   <Link href={golesRivalHref} className={enlaceCls} style={{ color: S.oro }}>

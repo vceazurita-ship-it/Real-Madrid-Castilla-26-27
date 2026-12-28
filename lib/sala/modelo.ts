@@ -739,7 +739,23 @@ export function porcentaje(v: number) {
 /*  ALERTAS                                                            */
 /* ------------------------------------------------------------------ */
 
-export type Alerta = { clave: string; lado: Lado | null; tono: "favor" | "aviso" | "info"; titulo: string; texto: string; min: number; fuerza: number; ventana?: string };
+/** `tendencia` (28/12/2026, análisis): muestra corta (menos de 5 remates, menos de 30 entradas): la pastilla lo dice y no va de tarjeta grande. */
+export type Alerta = { clave: string; lado: Lado | null; tono: "favor" | "aviso" | "info"; titulo: string; texto: string; min: number; fuerza: number; ventana?: string; tendencia?: boolean };
+
+/** Por debajo de esto, un aviso que se apoya en remates es tendencia (28/12/2026, análisis). */
+export const POCOS_REMATES_AVISO = 5;
+
+/**
+ * La orden del apretón final (28/12/2026, análisis): una sola en toda la sala
+ * (Lo que pasó, Banquillo y Descanso), para el aviso único `manda-` que funde
+ * el antiguo «manda» de los 10′ y la racha de remates seguidos.
+ */
+export const ORDEN_DOMINIO = {
+  nos: "seguir cargando por donde nace la amenaza",
+  riv: "juntar el bloque y ganar la segunda jugada",
+  finNos: "repetir en la semana cómo nacía esa amenaza",
+  finRiv: "juntar el bloque y ganar la segunda jugada (el tramo de sufrimiento, en la semana)",
+} as const;
 
 const fmt = (v: number, d = 1) => v.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
 
@@ -759,18 +775,32 @@ export function alertas(p: Partido, t: number, k: Calibracion = calibracion(p)):
   const tono = (l: Lado, buenoParaEl: boolean): Alerta["tono"] => (!p.nuestro ? "info" : (l === p.nuestro) === buenoParaEl ? "favor" : "aviso");
   const va = (l: Lado) => (l === "L" ? c.L.goles - c.V.goles : c.V.goles - c.L.goles);
 
-  /* 1. Quién manda en los últimos 10 minutos (con el marcador: si pierde, «aprieta para remontar»). */
-  const desde = Math.max(0, t - 10);
+  /*
+   * 1. El apretón: quién manda en el tramo final (28/12/2026, análisis: «manda» y
+   * «racha» contaban el mismo tramo con tres órdenes; ahora es un solo aviso,
+   * `manda-<lado>`, con un tramo, una cifra y la orden de ORDEN_DOMINIO). El tramo
+   * son los 10′ últimos o, si hay racha de 4+ remates seguidos en los 15′
+   * últimos, desde el primero de la racha. Con menos de 5 remates, tendencia.
+   */
+  const ultimos = c.tiros.filter((s) => s.min >= t - 15);
+  let racha = 0;
+  for (let i = ultimos.length - 1; i >= 0 && ultimos[i].lado === ultimos[ultimos.length - 1]?.lado; i--) racha++;
+  const ladoRacha: Lado | null = racha >= 4 ? ultimos[ultimos.length - 1].lado : null;
+  const desde = ladoRacha ? Math.min(Math.max(0, t - 10), ultimos[ultimos.length - racha].min) : Math.max(0, t - 10);
   const tramo = cifrasEntre(p, desde, t);
   const total = tramo.L.amenaza + tramo.V.amenaza;
-  if (total > 0.25) {
-    const l: Lado = tramo.L.amenaza >= tramo.V.amenaza ? "L" : "V";
-    const parte = (l === "L" ? tramo.L.amenaza : tramo.V.amenaza) / total;
+  const fuerte: Lado = tramo.L.amenaza >= tramo.V.amenaza ? "L" : "V";
+  const parteDe = (l: Lado) => (total > 0 ? (l === "L" ? tramo.L.amenaza : tramo.V.amenaza) / total : 0);
+  const manda: Lado | null = ladoRacha ?? (total > 0.25 && parteDe(fuerte) >= 0.68 ? fuerte : null);
+  if (manda) {
+    const l = manda;
     const yo = l === "L" ? tramo.L : tramo.V;
-    if (parte >= 0.68) {
-      const verbo = va(l) < 0 ? "aprieta para remontar" : va(l) > 0 ? "gana y sigue mandando" : "manda";
-      out.push({ clave: `manda-${l}`, lado: l, tono: tono(l, true), titulo: `${nombre(l)} ${verbo}`, texto: `${Math.round(parte * 100)} % de la amenaza · ${yo.tiros} ${yo.tiros === 1 ? "remate" : "remates"} y ${fmt(yo.xg, 2)} de xG`, min: t, ventana: `${relojEn(p, desde)}-${relojEn(p, t)}`, fuerza: parte * 3 });
-    }
+    const parte = parteDe(l);
+    const verbo = va(l) < 0 ? "aprieta para remontar" : va(l) > 0 ? "gana y sigue mandando" : "manda";
+    const seguidos = ladoRacha === l ? (racha >= yo.tiros ? " seguidos" : ` (${racha} seguidos)`) : "";
+    const remates = `${yo.tiros} ${yo.tiros === 1 ? "remate" : "remates"}${seguidos}`;
+    const amenaza = total > 0.25 && parte >= 0.5 ? ` · ${Math.round(parte * 100)} % de la amenaza` : "";
+    out.push({ clave: `manda-${l}`, lado: l, tono: tono(l, true), titulo: `${nombre(l)} ${verbo}`, texto: `${remates} y ${fmt(yo.xg, 2)} de xG desde el ${relojEn(p, desde)}${amenaza}`, min: t, ventana: `${relojEn(p, desde)}-${relojEn(p, t)}`, fuerza: Math.max(parte * 3, ladoRacha === l ? racha * 0.5 : 0), tendencia: yo.tiros < POCOS_REMATES_AVISO });
   }
 
   /* 2. El marcador frente a las ocasiones: quién merece más y quién está siendo eficaz. */
@@ -787,6 +817,7 @@ export function alertas(p: Partido, t: number, k: Calibracion = calibracion(p)):
       min: t,
       ventana: "todo el partido",
       fuerza: Math.abs(dif) * (goles <= 0 ? 2.4 : 1.2),
+      tendencia: (l === "L" ? c.L.tiros : c.V.tiros) < POCOS_REMATES_AVISO,
     });
   }
   for (const l of ["L", "V"] as Lado[]) {
@@ -797,15 +828,7 @@ export function alertas(p: Partido, t: number, k: Calibracion = calibracion(p)):
     }
   }
 
-  /* 3. Rachas: remates seguidos de un mismo equipo en los últimos 15′. */
-  const ultimos = c.tiros.filter((s) => s.min >= t - 15);
-  let racha = 0;
-  for (let i = ultimos.length - 1; i >= 0 && ultimos[i].lado === ultimos[ultimos.length - 1]?.lado; i--) racha++;
-  if (racha >= 4) {
-    const l = ultimos[ultimos.length - 1].lado;
-    const xg = ultimos.slice(-racha).reduce((s, x) => s + x.xgSuma, 0);
-    out.push({ clave: `racha-${l}`, lado: l, tono: tono(l, true), titulo: `${racha} remates seguidos de ${nombre(l)}`, texto: `${fmt(xg, 2)} de xG sin respuesta del rival`, min: t, ventana: `desde el ${reloj(ultimos[ultimos.length - racha].reloj, ultimos[ultimos.length - racha].parte)}`, fuerza: racha * 0.5 });
-  }
+  /* 3. Las rachas van dentro del aviso 1 (28/12/2026). */
 
   /* 4. Contra lo que suele hacer (la previa), por 90 minutos. */
   if (t >= 15) {
@@ -833,7 +856,7 @@ export function alertas(p: Partido, t: number, k: Calibracion = calibracion(p)):
       const mio = ppda(yo, l === "L" ? k.ppda.L : k.ppda.V);
       const suPpda = eq.previa.medias.PPDA;
       if (mio != null && suPpda && yo.defensivas >= 8) {
-        if (mio <= suPpda * 0.7) out.push({ clave: `ppda-${l}`, lado: l, tono: tono(l, true), titulo: `${nombre(l)} presiona más arriba que nunca`, texto: `deja dar ${fmt(mio)} pases al rival en su campo antes de cada acción defensiva (PPDA; menos = más presión) frente a ${fmt(suPpda)}, ${base}`, min: t, ventana: "todo el partido", fuerza: suPpda / mio });
+        if (mio <= suPpda * 0.7) out.push({ clave: `ppda-${l}`, lado: l, tono: tono(l, true), titulo: `${nombre(l)} presiona mucho más arriba de lo habitual`, texto: `deja dar ${fmt(mio)} pases al rival en su campo antes de cada acción defensiva (PPDA; menos = más presión) frente a ${fmt(suPpda)}, ${base}`, min: t, ventana: "todo el partido", fuerza: suPpda / mio });
         if (mio >= suPpda * 1.45) out.push({ clave: `ppda-baja-${l}`, lado: l, tono: tono(l, false), titulo: `${nombre(l)} presiona menos de lo normal`, texto: `deja dar ${fmt(mio)} pases al rival en su campo antes de cada acción defensiva (PPDA; más alto = menos presión) frente a ${fmt(suPpda)}, ${base}`, min: t, ventana: "todo el partido", fuerza: mio / suPpda });
       }
     }
@@ -852,7 +875,7 @@ export function alertas(p: Partido, t: number, k: Calibracion = calibracion(p)):
     if (ca.total < 8) continue;
     const m = ca.lista.reduce((a, b) => (b.n > a.n ? b : a));
     if (m.n / ca.total >= 0.5) {
-      out.push({ clave: `carril-${l}`, lado: l, tono: tono(l, true), titulo: `${nombre(l)} llega por ${m.suyo}`, texto: `${Math.round((m.n / ca.total) * 100)} % de sus entradas al último tercio (${m.n} de ${ca.total} pases que cruzan la raya desde fuera${ca.total < 30 ? ", tendencia" : ""})${p.nuestro && l !== p.nuestro ? `: por nuestra ${m.nuestro}` : ""}`, min: t, ventana: "todo el partido", fuerza: 1.4 + m.n / ca.total });
+      out.push({ clave: `carril-${l}`, lado: l, tono: tono(l, true), titulo: `${nombre(l)} llega por ${m.suyo}`, texto: `${Math.round((m.n / ca.total) * 100)} % de sus entradas al último tercio (${m.n} de ${ca.total} pases que cruzan la raya desde fuera)${p.nuestro && l !== p.nuestro ? `: por nuestra ${m.nuestro}` : ""}`, min: t, ventana: "todo el partido", fuerza: 1.4 + m.n / ca.total, tendencia: ca.total < 30 });
     }
   }
 
@@ -1499,7 +1522,12 @@ export function accionesAbp(p: Partido, desde: number, hasta: number, parte?: nu
  * media, el primer contacto en los córners en contra y la eficacia.
  */
 /** Una consigna de «Qué tocamos». `poca` (27/12/2026, jueces): sale de menos de 15 acciones, tendencia. `gol`: el gol encajado que la sostiene (para «Ver el gol»). */
-export type Consigna = { clave: string; texto: string; poca?: boolean; gol?: FichaGol };
+/**
+ * `partes` (28/12/2026, 3.ª ronda): la conclusión, la orden y la cifra por separado, cuando quien arma la
+ * consigna ya las tiene (el relleno de «Qué tocamos»): así el banquillo no parte «Castilla: llegamos poco…»
+ * por el primer «: ».
+ */
+export type Consigna = { clave: string; texto: string; poca?: boolean; gol?: FichaGol; partes?: { conclusion: string; orden: string; cifra?: string } };
 
 export function queTocar(p: Partido, desde: number, hasta: number, parte?: number, k: Calibracion = calibracion(p)): Consigna[] {
   if (!p.nuestro) return [];
@@ -1549,18 +1577,19 @@ export function consignasDeGoles(p: Partido, fichas: FichaGol[]): Consigna[] {
   for (const g of fichas) {
     if (g.lado === p.nuestro || g.origen === "en propia puerta") continue;
     const o = g.origen;
+    /* 28/12/2026 (análisis): «de córner: córner defensivo:» repetía el origen y los dos puntos; ahora «…, de córner. Trabajar el córner defensivo: …». */
     const orden = /córner/.test(o)
-      ? "córner defensivo: quién ataca el primer palo y las marcas"
+      ? "el córner defensivo: quién ataca el primer palo y las marcas"
       : /falta/.test(o)
-        ? "falta defensiva: barrera, marcas y el rechace"
+        ? "la falta defensiva: barrera, marcas y el rechace"
         : /penalti/.test(o)
-          ? "defensa en el área sin entrar al cuerpo: temporizar y no ir al suelo"
+          ? "la defensa en el área sin entrar al cuerpo, temporizar y no ir al suelo"
           : /saque de banda/.test(o)
-            ? "saque de banda defensivo: vigilancias y segunda jugada"
+            ? "el saque de banda defensivo: vigilancias y segunda jugada"
             : /pérdida|robo/.test(o)
-              ? "transición defensiva: los 5 segundos tras pérdida y el balón al suelo"
-              : "repliegue y vigilancias en el último tercio";
-    out.push({ clave: `gol-contra-${g.reloj}-${g.parte}`, texto: `Encajamos el ${reloj(g.reloj, g.parte)} de ${g.goleador}, ${o}: ${orden}.`, gol: g });
+              ? "la transición defensiva: los 5 segundos tras pérdida y el balón al suelo"
+              : "el repliegue y las vigilancias en el último tercio";
+    out.push({ clave: `gol-contra-${g.reloj}-${g.parte}`, texto: `Encajamos el ${reloj(g.reloj, g.parte)} de ${g.goleador}, ${/^(de |en )/.test(o) ? o : `tras ${o}`}. Trabajar ${orden}.`, gol: g });
   }
   return out;
 }
@@ -1618,4 +1647,173 @@ export function oficialEntre(p: Partido, desde: number, hasta: number, parte?: n
   L["Poss%"] = pesos.L ? pos.L / pesos.L : null;
   V["Poss%"] = pesos.V ? pos.V / pesos.V : null;
   return { L, V, entero: false, tramos: usados.size };
+}
+
+/* ------------------------------------------------------------------ */
+/*  BANQUILLO, DESCANSO Y CAMBIOS (28/12/2026)                         */
+/* ------------------------------------------------------------------ */
+
+/*
+| Los jueces de la sala (fútbol, análisis y marketing): una vista de banquillo
+| que quepa en una tableta, un modo descanso para la tele y una columna «Para
+| los cambios». Cuentas puras con lo que ya trae el documento del partido.
+*/
+
+/**
+ * ¿Es el descanso en el minuto t? El estado de Opta manda («HalfTime»); sin él,
+ * la 1.ª parte ya en el añadido (reloj ≥ 45′) y lo último leído (no en la
+ * repetición de un minuto anterior).
+ */
+export function enDescanso(p: Partido, t: number): boolean {
+  if (p.acabado) return false;
+  if (/half.?time|descanso/i.test(p.estado)) return true;
+  if (/second|2nd/i.test(p.estado)) return false;
+  if (!alDia(p, t) || parteEn(p, t) !== 1) return false;
+  return relojDeT(p, t).reloj >= 45;
+}
+
+/** Lo que no es una acción con balón de un jugador para el ritmo de «Para los cambios». */
+const NO_RITMO = new Set(["FreeKick", "Foul", "Card", "OffsideProvoked", "SubstitutionOn", "SubstitutionOff", "PlayerOn", "PlayerOff"]);
+/** Por debajo de esto, el ritmo de los últimos 15′ es tendencia (la misma regla que «Posible» en En una mirada). */
+export const POCAS_ACCIONES_CAMBIOS = 15;
+
+export type FilaCambio = {
+  jugador: Jugador;
+  /** El minuto del reloj de su amarilla («38′»), si la tiene. */
+  amarilla: string | null;
+  /** Faltas que ha hecho hasta el minuto (el «FreeKick» de Opta con ok = 0, como lib/opta-respaldo). */
+  faltas: number;
+  /** Minutos en el campo hasta t. */
+  minutos: number;
+  /** El minuto en que entró, si no fue titular. */
+  entro: string | null;
+  /** 28/12/2026 (4.ª ronda): el minuto en que salió (sólo con el partido acabado, que lista también a los sustituidos). */
+  salio: string | null;
+  /** Acciones en los últimos 15′ (o desde que entró, si fue después). */
+  u15: number;
+  /** Las que solía hacer en 15′ antes de esos 15′ (null con menos de 10′ previos en el campo). */
+  antes: number | null;
+  tendencia: boolean;
+  /** 28/12/2026 (2.ª ronda, fútbol): el puesto de Opta, corto (POR, DEF, MED, DEL; vacío si Opta no lo da). */
+  puesto: string;
+  /** El portero va al final y sin flecha de ritmo (sus acciones no se comparan con las de un jugador de campo). */
+  portero: boolean;
+};
+/**
+ * Los cambios hechos por un equipo hasta t y en cuántas paradas en juego (los de menos de un minuto entre sí,
+ * una parada). 28/12/2026 (3.ª ronda, fútbol): los del descanso (2.ª parte con el reloj en 45′ o menos) van
+ * aparte, en `descanso` (cuántos cambios), y no cuentan como parada.
+ */
+export type CambiosHechos = { cambios: number; paradas: number; descanso: number };
+export type MarcaRival = { jugador: Jugador; tipo: "amarilla" | "roja"; reloj: string };
+export type EntraRival = { entra: Jugador | null; sale: Jugador | null; reloj: string };
+export type Cambios = { nuestros: FilaCambio[]; rivalAmonestados: MarcaRival[]; rivalEntran: EntraRival[]; hechos: Record<Lado, CambiosHechos> };
+
+const PUESTO_CORTO: [RegExp, string][] = [[/goalkeeper|portero/i, "POR"], [/defender|defensa/i, "DEF"], [/midfielder|medio/i, "MED"], [/attacker|forward|striker|delantero/i, "DEL"]];
+const puestoCorto = (x: string) => PUESTO_CORTO.find(([re]) => re.test(x))?.[1] ?? "";
+
+/**
+ * LOS MINUTOS DE UN JUGADOR (28/12/2026, 4.ª ronda, jueces de fútbol y marketing: «En una
+ * mirada» daba Meso 15′ y «Cómo acabaron» 21′ en el mismo partido). Una sola cuenta para
+ * toda la sala: acabado, los de Opta («Min») si los trae; si no (o en juego), el reloj
+ * continuo con añadidos, desde que entró (0 si fue titular) hasta que salió (cambio o
+ * roja) o hasta t. 0 si no llegó a jugar.
+ */
+export function minutosJugados(p: Partido, j: Jugador, t: number, final: boolean): number {
+  if (final && j.minutos > 0) return j.minutos;
+  const entra = p.marcas.find((m) => m.tipo === "cambio" && m.entra === j.id && m.min <= t);
+  if (!j.titular && !entra) return 0;
+  const sale = p.marcas.find((m) => (m.tipo === "cambio" || m.tipo === "roja") && m.jugador === j.id && m.min <= t);
+  const desde = entra ? entra.min : 0;
+  const hasta = sale ? sale.min : t;
+  return Math.max(entra || sale ? 1 : 0, Math.round(hasta - desde));
+}
+
+/**
+ * PARA LOS CAMBIOS: de los nuestros que siguen en el campo, los amonestados
+ * primero (con sus faltas), los minutos y lo que han hecho en los últimos 15′
+ * frente a su propio ritmo anterior; del rival, sus amonestados y quién ha
+ * entrado. Sin titulares de Opta (no se sabe quién está en el campo), null.
+ */
+export function cambiosDe(p: Partido, t: number, final = false): Cambios | null {
+  if (!p.nuestro) return null;
+  const yo = p.nuestro;
+  const el: Lado = yo === "L" ? "V" : "L";
+  const marcas = p.marcas.filter((m) => m.min <= t);
+  const titulares = [...p.jugadores.values()].filter((j) => j.lado === yo && j.titular);
+  if (titulares.length < 7) return null;
+  const sale = new Set(marcas.filter((m) => m.tipo === "cambio" || m.tipo === "roja").map((m) => m.jugador));
+  const entrada = new Map<string, Marca>();
+  for (const m of marcas) if (m.tipo === "cambio" && m.entra) entrada.set(m.entra, m);
+  /* 4.ª ronda: acabado, todos los que jugaron (también los sustituidos, con «↓75′»): es la carga de la semana. */
+  const enCampo = [...titulares, ...[...entrada.keys()].map((id) => p.jugadores.get(id)).filter((j): j is Jugador => !!j && j.lado === yo)].filter((j, i, a) => (final || !sale.has(j.id)) && a.findIndex((x) => x.id === j.id) === i);
+  const salidaDe = (id: string) => marcas.find((m) => (m.tipo === "cambio" || m.tipo === "roja") && m.jugador === id) ?? null;
+  const amarillaDe = (id: string) => marcas.find((m) => m.jugador === id && m.tipo === "amarilla") ?? null;
+  /* Faltas y acciones de cada uno hasta t (una falta, una vez: el par de «FreeKick» va en el mismo segundo). */
+  const faltas = new Map<string, Set<string>>();
+  const acciones = new Map<string, number[]>();
+  for (const e of p.eventos) {
+    if (e.min > t) break;
+    if (e.tipo === "FreeKick" && !e.ok && e.jugador) {
+      const s = faltas.get(e.jugador) ?? new Set<string>();
+      s.add(`${e.parte}:${Math.round(e.reloj * 60)}`);
+      faltas.set(e.jugador, s);
+      continue;
+    }
+    if (NO_RITMO.has(e.tipo) || !e.jugador) continue;
+    const l = acciones.get(e.jugador) ?? [];
+    l.push(e.min);
+    acciones.set(e.jugador, l);
+  }
+  const corte = Math.max(0, t - 15);
+  const nuestros: FilaCambio[] = enCampo.map((j) => {
+    const m = entrada.get(j.id);
+    const desde = m ? m.min : 0;
+    const mins = acciones.get(j.id) ?? [];
+    const u15 = mins.filter((x) => x >= Math.max(corte, desde)).length;
+    const previos = corte - desde;
+    const antes = previos >= 10 ? (mins.filter((x) => x >= desde && x < corte).length * 15) / previos : null;
+    const a = amarillaDe(j.id);
+    const puesto = puestoCorto(j.puesto);
+    const s = final ? salidaDe(j.id) : null;
+    return { jugador: j, amarilla: a ? reloj(a.reloj, a.parte) : null, faltas: faltas.get(j.id)?.size ?? 0, minutos: minutosJugados(p, j, t, final), entro: m ? reloj(m.reloj, m.parte) : null, salio: s ? reloj(s.reloj, s.parte) : null, u15, antes, tendencia: u15 < POCAS_ACCIONES_CAMBIOS, puesto, portero: puesto === "POR" };
+  });
+  /* Amonestados primero; luego, los que más han bajado frente a su ritmo; el portero, al final. Acabado: amonestados y luego por minutos. */
+  const caida = (f: FilaCambio) => (f.antes ? f.u15 / f.antes : 9);
+  if (final) nuestros.sort((a, b) => Number(!a.amarilla) - Number(!b.amarilla) || b.minutos - a.minutos);
+  else nuestros.sort((a, b) => Number(a.portero) - Number(b.portero) || Number(!a.amarilla) - Number(!b.amarilla) || b.faltas - a.faltas || caida(a) - caida(b));
+  const rivalAmonestados: MarcaRival[] = [];
+  for (const m of marcas) {
+    if (m.tipo === "cambio") continue;
+    const j = p.jugadores.get(m.jugador);
+    if (!j || j.lado !== el) continue;
+    /* En juego, la amarilla de quien ya no está no sirve para atacarle; acabado, se queda (4.ª ronda). */
+    if (!final && m.tipo === "amarilla" && sale.has(j.id)) continue;
+    const ya = rivalAmonestados.findIndex((x) => x.jugador.id === j.id);
+    const fila: MarcaRival = { jugador: j, tipo: m.tipo, reloj: reloj(m.reloj, m.parte) };
+    if (ya >= 0) rivalAmonestados[ya] = fila;
+    else rivalAmonestados.push(fila);
+  }
+  const rivalEntran: EntraRival[] = marcas
+    .filter((m) => m.tipo === "cambio" && m.lado === el)
+    .map((m) => ({ entra: (m.entra && p.jugadores.get(m.entra)) || null, sale: p.jugadores.get(m.jugador) ?? null, reloj: reloj(m.reloj, m.parte) }))
+    .filter((x) => x.entra || x.sale);
+  /* 28/12/2026 (2.ª ronda, fútbol): «Huesca: 5 cambios en 3 paradas», contado de las marcas. */
+  const hechosDe = (l: Lado): CambiosHechos => {
+    const cs = marcas.filter((m) => m.tipo === "cambio" && m.lado === l);
+    /*
+     * 3.ª ronda: el cambio del descanso no es una parada en juego (2.ª parte con el reloj en el 45′ o antes:
+     * Opta lo apunta en el 45:00 del arranque; la sala lo pinta «46′» porque cuenta el minuto en curso).
+     */
+    const delDescanso = (m: Marca) => m.parte === 2 && m.reloj < 46;
+    let paradas = 0;
+    let ultimo = -Infinity;
+    for (const m of cs) {
+      if (delDescanso(m)) continue;
+      if (m.min - ultimo > 1) paradas++;
+      ultimo = m.min;
+    }
+    return { cambios: cs.length, paradas, descanso: cs.filter(delDescanso).length };
+  };
+  return { nuestros, rivalAmonestados, rivalEntran, hechos: { L: hechosDe("L"), V: hechosDe("V") } as Record<Lado, CambiosHechos> };
 }

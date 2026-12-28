@@ -24,7 +24,7 @@
 
 import { mismoJugador } from "@/lib/informe-partido/modelo";
 import type { ResumenLineas } from "@/lib/sala/lineas";
-import { enArea, reloj, rotuloJugador, type Lado, type Partido } from "@/lib/sala/modelo";
+import { enArea, minutosJugados, reloj, rotuloJugador, type Lado, type Partido } from "@/lib/sala/modelo";
 import { entradasPorTramo } from "@/lib/sala/esteril";
 import { robosPorTramo, type RobosTramo } from "@/lib/sala/robos";
 import { BLOQUES, ULTIMO_CUARTO, bloqueDe, pasesHasta, secuenciasUltimoCuarto } from "@/lib/sala/pases";
@@ -232,7 +232,8 @@ const pct = (x: number) => `${Math.round(x * 100)} %`;
 const uno = (x: number) => x.toLocaleString("es-ES", { maximumFractionDigits: 1 });
 
 /** Cada duelo en su zona, de `nuestro` contra el rival, hasta t. */
-export function duelosEnVivo(p: Partido, nuestro: Lado, t: number, yo: Habitual | null, el: Habitual | null): DueloVivo[] {
+/** 28/12/2026 (4.ª ronda, fútbol): con `final`, «se esperaban 32,8» sin «a esta altura» (eso sólo en juego). */
+export function duelosEnVivo(p: Partido, nuestro: Lado, t: number, yo: Habitual | null, el: Habitual | null, final = false): DueloVivo[] {
   const rival: Lado = nuestro === "L" ? "V" : "L";
   const hy = huella(p, nuestro, t), he = huella(p, rival, t);
   const pronto = t < 15;
@@ -266,7 +267,7 @@ export function duelosEnVivo(p: Partido, nuestro: Lado, t: number, yo: Habitual 
       /* Atacando, más es bueno; defendiendo (lo suyo), más es malo. */
       lectura = mas ? (d.quien === "nuestro" ? "gana" : "pierde") : menos ? (d.quien === "nuestro" ? "pierde" : "gana") : "como";
     }
-    return { clave, hoy, esperado, lectura, texto: `${hoy} ${d.que}${esperado != null ? ` (a esta altura se esperaban ${uno(esperado)})` : ""}`, cifra: esperado != null ? `${hoy} frente a ${uno(esperado)} esperados` : "" };
+    return { clave, hoy, esperado, lectura, texto: `${hoy} ${d.que}${esperado != null ? ` (${final ? "" : "a esta altura "}se esperaban ${uno(esperado)})` : ""}`, cifra: esperado != null ? `${hoy} frente a ${uno(esperado)} esperados` : "" };
   });
 }
 
@@ -302,4 +303,38 @@ export function enElCampo(p: Partido, lado: Lado, nombre: string, t: number): En
   }
   if (entra && entra.min <= t) return { nombre: j.nombre, rotulo: rotuloJugador(p, j.id), nota: `entró en el ${reloj(entra.reloj, entra.parte)}` };
   return null;
+}
+
+/**
+ * QUIÉN JUGÓ EL DUELO, CON EL PARTIDO ACABADO (28/12/2026, juez de fútbol: la cifra
+ * es de todo el partido y la tarjeta enlazaba a quien entró al final, «Meso, 21′»).
+ * En directo, lo de siempre (`enElCampo`, con la nota «entró por Yáñez, 75′»).
+ * Acabado: si hubo relevo en ese puesto, los dos, el de más minutos primero y
+ * cada uno con sus minutos (los de Opta; si no los trae, los del reloj del cambio).
+ */
+export function enElDuelo(p: Partido, lado: Lado, nombre: string, t: number, final: boolean): (EnCampo & { minutos?: number })[] {
+  if (!final) {
+    const x = enElCampo(p, lado, nombre, t);
+    return x ? [x] : [];
+  }
+  const candidatos = [...p.jugadores.values()].filter((j) => j.lado === lado && mismoJugador(j.nombre, nombre));
+  if (!candidatos.length) return [];
+  const j = candidatos.find((x) => plano(x.nombre) === plano(nombre)) ?? candidatos.find((x) => x.titular || x.minutos > 0) ?? candidatos[0];
+  const hayTitulares = [...p.jugadores.values()].some((x) => x.lado === lado && x.titular);
+  const sale = p.marcas.find((m) => m.tipo === "cambio" && m.jugador === j.id);
+  const entra = p.marcas.find((m) => m.tipo === "cambio" && m.entra === j.id);
+  /* El relevo: el titular que salió y el que entró por él. */
+  const cambio = !hayTitulares || j.titular ? sale : entra;
+  const titular = cambio ? p.jugadores.get(cambio.jugador) : !hayTitulares || j.titular ? j : undefined;
+  const suplente = cambio?.entra ? p.jugadores.get(cambio.entra) : undefined;
+  if (!titular) return [];
+  const solo = { nombre: titular.nombre, rotulo: rotuloJugador(p, titular.id), nota: "" };
+  if (!cambio || !suplente) return [solo];
+  /* 4.ª ronda: la misma cuenta que «Cómo acabaron» (minutosJugados, lib/sala/modelo). */
+  const minT = minutosJugados(p, titular, t, true);
+  const minS = minutosJugados(p, suplente, t, true);
+  return [
+    { nombre: titular.nombre, rotulo: rotuloJugador(p, titular.id), nota: `${minT}′`, minutos: minT },
+    { nombre: suplente.nombre, rotulo: rotuloJugador(p, suplente.id), nota: `${minS}′`, minutos: minS },
+  ].sort((a, b) => b.minutos - a.minutos);
 }

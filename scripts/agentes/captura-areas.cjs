@@ -42,7 +42,7 @@ const GRUPOS = {
   /* Ronda dirigida (29/10/2026): portada, coding de clips del ABP rival y plantillas rivales. */
   foco: ["/", "/scout-rival-abp?vista=coding", "/rivals"],
   /* 28/11/2026 (analista): visualización, usabilidad, estilo y tecnología de las pantallas de trabajo más usadas. */
-  sala: ["/directo"],
+  sala: ["/directo", "/directo?vista=banquillo"],
   /* 30/11/2026: visualizadores con equipos (escudo · nombre · ambos). */
   visual: ["/data-analisis", "/comparativa-ligas", "/opta", "/scout-liga", "/scout-liga-equipos", "/analisis-goles"],
   visual2: ["/collective_history", "/calendar_general", "/rivals", "/setpieces", "/laboratorio/abp", "/comparative_ind"],

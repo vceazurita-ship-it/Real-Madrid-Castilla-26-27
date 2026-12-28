@@ -194,6 +194,15 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
   const suele = (f: (h: Habitual["hace"]) => number) =>
     conSuele && hab ? ` · suele ${fmt1(alMinuto(f(hab.hace), hab.hace, t))}${otroHab ? ` · ${corto(lado === "L" ? "V" : "L")} concede ${fmt1(alMinuto(f(otroHab.concede), otroHab.concede, t))}` : ""}` : "";
   const remates = susSecuencias.filter((s) => s.final === "remate" || s.final === "gol").length;
+  /*
+   * 28/12/2026 (análisis: aquí salía «suele 85 %» y en «En una mirada», «80 % esperado»): la misma referencia
+   * primero, el esperado (la media de su acierto habitual y el que concede el rival, como En una mirada y
+   * Tendencia), y detrás el «suele».
+   */
+  const aciertoSuele = conSuele && hab && hab.hace.intentos ? hab.hace.ok / hab.hace.intentos : null;
+  const aciertoConcede = conSuele && otroHab && otroHab.concede.intentos ? otroHab.concede.ok / otroHab.concede.intentos : null;
+  const aciertoRefs = [aciertoSuele, aciertoConcede].filter((x): x is number => x != null);
+  const aciertoEsperado = aciertoRefs.length ? aciertoRefs.reduce((a, b) => a + b, 0) / aciertoRefs.length : null;
 
   const textoFoco = !foco
     ? ""
@@ -291,11 +300,11 @@ export function Pases({ p, t, v, habituales, enlace }: { p: Partido; t: number; 
       <p className="mt-3 text-[13px]" style={{ color: S.tenue }}>
         <b style={{ color: S.suave }}>{corto(lado)}</b> · {nombreTramo}
         {conAbp ? " · con saques" : " · sin saques"}
-        {conSuele && hab ? ` · «suele» = media de sus ${hab.n} últimos partidos de Opta${otroHab ? `; «concede», la del rival en los suyos (${otroHab.n})` : ""}, llevadas a este minuto.` : "."}
+        {conSuele && hab ? ` · «suele» = media de sus ${hab.n} últimos partidos de Opta${otroHab ? `; «concede», la del rival en los suyos (${otroHab.n}); «esperado», la media de las dos` : ""}, llevadas a este minuto.` : "."}
       </p>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[
-          { t: "Completados", v: `${resumen.ok} / ${resumen.intentos}`, d: `${pc(resumen.ok, resumen.intentos)}${conSuele && hab && hab.hace.intentos ? ` · suele ${Math.round((100 * hab.hace.ok) / hab.hace.intentos)} %` : ""}` },
+          { t: "Completados", v: `${resumen.ok} / ${resumen.intentos}`, d: `${pc(resumen.ok, resumen.intentos)}${aciertoEsperado != null ? ` · esperado ${Math.round(100 * aciertoEsperado)} %` : ""}${aciertoSuele != null ? ` · suele ${Math.round(100 * aciertoSuele)} %` : ""}` },
           { t: "Progresivos", v: String(resumen.progresivos), d: `acercan un 25 % o más${suele((h) => h.progresivos)}` },
           { t: "Al último cuarto", v: String(resumen.alCuarto), d: `completados que acaban ahí${suele((h) => h.alCuarto)}` },
           { t: `Secuencias ${minPases}+ al último cuarto`, v: String(susSecuencias.length), d: `${remates} con remate${suele((h) => h.sec3)}` },

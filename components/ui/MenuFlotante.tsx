@@ -53,6 +53,13 @@ export function MenuFlotante({ children }: { children: ReactNode }) {
 
   const caja = useRef<HTMLDivElement | null>(null);
 
+  /* 28/12/2026 (sala de partido): una pantalla que lo esconde puede abrirlo con su propio botón. */
+  useEffect(() => {
+    const abre = () => setAbierto(true);
+    window.addEventListener("menu-flotante:abre", abre);
+    return () => window.removeEventListener("menu-flotante:abre", abre);
+  }, []);
+
   /* Se cierra al tocar fuera y con Escape, como el resto de la plataforma. */
   useEffect(() => {
     if (!abierto) return;
