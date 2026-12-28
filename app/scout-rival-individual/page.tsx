@@ -19,7 +19,7 @@
 import { Antetitulo } from "@/components/ui/Migas";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Eye, ListVideo, Users, Video as IconoVideo } from "lucide-react";
-import { RadiografiaDelOnce } from "@/components/rivals/RadiografiaDelOnce";
+import { RadiografiaDelOnce, RadiografiaEsqueleto } from "@/components/rivals/RadiografiaDelOnce";
 import { useMinutosOpta } from "@/components/rivals/CarasNuevas";
 import { normalizePlayerName } from "@/lib/playerImages";
 import { useCalendario } from "@/hooks/useCalendario";
@@ -65,11 +65,12 @@ import { mismoClub } from "@/lib/rivals/mismoClub";
 import { conTildes } from "@/lib/rivals/tildes";
 import { comoNombre } from "@/lib/duelos-onces";
 import { rotuloDePuesto } from "@/lib/rivals/lineas-puesto";
-import { useRivalPerfiles } from "@/hooks/useRivalPerfiles";
+import { useRivalPerfilesEstado } from "@/hooks/useRivalPerfiles";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
 import { casaEquipo } from "@/lib/opta-eventos";
 import { repartoXg } from "@/lib/rivals/reparto-xg";
+import { dorsalDeLaFila, dorsalesRepetidos as dorsalesRepetidosDe } from "@/lib/rivals/dorsal-fila";
 import { asignaPerfiles, type PerfilWyscout, type RasgoWyscout } from "@/lib/rivals/perfil-wyscout";
 import { MINUTOS_TENDENCIA, cifraConUnidad, deCadaDiez, enQue, lecturaDelPuesto, nombreDelRasgo } from "@/lib/rivals/metricas-del-puesto";
 
@@ -323,14 +324,17 @@ export default function ScoutRivalIndividual() {
 
     let vivo = true;
 
-    fetch(`/api/docs?key=${encodeURIComponent(rivalOnceKey(equipo))}`, { cache: "no-store" })
+    fetch(`/api/docs?key=${encodeURIComponent(rivalOnceKey(equipo))}`, { cache: "no-store", signal: AbortSignal.timeout(20_000) })
       .then((r) => r.json() as Promise<{ data?: unknown }>)
       .then((j) => {
         const marcado = normalizarOnce(j?.data ?? null);
 
         if (vivo) setOnceDe({ equipo, claves: marcado.titulares, dibujo: marcado.dibujo, puestos: marcado.puestos });
       })
-      .catch(() => undefined);
+      /* Con fallo también ha contestado (28/12/2026, ronda 3): sin once marcado, para no esperar siempre. */
+      .catch(() => {
+        if (vivo) setOnceDe({ equipo, claves: [] });
+      });
 
     return () => {
       vivo = false;
@@ -343,16 +347,23 @@ export default function ScoutRivalIndividual() {
   | once para el puesto que se enseña («pivote en su once (mediapunta de origen)»).
   */
   const [informes, setInformes] = useState<InformeDoc | null>(null);
+  /* rivals:informe ha contestado, con dato o con fallo (28/12/2026, ronda 3): la radiografía lo espera. */
+  const [informesListo, setInformesListo] = useState(false);
 
   useEffect(() => {
     let vivo = true;
 
-    fetch(`/api/docs?key=${encodeURIComponent("rivals:informe")}`, { cache: "no-store" })
+    fetch(`/api/docs?key=${encodeURIComponent("rivals:informe")}`, { cache: "no-store", signal: AbortSignal.timeout(20_000) })
       .then((r) => r.json() as Promise<{ data?: InformeDoc | null }>)
       .then((j) => {
-        if (vivo) setInformes(j?.data ?? null);
+        if (vivo) {
+          setInformes(j?.data ?? null);
+          setInformesListo(true);
+        }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (vivo) setInformesListo(true);
+      });
 
     return () => {
       vivo = false;
@@ -425,22 +436,18 @@ export default function ScoutRivalIndividual() {
   | los dos —el cuerpo técnico nunca ve dos números iguales— y se avisa al
   | analista en la consola.
   */
-  const dorsalesRepetidos = useMemo(() => {
-    const cuenta = new Map<string, string[]>();
-
-    for (const jugador of squads.find((squad) => squad.equipo === equipo)?.players ?? []) {
-      const dorsal = String(jugador.dorsal ?? "").trim();
-
-      if (!dorsal) continue;
-
-      /* 14/12/2026 (jueces de fútbol): el que ya no está no cuenta para repetir; quitaba el 16 a Salva Ruiz y el 15 a Guillem Molina. */
-      if (String(filasDe[`${equipo}|${jugador.nombre}`]?.ESTADO ?? "").trim().toUpperCase() === "NO EN PLANTILLA") continue;
-
-      cuenta.set(dorsal, [...(cuenta.get(dorsal) ?? []), jugador.nombre]);
-    }
-
-    return new Map([...cuenta].filter(([, nombres]) => nombres.length > 1));
-  }, [squads, equipo, filasDe]);
+  const dorsalesRepetidos = useMemo(
+    () =>
+      dorsalesRepetidosDe(
+        (squads.find((squad) => squad.equipo === equipo)?.players ?? []).map((jugador) => ({
+          nombre: jugador.nombre,
+          dorsal: jugador.dorsal,
+          /* 14/12/2026 (jueces de fútbol): el que ya no está no cuenta para repetir; quitaba el 16 a Salva Ruiz y el 15 a Guillem Molina. */
+          estado: filasDe[`${equipo}|${jugador.nombre}`]?.ESTADO,
+        })),
+      ),
+    [squads, equipo, filasDe],
+  );
 
   useEffect(() => {
     for (const [dorsal, nombres] of dorsalesRepetidos) {
@@ -483,7 +490,13 @@ export default function ScoutRivalIndividual() {
     return mapa;
   }, [docsXg, equipo, fichasParaOpta]);
 
-  const perfilesRival = useRivalPerfiles(equipo);
+  /*
+  | 28/12/2026 (ronda 3, los tres jueces): con `useRivalPerfiles` la radiografía
+  | se pintaba antes de que contestara Wyscout (otro dibujo y titulares «sin
+  | minutos»). Con el estado, se espera a que conteste (o pase su plazo).
+  */
+  const { datos: perfilesRival, listo: perfilesListos } = useRivalPerfilesEstado(equipo);
+  const onceListo = onceDe.equipo === equipo && informesListo && perfilesListos;
 
   const perfilPorFicha = useMemo(() => {
     if (!perfilesRival) return new Map<string, PerfilWyscout>();
@@ -575,18 +588,19 @@ export default function ScoutRivalIndividual() {
     return { claves: new Set(claves.filter((c) => !fuera.some((j) => j.clave === c))), fuente };
   }, [squads, equipo, clavesDe, filasDe, onceDe, informes, probable]);
 
-  /* Con el dorsal repetido, ¿cuántos titulares del once lo llevan? Uno: se le queda; dos o más: a nadie. */
-  const dorsalDeLaFila = useCallback(
-    (dorsal: string, titular: boolean) => {
-      if (!dorsal || !dorsalesRepetidos.has(dorsal)) return dorsal;
-      if (!titular) return "";
-      const titularesConEl = (dorsalesRepetidos.get(dorsal) ?? []).filter((nombre) => {
-        const clave = clavesDe[`${equipo}|${nombre}`];
-        return Boolean(clave) && once.claves.has(clave!);
-      });
-      return titularesConEl.length === 1 ? dorsal : "";
-    },
-    [dorsalesRepetidos, clavesDe, equipo, once],
+  /* Con el dorsal repetido, ¿cuántos titulares del once lo llevan? Uno: se le queda; dos o más: a nadie (regla común en lib/rivals/dorsal-fila.ts, la usa también /coding). */
+  const filasParaDorsal = useMemo(
+    () =>
+      (squads.find((squad) => squad.equipo === equipo)?.players ?? []).map((jugador) => {
+        const clave = clavesDe[`${equipo}|${jugador.nombre}`];
+        return {
+          nombre: jugador.nombre,
+          dorsal: jugador.dorsal,
+          titular: Boolean(clave) && once.claves.has(clave!),
+          estado: filasDe[`${equipo}|${jugador.nombre}`]?.ESTADO,
+        };
+      }),
+    [squads, equipo, clavesDe, filasDe, once],
   );
 
   /* Dónde cae cada titular en su once, con la cuenta del campograma de /rivals (la de Duelos). */
@@ -639,14 +653,14 @@ export default function ScoutRivalIndividual() {
         | lo lleva (el otro es suplente); sólo si lo llevan dos titulares no se
         | pinta en ninguno (error de la hoja RIVALES, que corrige el analista).
         */
-        dorsal: dorsalDeLaFila(String(jugador.dorsal ?? "").trim(), titular) || undefined,
+        dorsal: dorsalDeLaFila({ nombre: jugador.nombre, dorsal: jugador.dorsal, titular, estado: fila?.ESTADO }, filasParaDorsal) || undefined,
         /* El rótulo de Plantillas rivales: «MEDIO CENTRO» → «Mediocentro» (08/11/2026, jueces). */
         puesto,
         etiquetas: etiquetasDe[`${equipo}|${jugador.nombre}`] ?? [],
         titular,
         };
       }),
-    [squads, equipo, etiquetasDe, clavesDe, once, colocacion, filasDe, statsDoc, dorsalDeLaFila, perfilPorFicha, minutosOpta, xgPorFicha],
+    [squads, equipo, etiquetasDe, clavesDe, once, colocacion, filasDe, statsDoc, filasParaDorsal, perfilPorFicha, minutosOpta, xgPorFicha],
   );
 
   const titulares = useMemo(() => plantilla.filter((j) => j.titular), [plantilla]);
@@ -793,8 +807,18 @@ export default function ScoutRivalIndividual() {
           | ARRIBA, LA CONCLUSIÓN (17/11/2026, ronda 21): el titular y la
           | radiografía de percentiles del once probable. Las listas, debajo.
           */}
-          {vista === "clips" && equipo && titulares.length > 0 && (
-            <RadiografiaDelOnce className="mt-6" equipo={equipo} titulares={titulares} plantilla={plantilla} cortes={cortes} fuente={once.fuente} colocacion={colocacion} />
+          {vista === "clips" && equipo && !onceListo && <RadiografiaEsqueleto className="mt-6" equipo={equipo} />}
+          {vista === "clips" && equipo && onceListo && titulares.length > 0 && (
+            <RadiografiaDelOnce
+              className="mt-6"
+              equipo={equipo}
+              titulares={titulares}
+              plantilla={plantilla}
+              cortes={cortes}
+              fuente={once.fuente}
+              colocacion={colocacion}
+              perfilesCargados={Boolean(perfilesRival?.perfiles.length)}
+            />
           )}
 
           {/* ---------------------------- VÍDEOS --------------------------- */}

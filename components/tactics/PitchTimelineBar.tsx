@@ -15,7 +15,6 @@ import {
   Repeat,
   SkipBack,
   SkipForward,
-  Trash2,
 } from "lucide-react";
 
 import type { PitchTimeline } from "@/hooks/usePitchTimeline";
@@ -28,7 +27,6 @@ interface Props {
   /** Escena que se está editando. */
   activeIndex: number;
   onSelectKeyframe: (index: number) => void;
-  onRemoveKeyframe?: (index: number) => void;
 }
 
 export default function PitchTimelineBar({
@@ -36,7 +34,6 @@ export default function PitchTimelineBar({
   keyframes,
   activeIndex,
   onSelectKeyframe,
-  onRemoveKeyframe,
 }: Props) {
   const trackRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
@@ -261,16 +258,7 @@ export default function PitchTimelineBar({
               </span>
             </button>
 
-            {onRemoveKeyframe && keyframes.length > 1 && (
-              <button
-                type="button"
-                onClick={() => onRemoveKeyframe(index)}
-                title="Eliminar escena"
-                className="rounded-lg p-1 text-white/25 transition hover:bg-red-500/15 hover:text-red-300"
-              >
-                <Trash2 size={11} />
-              </button>
-            )}
+            {/* 28/12/2026 (marketing): sin papelera pegada a cada número (se borraba de un toque fallido); se borra desde la escena activa, con confirmación. */}
           </span>
         ))}
       </div>

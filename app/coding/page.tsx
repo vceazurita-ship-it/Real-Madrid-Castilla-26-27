@@ -130,13 +130,23 @@ import {
 import { Sidebar } from "@/components/ui/sidebar";
 import { Bloque, InfoTip, Pastilla, Segmentos, ESTADO } from "@/components/ui/kit";
 import { IrACoding } from "@/components/coding/IrACoding";
-import { dorsalFiable, dorsalesRepetidos, leePlantillasRivales, type PlantillaRival } from "@/lib/coding/plantillas-rivales";
+import { leePlantillasRivales, type PlantillaRival } from "@/lib/coding/plantillas-rivales";
 import { PanelSinVideo, type CortadoDeJugador, type JugadorACortar } from "@/components/coding/PanelSinVideo";
 import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { useRivalPerfiles } from "@/hooks/useRivalPerfiles";
 import { asignaPerfiles } from "@/lib/rivals/perfil-wyscout";
 import { rasgoEnPalabras } from "@/lib/rivals/rasgo-en-palabras";
 import { useAmenazasRival } from "@/hooks/useAmenazasRival";
+import { useOnceProbableRival } from "@/hooks/useOnceProbableRival";
+import { useDocsOpta } from "@/hooks/useDocsOpta";
+import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
+import { casaEquipo } from "@/lib/opta-eventos";
+import { repartoXg } from "@/lib/rivals/reparto-xg";
+import { dorsalDeLaFila } from "@/lib/rivals/dorsal-fila";
+import { playerKey } from "@/lib/rivals/once";
+import { conTildes } from "@/lib/rivals/tildes";
+import { comoNombre } from "@/lib/duelos-onces";
+import { buscadorDeEscudos, traeEscudos } from "@/lib/data-analisis/escudos";
 import { casaNombre } from "@/lib/data-analisis/once";
 import { fraseAmenaza } from "@/lib/laboratorio/jugada-que-rompe";
 import { rotuloDePuesto } from "@/lib/rivals/lineas-puesto";
@@ -780,6 +790,17 @@ function Coding() {
 
   const { players } = usePlayers();
   const escudoDe = useEscudos();
+  /* 28/12/2026 (ronda 3, marketing: el CE Europa salía como un círculo «CE»): de respaldo, los escudos de la categoría (pares nombre-escudo, una petición por pestaña). */
+  const [escudosCategoria, setEscudosCategoria] = useState<((equipo: string) => string | null) | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void traeEscudos().then((lista) => {
+      if (vivo && lista.length) setEscudosCategoria(() => buscadorDeEscudos(lista));
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
 
   const [partidos, setPartidos] = useState<MatchMeta[]>([]);
 
@@ -824,6 +845,8 @@ function Coding() {
     return mapa;
   }, [calendarioCastilla]);
   const [plantillas, setPlantillas] = useState<PlantillaRival[]>([]);
+  /* 28/12/2026 (ronda 3 de los jueces): las filas tal cual, para su once probable y la regla de dorsales de Scout individual (ESTADO, FOTO). */
+  const [filasPlantillas, setFilasPlantillas] = useState<Record<string, unknown>[]>([]);
 
   useEffect(() => {
     let vivo = true;
@@ -836,7 +859,9 @@ function Coding() {
 
     void traeJson("/api/rivals?action=rivalesPlantillas")
       .then((datos) => {
-        if (vivo) setPlantillas(leePlantillasRivales(datos));
+        if (!vivo) return;
+        setPlantillas(leePlantillasRivales(datos));
+        setFilasPlantillas(Array.isArray(datos) ? (datos.filter((f) => f && typeof f === "object") as Record<string, unknown>[]) : []);
       })
       .catch(() => undefined);
 
@@ -2062,6 +2087,12 @@ function Coding() {
       msPartido: totalCodificadoMs(delPartido),
     };
   }, [clips, sesion.sesion.clips]);
+  /*
+  | 28/12/2026 (ronda 3 de los tres jueces): un vídeo que no se abre y una
+  | sesión sin un solo corte de verdad es como no tener vídeo: la franja del
+  | aviso arriba y debajo el panel de sin vídeo («Qué cortar» y las fuentes).
+  */
+  const rotoSinCortes = videoRoto && recuento.enPartido === 0;
 
   const clipsPorFuente = useMemo(
     () => clipsPorVideo(sesion.sesion.clips, videosSesion),
@@ -4672,18 +4703,90 @@ function Coding() {
   /* 27/12/2026 (jueces: los puestos de la lista «Jugadores» contradecían a Clips del rival): también con el vídeo
      abierto, para que el panel de teclas use el puesto de Wyscout. Es la copia del aparato: no baja nada nuevo. */
   const perfilesRival = useRivalPerfiles(ambito === "rival" && nombreRival ? nombreRival : "");
-  const repetidosRival = useMemo(() => dorsalesRepetidos(ambito === "rival" ? jugadores : []), [ambito, jugadores]);
   const perfilDe = useMemo(
     () => asignaPerfiles(jugadores.map((uno) => ({ JUGADOR: uno.nombre, k: uno.id })), perfilesRival?.perfiles ?? [], (f) => f.k),
     [jugadores, perfilesRival],
   );
+  /*
+  | 28/12/2026 (ronda 3 de los jueces de los tres oficios): su once probable,
+  | el mismo de Ficha del rival, Duelos y Scout individual
+  | (`useOnceProbableRival`: el marcado o el sugerido con sus últimos onces).
+  | Con él, la lista de jugadores empieza por los 11, los dorsales siguen la
+  | regla de Scout individual (`dorsalDeLaFila`: el repetido se queda en el
+  | único titular que lo lleva) y «Qué cortar» propone a su atacante con más
+  | peso. Sólo con un rival con plantilla; no escribe nada.
+  */
+  const filasDelRival = useMemo(
+    () => (ambito === "rival" && plantilla ? filasPlantillas.filter((f) => String(f.NOMBRE_EQUIPO ?? "").trim() === plantilla.equipo) : []),
+    [ambito, plantilla, filasPlantillas],
+  );
+  const onceRival = useOnceProbableRival(plantilla?.equipo ?? "", filasDelRival, ambito === "rival" && filasDelRival.length > 0);
+  /* La fila de la hoja de cada jugador de la lista: el mismo id que `leePlantillasRivales`. */
+  const filaDeJugador = useMemo(() => {
+    const mapa = new Map<string, Record<string, unknown>>();
+    for (const f of filasDelRival) {
+      const nombre = String(f["NOMBRE DEPORTIVO"] ?? "").trim() || String(f.JUGADOR ?? "").trim();
+      if (!nombre) continue;
+      mapa.set(String(f.ID_JUGADOR ?? "").trim() || `${plantilla?.equipo ?? ""}-${nombre}`, f);
+    }
+    return mapa;
+  }, [filasDelRival, plantilla]);
+  /* Los titulares de su once, por id de la lista; con menos de 7 casados no se usa (no es su once). */
+  const titularesRival = useMemo(() => {
+    const ids = new Set<string>();
+    if (ambito !== "rival" || !onceRival.titulares.size) return ids;
+    for (const uno of jugadores) {
+      const f = filaDeJugador.get(uno.id);
+      if (f && onceRival.titulares.has(playerKey(f as never))) ids.add(uno.id);
+    }
+    return ids.size >= 7 ? ids : new Set<string>();
+  }, [ambito, onceRival, jugadores, filaDeJugador]);
+  const filasParaDorsal = useMemo(
+    () =>
+      jugadores.map((uno) => ({
+        nombre: uno.nombre,
+        dorsal: uno.dorsal,
+        titular: titularesRival.size ? titularesRival.has(uno.id) : undefined,
+        estado: String(filaDeJugador.get(uno.id)?.ESTADO ?? ""),
+      })),
+    [jugadores, titularesRival, filaDeJugador],
+  );
+  /* El dorsal que se pinta de un rival: la misma regla que Scout individual. */
+  const dorsalRival = (uno: JugadorCoding) => {
+    const d = dorsalDeLaFila(
+      { nombre: uno.nombre, dorsal: uno.dorsal, titular: titularesRival.size ? titularesRival.has(uno.id) : undefined, estado: String(filaDeJugador.get(uno.id)?.ESTADO ?? "") },
+      filasParaDorsal,
+    );
+    const n = Number.parseInt(d, 10);
+    return Number.isFinite(n) ? n : undefined;
+  };
+  /*
+  | Su parte de los goles esperados (Opta), la misma cifra que Scout individual
+  | enseña sin percentil: «21 % de los goles esperados de su equipo». Sólo con
+  | un rival elegido (los dos documentos se comparten con el resto de la app).
+  */
+  const { docs: docsXg } = useDocsOpta<[TablaOpta, TablaOpta]>(...(ambito === "rival" && plantilla ? [DOCS_OPTA.equipos, DOCS_OPTA.jugadoresPartidos] : []));
+  const xgDe = useMemo(() => {
+    const mapa = new Map<string, { pct: number; minutos: number }>();
+    const [tEquipos, tJugPartidos] = docsXg ?? [];
+    if (!plantilla || !tEquipos || !tJugPartidos) return mapa;
+    const id = casaEquipo(plantilla.equipo, aObjetos(tEquipos).map((f) => ({ teamId: String(f.teamId ?? ""), equipo: String(f.equipo ?? "") })));
+    const reparto = id && id !== CASTILLA_OPTA ? repartoXg(aObjetos(tJugPartidos), id, 30) : null;
+    if (!reparto) return mapa;
+    const fichas = jugadores.map((uno) => {
+      const f = filaDeJugador.get(uno.id);
+      return { JUGADOR: f?.JUGADOR ?? uno.nombre, "NOMBRE DEPORTIVO": f?.["NOMBRE DEPORTIVO"] ?? uno.nombre, k: uno.id };
+    });
+    for (const [k, r] of asignaPerfiles(fichas, reparto.jugadores, (f) => f.k)) mapa.set(k, { pct: r.pct, minutos: r.minutos });
+    return mapa;
+  }, [docsXg, plantilla, jugadores, filaDeJugador]);
   const comoACortar = (uno: JugadorCoding): JugadorACortar => {
     const p = perfilDe.get(uno.id);
     return {
       id: uno.id,
       nombre: uno.nombre,
       foto: uno.foto,
-      dorsal: ambito === "rival" ? dorsalFiable(uno.dorsal, repetidosRival) : uno.dorsal,
+      dorsal: ambito === "rival" ? dorsalRival(uno) : uno.dorsal,
       minutos: p?.minutos,
       partidos: p?.partidos,
       puesto: p?.posicionTexto || rotuloDePuesto(uno.posicion ?? "") || undefined,
@@ -4724,11 +4827,46 @@ function Coding() {
     return salida;
   })();
   /* El primer encargo de «Qué cortar»: su amenaza de Rompe líneas; sin ella, su atacante de más minutos (dicho así). */
-  const rupturasRival = amenazasEnPlantilla[0] ?? null;
-  const atacanteRival = porMinutos.find((uno) => {
+  /*
+  | 28/12/2026 (ronda 3, fútbol y análisis: «Qué cortar: su atacante, JOAN
+  | MASCARÓ», que no está en su once, cuando K. Noureddine hace el 21 % de sus
+  | goles esperados). Con su once probable, sólo cuentan sus titulares: 1) su
+  | amenaza de Rompe líneas si es titular; 2) el atacante del once con más
+  | parte de sus goles esperados (Opta, desde el 8 % con 270′); 3) el atacante
+  | del once con más minutos. Sin once, como antes (por minutos, y se dice).
+  */
+  const enSuOnce = (uno: JugadorCoding | null | undefined) => !titularesRival.size || Boolean(uno && titularesRival.has(uno.id));
+  const rupturasRival = amenazasEnPlantilla.find((x) => x.uno && enSuOnce(x.uno)) ?? (titularesRival.size ? null : (amenazasEnPlantilla[0] ?? null));
+  const BLOQUES_ATAQUE = new Set(["ei", "ed", "mi", "md", "mp", "dc", "dci", "dcd"]);
+  const esAtacante = (uno: JugadorCoding) => {
     const p = perfilDe.get(uno.id);
-    return p && !p.muestraCorta && (p.puesto === "DEL" || p.puesto === "BAN");
-  });
+    if (p && (p.puesto === "DEL" || p.puesto === "BAN")) return true;
+    const f = filaDeJugador.get(uno.id);
+    return Boolean(f && BLOQUES_ATAQUE.has(onceRival.colocacion.get(playerKey(f as never)) ?? ""));
+  };
+  const atacanteRival: { uno: JugadorCoding; motivo: string; deSuOnce: boolean } | null = (() => {
+    if (ambito !== "rival") return null;
+    if (titularesRival.size) {
+      const delOnce = jugadores.filter((uno) => titularesRival.has(uno.id) && esAtacante(uno));
+      const porXg = delOnce
+        .map((uno) => ({ uno, x: xgDe.get(uno.id) }))
+        .filter((o) => o.x && o.x.pct >= 8 && o.x.minutos >= 270)
+        .sort((a, b) => b.x!.pct - a.x!.pct)[0];
+      if (porXg) return { uno: porXg.uno, deSuOnce: true, motivo: `${Math.round(porXg.x!.pct)} % de los goles esperados de su equipo · ${Math.round(porXg.x!.minutos).toLocaleString("es-ES")}′ (Opta)` };
+      const porMin = delOnce.filter((uno) => (perfilDe.get(uno.id)?.minutos ?? 0) > 0).sort((a, b) => (perfilDe.get(b.id)?.minutos ?? 0) - (perfilDe.get(a.id)?.minutos ?? 0))[0];
+      if (porMin) return { uno: porMin, deSuOnce: true, motivo: `titular en su once probable · ${Math.round(perfilDe.get(porMin.id)!.minutos).toLocaleString("es-ES")}′` };
+    }
+    const viejo = porMinutos.find((uno) => {
+      const p = perfilDe.get(uno.id);
+      return p && !p.muestraCorta && (p.puesto === "DEL" || p.puesto === "BAN");
+    });
+    if (!viejo) return null;
+    const p = perfilDe.get(viejo.id)!;
+    const fuerte = p.fuertes[0];
+    return { uno: viejo, deSuOnce: false, motivo: `${Math.round(p.minutos).toLocaleString("es-ES")}′${fuerte ? ` · ${rasgoEnPalabras(fuerte, true)}` : ""}` };
+  })();
+  /* El nombre en caja de nombre, con tildes: «JOAN MASCARÓ» → «Joan Mascaró». */
+  const nombreEnCaja = (n: string) => conTildes(comoNombre(n));
   const cortadoPorJugador: CortadoDeJugador[] = (() => {
     const mapa = new Map<string, CortadoDeJugador>();
     for (const c of sesion.sesion.clips) {
@@ -4744,7 +4882,7 @@ function Coding() {
   | 27/12/2026 (jueces): «Qué cortar» se mantiene, plegado en una línea, mientras
   | el primer encargo no esté hecho (ningún corte del jugador que señala).
   */
-  const objetivoQueCortar = rupturasRival?.uno?.id ?? atacanteRival?.id ?? null;
+  const objetivoQueCortar = rupturasRival?.uno?.id ?? atacanteRival?.uno.id ?? null;
   const encargoHecho = objetivoQueCortar ? cortadoPorJugador.some((c) => c.id === objetivoQueCortar) : recuento.enPartido > 0;
   /* El panel de teclas de un rival: primero las amenazas, luego los que más juegan; el resto como venía. */
   const jugadoresPanel = (() => {
@@ -4796,7 +4934,7 @@ function Coding() {
           {rupturasRival ? (
             <>
               <span className="min-w-0 flex-1 text-[13px] leading-snug text-white/80">
-                <b className="text-white">Sus rupturas: {rupturasRival.uno?.nombre ?? rupturasRival.a.jugador}</b>
+                <b className="text-white">Sus rupturas: {nombreEnCaja(rupturasRival.uno?.nombre ?? rupturasRival.a.jugador)}</b>
                 {` · ${fraseAmenaza(rupturasRival.a, amenazasRival!.partidos)}`}
               </span>
               {rupturasRival.uno && (
@@ -4813,14 +4951,10 @@ function Coding() {
           ) : atacanteRival ? (
             <>
               <span className="min-w-0 flex-1 text-[13px] leading-snug text-white/80">
-                <b className="text-white">Su atacante que más juega: {atacanteRival.nombre}</b>
-                {(() => {
-                  const p = perfilDe.get(atacanteRival.id);
-                  const fuerte = p?.fuertes[0];
-                  return p ? ` · ${Math.round(p.minutos).toLocaleString("es-ES")}′${fuerte ? ` · ${rasgoEnPalabras(fuerte, true)}` : ""}` : "";
-                })()}
+                <b className="text-white">{atacanteRival.deSuOnce ? "Su atacante con más peso" : "Su atacante que más juega"}: {nombreEnCaja(atacanteRival.uno.nombre)}</b>
+                {` · ${atacanteRival.motivo}`}
               </span>
-              <Button onClick={() => eligeSujeto(atacanteRival.id)} title={`Elegir a ${atacanteRival.nombre} como sujeto antes de abrir el vídeo`}>
+              <Button onClick={() => eligeSujeto(atacanteRival.uno.id)} title={`Elegir a ${nombreEnCaja(atacanteRival.uno.nombre)} como sujeto antes de abrir el vídeo`}>
                 Elegirle
               </Button>
             </>
@@ -4850,10 +4984,12 @@ function Coding() {
       </ol>
   ) : null;
   const resumenQueCortar = rupturasRival
-    ? `rupturas de ${rupturasRival.uno?.nombre ?? rupturasRival.a.jugador} (${rupturasRival.a.rupturas})`
+    ? `rupturas de ${nombreEnCaja(rupturasRival.uno?.nombre ?? rupturasRival.a.jugador)} (${rupturasRival.a.rupturas})`
     : atacanteRival
-      ? `su atacante, ${atacanteRival.nombre}`
+      ? `su atacante, ${nombreEnCaja(atacanteRival.uno.nombre)}${atacanteRival.deSuOnce ? ` (${atacanteRival.motivo.split(" · ")[0]})` : ""}`
       : "sus jugadores";
+  /* Por quién se empieza, para la cifra de la cabecera («CE Europa: 1 vídeo de jugador · empieza por Joan Mascaró»). */
+  const empiezaPor = ambito === "rival" && !encargoHecho ? (rupturasRival ? nombreEnCaja(rupturasRival.uno?.nombre ?? rupturasRival.a.jugador) : atacanteRival ? nombreEnCaja(atacanteRival.uno.nombre) : "") : "";
 
   return (
     <main className="min-h-screen bg-[#0B0F14] text-white">
@@ -4915,7 +5051,7 @@ function Coding() {
                   ? (partido?.opponent ?? rival?.nombre ?? "")
                   : (rival?.nombre ?? "");
               const ellos = contrario
-                ? { nombre: contrario, escudo: escudoDe(contrario) ?? undefined }
+                ? { nombre: contrario, escudo: escudoDe(contrario) ?? escudosCategoria?.(contrario) ?? undefined }
                 : null;
               const resultado =
                 ambito === "partido" && partido && partido.gf !== null && partido.ga !== null
@@ -5125,10 +5261,16 @@ function Coding() {
                 </div>
               );
               const duracion = recuento.enPartido > 0 ? formateaTotal(recuento.msPartido) : undefined;
+              /* 28/12/2026 (ronda 3, marketing): «CE Europa: 1 vídeo de jugador · empieza por Joan Mascaró» (el primer encargo de «Qué cortar», mientras no esté hecho). */
               const pie =
-                recuento.enPartido > 0 && src && recuento.enVideo !== recuento.enPartido
-                  ? `${recuento.enVideo} ${recuento.enVideo === 1 ? "corte" : "cortes"} en este vídeo`
-                  : undefined;
+                [
+                  recuento.enPartido > 0 && src && recuento.enVideo !== recuento.enPartido
+                    ? `${recuento.enVideo} ${recuento.enVideo === 1 ? "corte" : "cortes"} en este vídeo`
+                    : "",
+                  empiezaPor ? `empieza por ${empiezaPor}` : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || undefined;
               const info = (
                 <InfoTip etiqueta="Qué cuenta cada cifra">
                   Cortes del partido: acciones marcadas con entrada y salida sobre el vídeo del partido; el tiempo es lo cortado de ellas. Vídeos enteros de jugador: subidos aparte; no son cortes, así que no entran en la cifra ni en el tiempo y se cuentan debajo.
@@ -5308,7 +5450,7 @@ function Coding() {
                 | mismo. A pantalla completa no hay tope: manda la pantalla.
                 */}
                 {/* 27/12/2026 (fútbol): con vídeo o con algún corte, «Qué cortar» no desaparece mientras el primer encargo no esté hecho: una línea plegada encima del reproductor. */}
-                {!enPantallaCompleta && ambito === "rival" && listaQueCortar && !encargoHecho && (src || sesion.sesion.clips.length > 0 || listaGuardada) ? (
+                {!enPantallaCompleta && ambito === "rival" && listaQueCortar && !encargoHecho && !(rotoSinCortes && !listaGuardada) && (src || sesion.sesion.clips.length > 0 || listaGuardada) ? (
                   <details className="group min-w-0 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
                     <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 text-[13px] text-white/80 [&::-webkit-details-marker]:hidden">
                       <ListVideo size={14} className="shrink-0 text-[#C8A96B]" aria-hidden />
@@ -5341,8 +5483,8 @@ function Coding() {
                     enPantallaCompleta
                       ? "overflow-hidden rounded-none border-0 bg-black"
                       : videoRoto
-                        ? /* 28/12/2026 (jueces de marketing): roto, una franja de unos 120 px en el flujo, sin fondo negro ni pegada arriba en el móvil. */
-                          "overflow-hidden rounded-2xl border border-amber-400/35 bg-amber-400/[0.06]"
+                        ? /* 28/12/2026 (jueces de marketing): roto, una franja de unos 120 px en el flujo, sin fondo negro ni pegada arriba en el móvil (el borde va en la franja: debajo puede ir el panel de sin vídeo). */
+                          ""
                       : src
                         ? "overflow-hidden rounded-2xl border border-white/10 bg-black max-sm:sticky max-sm:top-0 max-sm:z-30 max-sm:-mx-4 max-sm:max-w-none! max-sm:rounded-none max-sm:border-x-0 max-sm:shadow-[0_12px_24px_rgba(0,0,0,0.45)]"
                         : /* 25/12/2026 (ronda 2): sin vídeo, el sitio del reproductor es el panel para elegirlo (colores del tema: se lee en modo día). */
@@ -5413,16 +5555,29 @@ function Coding() {
                   | los cortes se vean sin bajar.
                   */}
                   {src && videoRoto && (
-                    <div role="alert" className="flex min-h-[120px] min-w-0 flex-col justify-center gap-2 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-4">
+                    <div role="alert" className={`flex min-h-[120px] min-w-0 flex-col justify-center gap-2 rounded-2xl border border-amber-400/35 bg-amber-400/[0.06] p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-4 ${rotoSinCortes ? "mb-3" : ""}`}>
                       <div className="min-w-0">
                         <p className="text-[14px] font-semibold text-white">Este vídeo no se abre</p>
                         {nombreFuente ? <p className="mt-0.5 line-clamp-2 break-words text-[12px] text-white/65" title={sesion.sesion.fuente?.nombre}>{nombreFuente}</p> : null}
+                        {/* 28/12/2026 (ronda 3, marketing): sin vídeo, lo que ya hay de ellos a un toque. */}
+                        {ambito === "rival" && nombreRival ? (
+                          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
+                            <Link href={urlGolesDelEquipo(nombreRival)} className="font-semibold text-[#C8A96B] hover:underline">Sus goles ›</Link>
+                            <Link
+                              href={admin && urlClipsDelRival ? urlClipsDelRival : `/scout-rival-individual?equipo=${encodeURIComponent(nombreRival)}`}
+                              className="font-semibold text-[#C8A96B] hover:underline"
+                            >
+                              {admin && urlClipsDelRival ? "Clips de sus jugadores ›" : "Sus jugadores en vídeo ›"}
+                            </Link>
+                          </p>
+                        ) : null}
                       </div>
                       <span className="flex shrink-0 flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => {
-                            setCambiandoVideo(true);
+                            /* Sin cortes, las fuentes ya están debajo (panel de sin vídeo): sólo se baja hasta ellas. */
+                            if (!rotoSinCortes) setCambiandoVideo(true);
                             window.setTimeout(() => document.getElementById("coding-el-video")?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
                           }}
                           className="inline-flex min-h-10 items-center rounded-lg bg-[#C8A96B] px-3 text-[13px] font-semibold text-[#0B0F14] hover:brightness-110"
@@ -5559,14 +5714,14 @@ function Coding() {
                   | decide el trabajo; va ENCIMA de «El vídeo de <rival>», en escritorio y
                   | en el móvil (antes quedaba debajo de carpeta, listas y enlace).
                   */}
-                  {!src && !enPantallaCompleta && sesion.sesion.clips.length === 0 && !listaGuardada && ambito === "rival" && nombreRival ? (
+                  {(!src ? sesion.sesion.clips.length === 0 : rotoSinCortes) && !enPantallaCompleta && !listaGuardada && ambito === "rival" && nombreRival ? (
                     <div className="mb-3 min-w-0">
                     <Panel title={`Qué cortar de ${nombreRival}`} subtitle="Tres encargos sacados de lo que ya tiene la plataforma" icon={ListVideo}>
                       {listaQueCortar}
                     </Panel>
                     </div>
                   ) : null}
-                  {!src && !enPantallaCompleta && (
+                  {(!src || rotoSinCortes) && !enPantallaCompleta && (
                     <div id="coding-el-video" className="scroll-mt-24">
                     <PanelSinVideo
                       titulo={
@@ -5676,8 +5831,9 @@ function Coding() {
 
                 {/* 16/11/2026 (expertos, ronda 18): las teclas de marcar, siempre a la vista bajo el vídeo. */}
                 {/* 27/12/2026 (jueces): en pantallas táctiles no hay teclado; la fila se oculta y «Marcar inicio» queda más cerca del vídeo. */}
-                {src ? (
-                  <p className="flex flex-wrap pointer-coarse:hidden items-center gap-x-3 gap-y-1 px-1 text-[11px] text-white/60" aria-label="Teclas para marcar">
+                {/* 28/12/2026 (ronda 3): fuera también a 390 px y con el vídeo roto. */}
+                {src && !videoRoto ? (
+                  <p className="flex flex-wrap pointer-coarse:hidden max-sm:hidden items-center gap-x-3 gap-y-1 px-1 text-[11px] text-white/60" aria-label="Teclas para marcar">
                     {[
                       ["I", "inicio"],
                       ["O", "cierre"],
@@ -5924,7 +6080,8 @@ function Coding() {
                     no sale; los mandos apagados, la barra de marcar y la línea de
                     tiempo vacía («00:00.000 · 0 cortes») eran ruido. El <video>
                     sigue montado arriba, que es lo que importa al reloj. */}
-                {src ? (
+                {/* 28/12/2026 (ronda 3, los tres jueces): con el vídeo roto, ni transporte ni velocidades ni marcar ni línea de tiempo (todo apagado ocupaba medio panel). */}
+                {src && !videoRoto ? (
                 <div className="siempre-oscuro cdg-consola min-w-0 rounded-2xl border p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
@@ -5965,7 +6122,8 @@ function Coding() {
                           ? "El navegador no pasa de ×16: lo que falta se adelanta a saltos"
                           : undefined
                       }
-                      className="rounded-full border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-2 py-0.5 text-[11px] tabular-nums text-[#C8A96B]"
+                      /* 28/12/2026 (ronda 3, análisis): en el móvil la velocidad la dice su único menú. */
+                      className="rounded-full border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-2 py-0.5 text-[11px] tabular-nums text-[#C8A96B] max-sm:hidden"
                     >
                       {velocidadEnTexto(estado.velocidad)}{estado.extra > 0 ? " ·turbo" : ""}
                     </span>
@@ -6057,6 +6215,8 @@ function Coding() {
                       </Button>
                     </span>
 
+                    {/* 28/12/2026 (ronda 3, marketing): sin pizarras, el botón no sale («0 pizarras» era un contador vacío). */}
+                    {escenas.length > 0 ? (
                     <Button
                       icon={pizarraVisible ? Eye : EyeOff}
                       onClick={() => setPizarraVisible((valor) => !valor)}
@@ -6070,6 +6230,7 @@ function Coding() {
                       {escenas.length}{" "}
                       {escenas.length === 1 ? "pizarra" : "pizarras"}
                     </Button>
+                    ) : null}
 
                     {/*
                     | Los trece escalones ocupan dos filas enteras en un
@@ -6296,9 +6457,9 @@ function Coding() {
                     const cuanto = seg < 60 ? `${seg} s` : formateaTotal(ms);
                     /* 14/12/2026 (jueces, segunda vuelta): el mismo reparto que el marcador. */
                     /* 28/12/2026 (jueces de análisis): un vídeo entero de jugador no es un corte: «0 cortes · 1 vídeo entero de jugador». */
+                    /* 28/12/2026 (ronda 3, marketing): sin cortes, nada de «0 cortes». */
                     const c = n - enteros;
-                    const cortes = `${c} ${c === 1 ? "corte" : "cortes"}`;
-                    return `${cortes}${enteros ? ` · ${enteros} ${enteros === 1 ? "vídeo entero" : "vídeos enteros"} de jugador` : ""} · ${cuanto}`;
+                    return [c ? `${c} ${c === 1 ? "corte" : "cortes"}` : "", enteros ? `${enteros} ${enteros === 1 ? "vídeo entero" : "vídeos enteros"} de jugador` : "", cuanto].filter(Boolean).join(" · ");
                   })()}
                   subtitle={
                     listaGuardada
@@ -6985,7 +7146,7 @@ function Coding() {
 
                 {/* 20/11/2026 (ronda 4, marketing): sin vídeo abierto no se marca nada; aunque haya cortes, la columna va plegada y la lista de cortes sube. */}
                 <PliegaSinVideo
-                  abierto={Boolean(src)}
+                  abierto={Boolean(src) && !videoRoto}
                   resumen="Jugadores, categorías, teclado y pizarras"
                   detalle="Se despliegan solos al abrir el vídeo"
                 >
@@ -7005,11 +7166,13 @@ function Coding() {
                   {/* 17/11/2026 (ronda 20, marketing y análisis): en el móvil la plantilla entera
                       (25 filas) empujaba la lista de cortes dos pantallas abajo; se queda en una
                       caja con su propio desplazamiento. */}
-                  <div className="max-sm:max-h-72 max-sm:overflow-y-auto max-sm:overscroll-contain">
+                  {/* 28/12/2026 (ronda 3, análisis y marketing): también en escritorio, una caja con su propio desplazamiento: las 28 filas dejaban dos pantallas en blanco junto al vídeo. */}
+                  <div className="max-h-72 overflow-y-auto overscroll-contain lg:max-h-[min(70vh,40rem)]">
                   <PanelJugadores
                     jugadores={jugadoresPanel}
                     puestoDe={ambito === "rival" ? (uno) => perfilDe.get(uno.id)?.posicionTexto || rotuloDePuesto(uno.posicion ?? "") || undefined : undefined}
-                    dorsalDe={ambito === "rival" ? (uno) => dorsalFiable(uno.dorsal, repetidosRival) : undefined}
+                    dorsalDe={ambito === "rival" ? dorsalRival : undefined}
+                    titulares={ambito === "rival" && titularesRival.size ? titularesRival : undefined}
                     teclas={teclas}
                     activo={
                       sujetoActivo?.tipo === "jugador" ? sujetoActivo.id : null

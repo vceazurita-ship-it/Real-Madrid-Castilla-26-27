@@ -92,7 +92,16 @@ export type OncesSemana = {
   fuenteSuya: string;
   /** «Así salen: tres atrás (…)»: la frase de vestuario de la escena de los onces, sin cifras; vacía si no se sabe su dibujo. */
   asiSalen?: string;
+  /**
+   * Los de su once en una línea que nunca han ocupado en Wyscout (28/12/2026:
+   * Marcel Sgró, central, de delantero). Con alguno, no hay «Así salen» y la
+   * pantalla pide «revisa a…». Vacío si todo cuadra.
+   */
+  revisa?: RevisaSitio[];
 };
+
+/** Un jugador suyo colocado donde Wyscout no lo ha visto jugar nunca. */
+export type RevisaSitio = { nombre: string; donde: string; jugo: string; posiciones: string };
 
 async function leeDoc<T>(key: string): Promise<T | null> {
   try {
@@ -127,7 +136,13 @@ async function leeDoc<T>(key: string): Promise<T | null> {
 | /rivals, la pizarra lo ve (se pone al día sola si nadie la ha tocado; si no,
 | sale «Actualizar»). Los lectores siguen leyendo día y rival en [0] y [1].
 */
-const MOTOR_ONCES = "campograma-2";
+/*
+| 28/12/2026, 3.ª ronda (fútbol): «campograma-3». La escena de los onces ya no
+| dice «Así salen…» si alguien está en una línea que nunca ha jugado
+| (`fueraDeSuLinea`): el cambio de marca rellena una vez (con «Deshacer») para
+| que la nota guardada («arriba Marcel Sgró») no siga dándolo por hecho.
+*/
+const MOTOR_ONCES = "campograma-3";
 
 /** La marca sin la huella de la colocación: «día|rival|motor», la que da `semanaActual`. */
 export const semanaSinHuella = (marca: string | undefined) => String(marca ?? "").split("|").slice(0, 3).join("|");
@@ -443,7 +458,11 @@ export async function oncesDeLaSemana(plantilla: Player[]): Promise<OncesSemana 
     tokens: separaParaExportar([...sinNumeroRepetido(tokens.filter((t) => t.kind === "home")), ...sinNumeroRepetido(tokens.filter((t) => t.kind === "away"))], DIAMETRO_CON_HOLGURA),
     fuenteNuestra: `${fuenteUltimoOnce(reparto)}${Object.keys(aMano.nuestro).length ? ", con lo cambiado en Duelos" : ""}`,
     fuenteSuya: `${baseSuya.fuente}${Object.keys(aMano.suyo).length ? ", con lo cambiado en Duelos" : ""}`,
-    asiSalen: asiSalenDe(probable.dibujo, probable.colocacion, onceSuyo),
+    ...(() => {
+      const revisa = fueraDeSuLinea(probable.dibujo, probable.colocacion, onceSuyo, marcado.puestos, aMano.suyo);
+      /* Con uno fuera de su línea, la frase no se da por hecha (28/12/2026, fútbol): «arriba Marcel Sgró» con un central. */
+      return { asiSalen: revisa.length ? "" : asiSalenDe(probable.dibujo, probable.colocacion, onceSuyo), revisa };
+    })(),
   };
 }
 
@@ -533,6 +552,70 @@ function huellaColocacion(dibujo: string, colocacion: Map<string, string>, onceS
   for (let i = 0; i < cadena.length; i++) h = ((h * 33) ^ cadena.charCodeAt(i)) >>> 0;
 
   return `c${h.toString(36)}`;
+}
+
+/*
+| ¿HA JUGADO ALGUNA VEZ AHÍ? (28/12/2026, jueces de fútbol)
+|
+| Marcel Sgró (Wyscout: CB, LCB, RB) salía de delantero por la izquierda y la
+| nota decía «arriba Marcel Sgró». El motor del campograma (el mismo de /rivals
+| y /duelos) respeta el once entero, 11 en 11, y el que no encaja va al hueco
+| libre más cercano: eso no se toca aquí. Lo que sí: si un titular cae en una
+| línea que no figura en ninguna de sus posiciones de Wyscout, la pizarra no
+| lo cuenta como hecho y pide revisarlo. Las líneas, por la altura del bloque:
+| - arriba (la punta): tiene que haber jugado de atacante;
+| - por detrás de la punta (mediapunta y extremos): de atacante o de medio;
+| - atrás: de defensa o de mediocentro defensivo.
+| El medio y los carriles no se miran (ahí cabe casi cualquiera). Lo colocado
+| a mano en la Ficha o en Duelos no se discute: lo ha decidido alguien.
+*/
+const LINEA_WYSCOUT: Record<string, "def" | "med" | "atq"> = {
+  CB: "def", LCB: "def", RCB: "def", LB: "def", RB: "def", LWB: "def", RWB: "def",
+  DMF: "med", LDMF: "med", RDMF: "med", CMF: "med", LCMF: "med", RCMF: "med",
+  AMF: "atq", LAMF: "atq", RAMF: "atq", LW: "atq", RW: "atq", LWF: "atq", RWF: "atq", CF: "atq", SS: "atq",
+};
+const NOMBRE_LINEA = { def: "defensa", med: "centrocampista", atq: "atacante" } as const;
+
+function fueraDeSuLinea(
+  dibujo: string,
+  colocacion: Map<string, string>,
+  onceSuyo: Record<string, JugadorDuelo | undefined>,
+  puestosAMano: Record<string, string> | undefined,
+  enDuelos: Record<string, string>,
+): RevisaSitio[] {
+  const puestosDuelos = new Set(Object.values(enDuelos));
+  const salida: RevisaSitio[] = [];
+
+  for (const { bloque, jugador } of bloquesDelOnce(dibujo, colocacion, onceSuyo).values()) {
+    if (bloque.key === "por" || puestosAMano?.[jugador.clave] === bloque.key || puestosDuelos.has(jugador.clave)) continue;
+
+    const codigos = String(jugador.wyscout?.posicion ?? "")
+      .split(",")
+      .map((c) => c.trim().toUpperCase().replace(/\d+$/, ""))
+      .filter((c) => c in LINEA_WYSCOUT);
+
+    if (!codigos.length) continue;
+
+    const lineas = new Set(codigos.map((c) => LINEA_WYSCOUT[c]));
+    const mcd = codigos.some((c) => c.endsWith("DMF"));
+    const donde = bloque.anchorY < 0.2 ? "arriba" : bloque.anchorY < 0.4 ? (bloque.banda ? "por fuera, en ataque" : "de mediapunta") : bloque.anchorY >= 0.7 ? "atrás" : "";
+    const cuadra =
+      donde === "" ||
+      (donde === "arriba" && lineas.has("atq")) ||
+      (donde !== "arriba" && donde !== "atrás" && (lineas.has("atq") || lineas.has("med"))) ||
+      (donde === "atrás" && (lineas.has("def") || mcd));
+
+    if (cuadra) continue;
+
+    salida.push({
+      nombre: jugador.nombre,
+      donde,
+      jugo: enLista([...lineas].map((l) => NOMBRE_LINEA[l])).replace(/ y /, " o "),
+      posiciones: codigos.join(", "),
+    });
+  }
+
+  return salida;
 }
 
 const NUMERO_EN_LETRA = ["", "uno", "dos", "tres", "cuatro", "cinco", "seis"];

@@ -48,7 +48,7 @@ import {
   DIBUJO_DE_PARTIDA,
 } from "@/lib/tactics/dosOnces";
 import { emptyDoc, normalizeDoc, tacticId } from "@/lib/tactics/helpers";
-import { bajasDelRival, escenasSinNumeroRepetido, fichasDeSuOnceMarcado, idEscenaOnces, onceIncompleto, oncesDeLaSemana, semanaActual, semanaSinHuella, tableroSinTocar } from "@/lib/tactics/oncesSemana";
+import { type RevisaSitio, bajasDelRival, escenasSinNumeroRepetido, fichasDeSuOnceMarcado, idEscenaOnces, onceIncompleto, oncesDeLaSemana, semanaActual, semanaSinHuella, tableroSinTocar } from "@/lib/tactics/oncesSemana";
 import type { RivalSquad } from "@/lib/tactics/rivals";
 import type { TacticsDoc } from "@/lib/tactics/types";
 import { cn } from "@/lib/utils";
@@ -664,7 +664,7 @@ export default function PizarraTacticaPage() {
 
               {/* TABLERO */}
 
-              <div className="min-w-0 rounded-[30px] border border-[#C8A96B]/20 bg-gradient-to-b from-[#151B23] to-[#0E131A] p-2 shadow-[0_35px_90px_rgba(0,0,0,.5)] sm:p-5">
+              <div className="min-w-0 rounded-[30px] border border-[#C8A96B]/20 bg-gradient-to-b from-[#151B23] to-[#0E131A] p-2 shadow-[0_35px_90px_rgba(0,0,0,.5)] sm:p-5 [:root[data-theme=light]_&]:shadow-none">
                 {active ? (
                   <BoardEditor
                     key={active.id}
@@ -821,6 +821,8 @@ function BoardEditor({
   | por fuera de su historial.
   */
   const [fuentes, setFuentes] = useState<{ rival: string; nuestra: string; suya: string } | null>(null);
+  /* Los de su once en una línea que nunca han jugado en Wyscout (28/12/2026, fútbol: Sgró, central, de delantero). */
+  const [revisa, setRevisa] = useState<RevisaSitio[]>([]);
   const [rellenando, setRellenando] = useState(false);
   const [antesDelRelleno, setAntesDelRelleno] = useState<TacticsDoc | null>(null);
   const semanaMirada = useRef(false);
@@ -858,6 +860,7 @@ function BoardEditor({
         }
 
         setFuentes({ rival: onces.rival, nuestra: onces.fuenteNuestra, suya: onces.fuenteSuya });
+        setRevisa(onces.revisa ?? []);
 
         const previo = normalizeDoc(docVivo.current, nombre);
         const conNombre = (tokens: TacticsDoc["scenes"][number]["tokens"] | undefined) => (tokens ?? []).filter((t) => (t.nombre ?? "").trim()).length;
@@ -1025,6 +1028,7 @@ function BoardEditor({
 
           if (!vivo) return;
           if (esperado && mismoClub(esperado.rival, partido.rival)) {
+            setRevisa(esperado.revisa ?? []);
             distinto = esperado.tokens.some((t) => t.kind === "away" && t.id.startsWith("rival-") && !tablero.has(t.id));
             /*
             | 28/12/2026 (jueces): los mismos once pero en otro sitio (Coto de
@@ -1096,7 +1100,10 @@ function BoardEditor({
         nueva = a ? `${a.orden.charAt(0).toUpperCase()}${a.orden.slice(1)}.` : `${nota.split(": ")[0]}.`;
       }
       const delPlan = escena.id.startsWith("onces-plan-");
-      const nombre = delPlan && (escena.nombre ?? "") === nombreViejoDeEscena(nota) ? nombreDeEscena(nueva) : escena.nombre;
+      const nombre =
+        delPlan && ((escena.nombre ?? "") === nombreViejoDeEscena(nota) || ((escena.nombre ?? "").endsWith("…") && escena.nombre === nombreConPuntosDeEscena(nota)))
+          ? nombreDeEscena(nueva)
+          : escena.nombre;
       if (nueva === nota && nombre === escena.nombre) return escena;
       cambia = true;
 
@@ -1228,6 +1235,164 @@ function BoardEditor({
     return () => vigia.disconnect();
   }, []);
 
+  /* «Onces de la semana», para el panel «Más» del tablero (28/12/2026). */
+  const panelOnces = deLaSemana ? (
+    <section aria-label="Onces de la semana" className="rounded-2xl border border-[#C8A96B]/20 bg-[#C8A96B]/[0.05] px-3 py-2 text-[12px] text-white/65">
+      <p className="flex flex-wrap items-baseline gap-x-2">
+        <span className="font-semibold uppercase tracking-[0.18em] text-[#C8A96B]">Onces de la semana</span>
+        <span className="text-white/60">De dónde sale cada once, rellenar otra vez y probar sin guardar</span>
+      </p>
+          <div className="mt-1.5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
+            {/* En el móvil, en su propia fila: al lado de los botones se quedaba en una palabra por renglón. */}
+            {/* Tres renglones (16/11/2026, ronda 17): nuestro once, el suyo con su etiqueta, y cómo se cambia. */}
+            {/*
+              Plegado (20/11/2026, jueces de análisis y marketing): de dónde
+              sale cada once se lee al abrir; a la vista, cómo se cambia y una
+              sola acción principal, «Rellenar otra vez».
+            */}
+            <span className="min-w-0 sm:flex-1">
+              {doc.semanaOnces && <b className="block font-semibold text-white/85">Toca dos veces una ficha para cambiar al jugador.</b>}
+              <details className="min-w-0">
+                <summary className="cursor-pointer select-none text-white/65 hover:text-white">De dónde sale cada once</summary>
+                <span className="mt-1 block space-y-0.5">
+              {fuentes ? (
+                <>
+                  <span className="block"><b className="font-semibold text-white/85">Castilla</b>, hacia la derecha: {fuentes.nuestra}.</span>
+                  <span className="block">
+                    {/* Su plantilla a un toque, con el rival puesto (16/11/2026, ronda 18). */}
+                    <Link
+                      href={`/rivals?equipo=${encodeURIComponent(fuentes.rival)}`}
+                      title={`La plantilla de ${fuentes.rival}, con su once probable`}
+                      className="font-semibold text-white/85 underline decoration-white/30 underline-offset-2 hover:text-white"
+                    >
+                      {fuentes.rival}
+                    </Link>
+                    , hacia la izquierda:{" "}
+                    {/* Sin «probable once probable» (16/11/2026, ronda 17). */}
+                    {/^once probable marcado/i.test(fuentes.suya)
+                      ? `su once probable, marcado en Plantillas rivales${fuentes.suya.replace(/^once probable marcado en plantillas rivales/i, "")}`
+                      : `${fuentes.suya.charAt(0).toLowerCase()}${fuentes.suya.slice(1)}`}
+                    .
+                  </span>
+                </>
+              ) : (
+                <span className="block">
+                  {doc.semanaOnces
+                    ? `Nuestro once y el suyo para el ${diaYLugar(
+                        doc.semanaOnces.split("|")[0],
+                        rivalSquads.find((s) => mismoClub(s.equipo, doc.semanaOnces!.split("|")[1] ?? ""))?.equipo ?? doc.semanaOnces.split("|")[1],
+                        partido,
+                      )}.`
+                    : "Se rellenan solos cada semana con nuestro último once y el teórico del rival."}
+                </span>
+              )}
+                </span>
+              </details>
+            </span>
+            {/*
+              16/11/2026 (marketing): arriba sólo el tablero y las acciones. Las
+              leyendas y el «quién lo lee» van tras el icono de ayuda; «Probar sin
+              guardar», en «Más»; y un único botón primario, «Rellenar otra vez».
+            */}
+            <span className="flex flex-wrap items-center gap-2">
+            <details className="relative">
+              <summary
+                className="inline-flex cursor-pointer list-none items-center rounded-full border border-white/15 p-1.5 text-white/70 transition hover:bg-white/[0.06] hover:text-white [&::-webkit-details-marker]:hidden"
+                title="Qué es cada ficha y quién usa este once"
+                aria-label="Ayuda del tablero"
+              >
+                <CircleHelp size={14} />
+              </summary>
+              <div className="absolute right-0 z-30 mt-2 w-72 space-y-2 rounded-xl border border-white/10 bg-[#11161C] p-3 text-[12px] leading-snug text-white/75 shadow-xl">
+                <p className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded-full border-2" style={{ background: "#F8FAFC", borderColor: "#0B0F14" }} aria-hidden /> Ficha blanca: Castilla
+                </p>
+                <p className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded-full border-2" style={{ background: "#1E293B", borderColor: "#F87171" }} aria-hidden /> Ficha oscura con borde rojo: rival
+                </p>
+                <p>Este once lo leen también Emocional, Duelos, Plan de partido, el once de Data análisis y el balón parado (pizarra y marcas del córner): lo que cambies aquí se guarda y les llega.</p>
+                <p>En el móvil, cada ficha lleva el dorsal; bajo el campo va la lista «dorsal → nombre» de los dos onces, y al tocar una ficha sale su nombre.</p>
+                <p>Los que salen sin número no tienen dorsal publicado en la plantilla del Castilla (juveniles y licencias de otro equipo).</p>
+              </div>
+            </details>
+            <button
+              type="button"
+              onClick={async () => {
+                /* Con aviso propio antes de pisar lo movido (16/11/2026, jueces); se puede deshacer igual. */
+                if (
+                  !tableroSinTocar(doc.scenes) &&
+                  !(await confirmar({
+                    titulo: "¿Rellenar otra vez los dos onces?",
+                    texto: "Lo que hayas movido en el tablero se sustituye por nuestro último once y el del rival. Luego se puede deshacer en «Más».",
+                    aceptar: "Rellenar",
+                    cancelar: "Dejarlo como está",
+                  }))
+                )
+                  return;
+                void rellenaSemana(true);
+              }}
+              disabled={rellenando}
+              title="Vuelve a poner solos nuestro último once y el del rival. Se puede deshacer."
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#C8A96B] px-3.5 py-1.5 font-bold text-[#0B0F14] transition hover:brightness-110 disabled:opacity-50"
+            >
+              {rellenando ? <Loader2 size={12} className="animate-spin" /> : <Wand2 size={12} />}
+              Rellenar otra vez
+            </button>
+            {(!prueba || antesDelRelleno) && (
+              <details className="relative">
+                <summary
+                  className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full border border-white/15 px-2.5 py-1 font-semibold text-white/70 transition hover:bg-white/[0.06] hover:text-white [&::-webkit-details-marker]:hidden"
+                  title="Más acciones del once"
+                >
+                  <MoreHorizontal size={14} />
+                  Más
+                </summary>
+                <div className="absolute right-0 z-30 mt-2 w-64 rounded-xl border border-white/10 bg-[#11161C] p-2 shadow-xl">
+                  {/* «Deshacer» del relleno, en el mismo menú (16/11/2026, marketing): un solo botón a la vista. */}
+                  {antesDelRelleno && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
+                        setValue(antesDelRelleno);
+                        setAntesDelRelleno(null);
+                        toast.success("Tablero como estaba antes del relleno");
+                      }}
+                      className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] text-white/80 transition hover:bg-white/[0.06]"
+                    >
+                      <Undo2 size={14} className="mt-0.5 shrink-0" />
+                      <span>
+                        <b className="block font-semibold">Deshacer el relleno</b>
+                        <span className="text-white/55">El tablero vuelve a como estaba.</span>
+                      </span>
+                    </button>
+                  )}
+                  {!prueba && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
+                      setPrueba(doc);
+                      setOncesAbiertos(true);
+                    }}
+                    title="Cambia el once sólo en esta pantalla; al terminar decides si se guarda"
+                    className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] text-white/80 transition hover:bg-white/[0.06]"
+                  >
+                    <FlaskConical size={14} className="mt-0.5 shrink-0 text-amber-300" />
+                    <span>
+                      <b className="block font-semibold">Probar sin guardar</b>
+                      <span className="text-white/55">Cambia el once sólo aquí; al terminar decides si se guarda.</span>
+                    </span>
+                  </button>
+                  )}
+                </div>
+              </details>
+            )}
+            </span>
+          </div>
+    </section>
+  ) : null;
+
   return (
     <div
       ref={marco}
@@ -1275,6 +1440,29 @@ function BoardEditor({
               <Wand2 size={12} />
               Actualizar
             </button>
+          </span>
+        )}
+        {/*
+          28/12/2026 (fútbol): un titular suyo en una línea que nunca ha jugado
+          (Marcel Sgró, central en Wyscout, de delantero). La escena de los
+          onces no lo da por hecho; aquí se pide revisarlo en la Ficha.
+        */}
+        {deLaSemana && rivalDelTablero && revisa.length > 0 && !enPantallaCompleta && (
+          <span className="inline-flex max-w-full flex-wrap items-center gap-1">
+            <Pastilla color={ESTADO.medio} titulo="Colocado donde Wyscout no lo ha visto jugar nunca">
+              Revisa a {revisa.map((r) => r.nombre).join(" y ")}
+            </Pastilla>
+            <InfoTip etiqueta="Por qué hay que revisarlo">
+              {revisa.map((r) => `${r.nombre} sale ${r.donde} en su once probable y en Wyscout sólo ha jugado de ${r.jugo} (${r.posiciones}).`).join(" ")}{" "}
+              Por eso la escena de los onces no dice «Así salen…». Colócalo en la Ficha del rival (o cambia la ficha aquí, tocándola dos veces) y pulsa «Actualizar» o «Rellenar otra vez».
+            </InfoTip>
+            <Link
+              href={`/rivals?equipo=${encodeURIComponent(rivalDelTablero)}`}
+              title={`El once probable de ${rivalDelTablero} en la Ficha del rival`}
+              className="inline-flex min-h-[30px] items-center rounded-full border border-white/15 px-2.5 text-[12px] font-semibold text-white/85 transition hover:bg-white/[0.07] hover:text-white"
+            >
+              Ficha ›
+            </Link>
           </span>
         )}
         {/* El plan del mismo partido, al lado (05/12/2026, marketing): las notas de las escenas salen de su «Cómo le ganamos». */}
@@ -1352,166 +1540,11 @@ function BoardEditor({
       )}
 
       {/*
-        14/12/2026 (3.ª vuelta, análisis): plegado tras su rótulo. Antes del
-        campo había cuatro bloques de controles; abierto, lo de siempre.
+        14/12/2026 (3.ª vuelta, análisis): plegado tras su rótulo.
+        28/12/2026 (jueces de análisis, fútbol y marketing): «Onces de la
+        semana» va dentro de «Más», en la barra del tablero (`panelOnces`): el
+        campo tiene que verse entero sin bajar en un portátil.
       */}
-      {deLaSemana && (
-        <details className="group rounded-2xl border border-[#C8A96B]/20 bg-[#C8A96B]/[0.05] px-3 py-2 text-[12px] text-white/65">
-          <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-0.5 [&::-webkit-details-marker]:hidden">
-            <span className="font-semibold uppercase tracking-[0.18em] text-[#C8A96B]">Onces de la semana</span>
-            <span className="text-white/60">De dónde sale cada once, rellenar otra vez y probar sin guardar</span>
-            <ChevronDown size={14} className="ml-auto shrink-0 transition group-open:rotate-180" aria-hidden />
-          </summary>
-        <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
-          {/* En el móvil, en su propia fila: al lado de los botones se quedaba en una palabra por renglón. */}
-          {/* Tres renglones (16/11/2026, ronda 17): nuestro once, el suyo con su etiqueta, y cómo se cambia. */}
-          {/*
-            Plegado (20/11/2026, jueces de análisis y marketing): de dónde
-            sale cada once se lee al abrir; a la vista, cómo se cambia y una
-            sola acción principal, «Rellenar otra vez».
-          */}
-          <span className="min-w-0 sm:flex-1">
-            {doc.semanaOnces && <b className="block font-semibold text-white/85">Toca dos veces una ficha para cambiar al jugador.</b>}
-            <details className="min-w-0">
-              <summary className="cursor-pointer select-none text-white/65 hover:text-white">De dónde sale cada once</summary>
-              <span className="mt-1 block space-y-0.5">
-            {fuentes ? (
-              <>
-                <span className="block"><b className="font-semibold text-white/85">Castilla</b>, hacia la derecha: {fuentes.nuestra}.</span>
-                <span className="block">
-                  {/* Su plantilla a un toque, con el rival puesto (16/11/2026, ronda 18). */}
-                  <Link
-                    href={`/rivals?equipo=${encodeURIComponent(fuentes.rival)}`}
-                    title={`La plantilla de ${fuentes.rival}, con su once probable`}
-                    className="font-semibold text-white/85 underline decoration-white/30 underline-offset-2 hover:text-white"
-                  >
-                    {fuentes.rival}
-                  </Link>
-                  , hacia la izquierda:{" "}
-                  {/* Sin «probable once probable» (16/11/2026, ronda 17). */}
-                  {/^once probable marcado/i.test(fuentes.suya)
-                    ? `su once probable, marcado en Plantillas rivales${fuentes.suya.replace(/^once probable marcado en plantillas rivales/i, "")}`
-                    : `${fuentes.suya.charAt(0).toLowerCase()}${fuentes.suya.slice(1)}`}
-                  .
-                </span>
-              </>
-            ) : (
-              <span className="block">
-                {doc.semanaOnces
-                  ? `Nuestro once y el suyo para el ${diaYLugar(
-                      doc.semanaOnces.split("|")[0],
-                      rivalSquads.find((s) => mismoClub(s.equipo, doc.semanaOnces!.split("|")[1] ?? ""))?.equipo ?? doc.semanaOnces.split("|")[1],
-                      partido,
-                    )}.`
-                  : "Se rellenan solos cada semana con nuestro último once y el teórico del rival."}
-              </span>
-            )}
-              </span>
-            </details>
-          </span>
-          {/*
-            16/11/2026 (marketing): arriba sólo el tablero y las acciones. Las
-            leyendas y el «quién lo lee» van tras el icono de ayuda; «Probar sin
-            guardar», en «Más»; y un único botón primario, «Rellenar otra vez».
-          */}
-          <span className="flex flex-wrap items-center gap-2">
-          <details className="relative">
-            <summary
-              className="inline-flex cursor-pointer list-none items-center rounded-full border border-white/15 p-1.5 text-white/70 transition hover:bg-white/[0.06] hover:text-white [&::-webkit-details-marker]:hidden"
-              title="Qué es cada ficha y quién usa este once"
-              aria-label="Ayuda del tablero"
-            >
-              <CircleHelp size={14} />
-            </summary>
-            <div className="absolute right-0 z-30 mt-2 w-72 space-y-2 rounded-xl border border-white/10 bg-[#11161C] p-3 text-[12px] leading-snug text-white/75 shadow-xl">
-              <p className="inline-flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded-full border-2" style={{ background: "#F8FAFC", borderColor: "#0B0F14" }} aria-hidden /> Ficha blanca: Castilla
-              </p>
-              <p className="inline-flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded-full border-2" style={{ background: "#1E293B", borderColor: "#F87171" }} aria-hidden /> Ficha oscura con borde rojo: rival
-              </p>
-              <p>Este once lo leen también Emocional, Duelos, Plan de partido, el once de Data análisis y el balón parado (pizarra y marcas del córner): lo que cambies aquí se guarda y les llega.</p>
-              <p>En el móvil, cada ficha lleva el dorsal; bajo el campo va la lista «dorsal → nombre» de los dos onces, y al tocar una ficha sale su nombre.</p>
-              <p>Los que salen sin número no tienen dorsal publicado en la plantilla del Castilla (juveniles y licencias de otro equipo).</p>
-            </div>
-          </details>
-          <button
-            type="button"
-            onClick={async () => {
-              /* Con aviso propio antes de pisar lo movido (16/11/2026, jueces); se puede deshacer igual. */
-              if (
-                !tableroSinTocar(doc.scenes) &&
-                !(await confirmar({
-                  titulo: "¿Rellenar otra vez los dos onces?",
-                  texto: "Lo que hayas movido en el tablero se sustituye por nuestro último once y el del rival. Luego se puede deshacer en «Más».",
-                  aceptar: "Rellenar",
-                  cancelar: "Dejarlo como está",
-                }))
-              )
-                return;
-              void rellenaSemana(true);
-            }}
-            disabled={rellenando}
-            title="Vuelve a poner solos nuestro último once y el del rival. Se puede deshacer."
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#C8A96B] px-3.5 py-1.5 font-bold text-[#0B0F14] transition hover:brightness-110 disabled:opacity-50"
-          >
-            {rellenando ? <Loader2 size={12} className="animate-spin" /> : <Wand2 size={12} />}
-            Rellenar otra vez
-          </button>
-          {(!prueba || antesDelRelleno) && (
-            <details className="relative">
-              <summary
-                className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full border border-white/15 px-2.5 py-1 font-semibold text-white/70 transition hover:bg-white/[0.06] hover:text-white [&::-webkit-details-marker]:hidden"
-                title="Más acciones del once"
-              >
-                <MoreHorizontal size={14} />
-                Más
-              </summary>
-              <div className="absolute right-0 z-30 mt-2 w-64 rounded-xl border border-white/10 bg-[#11161C] p-2 shadow-xl">
-                {/* «Deshacer» del relleno, en el mismo menú (16/11/2026, marketing): un solo botón a la vista. */}
-                {antesDelRelleno && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
-                      setValue(antesDelRelleno);
-                      setAntesDelRelleno(null);
-                      toast.success("Tablero como estaba antes del relleno");
-                    }}
-                    className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] text-white/80 transition hover:bg-white/[0.06]"
-                  >
-                    <Undo2 size={14} className="mt-0.5 shrink-0" />
-                    <span>
-                      <b className="block font-semibold">Deshacer el relleno</b>
-                      <span className="text-white/55">El tablero vuelve a como estaba.</span>
-                    </span>
-                  </button>
-                )}
-                {!prueba && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
-                    setPrueba(doc);
-                    setOncesAbiertos(true);
-                  }}
-                  title="Cambia el once sólo en esta pantalla; al terminar decides si se guarda"
-                  className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] text-white/80 transition hover:bg-white/[0.06]"
-                >
-                  <FlaskConical size={14} className="mt-0.5 shrink-0 text-amber-300" />
-                  <span>
-                    <b className="block font-semibold">Probar sin guardar</b>
-                    <span className="text-white/55">Cambia el once sólo aquí; al terminar decides si se guarda.</span>
-                  </span>
-                </button>
-                )}
-              </div>
-            </details>
-          )}
-          </span>
-        </div>
-        </details>
-      )}
 
       {deLaSemana && prueba && (
           <div className="flex flex-col gap-2 rounded-2xl border border-amber-400/40 bg-amber-400/[0.08] px-3 py-2.5 text-[12px] sm:flex-row sm:items-center">
@@ -1572,8 +1605,8 @@ function BoardEditor({
             {sinPartido
               ? "No hay próximo partido en el calendario: sin rival no se puede proponer su once. Pon fichas con «Propio» y «Rival» en la barra de encima del campo."
               : sinSuyo && !sinNuestro
-                ? `Su once sale del once probable de Ficha del rival${rivalDelTablero ? ` (${rivalDelTablero})` : ""}: márcalo allí o pulsa «Rellenar otra vez» en «Onces de la semana».`
-                : "Nuestro once sale del último partido en Valoraciones y el suyo, de Ficha del rival. Pulsa «Rellenar otra vez» en «Onces de la semana» para ponerlos."}
+                ? `Su once sale del once probable de Ficha del rival${rivalDelTablero ? ` (${rivalDelTablero})` : ""}: márcalo allí o pulsa «Rellenar otra vez» en «Más › Onces de la semana», encima del campo.`
+                : "Nuestro once sale del último partido en Valoraciones y el suyo, de Ficha del rival. Pulsa «Rellenar otra vez» en «Más › Onces de la semana», encima del campo, para ponerlos."}
           </p>
         );
       })()}
@@ -1588,6 +1621,7 @@ function BoardEditor({
           partido={partido}
           sentidoAtaque={deLaSemana ? "derecha" : undefined}
           barraEnDosNiveles
+          extraEnMas={panelOnces}
           hint="Para animar: duplica la escena, mueve las fichas en la copia y pulsa ▶. Para presentar: pantalla completa y → (o el mando) avanza la jugada escena a escena."
         />
       </div>
@@ -1768,6 +1802,29 @@ function notaDeDueloConCifra(d: DueloClave) {
 function nombreDeEscena(nota: string) {
   const delDuelo = /en Duelos\)\.$/.test(nota);
   /* Las notas nuevas no llevan cifra: la orden entera (sin el punto final). */
+  const sinCifra = !delDuelo && !/\d/.test(nota);
+  const orden = (delDuelo || sinCifra ? nota.split(" (")[0] : nota.split(" (")[0].split(": ")[0]).replace(/\.$/, "").trim();
+  if (orden.length <= 60) return orden;
+
+  /*
+  | 28/12/2026 (marketing): los títulos de la tira salían cortados con «…». Se
+  | corta en una pausa natural (coma, «para», «cuando», «y»…) que deje una orden
+  | entera; la frase completa sigue en «Qué se cuenta».
+  */
+  const corte = orden.slice(0, 61);
+  const pausas = [", ", " para ", " cuando ", " porque ", " sin ", " con ", " y ", " que "];
+  const enPausa = Math.max(...pausas.map((p) => corte.lastIndexOf(p)));
+
+  if (enPausa >= 20) return orden.slice(0, enPausa).trim();
+
+  const espacio = corte.lastIndexOf(" ");
+
+  return (espacio > 30 ? corte.slice(0, espacio) : corte.slice(0, 60)).trim();
+}
+
+/** El nombre de antes del 28/12/2026 (cortado con «…»), para ponerlo al día si nadie lo ha cambiado. */
+function nombreConPuntosDeEscena(nota: string) {
+  const delDuelo = /en Duelos\)\.$/.test(nota);
   const sinCifra = !delDuelo && !/\d/.test(nota);
   const orden = (delDuelo || sinCifra ? nota.split(" (")[0] : nota.split(" (")[0].split(": ")[0]).replace(/\.$/, "").trim();
   if (orden.length <= 60) return orden;

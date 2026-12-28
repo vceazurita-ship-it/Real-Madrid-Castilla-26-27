@@ -87,6 +87,40 @@ function Pista({ fuerte, flojo }: { fuerte?: RasgoCorto; flojo?: RasgoCorto }) {
   );
 }
 
+/*
+| MIENTRAS CONTESTAN EL ONCE Y WYSCOUT (28/12/2026, ronda 3, los tres jueces):
+| la radiografía se pintaba antes de los perfiles de Wyscout, con otro dibujo
+| (Mascaró y una línea de cuatro en el ordenador; tres centrales en el móvil) y
+| titulares «sin minutos para el percentil» que sí los tenían. Ahora, hasta que
+| contestan el once marcado, rivals:informe y los perfiles (con dato o con
+| fallo), este esqueleto de 11 filas con el alto de las de verdad.
+*/
+export function RadiografiaEsqueleto({ equipo, className = "" }: { equipo: string; className?: string }) {
+  return (
+    <div role="region" aria-busy="true" className={`min-w-0 ${className}`} aria-label={`Cargando el once probable de ${equipo}`}>
+      <Bloque titulo="Su once probable, uno a uno" frase={<span aria-hidden className="block h-5 w-3/4 max-w-full animate-pulse rounded-md bg-white/[0.06] sm:h-6" />}>
+        <span aria-hidden className="block h-6 w-2/3 max-w-full animate-pulse rounded-full bg-white/[0.04]" />
+        <ol className="mt-3 grid min-w-0 grid-cols-1 gap-x-6 lg:grid-cols-2" aria-hidden>
+          {Array.from({ length: 11 }, (_, i) => (
+            <li key={i} className="h-[136px] min-w-0 border-t border-white/[0.06] py-2 sm:h-[118px]">
+              <span className="flex items-center gap-2">
+                <span className="h-3 w-8 shrink-0 animate-pulse rounded bg-white/[0.06]" />
+                <span className="h-4 w-40 max-w-[60%] animate-pulse rounded bg-white/[0.06]" />
+              </span>
+              <span className="ml-10 mt-3 block h-2 animate-pulse rounded-full bg-white/[0.06]" />
+              <span className="ml-10 mt-2 block h-3 w-1/2 animate-pulse rounded bg-white/[0.04]" />
+              <span className="ml-10 mt-3 flex gap-1.5">
+                <span className="h-8 w-20 animate-pulse rounded-full bg-white/[0.04]" />
+                <span className="h-8 w-20 animate-pulse rounded-full bg-white/[0.04]" />
+              </span>
+            </li>
+          ))}
+        </ol>
+      </Bloque>
+    </div>
+  );
+}
+
 export function RadiografiaDelOnce({
   equipo,
   titulares,
@@ -94,6 +128,7 @@ export function RadiografiaDelOnce({
   cortes,
   fuente,
   colocacion,
+  perfilesCargados = false,
   className = "",
 }: {
   equipo: string;
@@ -110,6 +145,12 @@ export function RadiografiaDelOnce({
    * y cada uno con el hueco de su once (18/11/2026, jueces).
    */
   colocacion?: Map<string, string>;
+  /**
+   * Wyscout ha contestado CON perfiles de este rival (28/12/2026, ronda 3). Sólo
+   * entonces se puede decir que alguien «no llega a los minutos del percentil»;
+   * sin perfiles, la línea final da nombre, puesto y minutos, sin motivo.
+   */
+  perfilesCargados?: boolean;
   className?: string;
 }) {
   const paraHudl = useMemo(() => plantilla.map((j) => ({ nombres: [j.nombre, j.hoja], dorsal: j.dorsal })), [plantilla]);
@@ -192,15 +233,21 @@ export function RadiografiaDelOnce({
   | con vídeo», contando sólo la lista de este rival; con cero, el titular es la
   | lectura del once: su peligro y lo explotable.
   */
+  /*
+  | 28/12/2026 (ronda 3, los tres jueces): el titular ocupaba cuatro líneas a
+  | 390 px con la métrica y el percentil. Ahora sólo los nombres («Peligro: F.
+  | Ribeiro · Explotable: A. Campeny»); la métrica y la cifra van en las
+  | pastillas de debajo.
+  */
   const lectura = [
-    peligros[0] ? `peligro, ${peligros[0].j.nombre} (${peligros[0].r.corta.toLowerCase()}, P${Math.round(peligros[0].r.percentil)})` : "",
-    explotables[0] ? `explotable, ${explotables[0].j.nombre} (${explotables[0].r.corta.toLowerCase()}, P${Math.round(explotables[0].r.percentil)})` : "",
+    peligros[0] ? `Peligro: ${peligros[0].j.nombre}` : "",
+    explotables[0] ? `Explotable: ${explotables[0].j.nombre}` : "",
   ].filter(Boolean);
   const titular =
     cortes && conCorte.length > 0
       ? `${conCorte.length} de ${ordenados.length} titulares con vídeo (${clipsDelOnce} ${clipsDelOnce === 1 ? "clip" : "clips"})`
       : lectura.length
-        ? capital(lectura.join("; "))
+        ? lectura.join(" · ")
         : `Su once probable: ${ordenados.length} titulares`;
   const sinCortesSuyos = cortes !== null && conCorte.length === 0;
   const tambien = ordenados.filter(sinFila);
@@ -231,7 +278,9 @@ export function RadiografiaDelOnce({
       className="max-w-full"
     >
       <Pastilla color={tipo === "peligro" ? PELIGRO : EXPLOTABLE} titulo={capital(frase(x))}>
+        {/* 28/12/2026 (ronda 3, análisis y marketing): la cifra dice de qué es («F. Ribeiro · conducciones progresivas 3,0 por 90′»). */}
         {tipo === "peligro" ? "▲" : "▼"} {x.j.nombre}
+        {x.r.nombre ? <span className="font-normal text-white/70"> · {x.r.nombre}</span> : null}
         {x.r.cifra ? <span className="ml-1 font-mono tabular-nums text-white/70">{x.r.cifra}</span> : null}
       </Pastilla>
     </a>
@@ -242,16 +291,20 @@ export function RadiografiaDelOnce({
       <Bloque
         titulo="Su once probable, uno a uno"
         frase={
-          <>
+          <span className="max-sm:text-sm">
             {titular}
-            {detalle.length > 0 && <span className="font-normal text-white/60"> · {detalle.join(" · ")}</span>}
-          </>
+            {/* A 390 px el titular en una línea (28/12/2026, ronda 3): el detalle, sólo desde sm y en el ⓘ. */}
+            {detalle.length > 0 && <span className="hidden font-normal text-white/60 sm:inline"> · {detalle.join(" · ")}</span>}
+          </span>
         }
         info={
           <>
             <span className="block">{fuente}.</span>
+            {detalle.length > 0 && <span className="mt-1 block">{capital(detalle.join(" · "))}.</span>}
             <span className="mt-1 block">
-              En cada fila, ● su mejor cifra (rojo: lo que hace bien) y ● la peor entre las métricas clave de su puesto, contra los de su puesto en la categoría (Wyscout, esta temporada): percentil de 0 a 100, a la derecha mejor; la raya es la mediana (P50). La peor sólo es explotable (verde) con P30 o menos; si no, va en gris. En los porcentajes, entre paréntesis, de cuántos intentos sale («10 de 20»). Debajo, contra cuántos de su puesto se le compara y sus minutos en Wyscout. Quien no tiene minutos para el percentil lleva su cifra de Opta, o va al final en «También en su once».
+              En cada fila, ● su mejor cifra (rojo: lo que hace bien) y ● la peor entre las métricas clave de su puesto, contra los de su puesto en la categoría (Wyscout, esta temporada): percentil de 0 a 100, a la derecha mejor; la raya es la mediana (P50). La peor sólo es explotable (verde) con P30 o menos; si no, va en gris. En los porcentajes, entre paréntesis, de cuántos intentos sale («10 de 20»). Debajo, contra cuántos de su puesto se le compara y sus minutos en Wyscout. {perfilesCargados
+                ? "Quien no llega a los minutos de Wyscout para el percentil lleva su cifra de Opta, o va al final en «También en su once» con su puesto y sus minutos."
+                : "Quien no tiene percentil lleva su cifra de Opta, o va al final en «También en su once» con su puesto y sus minutos."}
             </span>
             <span className="mt-1 block">Peligro y explotable: {LEYENDA_JERARQUIA}.</span>
             {peligros.length > 0 && <span className="mt-1 block">▲ {lista(peligros.map(frase))}.</span>}
@@ -291,6 +344,8 @@ export function RadiografiaDelOnce({
             <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: PELIGRO }} aria-hidden />rojo = lo que hace bien</span>
             <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: EXPLOTABLE }} aria-hidden />verde = explotable (P{TECHO_EXPLOTABLE} o menos)</span>
             <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: GRIS }} aria-hidden />gris = su cifra más baja, en la media</span>
+            {/* El percentil, explicado una vez (28/12/2026, ronda 3, marketing). */}
+            <span className="font-mono tabular-nums text-white/60">P50 = la mitad de su puesto está por debajo</span>
           </p>
         )}
 
@@ -328,7 +383,9 @@ export function RadiografiaDelOnce({
                   const veredicto = veredictos.get(j.hoja ?? j.nombre);
                   const tendencia = (j.minutosWyscout ?? MINUTOS_TENDENCIA) < MINUTOS_TENDENCIA;
                   const contra = (j.poblacion ?? "").replace(/^se le compara con /, "frente a ").replace(/ · tendencia$/, "");
-                  const minutos = !contra && j.minutos ? `${j.minutos.toLocaleString("es-ES")}′` : "";
+                  /* Sin repetir minutos (28/12/2026, ronda 3): la cifra de Opta ya los lleva («… · 1392′ (Opta)»). */
+                  const conCifraOpta = !fuerte && !flojo && Boolean(j.cifraOpta);
+                  const minutos = !contra && !conCifraOpta && j.minutos ? `${j.minutos.toLocaleString("es-ES")}′` : "";
                   const portero = /portero|guardameta/i.test(`${j.rol ?? ""} ${j.puesto ?? ""}`);
                   const enCaseta = (j.etiquetas ?? []).map((e) => ({ texto: etiquetaEnCaseta(e, j, plantilla), debil: esEtiquetaDebil(e) })).filter((e) => e.texto);
                   const clave = j.hoja ?? j.nombre;
@@ -437,7 +494,8 @@ export function RadiografiaDelOnce({
         */}
         {tambien.length > 0 && (
           <p className="mt-3 min-w-0 border-t border-white/[0.06] pt-2 text-[12px] leading-snug text-white/70">
-            <span className="font-semibold text-white/85">También en su once</span>, sin minutos para el percentil:{" "}
+            {/* El motivo, al ⓘ del bloque y sólo con los perfiles de Wyscout cargados (28/12/2026, ronda 3, fútbol y marketing). */}
+            <span className="font-semibold text-white/85">También en su once</span>:{" "}
             {lista(
               tambien.map((j) => {
                 const datos = [j.rol || j.puesto ? capital(j.rol || j.puesto || "") : "", j.minutos ? `${j.minutos.toLocaleString("es-ES")}′` : ""].filter(Boolean).join(", ");

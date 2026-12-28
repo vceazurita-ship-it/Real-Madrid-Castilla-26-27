@@ -186,6 +186,7 @@ export function PanelJugadores({
   onElegir,
   puestoDe,
   dorsalDe,
+  titulares,
 }: {
   jugadores: JugadorCoding[];
   teclas: Record<string, string>;
@@ -197,6 +198,8 @@ export function PanelJugadores({
   puestoDe?: (jugador: JugadorCoding) => string | undefined;
   /** El dorsal que se enseña (en un rival, sin los repetidos de la hoja). */
   dorsalDe?: (jugador: JugadorCoding) => number | undefined;
+  /** 28/12/2026 (ronda 3, fútbol): los ids de su once probable; van primero y el resto se pliega en «Resto de la plantilla (N)». */
+  titulares?: Set<string>;
 }) {
   const [busca, setBusca] = useState("");
 
@@ -224,9 +227,8 @@ export function PanelJugadores({
       )
     : jugadores;
 
-  return (
-    /* 28/12/2026 (jueces de análisis y fútbol): dos columnas sólo si el panel mide más de 26 rem (en la columna estrecha de 1440 px la tecla cortaba «A. CAMPEN»). */
-    <div className="@container space-y-2">
+  const buscador = (
+    <>
       {conBuscador && (
         <label className="block">
           <span className="sr-only">Buscar jugador por nombre o dorsal</span>
@@ -245,9 +247,10 @@ export function PanelJugadores({
           Nadie con «{busca.trim()}».
         </p>
       )}
+    </>
+  );
 
-    <ul className="grid grid-cols-1 gap-1.5 @[26rem]:grid-cols-2">
-      {visibles.map((jugador) => {
+  const fila = (jugador: JugadorCoding) => {
         const seleccionado = jugador.id === activo;
         const tecla = teclas[jugador.id] ?? "";
         const clips = cuentas[jugador.id] ?? 0;
@@ -345,8 +348,35 @@ export function PanelJugadores({
             </button>
           </li>
         );
-      })}
-    </ul>
+  };
+
+  /* Con su once y sin buscar: los 11 primero y el resto plegado (abierto si el elegido está ahí). */
+  const delOnce = titulares && !texto ? visibles.filter((j) => titulares.has(j.id)) : [];
+  const resto = delOnce.length ? visibles.filter((j) => !titulares!.has(j.id)) : [];
+  const rejilla = "grid grid-cols-1 gap-1.5 @[26rem]:grid-cols-2";
+
+  return (
+    /* 28/12/2026 (jueces de análisis y fútbol): dos columnas sólo si el panel mide más de 26 rem (en la columna estrecha de 1440 px la tecla cortaba «A. CAMPEN»). */
+    <div className="@container space-y-2">
+      {buscador}
+      {delOnce.length ? (
+        <>
+          <p className="px-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">Su once probable</p>
+          <ul className={rejilla}>{delOnce.map(fila)}</ul>
+          {resto.length ? (
+            <details className="group" open={Boolean(activo && resto.some((j) => j.id === activo))}>
+              <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-1 text-[12px] font-semibold text-white/70 hover:text-white [&::-webkit-details-marker]:hidden">
+                <span>Resto de la plantilla ({resto.length})</span>
+                <span className="text-[11px] font-normal text-white/45 group-open:hidden">Ver</span>
+                <span className="hidden text-[11px] font-normal text-white/45 group-open:inline">Plegar</span>
+              </summary>
+              <ul className={`${rejilla} mt-1.5`}>{resto.map(fila)}</ul>
+            </details>
+          ) : null}
+        </>
+      ) : (
+        <ul className={rejilla}>{visibles.map(fila)}</ul>
+      )}
     </div>
   );
 }
@@ -633,9 +663,10 @@ export function MarcadorCoding({
             {total + aparte > 0 ? (
               /* 17/11/2026 (ronda 20, análisis): el mismo recuento que la lista: los del partido y, aparte, los clips de jugador. */
               /* 28/12/2026 (jueces de análisis): un vídeo entero de jugador no es un corte; la cifra cuenta sólo los cortes («0 cortes · 1 vídeo entero de jugador»). */
+              /* 28/12/2026 (ronda 3, marketing): sin cortes, la cifra es la de los vídeos de jugador (nada de «0 cortes»). */
               <span className="flex min-w-0 items-baseline gap-2">
-                <b className="font-mono text-2xl font-bold leading-none tabular-nums text-white">{total}</b>
-                <span className="text-[12px] text-white/60">{total === 1 ? "corte" : "cortes"}</span>
+                <b className="font-mono text-2xl font-bold leading-none tabular-nums text-white">{total || aparte}</b>
+                <span className="text-[12px] text-white/60">{total ? (total === 1 ? "corte" : "cortes") : aparte === 1 ? "vídeo de jugador" : "vídeos de jugador"}</span>
                 {duracion ? (
                   <>
                     <span className="text-white/30" aria-hidden>·</span>
@@ -646,9 +677,9 @@ export function MarcadorCoding({
             ) : null}
           </div>
 
-          {total + aparte > 0 && (aparte > 0 || pie) ? (
+          {total + aparte > 0 && ((total > 0 && aparte > 0) || pie) ? (
             <p className="mt-1 truncate text-right text-[11px] text-white/55">
-              {[aparte > 0 ? `${aparte} ${aparte === 1 ? "vídeo entero" : "vídeos enteros"} de jugador` : "", pie ?? ""]
+              {[total > 0 && aparte > 0 ? `${aparte} ${aparte === 1 ? "vídeo entero" : "vídeos enteros"} de jugador` : "", pie ?? ""]
                 .filter(Boolean)
                 .join(" · ")}
             </p>

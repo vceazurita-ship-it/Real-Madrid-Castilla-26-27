@@ -424,6 +424,7 @@ async function main() {
   if (orden === "areas") {
     const { GRUPOS } = createRequire(import.meta.url)("./captura-areas.cjs");
     const JUECES = {
+      bajas: ["experto-futbol", "experto-analisis", "experto-marketing"],
       portada: ["experto-marketing", "experto-futbol", "experto-analisis"],
       planificacion: ["experto-futbol", "experto-marketing"],
       replica: ["experto-futbol", "experto-analisis", "experto-marketing"],

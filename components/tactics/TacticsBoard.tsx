@@ -27,6 +27,7 @@ import {
 import { apodo, pdfDeHojas } from "@/lib/export/lienzos";
 import { descargaEnMarcha, encargaDescarga } from "@/lib/trabajos/descargas";
 import { toast } from "sonner";
+import { confirmar } from "@/lib/avisos";
 import {
   AlignHorizontalSpaceAround,
   AlignVerticalSpaceAround,
@@ -48,8 +49,6 @@ import {
   LayoutGrid,
   Mic,
   MoreHorizontal,
-  Pause,
-  Play,
   Plus,
   PersonStanding,
   Presentation,
@@ -360,6 +359,12 @@ interface Props {
    * «Más». Las ayudas, plegadas tras «Atajos». Sólo la pizarra táctica.
    */
   barraEnDosNiveles?: boolean;
+  /**
+   * Lo que la página quiere plegado dentro de «Más» (28/12/2026, jueces: el
+   * campo, entero sin bajar en un portátil). En la pizarra táctica, «Onces de
+   * la semana». Sólo con `barraEnDosNiveles`.
+   */
+  extraEnMas?: React.ReactNode;
 }
 
 export default function TacticsBoard({
@@ -374,6 +379,7 @@ export default function TacticsBoard({
   partido,
   sentidoAtaque,
   barraEnDosNiveles = false,
+  extraEnMas,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -1805,6 +1811,37 @@ export default function TacticsBoard({
     setSceneIndex(Math.max(0, index - 1));
   };
 
+  /** Quita una escena por id con el doc más reciente (lo usa `borraEscena` después del `await`). */
+  const quitaEscenaRef = useRef<(id: string) => void>(() => {});
+  useEffect(() => {
+    quitaEscenaRef.current = (id: string) => {
+      const index = scenes.findIndex((e) => e.id === id);
+      if (index >= 0) removeScene(index);
+    };
+  });
+
+  /*
+  | 28/12/2026 (marketing): se borraba con la papelera pegada a cada número de
+  | la tira (un toque fallido y fuera). Ahora sólo desde el panel de la escena
+  | activa y con el aviso propio de la app (`confirmar`); se puede deshacer.
+  */
+  const borraEscena = async (index: number) => {
+    if (scenes.length <= 1) return;
+
+    const escena = scenes[index];
+    const ok = await confirmar({
+      titulo: `¿Borrar la escena ${index + 1}?`,
+      texto: `«${escena?.nombre || `Escena ${index + 1}`}» sale de la jugada con sus fichas y dibujos. Se puede deshacer con Ctrl+Z.`,
+      aceptar: "Borrar escena",
+      cancelar: "Dejarla",
+      peligro: true,
+    });
+
+    /* Tras el aviso, con el documento de ahora (28/12/2026, revisión): si mientras
+       estaba abierto llegó un guardado o un relleno, no se pisa con el de antes. */
+    if (ok && escena) quitaEscenaRef.current(escena.id);
+  };
+
   /** Mueve la escena actual un puesto antes o después en la jugada. */
   const mueveEscena = (paso: -1 | 1) => {
     const destino = safeIndex + paso;
@@ -2565,6 +2602,19 @@ export default function TacticsBoard({
                   >
                     <Plus size={13} /> Escena en blanco detrás
                   </button>
+                  {/* 28/12/2026 (marketing): borrar, desde el menú de la escena activa y con confirmación; ya no en la tira. */}
+                  {scenes.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        cierra();
+                        void borraEscena(safeIndex);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-red-300 transition hover:bg-red-500/10"
+                    >
+                      <Trash2 size={13} /> Borrar esta escena ({safeIndex + 1})
+                    </button>
+                  )}
                 </div>
               )}
             </Desplegable>
@@ -2678,219 +2728,14 @@ export default function TacticsBoard({
   );
 
 
-  return (
-    /* En el teléfono el campo va primero y las barras debajo: antes había seis bloques de botones antes de verlo. */
-    <div ref={raizRef} className="flex flex-col gap-3">
-      {/* BARRA DE FICHAS Y ACCIONES */}
-
-      <div
-        data-export-hide
-        className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-[#11161D] p-2"
-      >
-        {/* En el móvil las cuatro fichas se reparten el ancho de la fila. */}
-        <div className="flex w-full gap-1 sm:w-auto sm:flex-wrap">
-          <TokenButton
-            label="Propio"
-            className="flex-1 justify-center sm:flex-none"
-            icon={<Circle size={14} />}
-            onClick={() => addToken("home")}
-          />
-          <TokenButton
-            label="Rival"
-            className="flex-1 justify-center sm:flex-none"
-            icon={<Circle size={14} className="text-[#F87171]" />}
-            onClick={() => addToken("away")}
-          />
-          <TokenButton
-            label="Balón"
-            className="flex-1 justify-center sm:flex-none"
-            icon={<Circle size={12} />}
-            onClick={() => addToken("ball")}
-          />
-        </div>
-
-        {!barraEnDosNiveles && herramientasA}
-
-        <div className="ml-auto flex flex-wrap items-center gap-1.5">
-          {!barraEnDosNiveles && herramientasB}
-
-          {/* 14/12/2026 (3.ª vuelta, marketing): Reproducir y Exportar, las principales; el resto, tras «Más». */}
-          {barraEnDosNiveles && !singleScene && scenes.length > 1 && (
-            <button
-              type="button"
-              onClick={timeline.toggle}
-              title={timeline.playing ? "Parar la jugada (Espacio)" : "Reproducir la jugada escena a escena (Espacio)"}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#C8A96B] px-3 py-2 text-[12px] font-bold text-[#0B0F14] transition hover:brightness-110"
-            >
-              {timeline.playing ? <Pause size={13} /> : <Play size={13} />}
-              {timeline.playing ? "Parar" : "Reproducir"}
-            </button>
-          )}
-
-          {/* EXPORTAR */}
-          <Desplegable
-            etiqueta={ocupado ? `Exportando${progreso ? ` · ${progreso}` : "…"}` : "Exportar"}
-            icono={<Download size={13} />}
-            titulo="PNG, PDF, PowerPoint o vídeo de la jugada"
-            lado="derecha"
-            ancho="w-72"
-            deshabilitado={ocupado}
-          >
-            {(cierra) => (
-              <div className="space-y-1">
-                <OpcionExportar
-                  icono={<ImageIcon size={15} />}
-                  titulo="Imagen de esta escena"
-                  detalle="PNG 1920 × 1080 con título, escena y nota"
-                  onClick={() => {
-                    cierra();
-                    void exporta("png");
-                  }}
-                />
-                {typeof window !== "undefined" && "ClipboardItem" in window && (
-                  <OpcionExportar
-                    icono={<ClipboardCopy size={15} />}
-                    titulo="Copiar esta escena"
-                    detalle="Para pegarla en WhatsApp Web o en el correo"
-                    onClick={() => {
-                      cierra();
-                      void exporta("copia");
-                    }}
-                  />
-                )}
-                <OpcionExportar
-                  icono={<FileText size={15} />}
-                  titulo={singleScene ? "PDF" : `PDF · ${scenes.length} ${scenes.length === 1 ? "escena" : "escenas"}`}
-                  detalle="Una hoja apaisada por escena, para imprimir o mandar"
-                  onClick={() => {
-                    cierra();
-                    void exporta("pdf");
-                  }}
-                />
-                <OpcionExportar
-                  icono={<Presentation size={15} />}
-                  titulo="PowerPoint"
-                  detalle="Una diapositiva por escena; título y nota se corrigen allí"
-                  onClick={() => {
-                    cierra();
-                    void exporta("pptx");
-                  }}
-                />
-                {!singleScene &&
-                  (Object.keys(DESTINOS) as Destino[]).map((destino) => (
-                    <OpcionExportar
-                      key={destino}
-                      icono={<Film size={15} />}
-                      titulo={DESTINOS[destino].titulo}
-                      detalle={
-                        puedeHacerVideo()
-                          ? scenes.length > 1
-                            ? `${DESTINOS[destino].detalle} · ${coma(duracionVideo, 0)} s · ≈ ${coma(pesoVideoMb(destino, duracionVideo))} MB`
-                            : "Hacen falta dos escenas para que haya movimiento"
-                          : "Este navegador no monta vídeo: usa Chrome o Edge"
-                      }
-                      deshabilitado={!puedeHacerVideo() || scenes.length < 2}
-                      onClick={() => {
-                        cierra();
-                        void exporta(destino);
-                      }}
-                    />
-                  ))}
-                <OpcionExportar
-                  icono={<ImageIcon size={15} />}
-                  titulo="Portada"
-                  detalle="JPG con el título, el escudo y el rival: la imagen del enlace en el correo"
-                  onClick={() => {
-                    cierra();
-                    void exporta("portada");
-                  }}
-                />
-                {sinTitulo && (
-                  <p className="mt-1 rounded-xl border border-[#C8A96B]/30 bg-[#C8A96B]/10 px-2.5 py-2 text-[11px] leading-snug text-[#E9C46A]">
-                    Ponle título a la pizarra: sin él, todo sale como «{tituloPropuesto}».
-                  </p>
-                )}
-              </div>
-            )}
-          </Desplegable>
-
-          {barraEnDosNiveles && (
-            <button
-              type="button"
-              onClick={() => setMasBarra((v) => !v)}
-              aria-expanded={masBarra}
-              title="Más fichas, dibujo, por voz, escena, vista y dorsales del rival"
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-[12px] font-semibold transition",
-                masBarra ? "border-[#C8A96B]/60 bg-[#C8A96B]/10 text-[#C8A96B]" : "border-white/10 bg-white/[0.03] text-white/75 hover:bg-white/[0.08] hover:text-white"
-              )}
-            >
-              <MoreHorizontal size={13} />
-              Más
-              <ChevronDown size={12} className={cn("transition", masBarra && "rotate-180")} aria-hidden />
-            </button>
-          )}
-        </div>
-
-        {barraEnDosNiveles && masBarra && (
-          <div className="flex w-full flex-wrap items-center gap-2 border-t border-white/10 pt-2">
-            {herramientasA}
-            {herramientasB}
-          </div>
-        )}
-      </div>
-
-      {/* DESCRIBE EL SISTEMA (24/12/2026, idea de X): el dibujo con palabras y las fichas a su sitio. */}
-
-      <FormacionTexto tokens={scene.tokens} deshabilitado={live || ocupado} onAplica={aplicaTexto} />
-
-      {/* CAMBIO DE JUGADOR: al pinchar dos veces una ficha */}
-
-      {cambio && (
-        <CambioJugador
-          titulo={cambio.ficha.nombre ? `Cambiar a ${nombreCorto(cambio.ficha.nombre)}` : `Cambiar al ${cambio.ficha.label}`}
-          equipo={cambio.equipo}
-          opciones={cambio.opciones}
-          enlace={"enlace" in cambio ? cambio.enlace : undefined}
-          onElige={(id) => {
-            aplicaCambio(cambio.ficha, id);
-            setCambiando(null);
-          }}
-          onCierra={() => setCambiando(null)}
-        />
-      )}
-
-      {/* DICTADO */}
-
-      {dictating && (
-        <TacticsVoicePanel
-          doc={doc}
-          scene={scene}
-          roster={roster}
-          rivalSquads={rivalSquads}
-          singleScene={singleScene}
-          onApply={applyVoice}
-          onClose={() => setDictating(false)}
-        />
-      )}
-
-      {/* DORSALES RIVALES */}
-
-      {/* En dos niveles (14/12/2026, 3.ª vuelta): tras «Más», salvo que aún no haya ninguno suyo en el campo. */}
-      {rivalSquads.length > 0 && (!barraEnDosNiveles || masBarra || !scene.tokens.some((token) => token.kind === "away")) && (
-        <RivalPicker
-          squads={rivalSquads}
-          activeIds={rivalIds}
-          onToggle={toggleRival}
-          onAddNumber={addRivalNumber}
-          onClear={clearRivals}
-          lockedTeam={lockedRivalTeam}
-          abiertoAlEmpezar={Boolean(lockedRivalTeam) && rivalesAbiertos}
-        />
-      )}
-
-      {/* LO QUE HAY EN LA MANO: herramienta o fichas elegidas */}
-
+  /* LO QUE HAY EN LA MANO: herramienta o fichas elegidas. */
+  /*
+  | 28/12/2026 (jueces de análisis, fútbol y marketing): en la pizarra táctica
+  | la barra sólo sale con fichas elegidas (sus acciones) y va BAJO el campo,
+  | para que el campo no salte al elegir. Sin nada en la mano, «Mover · Atajos
+  | y ayuda» era una franja más sobre el campo; los atajos están en «Más».
+  */
+  const barraMano = (!barraEnDosNiveles || (elegidasVivas.length > 0 && tool === "select")) ? (
       <div
         data-export-hide
         aria-live="polite"
@@ -3002,6 +2847,230 @@ export default function TacticsBoard({
           </>
         )}
       </div>
+  ) : null;
+
+  return (
+    /* En el teléfono el campo va primero y las barras debajo: antes había seis bloques de botones antes de verlo. */
+    <div ref={raizRef} className="flex flex-col gap-3">
+      {/* BARRA DE FICHAS Y ACCIONES */}
+
+      <div
+        data-export-hide
+        className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-[#11161D] p-2"
+      >
+        {/* En el móvil las cuatro fichas se reparten el ancho de la fila. */}
+        <div className="flex w-full gap-1 sm:w-auto sm:flex-wrap">
+          <TokenButton
+            label="Propio"
+            className="flex-1 justify-center sm:flex-none"
+            icon={<Circle size={14} />}
+            onClick={() => addToken("home")}
+          />
+          <TokenButton
+            label="Rival"
+            className="flex-1 justify-center sm:flex-none"
+            icon={<Circle size={14} className="text-[#F87171]" />}
+            onClick={() => addToken("away")}
+          />
+          <TokenButton
+            label="Balón"
+            className="flex-1 justify-center sm:flex-none"
+            icon={<Circle size={12} />}
+            onClick={() => addToken("ball")}
+          />
+        </div>
+
+        {!barraEnDosNiveles && herramientasA}
+
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          {!barraEnDosNiveles && herramientasB}
+
+          {/*
+            28/12/2026 (jueces de análisis, fútbol y marketing): un solo
+            Reproducir, el de la línea de tiempo bajo el campo. A la vista,
+            las fichas, Exportar y «Más».
+          */}
+
+          {/* EXPORTAR */}
+          <Desplegable
+            etiqueta={ocupado ? `Exportando${progreso ? ` · ${progreso}` : "…"}` : "Exportar"}
+            icono={<Download size={13} />}
+            titulo="PNG, PDF, PowerPoint o vídeo de la jugada"
+            lado="derecha"
+            ancho="w-72"
+            deshabilitado={ocupado}
+          >
+            {(cierra) => (
+              <div className="space-y-1">
+                <OpcionExportar
+                  icono={<ImageIcon size={15} />}
+                  titulo="Imagen de esta escena"
+                  detalle="PNG 1920 × 1080 con título, escena y nota"
+                  onClick={() => {
+                    cierra();
+                    void exporta("png");
+                  }}
+                />
+                {typeof window !== "undefined" && "ClipboardItem" in window && (
+                  <OpcionExportar
+                    icono={<ClipboardCopy size={15} />}
+                    titulo="Copiar esta escena"
+                    detalle="Para pegarla en WhatsApp Web o en el correo"
+                    onClick={() => {
+                      cierra();
+                      void exporta("copia");
+                    }}
+                  />
+                )}
+                <OpcionExportar
+                  icono={<FileText size={15} />}
+                  titulo={singleScene ? "PDF" : `PDF · ${scenes.length} ${scenes.length === 1 ? "escena" : "escenas"}`}
+                  detalle="Una hoja apaisada por escena, para imprimir o mandar"
+                  onClick={() => {
+                    cierra();
+                    void exporta("pdf");
+                  }}
+                />
+                <OpcionExportar
+                  icono={<Presentation size={15} />}
+                  titulo="PowerPoint"
+                  detalle="Una diapositiva por escena; título y nota se corrigen allí"
+                  onClick={() => {
+                    cierra();
+                    void exporta("pptx");
+                  }}
+                />
+                {!singleScene &&
+                  (Object.keys(DESTINOS) as Destino[]).map((destino) => (
+                    <OpcionExportar
+                      key={destino}
+                      icono={<Film size={15} />}
+                      titulo={DESTINOS[destino].titulo}
+                      detalle={
+                        puedeHacerVideo()
+                          ? scenes.length > 1
+                            ? `${DESTINOS[destino].detalle} · ${coma(duracionVideo, 0)} s · ≈ ${coma(pesoVideoMb(destino, duracionVideo))} MB`
+                            : "Hacen falta dos escenas para que haya movimiento"
+                          : "Este navegador no monta vídeo: usa Chrome o Edge"
+                      }
+                      deshabilitado={!puedeHacerVideo() || scenes.length < 2}
+                      onClick={() => {
+                        cierra();
+                        void exporta(destino);
+                      }}
+                    />
+                  ))}
+                <OpcionExportar
+                  icono={<ImageIcon size={15} />}
+                  titulo="Portada"
+                  detalle="JPG con el título, el escudo y el rival: la imagen del enlace en el correo"
+                  onClick={() => {
+                    cierra();
+                    void exporta("portada");
+                  }}
+                />
+                {sinTitulo && (
+                  <p className="mt-1 rounded-xl border border-[#C8A96B]/30 bg-[#C8A96B]/10 px-2.5 py-2 text-[11px] leading-snug text-[#E9C46A]">
+                    Ponle título a la pizarra: sin él, todo sale como «{tituloPropuesto}».
+                  </p>
+                )}
+              </div>
+            )}
+          </Desplegable>
+
+          {barraEnDosNiveles && (
+            <button
+              type="button"
+              onClick={() => setMasBarra((v) => !v)}
+              aria-expanded={masBarra}
+              title={`Más fichas, dibujo, por voz, escena, vista, describir el sistema, atajos${extraEnMas ? ", onces de la semana" : ""} y dorsales del rival`}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-[12px] font-semibold transition",
+                masBarra ? "border-[#C8A96B]/60 bg-[#C8A96B]/10 text-[#C8A96B]" : "border-white/10 bg-white/[0.03] text-white/75 hover:bg-white/[0.08] hover:text-white"
+              )}
+            >
+              <MoreHorizontal size={13} />
+              Más
+              <ChevronDown size={12} className={cn("transition", masBarra && "rotate-180")} aria-hidden />
+            </button>
+          )}
+        </div>
+
+        {barraEnDosNiveles && masBarra && (
+          <div className="flex w-full flex-col gap-2 border-t border-white/10 pt-2">
+            <div className="flex w-full flex-wrap items-center gap-2">
+              {herramientasA}
+              {herramientasB}
+              {/* 28/12/2026 (jueces): la barra «Mover · Atajos y ayuda» ya no va sobre el campo; los atajos, aquí. */}
+              <button
+                type="button"
+                onClick={() => setAtajos((valor) => !valor)}
+                aria-expanded={atajos}
+                title="Atajos de teclado y ayuda de la herramienta (?)"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 text-[12px] font-semibold text-white/75 transition hover:bg-white/[0.08] hover:text-white"
+              >
+                <Keyboard size={13} />
+                Atajos y ayuda
+              </button>
+            </div>
+            {/* DESCRIBE EL SISTEMA, plegado en «Más» (28/12/2026, jueces). */}
+            <FormacionTexto tokens={scene.tokens} deshabilitado={live || ocupado} onAplica={aplicaTexto} />
+            {extraEnMas}
+          </div>
+        )}
+      </div>
+
+      {/* DESCRIBE EL SISTEMA (24/12/2026, idea de X): el dibujo con palabras y las fichas a su sitio. */}
+
+      {!barraEnDosNiveles && <FormacionTexto tokens={scene.tokens} deshabilitado={live || ocupado} onAplica={aplicaTexto} />}
+
+      {/* CAMBIO DE JUGADOR: al pinchar dos veces una ficha */}
+
+      {cambio && (
+        <CambioJugador
+          titulo={cambio.ficha.nombre ? `Cambiar a ${nombreCorto(cambio.ficha.nombre)}` : `Cambiar al ${cambio.ficha.label}`}
+          equipo={cambio.equipo}
+          opciones={cambio.opciones}
+          enlace={"enlace" in cambio ? cambio.enlace : undefined}
+          onElige={(id) => {
+            aplicaCambio(cambio.ficha, id);
+            setCambiando(null);
+          }}
+          onCierra={() => setCambiando(null)}
+        />
+      )}
+
+      {/* DICTADO */}
+
+      {dictating && (
+        <TacticsVoicePanel
+          doc={doc}
+          scene={scene}
+          roster={roster}
+          rivalSquads={rivalSquads}
+          singleScene={singleScene}
+          onApply={applyVoice}
+          onClose={() => setDictating(false)}
+        />
+      )}
+
+      {/* DORSALES RIVALES */}
+
+      {/* En dos niveles (14/12/2026, 3.ª vuelta): tras «Más», salvo que aún no haya ninguno suyo en el campo. */}
+      {rivalSquads.length > 0 && (!barraEnDosNiveles || masBarra || !scene.tokens.some((token) => token.kind === "away")) && (
+        <RivalPicker
+          squads={rivalSquads}
+          activeIds={rivalIds}
+          onToggle={toggleRival}
+          onAddNumber={addRivalNumber}
+          onClear={clearRivals}
+          lockedTeam={lockedRivalTeam}
+          abiertoAlEmpezar={Boolean(lockedRivalTeam) && rivalesAbiertos}
+        />
+      )}
+
+      {/* LO QUE HAY EN LA MANO (con la barra de siempre, encima del campo). */}
+      {!barraEnDosNiveles && barraMano}
 
       {atajos && (
         <PanelAtajos
@@ -3018,7 +3087,8 @@ export default function TacticsBoard({
       {/* CAMPO */}
 
       <PitchStage
-        className="max-sm:-order-1 max-sm:-mx-3 max-sm:rounded-2xl"
+        /* 28/12/2026 (análisis): en modo día, sin la sombra gris ancha; queda el borde. */
+        className="max-sm:-order-1 max-sm:-mx-3 max-sm:rounded-2xl [:root[data-theme=light]_&]:shadow-none"
         rotuloMuelle={pista?.label}
         camera={camera}
         aPantallaCompleta={aPantallaCompleta}
@@ -3125,7 +3195,6 @@ export default function TacticsBoard({
               keyframes={scenes.map((item) => item.nombre)}
               activeIndex={displayIndex}
               onSelectKeyframe={setSceneIndex}
-              onRemoveKeyframe={scenes.length > 1 ? removeScene : undefined}
             />
           )
         }
@@ -3168,23 +3237,11 @@ export default function TacticsBoard({
 
           <PitchMarkings campo={campoActivo} />
 
-          {/* El sentido de ataque, sobre el césped y como en Duelos (16/11/2026, jueces). No sale al exportar. */}
-          {sentidoAtaque && !exporting && (
-            <g style={{ pointerEvents: "none" }} opacity={0.55}>
-              <line
-                x1={sentidoAtaque === "derecha" ? 38 : 62}
-                y1={PITCH_HEIGHT - 2.2}
-                x2={sentidoAtaque === "derecha" ? 62 : 38}
-                y2={PITCH_HEIGHT - 2.2}
-                stroke="#C8A96B"
-                strokeWidth={0.5}
-                markerEnd="url(#tactics-arrow)"
-              />
-              <text x={50} y={PITCH_HEIGHT - 3.3} textAnchor="middle" fontSize={1.6} fontWeight={700} fill="#C8A96B" letterSpacing={0.2}>
-                CASTILLA ATACA
-              </text>
-            </g>
-          )}
+          {/*
+            El sentido de ataque ya no va sobre el césped (28/12/2026, jueces:
+            «CASTILLA ATACA» y su flecha tapaban a F. Ribeiro y a Sgró): sale
+            bajo el campo, en la fila de la leyenda.
+          */}
 
           {/*
             Carriles y alturas. Los carriles salen de las líneas que ya están
@@ -3522,20 +3579,37 @@ export default function TacticsBoard({
       </PitchStage>
 
       {/* QUIÉN ES QUIÉN: con los dos onces, los mismos números en los dos colores no decían de quién era cada uno. */}
-      {(leyenda?.length ?? 0) > 1 && (
-        <div data-export-hide className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] text-white/60">
-          {leyenda?.map((item) => (
-            <span key={item.texto} className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="h-3 w-3 rounded-full border-2" style={{ background: item.color, borderColor: item.borde }} />
-              {item.texto}
+      {/*
+        28/12/2026 (jueces): el sentido de ataque va aquí, fuera del césped
+        («CASTILLA ATACA» tapaba a los de la banda). En el móvil, esta fila, lo
+        elegido y la escena van justo bajo el campo, antes de lo de editar.
+      */}
+      {((leyenda?.length ?? 0) > 1 || (sentidoAtaque && !exporting)) && (
+        <div data-export-hide className={cn("flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] text-white/60", barraEnDosNiveles && "max-sm:-order-1")}>
+          {(leyenda?.length ?? 0) > 1 &&
+            leyenda?.map((item) => (
+              <span key={item.texto} className="inline-flex items-center gap-1.5">
+                <span aria-hidden className="h-3 w-3 rounded-full border-2" style={{ background: item.color, borderColor: item.borde }} />
+                {item.texto}
+              </span>
+            ))}
+          {sentidoAtaque && !exporting && (
+            <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-[0.14em] text-[#C8A96B]">
+              {sentidoAtaque === "izquierda" && <ArrowLeft size={13} aria-hidden />}
+              Castilla ataca {sentidoAtaque === "derecha" ? "hacia la derecha" : "hacia la izquierda"}
+              {sentidoAtaque === "derecha" && <ArrowRight size={13} aria-hidden />}
             </span>
-          ))}
+          )}
         </div>
       )}
+
+      {/* LO ELEGIDO, bajo el campo en la pizarra táctica (28/12/2026). */}
+      {barraEnDosNiveles && barraMano && <div className="max-sm:-order-1">{barraMano}</div>}
 
       {/* LA ESCENA: NOMBRE, ORDEN Y LO QUE SE CUENTA */}
 
       <PanelEscena
+        className={barraEnDosNiveles ? "max-sm:-order-1" : undefined}
         escena={scene}
         indice={safeIndex}
         total={scenes.length}
@@ -3544,6 +3618,7 @@ export default function TacticsBoard({
         onEmpieza={marcaDeshacer}
         onCambia={(cambios) => cambiaEscenaSinHistorial((current) => ({ ...current, ...cambios }))}
         onMueve={mueveEscena}
+        onBorra={scenes.length > 1 ? () => void borraEscena(safeIndex) : undefined}
       />
 
       {hint && !barraEnDosNiveles && <p className="text-[11px] leading-relaxed text-white/40">{hint}</p>}
@@ -3562,6 +3637,7 @@ export default function TacticsBoard({
  * campo a pantalla completa y en todo lo que se exporta.
  */
 function PanelEscena({
+  className,
   escena,
   indice,
   total,
@@ -3570,7 +3646,9 @@ function PanelEscena({
   onEmpieza,
   onCambia,
   onMueve,
+  onBorra,
 }: {
+  className?: string;
   escena: TacticScene;
   indice: number;
   total: number;
@@ -3580,6 +3658,8 @@ function PanelEscena({
   onEmpieza: () => void;
   onCambia: (cambios: Partial<Pick<TacticScene, "nombre" | "nota">>) => void;
   onMueve: (paso: -1 | 1) => void;
+  /** Borrar esta escena (con confirmación): sólo con más de una. */
+  onBorra?: () => void;
 }) {
   /*
   | 14/12/2026 (3.ª vuelta, análisis): «Qué se cuenta» crece solo con el texto
@@ -3597,7 +3677,7 @@ function PanelEscena({
   return (
     <div
       data-export-hide
-      className="grid min-w-0 gap-2 rounded-2xl border border-white/10 bg-[#11161D] p-3 sm:grid-cols-[minmax(0,240px)_1fr]"
+      className={cn("grid min-w-0 gap-2 rounded-2xl border border-white/10 bg-[#11161D] p-3 sm:grid-cols-[minmax(0,300px)_1fr]", className)}
     >
       <div className="flex min-w-0 flex-col gap-1.5">
         <label className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45" htmlFor={`escena-${escena.id}`}>
@@ -3641,6 +3721,19 @@ function PanelEscena({
                 <ArrowRight size={13} />
               </button>
             </>
+          )}
+
+          {!singleScene && onBorra && (
+            <button
+              type="button"
+              onClick={onBorra}
+              disabled={deshabilitado}
+              title="Borrar esta escena (pide confirmación)"
+              aria-label={`Borrar la escena ${indice + 1}`}
+              className="rounded-lg p-2 text-white/40 transition hover:bg-red-500/15 hover:text-red-300 disabled:opacity-25"
+            >
+              <Trash2 size={13} />
+            </button>
           )}
         </div>
       </div>

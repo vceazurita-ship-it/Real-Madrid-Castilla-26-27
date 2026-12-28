@@ -2044,7 +2044,7 @@ function PlantillaSinVideos({ equipo, plantilla }: { equipo: string; plantilla: 
         </h2>
         <span className="text-[12px] text-white/55">
           {hayOnce ? <span className="text-[var(--rmcf-gold-ink,#C8A96B)] group-open:hidden">Ver ▾ · </span> : null}
-          cada ficha abre su ficha y sus clips
+          cada tarjeta abre su ficha y sus clips
         </span>
       </summary>
 
