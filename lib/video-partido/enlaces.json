@@ -248,7 +248,13 @@
     {
       "jornada": 17,
       "fecha": "2026-12-20",
-      "partido": "Huesca - Real Madrid Castilla"
+      "partido": "Huesca - Real Madrid Castilla",
+      "resumen": {
+        "id": "xPE568e1brI",
+        "url": "https://www.youtube.com/watch?v=xPE568e1brI",
+        "canal": "Real Federación Española Fútbol",
+        "titulo": "Resumen #PrimeraFederación | SD Huesca 1-3 Real Madrid Castilla | Jornada 17 | Temporada 2026/2027"
+      }
     }
   ]
 }
