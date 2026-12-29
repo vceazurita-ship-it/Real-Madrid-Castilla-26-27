@@ -5,7 +5,7 @@
  * scripts/faltas-datos.mjs a partir de los CSV de
  * Downloads/RMCF CASTILLA/ANALISIS FALTAS.
  *
- * Generado: 2026-12-13
+ * Generado: 2026-12-29
  */
 
 export type LadoFalta = "ofensivo" | "defensivo";
@@ -226,7 +226,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YWE3N2JmMDEyNDI5NTJlYzIwOWI5YmE=",
           "seg": 3614
         },
-        "jugador": "Pol Fortuny"
+        "jugador": "Pol Fortuny",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/aguilas-of-3614.mp4"
       },
       {
         "clip": "def-c03",
@@ -735,7 +736,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YWJjMTJkYWZjMTkzYTQzY2E2MDI4MTY=",
           "seg": 4683
         },
-        "jugador": "Álvaro Leiva"
+        "jugador": "Álvaro Leiva",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/sant-andreu-of-4683.mp4"
       },
       {
         "clip": "def-c11",
@@ -895,7 +897,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YWJhODQxZGUwNTMyZTRkMThlNWQ2Y2Y=",
           "seg": 2095
         },
-        "jugador": "Joan Martínez"
+        "jugador": "Joan Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/alcorcon-of-2095.mp4"
       },
       {
         "clip": "of-c04",
@@ -2600,7 +2603,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YWQ2MGMxM2M2M2IxNWM5Y2EzN2MyOWI=",
           "seg": 3475
         },
-        "jugador": "Jesús Fortea"
+        "jugador": "Jesús Fortea",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j08-antequera-of-3475.mp4"
       },
       {
         "clip": "of-c10",
@@ -2679,7 +2683,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YWQ2MGMxM2M2M2IxNWM5Y2EzN2MyOWI=",
           "seg": 4676
         },
-        "jugador": "Jesús Fortea"
+        "jugador": "Jesús Fortea",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j08-antequera-def-4676.mp4"
       },
       {
         "clip": "def-c07",
@@ -4159,7 +4164,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YWZkMzdkZGNmNTdjY2IxMTc4YTZlOGE=",
           "seg": 297
         },
-        "jugador": "Jesús Fortea"
+        "jugador": "Jesús Fortea",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j12-gimnastic-tarragona-of-297.mp4"
       },
       {
         "clip": "def-c01",
@@ -4909,7 +4915,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjAxNTY2M2JkM2M0NGE3MjI1Yzc0Njg=",
           "seg": 1496
         },
-        "jugador": "Ángel Carvajal"
+        "jugador": "Ángel Carvajal",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j13-real-murcia-def-1496.mp4"
       },
       {
         "clip": "def-c03",
@@ -5453,7 +5460,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjBkOGM4MGUzMWZjZDhiZTNhZmQyZjE=",
           "seg": 1496
         },
-        "jugador": "Diego Aguado"
+        "jugador": "Diego Aguado",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j14-rayo-majadahonda-of-1496.mp4"
       },
       {
         "clip": "of-c06",
@@ -5941,7 +5949,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 294
         },
-        "jugador": "Jorge Cestero"
+        "jugador": "Jorge Cestero",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-def-294.mp4"
       },
       {
         "clip": "def-c03",
@@ -6323,7 +6332,8 @@ export const PARTIDOS: PartidoFaltas[] = [
           "url": "https://www.hudl.com/watch/video/VmlkZW82YjE2NmY1OTlmMzBjMDYyNWM2N2M4Y2Y=",
           "seg": 5405
         },
-        "jugador": "Joan Martínez"
+        "jugador": "Joan Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j15-real-jaen-def-5405.mp4"
       },
       {
         "clip": "def-c17",
@@ -6851,6 +6861,675 @@ export const PARTIDOS: PartidoFaltas[] = [
         },
         "jugador": "Pol Fortuny",
         "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j16-real-zaragoza-of-5819.mp4"
+      }
+    ]
+  },
+  {
+    "jornada": "J17",
+    "rival": "Huesca",
+    "local": false,
+    "fecha": "2026-12-20",
+    "resultado": "1-3",
+    "clips": "Hudl · Castilla · «2026-12-20 Huesca - Real Madrid Castilla 1 - 3» (timeline de Sportscode)",
+    "notas": [
+      "Sale del timeline de Sportscode subido a Hudl —minuto, quién la hace, sobre quién y la tarjeta— y cada falta se mira después en la retransmisión y en la cámara táctica del club: zona, carril, distancia, defensores y la nota salen de la imagen.",
+      "El campo se cuenta siempre hacia la portería que ataca quien saca la falta."
+    ],
+    "id": "j17-huesca",
+    "faltas": [
+      {
+        "clip": "of-c01",
+        "lado": "ofensivo",
+        "zona": "campo rival",
+        "carril": "derecha",
+        "distancia": "media",
+        "entre": 5,
+        "nota": "Gorostidi (22) derriba a Rober cuando recibe entre líneas, a unos 37 metros de la portería (los dos, según Hudl). Por delante del balón quedan la línea de cuatro y Gazzaniga, y Mario García (14) está a la altura de la jugada.",
+        "minuto": "5'33\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 331
+        },
+        "jugador": "Roberto Martín",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-331.mp4"
+      },
+      {
+        "clip": "def-c01",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 5,
+        "nota": "Tras un ataque posicional del Castilla, el Huesca recupera a unos 30 m de su línea de fondo y su jugador queda en el suelo entre dos del Castilla (Cestero sobre Mario García, según Hudl), el árbitro deja seguir unos 3 s y pita al no haber ventaja. El Castilla tiene por detrás del balón a 4 de campo y a Navarro, que está fuera de plano pero claramente detrás (los dos que están encima de la acción no se cuentan), el saque no llega a verse.",
+        "minuto": "7'53\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 471
+        },
+        "jugador": "Jorge Cestero",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-def-471.mp4"
+      },
+      {
+        "clip": "of-c02",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 5,
+        "nota": "Gorostidi (22) derriba por detrás a Rober dentro del círculo central, en campo del Castilla (los dos, según Hudl). El Huesca tenía mucha gente por delante, y entre el balón y su portería quedan cuatro jugadores y Gazzaniga. Otro jugador del Huesca llega a la altura del balón y no se cuenta.",
+        "minuto": "9'32\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 570
+        },
+        "jugador": "Roberto Martín",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-570.mp4"
+      },
+      {
+        "clip": "def-c02",
+        "lado": "defensivo",
+        "zona": "campo rival",
+        "carril": "izquierda",
+        "distancia": "media",
+        "entre": 5,
+        "nota": "El Huesca mete un pase por dentro hacia el costado izquierdo del área y el receptor, de espaldas, cae ante el defensa que le aprieta por detrás, a unos 26 m de la portería del Castilla (Joan Martínez sobre Salva Ruiz, según Hudl). Entre el balón y la portería quedan 4 de campo y Navarro, con otro del Castilla a la altura del balón, el saque no llega a verse.",
+        "minuto": "11'18\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 676
+        },
+        "jugador": "Joan Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-def-676.mp4"
+      },
+      {
+        "clip": "def-c03",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 6,
+        "nota": "Gazzaniga saca en corto, el Huesca avanza pegado a la banda derecha y su jugador cae junto a la cal, a unos 10 m de la línea de medio campo y todavía en su campo (Aguado sobre Gómez, según Hudl). El Castilla tiene por detrás del balón a 5 de campo y a Navarro, que está fuera de plano pero claramente detrás, el Huesca saca en largo hacia el s 913 y recupera el Castilla (Óscar, según Hudl).",
+        "minuto": "15'03\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 901
+        },
+        "jugador": "Diego Aguado",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-def-901.mp4"
+      },
+      {
+        "clip": "of-c03",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 6,
+        "nota": "La imagen contradice a Hudl, que apunta falta de Kembo (4) sobre Carvajal. Un medio del Huesca derriba antes al jugador del Castilla que da el pase (Rober, según Hudl), junto al círculo central y en campo propio, el juego sigue unos 4 segundos y el árbitro lo para tras el forcejeo de Kembo con Carvajal, y se saca desde donde cayó el primero. En los 6 van Gazzaniga, que está fuera de plano, y un jugador que llega a tapar casi a la altura del balón.",
+        "minuto": "16'24\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 982
+        },
+        "jugador": "Ángel Carvajal",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-982.mp4"
+      },
+      {
+        "clip": "of-c04",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 10,
+        "nota": "Tras un despeje del Huesca, Douglas Aurélio (8) derriba a Joan en la disputa del balón suelto, dentro del círculo central y ya en campo rival (los dos, según Hudl). El Huesca está replegado y tiene a los otros diez por detrás del balón.",
+        "minuto": "17'14\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 1032
+        },
+        "jugador": "Joan Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-1032.mp4"
+      },
+      {
+        "clip": "of-c05",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 9,
+        "nota": "Yáñez baja a recibir el saque de banda de Óscar, se gira hacia campo propio y Cristian Herrera (19) lo derriba. En los 9 va Douglas Aurélio (8), que venía persiguiendo a Yáñez y está sólo unos metros por detrás del balón. Gómez (21) queda por delante y no se cuenta.",
+        "minuto": "27'14\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 1632
+        },
+        "jugador": "Daniel Yáñez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-1632.mp4"
+      },
+      {
+        "clip": "of-c06",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 7,
+        "nota": "Disputa cerca de la banda izquierda, unos metros pasada la línea de medio campo: el jugador del Castilla (Cestero, según Hudl) se lleva el balón entre dos rivales, lo derriban y queda en el suelo mientras los compañeros protestan (la comete Mario García, según Hudl). El Huesca tiene por detrás del balón a 6 de campo y a Gazzaniga, el saque no llega a verse en las imágenes.",
+        "minuto": "28'44\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 1722
+        },
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-1722.mp4"
+      },
+      {
+        "clip": "of-c07",
+        "lado": "ofensivo",
+        "zona": "campo rival",
+        "carril": "derecha",
+        "distancia": "frontal",
+        "entre": 1,
+        "nota": "Penalti: Yáñez (se le lee el 7) recibe un cambio de orientación en la derecha, encara, entra en el área por el costado con dos rivales encima y cae cerca de la línea de fondo por la entrada de Salva Ruiz (según Hudl). El árbitro señala el punto de penalti en el acto. Sólo Gazzaniga está claramente más cerca de la línea de fondo que el balón: los demás defensas del área quedan a su altura o más lejos.",
+        "minuto": "29'16\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 1754
+        },
+        "jugador": "Daniel Yáñez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-1754.mp4"
+      },
+      {
+        "clip": "def-c04",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 3,
+        "nota": "Tras un balón dividido en el círculo central, el Huesca roba y sale conduciendo, su jugador cae dentro del círculo, unos metros ya en campo del Castilla (Joan Martínez sobre Mario García, según Hudl), y el árbitro enseña la amarilla. Corta una contra: por detrás del balón sólo quedan 2 de campo y Navarro, que en ese instante está fuera de plano pero claramente detrás, el saque no llega a verse.",
+        "minuto": "33'09\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 1987
+        },
+        "jugador": "Joan Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-def-1987.mp4"
+      },
+      {
+        "clip": "of-c08",
+        "lado": "ofensivo",
+        "zona": "campo rival",
+        "carril": "izquierda",
+        "distancia": "media",
+        "entre": 9,
+        "nota": "Tras un saque de banda en la izquierda (Aguado, según Hudl), el jugador del Castilla que disputa el balón pegado a la banda, a unos 30 m de la línea de fondo, cae derribado y se queda en el suelo (Gómez sobre Martínez, según Hudl). El Huesca está replegado, con 8 de campo y Gazzaniga por detrás del balón (uno de ellos muy cerca de la acción), el saque no llega a verse.",
+        "minuto": "34'10\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 2048
+        },
+        "jugador": "Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-2048.mp4"
+      },
+      {
+        "clip": "def-c05",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 5,
+        "nota": "El Castilla pierde el balón tras su saque de banda en la izquierda y el Huesca sale por su derecha, el que conduce cae junto a la cal, poco antes de la línea de medio campo, rodeado de tres del Castilla (Martínez sobre Cristian Herrera, según Hudl). Por detrás del balón quedan 4 de campo (uno, muy cerca de la acción) y Navarro, que está fuera de plano pero claramente detrás, el Huesca saca en corto hacia el s 2240 y juega hacia atrás.",
+        "minuto": "37'10\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 2228
+        },
+        "jugador": "Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-def-2228.mp4"
+      },
+      {
+        "clip": "def-c06",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 7,
+        "nota": "Disputa pegada a la banda derecha del Huesca, unos 10 m dentro del campo del Castilla: dos jugadores del Castilla y el del Huesca acaban en el suelo (Aguado sobre Gómez, con Ciria en la acción, según Hudl). El Castilla tiene por detrás del balón a 6 de campo, uno de ellos muy cerca de la acción, y a Navarro, el saque no llega a verse.",
+        "minuto": "37'40\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 2258
+        },
+        "jugador": "Diego Aguado",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-def-2258.mp4"
+      },
+      {
+        "clip": "of-c09",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 5,
+        "nota": "El Castilla recupera cerca de la banda izquierda, unos metros dentro de su campo, y el receptor cae entre varios rivales que le aprietan (Mario García sobre Roberto Martín, según Hudl). Al Huesca lo coge adelantado: por detrás del balón quedan 4 de campo y el portero, que está fuera de plano pero claramente detrás, el saque no llega a verse.",
+        "minuto": "38'18\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 2296
+        },
+        "jugador": "Roberto Martín",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-2296.mp4"
+      },
+      {
+        "clip": "def-c07",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 8,
+        "nota": "Tras perder el balón un compañero cerca del área del Huesca, dos jugadores del Castilla aprietan en la presión a Kembo, que sale con él hacia la izquierda, y lo derriban (Yáñez, según Hudl), con el asistente levantando la bandera. Por detrás del balón quedan 7 de campo y Navarro, que está fuera de plano igual que un central pero ambos claramente detrás, otros dos del Castilla están a la altura del balón y el saque no llega a verse.",
+        "minuto": "39'31\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 2369
+        },
+        "jugador": "Daniel Yáñez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-def-2369.mp4"
+      },
+      {
+        "clip": "of-c10",
+        "lado": "ofensivo",
+        "zona": "campo propio",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 10,
+        "nota": "El jugador del Castilla protege el balón hacia el rincón derecho de su campo, junto a su línea de fondo y cerca del banderín, y cae ante el rival que le aprieta por detrás (Mario García sobre Roberto Martín, según Hudl). Queda todo el Huesca por delante salvo el que comete la falta: 9 de campo y el portero, que está fuera de plano pero claramente detrás, el saque no llega a verse.",
+        "minuto": "42'22\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 2540
+        },
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-2540.mp4"
+      },
+      {
+        "clip": "of-c11",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 7,
+        "nota": "Tras un despeje largo de Gazzaniga, Mario García derriba a Joan Martínez en la disputa, unos 12 m por detrás del centro del campo (nombres según Hudl). Un jugador del Castilla se queda en el suelo y varios del Huesca protestan. El saque no llega a verse. Entre: 6 de campo más el portero, sin contar a otro del Huesca que está a la altura de la disputa.",
+        "minuto": "44'44\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 2682
+        },
+        "jugador": "Joan Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-2682.mp4"
+      },
+      {
+        "clip": "def-c08",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 6,
+        "nota": "El Huesca sale conduciendo por el centro, a unos 35 m de su línea de fondo, y el jugador que lleva el balón cae entre varios del Castilla que le rodean (Roberto Martín sobre Gorostidi, según Hudl). Quedan por detrás del balón 5 de campo (dos de ellos a sólo un par de metros) y Navarro, fuera de plano pero claramente detrás, el saque no llega a verse.",
+        "minuto": "45+0'24\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 2722
+        },
+        "jugador": "Roberto Martín",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-def-2722.mp4"
+      },
+      {
+        "clip": "def-c09",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 8,
+        "nota": "Gómez recibe en la derecha, avanza cerca de la banda y cae por la entrada del jugador del Castilla que le persigue (Ciria, según Hudl), a unos 34 m de la línea de fondo, en el límite con el último tercio. El Castilla está replegado, con 7 de campo y Navarro por detrás del balón, el Huesca saca rápido y en corto hacia delante por la derecha.",
+        "minuto": "45+1'47\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 2805
+        },
+        "jugador": "Alexis Ciria",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-def-2805.mp4"
+      },
+      {
+        "clip": "of-c12",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 5,
+        "nota": "Balón largo de Navarro hacia la banda derecha y falta de Mario García a Roberto Martín en la disputa, casi en la línea de medio campo (nombres según Hudl). Se saca en corto y hacia atrás, unos metros por detrás, para seguir jugando. Entre: 4 de campo más Gazzaniga, que está fuera de plano pero claramente detrás.",
+        "minuto": "45'10\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 2905
+        },
+        "jugador": "Roberto Martín",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-2905.mp4"
+      },
+      {
+        "clip": "def-c10",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 8,
+        "nota": "El Huesca sale en corto desde atrás y, a unos 25 m de su portería, el que recibe de espaldas cae ante el jugador del Castilla que salta a presionarle por detrás (Martínez sobre Ander Gorostidi, según Hudl) y queda en el suelo. Por detrás del balón el Castilla tiene 7 de campo y a Navarro (fuera de plano pero claramente detrás), sin contar a otro que está a la altura del balón. El saque no llega a verse.",
+        "minuto": "51'40\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 3295
+        },
+        "jugador": "Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-def-3295.mp4"
+      },
+      {
+        "clip": "def-c11",
+        "lado": "defensivo",
+        "zona": "campo rival",
+        "carril": "derecha",
+        "distancia": "media",
+        "entre": 1,
+        "nota": "Balón largo del 15 (Molina) a la espalda de la defensa, a la derecha del ataque del Huesca: el 9 (Sergi Enrich) lo controla cerca de la banda, a la altura de la frontal del área, y el central que le persigue lo derriba por detrás (Mario Rivas, según Hudl), con el asistente levantando la bandera. En ese instante sólo Navarro está más cerca de la línea de fondo que el balón, porque el resto del Castilla viene replegando. El saque no llega a verse.",
+        "minuto": "54'03\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 3438
+        },
+        "jugador": "Mario Rivas",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-def-3438.mp4"
+      },
+      {
+        "clip": "of-c13",
+        "lado": "ofensivo",
+        "zona": "campo propio",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 9,
+        "nota": "Balón largo del Huesca a la espalda y Mario Rivas cae en la disputa con dos rivales, a unos 30 m de la portería del Castilla. Hudl da la falta a Sergi Enrich (la imagen no aclara cuál de los dos la hace). Rivas sigue varios segundos en el suelo y el saque no llega a verse. Entre: 8 de campo más Gazzaniga, fuera de plano pero claramente detrás.",
+        "minuto": "57'01\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 3616
+        },
+        "jugador": "Mario Rivas",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-3616.mp4"
+      },
+      {
+        "clip": "def-c12",
+        "lado": "defensivo",
+        "zona": "campo propio",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 10,
+        "nota": "Tras un saque de banda de Aguado, el Castilla pierde el balón y Kembo lo saca hacia el centro, a unos 28 m de su portería: el jugador del Castilla que le aprieta por detrás lo derriba (Ángel Carvajal, según Hudl). El Castilla tiene a los otros 9 de campo por detrás del balón, dos de ellos por muy poco, y a Navarro, fuera de plano pero claramente detrás. El Huesca reanuda sin prisa, hacia atrás, con Quique Fornos.",
+        "minuto": "59'41\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 3776
+        },
+        "jugador": "Ángel Carvajal",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-def-3776.mp4"
+      },
+      {
+        "clip": "of-c14",
+        "lado": "ofensivo",
+        "zona": "campo propio",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 9,
+        "nota": "Al poco de sacar en corto otra falta, Cestero recibe de espaldas junto a la banda derecha y Sergi Enrich lo derriba por detrás, a unos 30 m de la portería del Castilla (nombres según Hudl). El saque no llega a verse: Hudl lo da a Joan Martínez a los 16 s de la marca. Entre: 8 de campo más Gazzaniga, fuera de plano pero claramente detrás.",
+        "minuto": "60'13\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 3808
+        },
+        "jugador": "Jorge Cestero",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-3808.mp4"
+      },
+      {
+        "clip": "of-c15",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 5,
+        "nota": "Balón dividido en la banda derecha, ya en campo del Huesca (unos 8-9 m pasado el centro): Cestero cae entre varios rivales y Hudl da la falta a Gómez. El árbitro la señala a favor del Castilla y el saque no llega a verse. Entre: 4 de campo más el portero, sin contar a los tres del Huesca que están en la disputa, a la altura del balón.",
+        "minuto": "61'53\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 3908
+        },
+        "jugador": "Jorge Cestero",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-3908.mp4"
+      },
+      {
+        "clip": "of-c16",
+        "lado": "ofensivo",
+        "zona": "campo propio",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 4,
+        "nota": "Córner del Huesca desde su izquierda colgado al área pequeña: en el salto cargan sobre los centrales, dos jugadores del Castilla acaban en el suelo y el árbitro pita falta en ataque (según Hudl, de Ander Gorostidi sobre Joan Martínez). Por delante quedan tres del Huesca en la frontal y Gazzaniga (fuera de plano, contado). No se cuentan el sacador ni los del montón, que están a la altura del balón.",
+        "minuto": "65'21\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 4116
+        },
+        "jugador": "Joan Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-4116.mp4"
+      },
+      {
+        "clip": "of-c17",
+        "lado": "ofensivo",
+        "zona": "campo propio",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 5,
+        "nota": "El 22 Ander Gorostidi (se le lee el dorsal) llega tarde y derriba a un jugador del Castilla que se giraba con el balón por dentro del carril izquierdo, a unos 35 m de la portería propia (según Hudl, Aguado). Con el Huesca volcado arriba, por delante sólo quedan cuatro jugadores y Gazzaniga (fuera de plano, contado).",
+        "minuto": "68'48\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 4323
+        },
+        "jugador": "Diego Aguado",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-4323.mp4"
+      },
+      {
+        "clip": "of-c18",
+        "lado": "ofensivo",
+        "zona": "campo propio",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 8,
+        "nota": "Cestero (según Hudl) sale de la primera presión de Douglas Aurélio (8), lo agarran por detrás y cae nada más tocar atrás para el central. Hudl da a Jimmy Suárez como autor. El árbitro tarda 2-3 s en parar el juego, con Aguado protestando. Por delante, siete del Huesca y Gazzaniga (fuera de plano, contado).",
+        "minuto": "70'15\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 4410
+        },
+        "jugador": "Jorge Cestero",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-4410.mp4"
+      },
+      {
+        "clip": "def-c13",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 9,
+        "nota": "Saque de banda largo de Aguado hacia Rachad, que forcejea con Quique Fornos cerca de la banda, unos 15 m dentro del campo del Huesca, mientras otro rival despeja de cabeza, y el árbitro pita enseguida. Hudl la da como mano de Rachad, pero en la imagen no se distingue la mano, sólo el forcejeo. Por detrás del balón quedan 8 de campo y Navarro (fuera de plano pero claramente detrás), sin contar a otro que está a la altura del balón, y el Huesca saca en corto.",
+        "minuto": "72'51\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 4566
+        },
+        "jugador": "Rachad Fettal",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-def-4566.mp4"
+      },
+      {
+        "clip": "of-c19",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 7,
+        "nota": "Balón dividido junto a la banda izquierda, unos metros dentro de campo propio: el 8 Douglas Aurélio forcejea con Martínez (según Hudl) y lo tira al suelo. El asistente levanta la bandera y Hudl registra amarilla, que no se ve en estas imágenes. Por delante, seis del Huesca y Gazzaniga (fuera de plano, contado). El 31 Osán Ascaso está casi a la altura del balón y no se cuenta.",
+        "minuto": "73'11\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 4586
+        },
+        "jugador": "Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-4586.mp4"
+      },
+      {
+        "clip": "of-c20",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 8,
+        "nota": "Cestero (según Hudl) recupera en la banda derecha y conduce hacia atrás para proteger el balón. Luismi Redondo (según Hudl) lo persigue y lo derriba por detrás, pegado a la línea y unos metros dentro del campo del Huesca. Por delante quedan siete del Huesca y Gazzaniga.",
+        "minuto": "76'01\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 4756
+        },
+        "jugador": "Jorge Cestero",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-4756.mp4"
+      },
+      {
+        "clip": "def-c14",
+        "lado": "defensivo",
+        "zona": "campo rival",
+        "carril": "izquierda",
+        "distancia": "media",
+        "entre": 8,
+        "nota": "Tras un balón suelto junto a la banda lejana, Meso (22) va al suelo con Salva Ruiz (16) pegado a la línea, a unos 30 m de nuestra línea de fondo (los dos, según Hudl). El Castilla está replegado, con ocho por detrás del balón contando a Navarro, y sólo dos quedan por delante. El saque no llega a verse.",
+        "minuto": "79'11\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 4946
+        },
+        "jugador": "Dani Meso",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-def-4946.mp4"
+      },
+      {
+        "clip": "def-c15",
+        "lado": "defensivo",
+        "zona": "campo rival",
+        "carril": "derecha",
+        "distancia": "media",
+        "entre": 6,
+        "nota": "Osán (31) recibe de cara el pase atrás de Luismi Redondo, encara hacia dentro y Martínez (16, según Hudl) lo derriba a unos 30 m de nuestra línea de fondo, entre la banda y el lateral del área. Ciria (17) está a la altura del balón y no se cuenta. Un jugador del Castilla se queda tendido tras la acción y el saque no llega a verse.",
+        "minuto": "80'47\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 5042
+        },
+        "jugador": "Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-def-5042.mp4"
+      },
+      {
+        "clip": "of-c21",
+        "lado": "ofensivo",
+        "zona": "campo propio",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 9,
+        "nota": "Aguado protege el balón junto a su línea de fondo, cerca del córner izquierdo, y cae ante un jugador del Huesca (Luismi Redondo, 11, según Hudl). El asistente levanta la bandera y el árbitro la da. El Huesca se queda casi entero por delante del balón: cuento al portero y a un jugador de campo, los dos fuera de plano por la izquierda, y no al que aprieta a la altura del balón. El saque no sale en las imágenes.",
+        "minuto": "84'40\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 5275
+        },
+        "jugador": "Diego Aguado",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-5275.mp4"
+      },
+      {
+        "clip": "of-c22",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 8,
+        "nota": "Fati se gira con el balón en campo propio, a unos 10 m del medio campo, y cae al llegarle por detrás Sergi Enrich (9). El asistente levanta la bandera. Osán Ascaso (31) queda justo por delante del balón (contado) y Luismi Redondo (11) ya por detrás. El portero, fuera de plano, también se cuenta. Al final de las imágenes el Castilla coloca el balón y aún no ha sacado.",
+        "minuto": "86'03\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 5358
+        },
+        "jugador": "Fati Joao",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-5358.mp4"
+      },
+      {
+        "clip": "of-c23",
+        "lado": "ofensivo",
+        "zona": "campo propio",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 10,
+        "nota": "Pegado a la banda derecha y a la altura del borde de su área, Joan (según Hudl) protege el balón y un jugador del Huesca (Gómez, 21, según Hudl) le hace falta en la presión. Todo el Huesca queda por delante del balón, aunque uno se ve tapado en el grupo de la banda y el portero está fuera de plano (contados los dos). El saque no sale en las imágenes.",
+        "minuto": "87'21\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 5436
+        },
+        "jugador": "Joan Martínez",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-5436.mp4"
+      },
+      {
+        "clip": "of-c24",
+        "lado": "ofensivo",
+        "zona": "medio campo",
+        "carril": "derecha",
+        "distancia": "lejana",
+        "entre": 7,
+        "nota": "Balón suelto tras el saque largo del Castilla: Óscar (según Hudl) llega antes, unos metros dentro de campo propio, y Gómez (21, según Hudl) lo derriba. Óscar se queda en el suelo y el árbitro para el juego. Tres jugadores del Huesca quedan por detrás del balón. El portero, fuera de plano, está contado. El saque no sale en las imágenes.",
+        "minuto": "88'11\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 5486
+        },
+        "jugador": "Oscar Naasei",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-of-5486.mp4"
+      },
+      {
+        "clip": "def-c16",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "izquierda",
+        "distancia": "lejana",
+        "entre": 6,
+        "nota": "Óscar (21) derriba a Gómez (21) pegado a la banda lejana, junto a la línea de medio campo y aún en campo del Huesca (los dos, según Hudl). Otro jugador del Castilla llega a la ayuda casi a la altura del balón y no se cuenta. La sacan en corto unos segundos después.",
+        "minuto": "89'25\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 5560
+        },
+        "jugador": "Oscar Naasei",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-def-5560.mp4"
+      },
+      {
+        "clip": "def-c17",
+        "lado": "defensivo",
+        "zona": "medio campo",
+        "carril": "centro",
+        "distancia": "lejana",
+        "entre": 8,
+        "nota": "En la disputa de un balón alto tras el despeje de Kembo, Meso (22) carga sobre Salva Ruiz (16), que cae en el borde lejano del círculo central, unos metros dentro del campo del Castilla (los dos, según Hudl). El Castilla salía de su área y tiene ocho por detrás del balón contando a Navarro.",
+        "minuto": "90+0'55\"",
+        "hudl": {
+          "url": "https://www.hudl.com/watch/video/VmlkZW82YjMzNjM1NmI1MDM5ZDRiZTIxY2U1MjA=",
+          "seg": 5650
+        },
+        "jugador": "Dani Meso",
+        "video": "https://rmcf-castilla.onrender.com/api/video/2026/faltas/clips/j17-huesca-def-5650.mp4"
       }
     ]
   }
