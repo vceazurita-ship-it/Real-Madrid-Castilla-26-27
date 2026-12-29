@@ -105,6 +105,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 */
 const PUERTO = 9400 + (process.pid % 500);
 const PERFIL = path.join(RAIZ, ".cache", "expertos", `perfil-chrome-${PUERTO}`);
+const { apuntaChrome } = require("./perfil-temporal.cjs").preparaPerfil(PERFIL);
 
 const MIDE = `(() => {
   const lum = (r, g, b) => { const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
@@ -133,6 +134,7 @@ const MIDE = `(() => {
 
 (async () => {
   const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--remote-debugging-port=" + PUERTO, "--window-size=1440,1000", "--user-data-dir=" + PERFIL, "about:blank"], { stdio: "ignore", windowsHide: true });
+  apuntaChrome(chrome);
   let ws;
   for (let i = 0; i < 40 && !ws; i++) {
     await espera(500);

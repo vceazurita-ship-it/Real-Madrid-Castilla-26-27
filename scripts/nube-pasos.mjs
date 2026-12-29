@@ -83,14 +83,18 @@ try {
     const docs = await lee(["nube:opta-clips", "opta:clips-castilla"]);
     const sello = docs?.["nube:opta-clips"];
 
-    if (!docs || !sello || sello.dia !== hoy || sello.estado !== "ok") {
+    /* 29/12/2026: vale un «ok» de menos de 14 h, no sólo de hoy: la nube
+       empieza a las 07:20 y la pasada de las 06:00 del PC los repetía siempre. */
+    const reciente = sello && Date.now() - (Date.parse(sello.en ?? "") || 0) < 14 * 3_600_000;
+
+    if (!docs || !sello || !(sello.dia === hoy || reciente) || sello.estado !== "ok") {
       sal(0, `Clips de Opta: la nube no ha pasado bien hoy (${sello ? `${sello.dia} ${sello.estado}` : "sin sello"}): se hacen aquí`);
     } else {
       const partidos = Object.values(docs["opta:clips-castilla"]?.partidos ?? {});
       const ultimo = partidos.sort((x, y) => String(y.fecha ?? "").localeCompare(String(x.fecha ?? "")))[0];
 
       if (ultimo?.sinReloj) sal(0, `Clips de Opta: vs ${ultimo.rival} sin marcador en Opta: se cortan de Hudl aquí`);
-      else sal(1, `Clips de Opta: hechos hoy en la nube (${String(sello.en).slice(11, 16)} UTC)${ultimo ? `; último partido vs ${ultimo.rival}` : ""}; aquí no se repiten`);
+      else sal(1, `Clips de Opta: hechos en la nube (${String(sello.en).slice(11, 16)} UTC)${ultimo ? `; último partido vs ${ultimo.rival}` : ""}; aquí no se repiten`);
     }
   } else {
     sal(2, "uso: nube-pasos.mjs hecho <paso> | apunta <paso> ok|fallo [nube|pc] | resumen | sello <clave> ok|fallo | clips-local");

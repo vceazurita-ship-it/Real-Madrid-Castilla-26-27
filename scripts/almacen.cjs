@@ -141,6 +141,20 @@ async function subeAlmacen(sb, ruta, fichero, opciones = {}, { recomprime = /\/c
   const bytes = fs.statSync(usar).size;
   const mb = bytes / 1048576;
 
+  /* Los vídeos, a Backblaze: no cuentan para el GB de Supabase. */
+  if (b2.configurado() && b2.esVideo(ruta)) {
+    try {
+      const url = await b2.sube(ruta, fs.readFileSync(usar), opciones.contentType ?? "video/mp4");
+
+      return { data: { path: ruta }, error: null, url, ligero: usar !== fichero ? bytes : 0 };
+    } catch (error) {
+      return { data: null, error: { message: `Backblaze: ${error.message}` } };
+    } finally {
+      if (usar !== fichero) fs.rmSync(usar, { force: true });
+    }
+  }
+
+  /* 29/12/2026: la medida (recorrer el bucket entero) sólo para lo que va a Supabase; antes la pagaba también el primer vídeo de B2. */
   try {
     if (ocupadoMb === null) ocupadoMb = await mideOcupacion(sb);
   } catch (error) {
@@ -159,19 +173,6 @@ async function subeAlmacen(sb, ruta, fichero, opciones = {}, { recomprime = /\/c
     if (usar !== fichero) fs.rmSync(usar, { force: true });
 
     return { data: null, error: { message: `almacén lleno (${Math.round(ocupadoMb)} de ${tope()} MB): libera espacio con node scripts/limpia-supabase.mjs` } };
-  }
-
-  /* Los vídeos, a Backblaze: no cuentan para el GB de Supabase. */
-  if (b2.configurado() && b2.esVideo(ruta)) {
-    try {
-      const url = await b2.sube(ruta, fs.readFileSync(usar), opciones.contentType ?? "video/mp4");
-
-      return { data: { path: ruta }, error: null, url, ligero: usar !== fichero ? bytes : 0 };
-    } catch (error) {
-      return { data: null, error: { message: `Backblaze: ${error.message}` } };
-    } finally {
-      if (usar !== fichero) fs.rmSync(usar, { force: true });
-    }
   }
 
   const respuesta = await sb.storage.from(BUCKET).upload(ruta, fs.readFileSync(usar), opciones);

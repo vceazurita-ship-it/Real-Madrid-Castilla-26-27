@@ -357,18 +357,23 @@ function partidoDeJornada(partidos, { fecha, rival }) {
   );
 }
 
-/** Los nombres de una carpeta del bucket, todos (de mil en mil: una temporada pasa de mil cortes). */
+/**
+ * Los nombres de una carpeta del almacén, todos: Supabase Y Backblaze.
+ *
+ * 29/12/2026: sólo miraba el bucket de Supabase, y desde el 11/11 los vídeos
+ * se suben a B2 (subeAlmacen). Los cortes ya subidos no contaban como hechos
+ * y cada «--cortes» volvía a abrir Hudl, cortar, recomprimir y subir la
+ * temporada entera. `listaAlmacen` mira los dos sitios (de mil en mil).
+ */
 async function nombresEnBucket(supabase, bucket, carpeta) {
-  const nombres = new Set();
+  if (bucket !== "performance") throw new Error(`nombresEnBucket sólo conoce el bucket performance (pedido: ${bucket})`);
 
-  for (let desde = 0; ; desde += 1000) {
-    const { data, error } = await supabase.storage.from(bucket).list(carpeta, { limit: 1000, offset: desde });
+  const { listaAlmacen } = require("../almacen.cjs");
 
-    if (error) throw new Error(`no se puede leer el bucket (${error.message})`);
-
-    for (const f of data ?? []) nombres.add(f.name);
-
-    if (!data || data.length < 1000) return nombres;
+  try {
+    return new Set((await listaAlmacen(supabase, carpeta)).map((f) => f.name));
+  } catch (error) {
+    throw new Error(`no se puede leer el almacén (${error.message})`);
   }
 }
 

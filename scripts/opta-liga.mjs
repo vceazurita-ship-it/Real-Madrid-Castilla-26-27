@@ -244,7 +244,7 @@ export async function conecta() {
 
       /* 29/12/2026: la ventana a su sitio (pequeña, abajo a la derecha), por si Chrome ya estaba abierto. */
       {
-        const mandaCdp = (method, params = {}) => new Promise((ok, mal) => { const i = ++id; const t = setTimeout(() => { pend.delete(i); mal(new Error(method)); }, 10_000); pend.set(i, (d) => { clearTimeout(t); d.error ? mal(new Error(d.error.message)) : ok(d.result); }); ws.send(JSON.stringify({ id: i, method, params })); });
+        const mandaCdp = (method, params = {}) => new Promise((ok, mal) => { const i = ++id; const t = setTimeout(() => { pend.delete(i); mal(new Error(method)); }, 10_000); pend.set(i, (d) => { clearTimeout(t); if (d.error) mal(new Error(d.error.message)); else ok(d.result); }); ws.send(JSON.stringify({ id: i, method, params })); });
         await (await import("./chrome-ventana.cjs")).default.colocaVentana(mandaCdp);
       }
 

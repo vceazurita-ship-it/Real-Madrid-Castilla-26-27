@@ -431,7 +431,7 @@ async function principal() {
     return;
   }
 
-  const chrome = abreChrome();
+  const chrome = await abreChrome();
 
   const nav = await conecta();
 

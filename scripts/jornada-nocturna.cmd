@@ -44,6 +44,10 @@ rem ===================================================================
 rem La raiz del proyecto es la carpeta de arriba, venga de donde venga la
 rem llamada: el Programador de tareas arranca en System32 si no se le dice.
 cd /d "%~dp0.."
+rem 29/12/2026: el Chrome del club se espera como mucho 10 min (como las demas
+rem tareas): con el de 90 min el Programador mataba la tarea a medias. Si sigue
+rem ocupado, el paso sale con el 7 y lo coge la siguiente pasada.
+set "RMCF_TURNO_MIN=10"
 
 set "REGISTRO=.cache\jornada-nocturna"
 if not exist "%REGISTRO%" mkdir "%REGISTRO%"

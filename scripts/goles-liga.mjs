@@ -51,6 +51,7 @@ const { DOC_GOLES, CASTILLA, leeMinuto } = require("../lib/goles/analisis.ts");
 const { ejeDeTipologia, rotuloSegundo } = require("../lib/goles/tecnico.ts");
 const { VISTO_EN_VIDEO } = require("../lib/goles/visto-en-video.ts");
 import { subeAlmacen, urlAlmacen, listaAlmacen } from "./almacen.cjs";
+import { leeDoc, leeDocsQueEmpiezan } from "./docs-base.mjs";
 
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 /* La carpeta de los partidos está dos niveles por encima del repo; desde una copia de trabajo (`.claude/worktrees/x`), cinco. */
@@ -72,11 +73,13 @@ async function principal() {
   const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 
   /* ---------------- 1. BeSoccer ---------------- */
-  const { data: fila, error } = await supabase.from("app_documents").select("data").eq("key", "rivals:informe").single();
+  /* 29/12/2026: con la copia por sello de docs-base (sólo baja si ha cambiado). */
+  const informe = await leeDoc("rivals:informe").catch((e) => {
+    throw new Error(`no se puede leer rivals:informe (${e.message})`);
+  });
 
-  if (error || !fila?.data?.porId) throw new Error(`no se puede leer rivals:informe (${error?.message ?? "vacío"})`);
+  if (!informe?.porId) throw new Error("no se puede leer rivals:informe (vacío)");
 
-  const informe = fila.data;
   const porId = new Map();
 
   for (const equipo of Object.values(informe.porId)) {
@@ -212,8 +215,8 @@ async function principal() {
   const porCortar = [];
 
   /* Los cortes de cada jornada (`informe-clips:jNN`): su texto se coteja con lo de Hudl y, si aún no hay corte propio del gol, se usa el suyo. */
-  const { data: filasClips } = await supabase.from("app_documents").select("key,data").like("key", "informe-clips:%");
-  const cortesDe = new Map((filasClips ?? []).map((f) => [Number(String(f.key).match(/j(\d+)$/)?.[1]), f.data?.cortes ?? []]));
+  const filasClips = Object.entries(await leeDocsQueEmpiezan("informe-clips:")).map(([key, data]) => ({ key, data }));
+  const cortesDe = new Map(filasClips.map((f) => [Number(String(f.key).match(/j(\d+)$/)?.[1]), f.data?.cortes ?? []]));
 
   /* Los cortes de los goles que ya están en el bucket. */
   const enBucket = await listaAlmacen(supabase, CARPETA_CORTES);

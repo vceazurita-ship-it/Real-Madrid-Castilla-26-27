@@ -188,7 +188,7 @@ async function wyscout(tareas) {
 
   if (!(await esperaTurno("Wyscout → Hudl"))) return { ocupado: true };
 
-  const chrome = abreChrome();
+  const chrome = await abreChrome();
   const nav = await conecta();
   let dentro = false;
   const resultados = [];

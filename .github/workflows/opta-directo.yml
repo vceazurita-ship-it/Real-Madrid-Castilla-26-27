@@ -54,7 +54,7 @@ jobs:
       # lib/datos/cliente.cjs (con reserva, 14/11/2026) desde el repo.
       - run: |
           mkdir -p "$RUNNER_TEMP/dep" && cd "$RUNNER_TEMP/dep" && npm init -y > /dev/null
-          npm install --no-audit --no-fund --ignore-scripts @supabase/supabase-js@2 postgres@3.4.5 > /dev/null
+          npm install --no-audit --no-fund --ignore-scripts @supabase/supabase-js@2.110.2 postgres@3.4.5 > /dev/null
           ln -s "$RUNNER_TEMP/dep/node_modules" "$GITHUB_WORKSPACE/node_modules"
       - run: node scripts/opta-directo.mjs
         env:

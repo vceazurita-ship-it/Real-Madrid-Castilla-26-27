@@ -21,6 +21,7 @@ const BASE = "http://127.0.0.1:3124";
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const PUERTO = 9400 + (process.pid % 500);
 const PERFIL = path.join(RAIZ, ".cache", "expertos", `perfil-chrome-${PUERTO}`);
+const { apuntaChrome } = require("./perfil-temporal.cjs").preparaPerfil(PERFIL);
 const RUTAS = process.argv.slice(2).filter((a) => a.startsWith("/"));
 
 (async () => {
@@ -33,6 +34,7 @@ const RUTAS = process.argv.slice(2).filter((a) => a.startsWith("/"));
   const cuerpo = `admin.${Date.now() + 6 * 3_600_000}`;
   const cookie = `${cuerpo}.${createHmac("sha256", `admin:${env.QUINIELA_SECRET ?? env.SUPABASE_SERVICE_ROLE_KEY}`).update(cuerpo).digest("base64url")}`;
   const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--remote-debugging-port=" + PUERTO, "--window-size=1440,1000", "--user-data-dir=" + PERFIL, "about:blank"], { stdio: "ignore", windowsHide: true });
+  apuntaChrome(chrome);
   let ws;
   for (let i = 0; i < 40 && !ws; i++) {
     await espera(500);

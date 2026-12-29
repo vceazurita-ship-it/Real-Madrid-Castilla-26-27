@@ -28,6 +28,7 @@
 import { createRequire } from "node:module";
 const requiere = createRequire(import.meta.url);
 const { createClient } = requiere("../lib/datos/cliente.cjs");
+const { leeDoc } = await import("./docs-base.mjs");
 
 /* La posesión por zona (07/12/2026): las mismas cuentas que la pantalla. */
 let posesion = null;
@@ -69,9 +70,10 @@ const une = (x, y) => {
 
 let partidos = 0;
 for (const key of await claves()) {
-  const { data, error } = await sb.from("app_documents").select("data").eq("key", key).maybeSingle();
-  if (error) throw new Error(`${key}: ${error.message}`);
-  const doc = data?.data;
+  /* 29/12/2026: con la copia por sello de docs-base (sólo baja lo que ha
+     cambiado): antes bajaba cada semana todos los opta:directo:* enteros, los
+     documentos que más gastaban de la cuota de Supabase. */
+  const doc = await leeDoc(key);
   const ev = doc?.eventos;
   const eq = doc?.equipos;
   if (!ev?.cols || !Array.isArray(ev.filas) || ev.filas.length < 200 || !eq?.cols) continue;

@@ -84,6 +84,9 @@ rem  portatil apagado, la sesion caducada, la wifi del club—, asi que lo
 rem  primero es no bajarse la liga dos veces. Con "--forzar" se hace igual:
 rem  es lo que se quiere despues de un partido entre semana.
 
+rem 29/12/2026: la tarea de los martes espera el Chrome como mucho 10 min (limite
+rem de la tarea, 40 min); las pasadas del vigia (--forzar) esperan lo de siempre.
+if /I not "%~1"=="--forzar" set "RMCF_TURNO_MIN=10"
 if /I "%~1"=="--forzar" goto :adelante
 
 if exist "%HECHO%" (

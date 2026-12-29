@@ -90,6 +90,24 @@ export async function leeDocs(claves) {
   });
 }
 
+/**
+ * Todos los documentos cuya clave empieza por `prefijo` (29/12/2026): primero
+ * sólo las claves y luego `leeDocs`, que baja únicamente los que han cambiado.
+ * Antes cada script hacía `.like("key", "x:%")` con `data` y se bajaba todo.
+ */
+export async function leeDocsQueEmpiezan(prefijo) {
+  const claves = await conReintento(async () => {
+    const todas = [];
+    for (let desde = 0; ; desde += 1000) {
+      const { data, error } = await sb().from("app_documents").select("key").like("key", `${prefijo}%`).order("key").range(desde, desde + 999);
+      if (error) throw new Error(error.message);
+      todas.push(...(data ?? []).map((f) => f.key));
+      if ((data ?? []).length < 1000) return todas;
+    }
+  });
+  return claves.length ? leeDocs(claves) : {};
+}
+
 export async function leeDoc(clave) {
   return (await leeDocs([clave]))[clave] ?? null;
 }

@@ -772,6 +772,10 @@ async function preparaHudl() {
 
   const nav = await abreHudl();
   const cab = await cabecerasPara(nav, hls.base + (hls.init ?? hls.segs[0]));
+  /* 29/12/2026: con las cookies ya copiadas, la pestaña sobra. Antes no se
+     cerraba nunca: el Chrome del club se quedaba abierto, sin guardar la
+     sesión y con el turno cogido durante todos los cortes (Wyscout esperando). */
+  await nav.cierra();
   const baja = async (nombre) => {
     for (let i = 0; i < 4; i++) {
       try {

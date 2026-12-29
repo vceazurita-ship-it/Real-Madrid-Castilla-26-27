@@ -52,6 +52,7 @@ const tareas = soloRutas.length ? soloRutas : RUTAS.slice(desde, hasta);
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const PUERTO = 9400 + (process.pid % 500);
 const PERFIL = path.join(RAIZ, ".cache", "expertos", `perfil-chrome-${PUERTO}`);
+const { apuntaChrome } = require("./perfil-temporal.cjs").preparaPerfil(PERFIL);
 
 const MIDE = `(() => {
   const vw = innerWidth;
@@ -101,6 +102,7 @@ const MIDE = `(() => {
 (async () => {
   fs.mkdirSync(DIR, { recursive: true });
   const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--remote-debugging-port=" + PUERTO, "--user-data-dir=" + PERFIL, "about:blank"], { stdio: "ignore", windowsHide: true });
+  apuntaChrome(chrome);
   let ws;
   for (let i = 0; i < 40 && !ws; i++) {
     await espera(500);

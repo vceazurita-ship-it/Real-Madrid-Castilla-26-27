@@ -26,6 +26,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { leeDocsQueEmpiezan } from "./docs-base.mjs";
 
 const require = createRequire(import.meta.url);
 require("./cargador-ts.cjs");
@@ -202,8 +203,9 @@ async function main() {
   const [of, def] = [await publicada("piezasOf"), await publicada("piezasDef")];
   const { data: golesDoc } = await supabase.from("app_documents").select("data").eq("key", "goles:analisis").maybeSingle();
   const nuestros = (golesDoc?.data?.partidos ?? []).filter((p) => /castilla/i.test(`${p.local} ${p.visitante}`));
-  const { data: clipsDocs } = await supabase.from("app_documents").select("key,data").like("key", "informe-clips:%");
-  const clipsDe = new Map((clipsDocs ?? []).map((d) => [Number(String(d.key).match(/j(\d+)$/)?.[1]), d.data?.abp ?? []]));
+  /* 29/12/2026: sólo baja los informe-clips que han cambiado (copia por sello de docs-base). */
+  const clipsDocs = Object.entries(await leeDocsQueEmpiezan("informe-clips:")).map(([key, data]) => ({ key, data }));
+  const clipsDe = new Map(clipsDocs.map((d) => [Number(String(d.key).match(/j(\d+)$/)?.[1]), d.data?.abp ?? []]));
   const { data: previo } = await supabase.from("app_documents").select("data").eq("key", DOC_CORTES_ABP).maybeSingle();
   const doc = { actualizado: new Date().toISOString(), jornadas: { ...(previo?.data?.jornadas ?? {}) }, revision: { ...(previo?.data?.revision ?? {}) } };
   const porCortar = [];

@@ -127,57 +127,30 @@ set /p "PUBLICA=  Publicar esto en la plataforma? (s/N): "
 if /I not "%PUBLICA%"=="s" (
   echo.
   echo  Queda bajado sin publicar. Cuando quieras:
-  echo     git add public/data/wys public/data/analisis.json
-  echo     git commit -m "Los datos de Wyscout de la jornada"
-  echo     git push
+  echo     node scripts\git-publica.cjs --mensaje "Los datos de Wyscout" public/data/wys public/data/analisis.json
   echo.
   pause
   exit /b 0
 )
-
-git add public/data/wys public/data/analisis.json
 
 for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format dd/MM/yyyy"') do set "HOY=%%i"
 
-rem  Solo los datos (09/10/2026): sin rutas, el commit se llevaba tambien lo
-rem  que hubiera preparado otra persona con "git add".
-set "HAYCAMBIOS=0"
-git diff --cached --quiet -- public/data/wys public/data/analisis.json || set "HAYCAMBIOS=1"
-
-if "%HAYCAMBIOS%"=="0" (
-  echo.
-  echo  No habia nada que publicar: los datos ya estaban al dia.
-  echo  ^(Si quedo un commit sin subir de otra vez, un "git push" lo sube.^)
-  echo.
-  pause
-  exit /b 0
-)
-
-git commit -m "Los datos de Wyscout al %HOY% [skip render]" -- public/data/wys public/data/analisis.json
+rem  29/12/2026: como las demas tareas, por scripts\git-publica.cjs: solo estas
+rem  rutas, encima de origin/main, sin arrastrar commits locales de codigo y sin
+rem  empujar mientras Render compila (entonces queda en cola y lo sube el vigia).
+rem  Antes hacia commit + pull + push a mano y se saltaba esas guardas.
+call node scripts\git-publica.cjs --mensaje "Los datos de Wyscout al %HOY% [skip render]" "public/data/wys" "public/data/analisis.json"
 
 if errorlevel 1 (
   echo.
-  echo  EL COMMIT HA FALLADO ^(mira el mensaje de git de arriba^): no se ha publicado.
-  echo.
-  pause
-  exit /b 4
-)
-
-rem  Antes, lo que otros procesos hayan subido (23/11/2026: si no, GitHub rechaza el push).
-git pull --rebase --autostash
-if errorlevel 1 git rebase --abort
-git push
-
-if errorlevel 1 (
-  echo.
-  echo  EL PUSH HA FALLADO: los datos estan guardados aqui pero NO publicados.
-  echo  Con red, un "git push" a mano lo resuelve.
+  echo  NO SE HA PODIDO PUBLICAR ^(mira el mensaje de arriba^): los datos estan
+  echo  guardados aqui; vuelve a abrir este fichero con red.
   echo.
   pause
   exit /b 4
 )
 
 echo.
-echo  Publicado. Vercel tarda un par de minutos en tenerlo arriba.
+echo  Publicado ^(o en cola si Render estaba compilando^). La web lo tiene en unos minutos.
 echo.
 pause

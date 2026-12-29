@@ -26,6 +26,21 @@ const sb = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_
     if (error) throw error;
 
     const d = fila?.data ?? {};
+
+    /* 29/12/2026: la nube (opta-semanal.yml, lunes 05:30 UTC) ya baja la liga.
+       Si ha salido bien en las últimas 20 h, o sigue en marcha, no se repite
+       aquí (antes el vigía volvía a bajarla entera una hora después). */
+    const o = d.opta ?? {};
+    const hace = (t) => Date.now() - (Date.parse(t ?? "") || 0);
+    if (o.enLaNube && hace(o.bienEn) < 20 * 3_600_000) {
+      console.log(`Opta ya bajado en la nube (${o.bienEn}): no se pide otra vez.`);
+      return;
+    }
+    if (o.enLaNube && hace(o.empezadoEn) < 3 * 3_600_000 && hace(o.hechoEn) > hace(o.empezadoEn)) {
+      console.log(`Opta en marcha en la nube desde ${o.empezadoEn}: no se pide otra vez.`);
+      return;
+    }
+
     d.opta = { ...(d.opta ?? {}), pedidoEn: new Date().toISOString(), pedidoPor: "tarea de los lunes", pausado: undefined, orden: undefined };
 
     const ahora = new Date().toISOString();

@@ -233,10 +233,25 @@ const apuntaFallo = (paso, detalle) =>
  * en mitad de un proceso invisible son veinte minutos buscando por qué no se
  * baja nada.
  */
-function abreChrome() {
+async function abreChrome() {
   if (!CHROME) throw new Error("No encuentro Chrome en Program Files.");
 
   fs.mkdirSync(DESCARGAS, { recursive: true });
+
+  /*
+  | 29/12/2026: si el Chrome del club ya está abierto (lo dejó una entrada a
+  | mano o Hudl), relanzar chrome.exe le pasaba la dirección y abría OTRA
+  | ventana grande, y el `chrome.kill()` del final no mataba nada. Ahora va
+  | en una pestaña nueva de su ventana y el proceso se cierra con
+  | `Browser.close`, como siempre.
+  */
+  const abierto = await fetch(`http://127.0.0.1:${PUERTO}/json/version`, { signal: AbortSignal.timeout(3000) }).then((r) => r.ok, () => false);
+
+  if (abierto) {
+    await fetch(`http://127.0.0.1:${PUERTO}/json/new?https://wyscout.hudl.com/app/`, { method: "PUT", signal: AbortSignal.timeout(15_000) }).catch(() => null);
+
+    return { kill() {} };
+  }
 
   guardaLaSesionAlCerrar();
 
@@ -2913,7 +2928,7 @@ async function principal() {
 
   enPaso("entrar");
 
-  let chrome = abreChrome();
+  let chrome = await abreChrome();
 
   const nav = await conecta();
 
@@ -3162,7 +3177,7 @@ async function principal() {
 
         await espera(4000);
 
-        chrome = abreChrome();
+        chrome = await abreChrome();
 
         Object.assign(nav, await conecta());
 

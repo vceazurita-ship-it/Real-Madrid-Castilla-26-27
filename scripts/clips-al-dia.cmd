@@ -29,6 +29,10 @@ rem  Registro en .cache/clips-al-dia/, un fichero por pasada.
 rem ===================================================================
 
 cd /d "%~dp0.."
+rem 29/12/2026: el Chrome del club se espera como mucho 10 min (como las demas
+rem tareas): con el de 90 min el Programador mataba la tarea a medias. Si sigue
+rem ocupado, el paso sale con el 7 y lo coge la siguiente pasada.
+set "RMCF_TURNO_MIN=10"
 set "REGISTRO=.cache\clips-al-dia"
 if not exist "%REGISTRO%" mkdir "%REGISTRO%"
 for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HHmm"') do set "SELLO=%%i"
