@@ -590,7 +590,7 @@ export function costeDeBloque(bloque: BloqueOnce, slot: string, lado: number): n
 }
 
 /** Asignación de mínimo coste filas → columnas (filas ≤ columnas). Devuelve la columna de cada fila. */
-function hungaro(coste: number[][]): number[] {
+export function hungaro(coste: number[][]): number[] {
   const n = coste.length;
   const m = n ? coste[0].length : 0;
 

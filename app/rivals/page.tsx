@@ -131,6 +131,7 @@ import { useAmenazaDelRival } from "@/components/rivals/AmenazaDelRival";
 import { ClipsHudlJugador } from "@/components/rivals/ClipsDeHudl";
 import { useDuelosClaveConEstado } from "@/hooks/useDuelosClave";
 import { useRivalPerfilesEstado } from "@/hooks/useRivalPerfiles";
+import { sistemaDeWyscout } from "@/lib/duelos-onces";
 import VistazoRival, { fuerteYFlojoDelRival } from "@/components/rivals/VistazoRival";
 import { bajaDe } from "@/lib/rivals/bajas";
 import { LINE_DEFINITIONS, type LineKey } from "@/lib/rivals/lineas-puesto";
@@ -1753,13 +1754,14 @@ export default function RivalPlayersPage() {
   */
   const sistemaWyscout = useMemo(() => {
     const datos = pitchTeam === selectedTeam ? perfilesRival?.sistemas : undefined;
-    const primero = datos?.lista[0];
+    /* El de la temporada, o el de sus últimos partidos si ha cambiado (29/12/2026). */
+    const elegido = sistemaDeWyscout(datos);
 
-    if (!datos || !primero || datos.partidos === 0) return null;
+    if (!elegido) return null;
 
-    const dibujo = dibujoParecido(primero.sistema);
+    const dibujo = dibujoParecido(elegido.sistema);
 
-    return dibujo ? { dibujo, sistema: primero.sistema, veces: primero.veces, de: datos.partidos } : null;
+    return dibujo ? { dibujo, sistema: elegido.sistema, veces: elegido.veces, de: elegido.de, reciente: elegido.reciente } : null;
   }, [perfilesRival, pitchTeam, selectedTeam]);
 
   const dibujoSuyo = sistemaWyscout?.dibujo ?? lecturaTemporada.dibujo;
@@ -1778,7 +1780,9 @@ export default function RivalPlayersPage() {
 
   /* Cómo se dice de dónde sale su sistema: «7 de 12 · Wyscout» (o BeSoccer, si no hay Wyscout). */
   const baseDelSistema = !perfilesListos ? "" : sistemaWyscout
-    ? `${sistemaWyscout.veces} de ${sistemaWyscout.de} · Wyscout${sistemaWyscout.de < 15 ? ", tendencia" : ""}`
+    ? sistemaWyscout.reciente
+      ? `${sistemaWyscout.veces} de sus últimos ${sistemaWyscout.de} · Wyscout`
+      : `${sistemaWyscout.veces} de ${sistemaWyscout.de} · Wyscout${sistemaWyscout.de < 15 ? ", tendencia" : ""}`
     : lecturaTemporada.dibujo
       ? `${lecturaTemporada.veces} de ${lecturaTemporada.alineaciones} · BeSoccer${lecturaTemporada.alineaciones < 15 ? ", tendencia" : ""}`
       : "";
@@ -3714,15 +3718,15 @@ export default function RivalPlayersPage() {
     ? ""
     : once.doc.dibujo
       ? casaConAnalista
-        ? `Se dibuja el ${dibujoConNombre}: lo espera el analista tras el cambio de entrenador (Cómo juega). Su sistema más usado es el ${dibujoSuyo}${conBase}, casi todo con el entrenador anterior.`
+        ? `Se dibuja el ${dibujoConNombre}: lo espera el analista tras el cambio de entrenador (Cómo juega). ${sistemaWyscout?.reciente ? "Su sistema de ahora" : "Su sistema más usado"} es el ${dibujoSuyo}${conBase}, casi todo con el entrenador anterior.`
         : dibujoSuyo && once.doc.dibujo !== dibujoSuyo
           ? /* 15/12/2026 (jueces): «marcado a mano» ya lo dice la línea de estado; aquí, sólo su sistema. */
-            `Su sistema más usado es el ${dibujoSuyo}${conBase}${esperadoAnalista ? `; el analista espera el ${esperadoAnalista} tras el cambio de entrenador` : ""}.`
-          : dibujoSuyo ? `Es su sistema más usado${conBase}.` : ""
+            `${sistemaWyscout?.reciente ? "Su sistema de ahora" : "Su sistema más usado"} es el ${dibujoSuyo}${conBase}${esperadoAnalista ? `; el analista espera el ${esperadoAnalista} tras el cambio de entrenador` : ""}.`
+          : dibujoSuyo ? `Es ${sistemaWyscout?.reciente ? "su sistema de ahora" : "su sistema más usado"}${conBase}.` : ""
       : dibujoSuyo
         ? esperadoAnalista && !casaConAnalista
-          ? `Se dibuja el ${dibujoSuyo}: su sistema más usado${conBase}, casi todo con el entrenador anterior; el analista espera el ${esperadoAnalista} (Cómo juega).`
-          : `Se dibuja el ${dibujoConNombre}: su sistema más usado${conBase}.`
+          ? `Se dibuja el ${dibujoSuyo}: ${sistemaWyscout?.reciente ? "su sistema de ahora" : "su sistema más usado"}${conBase}, casi todo con el entrenador anterior; el analista espera el ${esperadoAnalista} (Cómo juega).`
+          : `Se dibuja el ${dibujoConNombre}: ${sistemaWyscout?.reciente ? "su sistema de ahora" : "su sistema más usado"}${conBase}.`
         : `Se dibuja el ${dibujoDelEquipo}: dibujo de partida, aún no hay alineaciones suyas.`;
 
   /* El resumen ya no repite la base del dibujo: la dice una vez el campograma (27/11/2026, ronda 11, análisis). */
@@ -3968,7 +3972,7 @@ export default function RivalPlayersPage() {
       });
     if (!otroDibujo && fijosFuera.length === 0) return null;
     const partes = [
-      otroDibujo ? `va en ${once.doc.dibujo} y su sistema más usado es el ${dibujoSuyo}${baseDelSistema ? ` (${baseDelSistema})` : ""}` : "",
+      otroDibujo ? `va en ${once.doc.dibujo} y ${sistemaWyscout?.reciente ? "su sistema de ahora" : "su sistema más usado"} es el ${dibujoSuyo}${baseDelSistema ? ` (${baseDelSistema})` : ""}` : "",
       fijosFuera.length ? `deja fuera a ${fijosFuera.length === 1 ? fijosFuera[0] : `${fijosFuera.slice(0, -1).join(", ")} y ${fijosFuera[fijosFuera.length - 1]}`}, en sus últimos partidos según Opta` : "",
     ].filter(Boolean);
     return `Once marcado a mano distinto de lo habitual: ${partes.join("; ")}. Revisar.`;

@@ -497,6 +497,8 @@ function sistemasDeLaTemporada(datos: Dataset, equipo: string) {
   ).filter((p) => mismoEquipo(p.equipo, equipo));
 
   const cuenta = new Map<string, number>();
+  /* El de cada partido, del más reciente al más antiguo (29/12/2026): si ha cambiado de sistema, el once sugerido sigue al de ahora. */
+  const porFecha: { fecha: string; sistema: string }[] = [];
 
   for (const p of suyos) {
     const trozos = [...(p.esquema || "").matchAll(/(\d(?:-\d)+)\s*\(([\d.,]+)\s*%?\)/g)].map((m) => ({
@@ -505,11 +507,15 @@ function sistemasDeLaTemporada(datos: Dataset, equipo: string) {
     }));
     const principal = trozos.sort((a, b) => b.tiempo - a.tiempo)[0]?.sistema || /\d(?:-\d)+/.exec(p.esquema || "")?.[0] || "";
 
-    if (principal) cuenta.set(principal, (cuenta.get(principal) ?? 0) + 1);
+    if (principal) {
+      cuenta.set(principal, (cuenta.get(principal) ?? 0) + 1);
+      porFecha.push({ fecha: String(p.fecha ?? ""), sistema: principal });
+    }
   }
 
   return {
     partidos: suyos.length,
+    ultimos: porFecha.sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 5).map((u) => u.sistema),
     lista: [...cuenta.entries()].map(([sistema, veces]) => ({ sistema, veces })).sort((a, b) => b.veces - a.veces),
   };
 }

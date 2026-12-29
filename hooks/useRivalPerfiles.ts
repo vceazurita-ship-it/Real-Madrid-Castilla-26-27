@@ -24,7 +24,7 @@ export type PerfilesRival = PerfilesDeEquipo & {
   /** Cuántos partidos suyos tiene Wyscout: la base de las cifras «por partido». Falta en respuestas viejas de la copia. */
   partidos?: number;
   /** Su sistema principal partido a partido en Wyscout, de más a menos usado. Falta en respuestas viejas. */
-  sistemas?: { partidos: number; lista: { sistema: string; veces: number }[] };
+  sistemas?: { partidos: number; lista: { sistema: string; veces: number }[]; ultimos?: string[] };
   /** Sus laterales en el plano ataque-defensa de su grupo (04/12/2026). Falta en respuestas viejas o sin laterales con 270′. */
   laterales?: PlanoLaterales | null;
 };

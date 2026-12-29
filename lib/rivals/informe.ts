@@ -123,6 +123,13 @@ export type JugadorOnce = {
   demarcacion?: Demarcacion;
   /** La nota de BeSoccer, "7.1". */
   nota?: string;
+  /**
+   * Sitio medio de sus toques en el partido, sólo en los onces de Opta
+   * (29/12/2026): x hacia la portería rival (0-100) e y = 100 la banda
+   * izquierda. Lo usa el once sugerido para la línea y el lado de cada uno.
+   */
+  x?: number;
+  y?: number;
 };
 
 /** Uno del banquillo. */

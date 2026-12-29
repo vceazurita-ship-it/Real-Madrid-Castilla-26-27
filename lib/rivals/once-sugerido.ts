@@ -36,7 +36,7 @@ import {
   type Partido,
 } from "@/lib/rivals/informe";
 
-import { asignaTitulares, DIBUJOS, DIBUJO_POR_DEFECTO, dibujoDeCampo } from "@/lib/rivals/campograma-motor";
+import { asignaTitulares, DIBUJOS, DIBUJO_POR_DEFECTO, dibujoDeCampo, hungaro, type BloqueOnce } from "@/lib/rivals/campograma-motor";
 
 /* Sólo funciones, así que el ciclo con posiciones-temporada (que usa `indiceDeLaHoja`) no molesta. */
 import { dibujoParecido, leePosicionesDeLaTemporada } from "@/lib/rivals/posiciones-temporada";
@@ -100,6 +100,8 @@ export type OnceSugerido = {
    * de dejar un once de nueve sin explicación.
    */
   sinFicha: string[];
+  /** Cuántos se han colocado por su sitio en los onces de Opta (29/12/2026). */
+  conOpta?: number;
 };
 
 /* ------------------------------------------------------------------ */
@@ -262,6 +264,94 @@ function cuentaHabituales(
   return { candidatos: [...candidatos.values()], sinFicha: [...sinFicha] };
 }
 
+/*
+| DÓNDE JUEGA DE VERDAD, CON OPTA (29/12/2026, el analista: «que el once que
+| por defecto pongas tenga más sentido tanto en los quiénes como en la
+| estructura; obtén la idea de Wyscout y de Opta»). BeSoccer no da el lado y
+| el orden de Opta tampoco; el sitio medio de los toques de cada titular sí
+| (los onces de Opta lo traen desde rivals-informe-opta.cjs). En cada partido
+| se reparte el campo entre sus diez de campo —el más retrasado abajo, el más
+| adelantado arriba, el de más a la izquierda a la izquierda—, así un lateral
+| que sube mucho sigue siendo el de su banda y no se confunde con un extremo
+| de otro equipo. Se promedia con el mismo peso por lo reciente.
+*/
+/** De cada jugador: bloque del dibujo → cuánto ha jugado ahí (con el peso por lo reciente). */
+type VotosOpta = Map<string, Map<string, number>>;
+
+/* La línea que da Opta, como pista y no como regla (su «Defender» incluye a
+   veces a un carrilero o a un pivote): alto del campograma de cada una. */
+const ALTO_DE_DEMARCACION: Record<string, number> = { DF: 0.76, MC: 0.5, DL: 0.18 };
+
+function votosDeOpta(alineaciones: OncePartido[], plantilla: JugadorDeLaHoja[], bloques: BloqueOnce[]): VotosOpta {
+  const busca = indiceDeLaHoja(plantilla);
+  const salida: VotosOpta = new Map();
+  const huecos = bloques.filter((b) => b.key !== "por");
+
+  alineaciones.forEach((once, indice) => {
+    const campo = once.jugadores.filter((j) => j.puesto !== 1 && j.demarcacion !== "PT" && Number.isFinite(j.x) && Number.isFinite(j.y));
+
+    if (campo.length !== huecos.length) return;
+
+    const xs = campo.map((j) => j.x as number);
+    const ys = campo.map((j) => j.y as number);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+
+    if (x1 - x0 < 10 || y1 - y0 < 20) return;
+
+    /* Al idioma del campograma: x 0 = izquierda (Opta: y = 100), y 0 = ataque. */
+    const sitio = campo.map((j) => ({
+      cx: 0.1 + 0.8 * (1 - ((j.y as number) - y0) / (y1 - y0)),
+      cy: 0.8 - 0.69 * (((j.x as number) - x0) / (x1 - x0)),
+      alto: ALTO_DE_DEMARCACION[j.demarcacion ?? ""],
+    }));
+
+    /* Los diez a la vez en los diez huecos: el de más a la izquierda de atrás es el lateral izquierdo aunque toque arriba. */
+    const coste = huecos.map((bloque) =>
+      sitio.map((s) => {
+        const ancho = (bloque.anchorX - s.cx) ** 2;
+        const alto = (bloque.anchorY - s.cy) ** 2;
+        const pista = s.alto == null ? 0 : (bloque.anchorY - s.alto) ** 2 * 0.8;
+
+        return ancho + alto + pista;
+      }),
+    );
+
+    const peso = pesoDe(indice, alineaciones.length);
+
+    hungaro(coste).forEach((j, fila) => {
+      if (j < 0 || j >= campo.length) return;
+
+      const enLaHoja = busca(campo[j]);
+
+      if (!enLaHoja) return;
+
+      const suyos = salida.get(enLaHoja.clave) ?? new Map<string, number>();
+
+      suyos.set(huecos[fila].key, (suyos.get(huecos[fila].key) ?? 0) + peso);
+      salida.set(enLaHoja.clave, suyos);
+    });
+  });
+
+  return salida;
+}
+
+/** El puesto del catálogo que representa a un bloque del dibujo. */
+function slotDeBloque(bloque: BloqueOnce): { slot: string; lado: -1 | 0 | 1 } {
+  const lado = (bloque.lado ?? 0) as -1 | 0 | 1;
+  const familia = bloque.admite[0];
+  const slot =
+    familia === "lateral" ? (lado < 0 ? "li" : "ld")
+    : familia === "central" ? "dfc"
+    : familia === "pivote" ? "mc"
+    : familia === "interior" ? "int"
+    : familia === "mediapunta" ? "mp"
+    : familia === "extremo" ? (lado < 0 ? "ei" : "ed")
+    : familia === "delantero" ? "dc"
+    : "por";
+
+  return { slot, lado };
+}
+
 /** La estructura que más ha repetido en lo que se ha mirado. */
 function estructuraMasRepetida(
   alineaciones: OncePartido[],
@@ -348,7 +438,18 @@ export function sugiereOnce(
 
   /* Toda la plantilla es candidata: quien ha jugado pesa lo que ha jugado y
      el resto sólo entra si su puesto se queda sin nadie. */
-  const lee = (jugador: JugadorDeLaHoja) => sitios.get(jugador.clave) ?? { slot: jugador.slot, lado: jugador.lado ?? 0 };
+  /* Con sitio de Opta (los onces de Opta de lo mirado), manda dónde ha jugado de verdad en este dibujo. */
+  const votos = votosDeOpta(alineaciones, plantilla, bloques);
+  const porOpta = new Map<string, { slot: string; lado: -1 | 0 | 1 }>();
+  votos.forEach((suyos, clave) => {
+    const jugador = plantilla.find((uno) => uno.clave === clave);
+    /* El portero se queda en la portería: ni Opta ni nadie lo cambia de sitio. */
+    if (!jugador || (sitios.get(clave)?.slot ?? jugador.slot) === "por") return;
+    const [mejor] = [...suyos.entries()].sort((a, b) => b[1] - a[1]);
+    const bloque = bloques.find((b) => b.key === mejor?.[0]);
+    if (bloque) porOpta.set(clave, slotDeBloque(bloque));
+  });
+  const lee = (jugador: JugadorDeLaHoja) => porOpta.get(jugador.clave) ?? sitios.get(jugador.clave) ?? { slot: jugador.slot, lado: jugador.lado ?? 0 };
   /* Los marcados a mano (once a medias), primero y en su hueco más cercano (`rellena`): nunca se quedan fuera. */
   const fijos = new Set(opciones.fijos ?? []);
   const huecoFijo = new Map<string, string>();
@@ -390,6 +491,7 @@ export function sugiereOnce(
     alineaciones: alineaciones.length,
     conAmistosos,
     sinFicha,
+    conOpta: porOpta.size,
   };
 }
 
@@ -401,5 +503,5 @@ export function explicaSugerencia(sugerido: OnceSugerido) {
 
   return `${sugerido.estructura} · ${cuantas}${
     sugerido.conAmistosos ? " (con pretemporada)" : ""
-  }`;
+  }${sugerido.conOpta ? ` · sitios de Opta` : ""}`;
 }

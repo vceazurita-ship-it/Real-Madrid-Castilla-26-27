@@ -254,6 +254,60 @@ const ORDEN_LINEA = { PT: 0, DF: 1, MC: 2, DL: 3, "": 4 };
  * Lo que interesa de un partido de Opta, con los dos lados y los nombres de
  * BeSoccer. `conocidosPorTeam`: teamId → lista de `conocidosDe`.
  */
+/*
+| EL SITIO DE CADA TITULAR (29/12/2026, el analista: «que el once que pongas
+| tenga más sentido en los quiénes y en la estructura»). El sitio medio de sus
+| toques en el partido (x hacia la portería rival, y = 100 la banda izquierda,
+| como lo da Opta), con cinco toques o más. El once sugerido lo usa para saber
+| la línea y el lado de cada uno, que BeSoccer no da y el orden de Opta tampoco.
+*/
+const NO_ES_TOQUE = new Set(["FreeKick", "Corner", "Challenge", "AttemptedTackle", "Foul"]);
+function sitiosDelPartido(eventos) {
+  const suma = new Map();
+  for (const e of eventos) {
+    if (!e.jugadorId || NO_ES_TOQUE.has(e.tipo)) continue;
+    const x = Number(e.x);
+    const y = Number(e.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || (x === 0 && y === 0)) continue;
+    const m = suma.get(e.jugadorId) ?? { x: 0, y: 0, n: 0 };
+    m.x += x;
+    m.y += y;
+    m.n += 1;
+    suma.set(e.jugadorId, m);
+  }
+  const salida = new Map();
+  for (const [id, m] of suma) if (m.n >= 5) salida.set(id, { x: Math.round(m.x / m.n), y: Math.round(m.y / m.n) });
+  return salida;
+}
+
+/**
+ * Pone el sitio a los titulares de los onces de Opta que ya estaban en el
+ * informe sin él (los de antes del 29/12). Por dorsal, dentro de su equipo; no
+ * toca nada más (goles, resultados y clasificación se quedan como estaban).
+ */
+function anadeSitios(doc, porPartido) {
+  let puestos = 0;
+  for (const equipo of Object.values(doc.porId)) {
+    for (const once of equipo.onces ?? []) {
+      if (once.origen !== "opta" || !porPartido.has(once.partidoId)) continue;
+      const { docOpta, mapa } = porPartido.get(once.partidoId);
+      const team = filas(docOpta.equipos).find((e) => mapa.get(e.equipo) === equipo.slug);
+      if (!team) continue;
+      const sitio = sitiosDelPartido(filas(docOpta.eventos));
+      const porDorsal = new Map(filas(docOpta.jugadores).filter((j) => j.teamId === team.teamId && Number(j.GS) === 1).map((j) => [String(j.dorsal ?? ""), j.playerId]));
+      for (const j of once.jugadores ?? []) {
+        if (j.x != null) continue;
+        const s = sitio.get(porDorsal.get(String(j.dorsal ?? "")));
+        if (!s) continue;
+        j.x = s.x;
+        j.y = s.y;
+        puestos++;
+      }
+    }
+  }
+  return puestos;
+}
+
 function leePartidoOpta(doc, conocidosPorTeam) {
   const jugadores = filas(doc.jugadores);
   const eventos = filas(doc.eventos);
@@ -308,6 +362,7 @@ function leePartidoOpta(doc, conocidosPorTeam) {
     const m = media.get(id);
     return m && m.n ? m.y / m.n : 50;
   };
+  const sitio = sitiosDelPartido(eventos);
   const cambiosRaw = marcas.filter((m) => m.tipo === "cambio");
   const entraDe = new Map(cambiosRaw.map((m) => [m.entraId, minutoDe(m.parte, m.segundo)]));
   const once = (team) => {
@@ -322,6 +377,7 @@ function leePartidoOpta(doc, conocidosPorTeam) {
         nombre: nombre(j.playerId),
         foto: nombres.get(j.playerId)?.foto ?? "",
         demarcacion: dem || nombres.get(j.playerId)?.demarcacion || "",
+        ...(sitio.get(j.playerId) ?? {}),
       }));
     /* Los suplentes que salieron: Opta sólo guarda a quien jugó (los del banquillo sin minutos no vienen). */
     const suplentes = suyos
@@ -613,6 +669,60 @@ async function main() {
     `Clasificación recalculada frente a la de BeSoccer: ${difiere(recalculada.total, base.total)} filas distintas en total, ${difiere(recalculada.local, base.local)} en local, ${difiere(recalculada.visitante, base.visitante)} en visitante.`,
   );
 
+  /* Los onces de Opta que ya estaban sin el sitio de cada titular (29/12/2026). */
+  const leeDocOpta = async (partidoOpta) => {
+    const clave = `opta:directo:${partidoOpta}`;
+    const { data: fs1 } = await sb.from("app_documents").select("updated_at").eq("key", clave).maybeSingle();
+    if (!fs1?.updated_at) return null;
+    const fichero = path.join(CARPETA_PARTIDOS, `${partidoOpta}.json`);
+    let guardado = leeJson(fichero, null);
+    if (!guardado || guardado.updated_at !== fs1.updated_at) {
+      const { data: fila } = await sb.from("app_documents").select("data, updated_at").eq("key", clave).maybeSingle();
+      if (!fila?.data) return null;
+      guardado = { updated_at: fila.updated_at, data: fila.data };
+      guardaJson(fichero, guardado);
+    }
+    return guardado.data;
+  };
+  const sinSitio = new Set();
+  for (const equipo of Object.values(informe.porId)) {
+    for (const once of equipo.onces ?? []) {
+      if (once.origen === "opta" && (once.jugadores ?? []).some((j) => j.x == null)) sinSitio.add(once.partidoId);
+    }
+  }
+  const paraSitios = new Map();
+  for (const p of liga) {
+    if (!sinSitio.has(p.id) || !p.jugado) continue;
+    const o = partidoDeOpta(p, archivo, mapa);
+    if (!o) continue;
+    const docOpta = await leeDocOpta(o.partido);
+    if (docOpta) paraSitios.set(p.id, { docOpta, mapa });
+  }
+  if (paraSitios.size) console.log(`Sitio de los titulares: ${paraSitios.size} onces de Opta por completar.`);
+
+  if (!nuevos.length && paraSitios.size) {
+    const doc = structuredClone(informe);
+    const puestos = anadeSitios(doc, paraSitios);
+    if (!puestos) {
+      console.log("RESUMEN: sin sitios que añadir");
+      return 0;
+    }
+    if (!ESCRIBIR) {
+      console.log(`RESUMEN: en seco: ${puestos} titulares con su sitio (añade --escribir)`);
+      return 0;
+    }
+    const nuevoSello = new Date().toISOString();
+    const { data: hecho, error: e4 } = await sb.from("app_documents").update({ data: doc, updated_at: nuevoSello }).eq("key", CLAVE).eq("updated_at", filaInforme.updated_at).select("key");
+    if (e4) throw new Error(e4.message);
+    if (!hecho?.length) {
+      console.log("RESUMEN: el informe ha cambiado mientras tanto; se repite en la siguiente pasada");
+      return 1;
+    }
+    guardaJson(FICHERO_ESTADO, { archivo: sello(ARCHIVO), firma, informe: nuevoSello, hechoEn: nuevoSello });
+    console.log(`RESUMEN: ${puestos} titulares de los onces de Opta con su sitio en el campo`);
+    return 0;
+  }
+
   if (!nuevos.length) {
     guardaJson(FICHERO_ESTADO, { archivo: sello(ARCHIVO), firma, informe: sello(CLAVE), hechoEn: new Date().toISOString() });
     console.log(`RESUMEN: el informe ya tiene todo lo que Opta ha jugado (${jugadosDe(informe)} partidos de liga)`);
@@ -667,6 +777,7 @@ async function main() {
   }
 
   const { doc, marcados, clasificacion } = completaInforme(informe, leidos, new Date().toISOString());
+  if (paraSitios.size) console.log(`Sitio de los titulares: ${anadeSitios(doc, paraSitios)} puestos en onces de antes.`);
 
   /* Seguros: nunca menos partidos ni menos equipos. */
   const antesJugados = jugadosDe(informe);

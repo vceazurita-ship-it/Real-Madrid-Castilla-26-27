@@ -511,10 +511,34 @@ export function plantillaDeLaHoja(filasHoja: Fila[], equipo: string): JugadorDeL
 }
 
 /** Su sistema más usado según Wyscout, en el vocabulario del campograma («4-3-3»), como en /rivals; null sin Wyscout. */
-export function dibujoDeWyscout(sistemas: { partidos: number; lista: { sistema: string }[] } | null | undefined): string | null {
+export function dibujoDeWyscout(sistemas: SistemasWyscout | null | undefined): string | null {
+  const elegido = sistemaDeWyscout(sistemas);
+  return elegido ? dibujoParecido(elegido.sistema) : null;
+}
+
+export type SistemasWyscout = { partidos: number; lista: { sistema: string; veces?: number }[]; ultimos?: string[] };
+
+/**
+ * EL SISTEMA DE WYSCOUT QUE MANDA (29/12/2026, el analista: «que el once por
+ * defecto tenga más sentido en la estructura»). El más usado de la temporada,
+ * salvo que en sus últimos cinco partidos haya salido con otro en tres o más:
+ * entonces ha cambiado y manda el de ahora («4 de sus últimos 5»).
+ */
+export function sistemaDeWyscout(
+  sistemas: SistemasWyscout | null | undefined,
+): { sistema: string; veces: number; de: number; reciente: boolean } | null {
   const primero = sistemas?.lista[0];
   if (!sistemas || !primero || sistemas.partidos === 0) return null;
-  return dibujoParecido(primero.sistema);
+  const ultimos = sistemas.ultimos ?? [];
+  if (ultimos.length >= 3) {
+    const cuenta = new Map<string, number>();
+    for (const s of ultimos) cuenta.set(s, (cuenta.get(s) ?? 0) + 1);
+    const [reciente, veces] = [...cuenta.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (veces >= 3 && dibujoParecido(reciente) !== dibujoParecido(primero.sistema)) {
+      return { sistema: reciente, veces, de: ultimos.length, reciente: true };
+    }
+  }
+  return { sistema: primero.sistema, veces: primero.veces ?? 0, de: sistemas.partidos, reciente: false };
 }
 
 /**
