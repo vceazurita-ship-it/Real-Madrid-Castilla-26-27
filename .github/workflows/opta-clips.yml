@@ -61,11 +61,14 @@ jobs:
           # instalación a medias por el script de ffmpeg-static y faltaba hasta
           # typescript. Se instala sin scripts y se reconstruye sólo ffmpeg-static,
           # como en la jornada nocturna.
-          npm install --no-audit --no-fund --ignore-scripts @supabase/supabase-js@2 postgres@3.4.5 typescript ffmpeg-static @napi-rs/canvas > /dev/null
+          # 29/12/2026: typescript@latest ya es la 7 (la nativa), sin transpileModule
+          # ni require: el cargador de .ts pide la 5, la misma que la web.
+          npm install --no-audit --no-fund --ignore-scripts @supabase/supabase-js@2 postgres@3.4.5 typescript@5.9.3 ffmpeg-static @napi-rs/canvas > /dev/null
           npm rebuild ffmpeg-static > /dev/null
           for m in typescript ffmpeg-static @napi-rs/canvas @supabase/supabase-js postgres; do
             [ -e "node_modules/$m/package.json" ] || { echo "Falta $m tras npm install"; exit 1; }
           done
+          node -e "if (typeof require('./node_modules/typescript').transpileModule !== 'function') { console.log('typescript sin transpileModule'); process.exit(1) }"
           ln -s "$RUNNER_TEMP/dep/node_modules" "$GITHUB_WORKSPACE/node_modules"
       - name: Clips del último partido del Castilla
         id: clips
