@@ -31,18 +31,21 @@ export type Metricas = {
   m: number;
   mMin: number;
   bandas: number[];
-  /** HSR: metros a más de 19,8 km/h. */
+  /** HSR: metros a más de 21 km/h (umbral de los preparadores desde el 29/12/2026; antes 19,8). */
   hsr: number;
   hsrMin: number;
+  /** VHSR: metros a más de 24 km/h; m28: a más de 28 (sprint). Desde el 29/12/2026. */
+  vhsr?: number;
+  m28?: number;
   /** HMLD: metros con potencia metabólica > 25,5 W/kg (velocidad y aceleración). */
   hmld?: number;
   hmldMin?: number;
-  /** Distancia explosiva: la parte del HMLD por debajo de 19,8 km/h. */
+  /** Distancia explosiva: la parte del HMLD por debajo de 21 km/h. */
   expl?: number;
   explMin?: number;
   sprintM: number;
   sprints: number;
-  /** Esfuerzos a más de 19,8 km/h de al menos 1 s. */
+  /** Esfuerzos a más de 21 km/h de al menos 1 s. */
   esfAI: number;
   acc: number;
   dec: number;
@@ -188,7 +191,8 @@ export type PartidoCondicional = {
   /** Controles fuera del ajuste (03/12/2026, auditoría). */
   controles?: Controles;
   acciones?: AccionesPartido;
-  reglas: { bandas: number[]; hsr: number; sprint: number; acc: number; dec: number; transicion: number; sprintMinS: number; accMinS: number; potenciaAlta?: number };
+  /* 29/12/2026: vhsr (24) y sprint28 (28), desde la versión 2 del motor. */
+  reglas: { bandas: number[]; hsr: number; vhsr?: number; sprint: number; sprint28?: number; acc: number; dec: number; transicion: number; sprintMinS: number; accMinS: number; potenciaAlta?: number };
   momentos: Record<ClaveMomento, string>;
   /** linea: [parte, minuto, segundos con balón, sin balón, parado]. */
   equipo: {

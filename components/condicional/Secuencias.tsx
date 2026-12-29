@@ -32,7 +32,7 @@ import { hrefJugador } from "@/components/individual/EnlacesJugador";
 import { basePerdidas, hrefPlanRival, useEstrecho, useParametro } from "@/components/condicional/utiles";
 import { enlaceConPartido } from "@/lib/post-partido";
 import { DOC_INDICE_CONDICIONAL, fmt, nombresCortos, type FilaIndice, type IndiceCondicional, type PartidoCondicional } from "@/lib/condicional";
-import { maxJugador, otrosConResumen, refEquipo, textoRefEquipo } from "@/lib/condicional-referencia";
+import { maxJugador, refEquipo, textoRefEquipo, ultimosAntes } from "@/lib/condicional-referencia";
 import type { ResumenComparativa } from "@/lib/condicional-partidos";
 import { LlevarAlMicrociclo } from "@/components/microciclo/LlevarAlMicrociclo";
 
@@ -285,7 +285,7 @@ function JugadaViva({ s, doc, t, nombres }: { s: Secuencia; doc: DocSecuencias; 
       {s.carreras
         .filter((c) => c[6] <= t)
         .map((c, k) => {
-          const sprint = c[7] != null ? c[7] === 1 : c[5] > 25.2;
+          const sprint = c[7] != null ? c[7] === 1 : c[5] > 24;
           const ancho = sprint ? 4 : 2.5;
           const col = sprint ? "#FF6B6B" : ORO;
           return (
@@ -311,11 +311,12 @@ function JugadaViva({ s, doc, t, nombres }: { s: Secuencia; doc: DocSecuencias; 
       {/* Los nuestros: dorsal, color por velocidad. */}
       {ahora.map(({ id, p, v }) => {
         const j = doc.jugadores[id];
-        const fill = v > 25.2 ? "#FF6B6B" : v > 19.8 ? ORO : "#F4F6FA";
+        /* 29/12/2026: umbrales de los preparadores (HSR 21, sprint 24; antes 19,8 y 25,2). */
+        const fill = v > 24 ? "#FF6B6B" : v > 21 ? ORO : "#F4F6FA";
         return (
           <g key={id} transform={`translate(${sx(p[0])},${sy(p[1])})`}>
             <title>{`${j?.nombre ?? id} · ${fmt(v)} km/h`}</title>
-            {v > 19.8 && <circle r={24 * k} fill={fill} opacity={0.22} />}
+            {v > 21 && <circle r={24 * k} fill={fill} opacity={0.22} />}
             <circle r={17 * k} fill={j?.puesto === "Goalkeeper" ? "#36C2B4" : fill} stroke="#0B0F14" strokeWidth={2.5 * k} />
             <text y={6 * k} fontSize={16 * k} fontWeight={800} textAnchor="middle" fill="#0B0F14">
               {j?.dorsal ?? ""}
@@ -342,7 +343,7 @@ function MapaCarreras({ lista, sel, elige, jugador }: { lista: Secuencia[]; sel:
   return (
     <Cesped etiqueta="Todas las carreras rápidas de las jugadas elegidas">
       {todas.map(({ s, c }, k) => {
-        const ancho = (c[7] != null ? c[7] === 1 : c[5] > 25.2) ? 4.5 : 2.5;
+        const ancho = (c[7] != null ? c[7] === 1 : c[5] > 24) ? 4.5 : 2.5;
         const activa = s.i === sel;
         return (
           <g key={k} opacity={activa ? 1 : 0.6} className="cursor-pointer" onClick={() => elige(s.i)}>
@@ -831,7 +832,7 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
   | LA REFERENCIA DEL TITULAR (16/12/2026, jueces: «"7 de 56 acabaron mal" necesita
   | su referencia»). Cómo acabó cada jugada no se guarda por partido en el índice:
   | eso no se compara. Lo que sí: las pérdidas y los robos en juego y los minutos de
-  | cada fase, frente a la media de los otros partidos con GPS (refEquipo).
+  | cada fase, frente a la media de los 3 últimos partidos con GPS antes de este (refEquipo, 29/12/2026).
   */
   const refFase = (() => {
     if (!unaFase) return "";
@@ -875,7 +876,7 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
       if (!xs.length) return null;
       const coste = xs.reduce((a, x) => a + x.equipo.hmldMin, 0) / xs.length;
       const peor = PEOR_ORDEN.find((d) => xs.some((x) => x.desenlace === d));
-      /* 16/12/2026 (jueces: «cada tarjeta con la media de los otros partidos y su rango»): la carga alta de TODO el tiempo de esa fase (el resumen del índice), hoy frente a los otros partidos con GPS. */
+      /* 16/12/2026 (jueces: «cada tarjeta con la media de los otros partidos y su rango»): la carga alta de TODO el tiempo de esa fase (el resumen del índice), hoy frente a sus 3 últimos partidos con GPS (29/12/2026). */
       const hoyFase = filaHoy?.momentos?.[f]?.hmldMin ?? null;
       const ref = refEquipo(todosIdx, p.partido, (c) => c.momentos?.[f]?.hmldMin);
       return { f, n: xs.length, coste, malas: xs.filter(malo).length, peor: peor ? { t: DESENLACE[peor].t, n: xs.filter((x) => x.desenlace === peor).length } : null, hoyFase, ref };
@@ -896,12 +897,12 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
   | QUÉ ENTRENAMOS TRAS LAS MÁS EXIGENTES (16/12/2026, jueces: «una tarea que mida la
   | reacción en los 10 s tras perder, con el objetivo de la mediana de HMLD tras
   | pérdida de los otros partidos»). Hoy: la carga alta de todo el tiempo «tras
-  | perder» del resumen del índice; la referencia, la mediana de los otros partidos
-  | con GPS. Respeta el interruptor «Qué entrenar».
+  | perder» del resumen del índice; la referencia, la mediana de los 3 últimos partidos
+  | con GPS antes de este (29/12/2026, como los preparadores; antes, de todos los demás). Respeta el interruptor «Qué entrenar».
   */
   const reaccion = (() => {
     const hoy = filaHoy?.momentos?.transDef?.hmldMin ?? null;
-    const xs = otrosConResumen(todosIdx, p.partido)
+    const xs = ultimosAntes(todosIdx, p.partido)
       .map((f) => (f as FilaIndice & { comparativa?: ResumenComparativa }).comparativa?.momentos?.transDef?.hmldMin)
       .filter((v): v is number => v != null && Number.isFinite(v))
       .sort((a, b) => a - b);
@@ -921,7 +922,7 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
       {/*
       | Rediseño visual (16/12/2026, jueces: «9 líneas de texto arriba»): un titular de una
       | línea y tres tarjetas de fase (cifra grande, anillo del % que acabó mal y la marca de
-      | la media de los otros partidos); todo lo demás, al ⓘ.
+      | la media de sus 3 últimos partidos con GPS); todo lo demás, al ⓘ.
       */}
       <section className="rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.05] to-transparent p-4">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -945,7 +946,7 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
               </span>
             ) : null}
             <span className="mt-1.5 block">
-              Tarjetas: la cifra es la carga alta (HMLD por jugador de campo y minuto) de todo el tiempo de esa fase, la misma que Equipo (no la media de las jugadas, que da otra cifra); el anillo, el % de sus jugadas que acabó mal, dudosas fuera. La barra de debajo, esa cifra con la banda del rango y la marca de la media {textoRefEquipo(resumenMomentos.find((m) => m.ref)?.ref ?? null) || "de los otros partidos"}. Toca una para verlas. «Más exigentes» y «Las más caras» dejan atrás las jugadas de menos de {MIN_EXIGENTE} s (siguen en la lista): en unos segundos cualquier ritmo sale altísimo.
+              Tarjetas: la cifra es la carga alta (HMLD por jugador de campo y minuto) de todo el tiempo de esa fase, la misma que Equipo (no la media de las jugadas, que da otra cifra); el anillo, el % de sus jugadas que acabó mal, dudosas fuera. La barra de debajo, esa cifra con la banda del rango y la marca de la media {textoRefEquipo(resumenMomentos.find((m) => m.ref)?.ref ?? null) || "de sus 3 últimos partidos con GPS"}. Toca una para verlas. «Más exigentes» y «Las más caras» dejan atrás las jugadas de menos de {MIN_EXIGENTE} s (siguen en la lista): en unos segundos cualquier ritmo sale altísimo.
             </span>
             {notaDudosas ? <span className="mt-1.5 block">{notaDudosas}.</span> : null}
             {notaPresion ? <span className="mt-1.5 block">{notaPresion}.</span> : null}
@@ -1198,7 +1199,7 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
             titulo={mapa === "viva" ? `${enMinuto(s)} · ${NOMBRE[s.fase]}` : mapa === "carreras" ? "Todas las carreras rápidas" : "El camino del bloque"}
             info={
               mapa === "viva"
-                ? "Los nuestros con su estela de 4 s (oro: a más de 19,8 km/h; rojo: sprint), el bloque y el balón de Opta (rojo: toque del rival). ← → jugada · espacio, pausa."
+                ? "Los nuestros con su estela de 4 s (oro: a más de 21 km/h; rojo: sprint), el bloque y el balón de Opta (rojo: toque del rival). ← → jugada · espacio, pausa."
                 : mapa === "carreras"
                   ? `Las de las ${lista.length} jugadas elegidas, del color de su fase; el grosor, sprint. Toca una para abrir su jugada.`
                   : "El centro de nuestros jugadores de campo: de dónde sale (punto blanco) y adónde llega; el color, cómo acabó."
@@ -1328,11 +1329,11 @@ function Jugadas({ p, doc, abre, unSolo }: { p: PartidoCondicional; doc: DocSecu
               <b className="text-white">Qué se cuenta:</b> la carga alta (HMLD) por jugador de campo y minuto en los 10 s tras cada pérdida (GPS), y cuántos llegan a 8 m del balón a los 5 s (vídeo).
             </p>
             <p className="mt-0.5">
-              <b className="text-white">Objetivo:</b> hoy {fmt(reaccion.hoy, 1)} m/min → ≥ {fmt(reaccion.med, 1)} m/min, la mediana de los otros {reaccion.n} partidos con GPS (de {fmt(reaccion.min, 1)} a {fmt(reaccion.max, 1)}).
+              <b className="text-white">Objetivo:</b> hoy {fmt(reaccion.hoy, 1)} m/min → ≥ {fmt(reaccion.med, 1)} m/min, la mediana de sus {reaccion.n} últimos partidos con GPS (de {fmt(reaccion.min, 1)} a {fmt(reaccion.max, 1)}).
             </p>
             <LlevarAlMicrociclo
               className="mt-2"
-              texto={`MD-4 · Tras perder: ${ENTRENAMOS.transDef} Qué contar: carga alta (HMLD) por jugador y minuto en los 10 s tras cada pérdida. Objetivo: ≥ ${fmt(reaccion.med, 1)} m/min (mediana de los otros ${reaccion.n} partidos con GPS; hoy ${fmt(reaccion.hoy, 1)}).`}
+              texto={`MD-4 · Tras perder: ${ENTRENAMOS.transDef} Qué contar: carga alta (HMLD) por jugador y minuto en los 10 s tras cada pérdida. Objetivo: ≥ ${fmt(reaccion.med, 1)} m/min (mediana de sus ${reaccion.n} últimos partidos con GPS; hoy ${fmt(reaccion.hoy, 1)}).`}
             />
           </div>
         )}
@@ -1432,8 +1433,8 @@ function Ficha({ s, doc, p, nombres, abre, pos, de, todos }: { s: Secuencia; doc
           [
             ["Carga alta", fmt(s.equipo.hmldMin, 1), "m/min", "Carga alta (HMLD) por jugador de campo y minuto"],
             ["Ritmo", fmt(s.equipo.mMin), "m/min", "Metros por minuto por jugador de campo"],
-            ["HSR", fmt(s.equipo.hsr), "m", "Metros a más de 19,8 km/h, entre todos"],
-            ["Sprints", fmt(s.equipo.sprints), "", "Sprints de 25,2 km/h o más, entre todos"],
+            ["HSR", fmt(s.equipo.hsr), "m", "Metros a más de 21 km/h, entre todos"],
+            ["Sprints", fmt(s.equipo.sprints), "", "Carreras con 1 s o más a más de 24 km/h, entre todos"],
           ] as const
         ).map(([t, v, u, ti]) => (
           <div key={t} className="rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2" title={ti}>

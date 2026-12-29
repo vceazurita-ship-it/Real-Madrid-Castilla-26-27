@@ -9,7 +9,8 @@
 | referencia: quién llega justo o sobrado y qué hace en MD+1 y MD+2.» Una fila por
 | jugador de campo con GPS fiable del partido abierto: minutos, metros, HSR,
 | sprints, aceleraciones + frenadas y picos de 1′ y 5′, cada cifra en % de SU
-| media (sus otros partidos de 45′ o más, refJugador) y el semáforo de
+| media (sus 3 últimos partidos de 45′ o más antes de este, refJugador, desde el
+| 29/12/2026) y el semáforo de
 | decisionLunes con su regla a la vista. Los de menos de 45′, lo que les falta
 | frente a la mediana de su línea con el partido entero (faltaCompensa): es el
 | compensatorio que antes vivía aparte en «Carga del partido».
@@ -59,8 +60,8 @@ export const LINEA_SINGULAR: Record<string, string> = { Defender: "defensa", Mid
 type Col = { k: string; t: string; v: (j: JugadorResumen) => number | null; d: number; u: string; titulo: string };
 const COLS: Col[] = [
   { k: "m", t: "Metros", v: (j) => j.m, d: 0, u: "m", titulo: "metros del partido" },
-  { k: "hsr", t: "HSR", v: (j) => j.hsr, d: 0, u: "m", titulo: "metros a más de 19,8 km/h" },
-  { k: "spr", t: "Sprints", v: (j) => j.sprints, d: 0, u: "", titulo: "esfuerzos a más de 25,2 km/h, 1 s o más" },
+  { k: "hsr", t: "HSR", v: (j) => j.hsr, d: 0, u: "m", titulo: "metros a más de 21 km/h" },
+  { k: "spr", t: "Sprints", v: (j) => j.sprints, d: 0, u: "", titulo: "SPR: esfuerzos a más de 24 km/h de 0,5 s o más" },
   { k: "acc", t: "Acel.+fren.", v: (j) => j.accDec, d: 0, u: "", titulo: "aceleraciones y frenadas fuertes" },
   { k: "p1", t: "Pico 1′", v: (j) => j.pico.m1, d: 0, u: "m/min", titulo: "su mejor minuto (m/min)" },
   { k: "p5", t: "Pico 5′", v: (j) => j.pico.m5, d: 0, u: "m/min", titulo: "sus mejores 5 minutos seguidos (m/min)" },
@@ -125,7 +126,7 @@ export function baseFalta(f: FaltaRef, puesto: string | null) {
 export const textoReciente = (r: CargaReciente) => `${r.partidos.map((x) => (x.jornada ? `J${x.jornada}` : x.rival)).join(", ")}: ${fmt(r.hsr)} m de HSR en ${fmt(r.min)}′, el ${Math.round(r.pctHsr)} % de 3 veces su media`;
 
 /** La regla del semáforo, escrita una vez. */
-export const REGLA_LUNES = `Metros u HSR por encima del ${SEMAFORO.alto} % de su media → MD+1 recuperación, MD+2 sin alta intensidad · entre ${SEMAFORO.bajo} y ${SEMAFORO.alto} % → MD+1 recuperación, MD+2 normal · por debajo del ${SEMAFORO.bajo} % → MD+2 con alta intensidad · menos de ${MIN_REF_JUGADOR}′ → MD+1 compensatorio con lo que le falta frente a su línea. Su media: sus otros partidos de ${MIN_REF_JUGADOR}′ o más con GPS. Dentro de cada grupo, primero quien más carga trae de sus 3 últimos partidos (en «por debajo» y en el compensatorio, quien menos). Criterio de partida del área, ajustable.`;
+export const REGLA_LUNES = `Metros u HSR por encima del ${SEMAFORO.alto} % de su media → MD+1 recuperación, MD+2 sin alta intensidad · entre ${SEMAFORO.bajo} y ${SEMAFORO.alto} % → MD+1 recuperación, MD+2 normal · por debajo del ${SEMAFORO.bajo} % → MD+2 con alta intensidad · menos de ${MIN_REF_JUGADOR}′ → MD+1 compensatorio con lo que le falta frente a su línea. Su media: sus 3 últimos partidos de ${MIN_REF_JUGADOR}′ o más con GPS antes de este (como el panel de los preparadores). Dentro de cada grupo, primero quien más carga trae de sus 3 últimos partidos (en «por debajo» y en el compensatorio, quien menos). Criterio de partida del área, ajustable.`;
 
 /** La decisión en pocas palabras, para la pastilla («MD+2 sin AI», «Comp. −596 m HSR»). AI = alta intensidad. */
 export function decisionCorta(f: FilaLunes) {
@@ -197,11 +198,11 @@ export function PlantillaLunes({ filas, abre, hsrEquipo }: { filas: FilaLunes[];
           {general && hsrEquipo ? (
             <span className="mt-1.5 block">
               El equipo hizo {hsrEquipo.pct > 0 ? "+" : ""}
-              {Math.round(hsrEquipo.pct)} % de HSR por minuto frente a la media de los otros {hsrEquipo.n} partidos con GPS: fue un partido de mucha carrera rápida para casi todos.
+              {Math.round(hsrEquipo.pct)} % de HSR por minuto frente a la media de {hsrEquipo.n === 1 ? "su último partido" : `sus ${hsrEquipo.n} últimos partidos`} con GPS: fue un partido de mucha carrera rápida para casi todos.
             </span>
           ) : null}
           <span className="mt-1.5 block">
-            Mapa: cada punto, un jugador con {MIN_REF_JUGADOR}′ o más; metros (→) y HSR (↑) en % de su media (sus otros partidos de {MIN_REF_JUGADOR}′ o más con GPS). La caja, su nivel ({SEMAFORO.bajo}-{SEMAFORO.alto} % en los dos). Más no es mejor ni peor: dice cuánta carga lleva a la semana.
+            Mapa: cada punto, un jugador con {MIN_REF_JUGADOR}′ o más; metros (→) y HSR (↑) en % de su media (sus 3 últimos partidos de {MIN_REF_JUGADOR}′ o más con GPS antes de este). La caja, su nivel ({SEMAFORO.bajo}-{SEMAFORO.alto} % en los dos). Más no es mejor ni peor: dice cuánta carga lleva a la semana.
           </span>
           <span className="mt-1.5 block">Fichas: el aro, del color de su semáforo, con la mayor de sus dos cifras (metros u HSR en % de su media; con menos de {MIN_REF_JUGADOR}′, sus minutos); debajo, lo que toca (en el móvil, en corto: «Sin AI», «Con AI» o «Normal» es MD+2; «Comp.», MD+1 compensatorio; AI = alta intensidad). Las entradas cortas, juntas en una ficha.</span>
           <span className="mt-1.5 block">Tabla («Ver tabla»): cada celda, en % de su media (al pasar, la cifra y la base); «Últ. 3», el HSR de sus 3 últimos partidos frente a 3 veces su media. Con menos de {MIN_REF_JUGADOR}′ no hay % (la celda va en gris; la cifra, al pasar) y las entradas cortas comparten la decisión.</span>

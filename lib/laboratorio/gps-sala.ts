@@ -4,7 +4,8 @@
 | Ruptura, Gol explicado y Réplica:
 | - Velocidad: fuera nulos y lo que pase de 36 km/h; mediana de 3 y media de 3
 |   (si sale de posiciones, a 2 s y mediana de 5, y se rotula «estimada»).
-| - Alta intensidad ≥ 19,8 km/h; sprint ≥ 25,2 km/h sostenido 1 s.
+| - Alta intensidad ≥ 21 km/h; sprint ≥ 24 km/h (los umbrales de los preparadores
+|   desde el 29/12/2026, como el Condicional; antes 19,8 y 25,2).
 | - Distancias: el GPS va a ±4 m, así que ningún umbral por debajo de 5 m (3 m
 |   sólo en el remate) y todo redondeado al metro.
 | - Del rival sólo hay dónde toca el balón (Opta): la distancia al poseedor
@@ -14,8 +15,8 @@
 
 import { balonEn, decodifica, type DocGoles, type DocReplica, type EventoGol, type Explicacion, type Gol, type Punto } from "@/lib/laboratorio/replica";
 
-export const ALTA = 19.8;
-export const SPRINT = 25.2;
+export const ALTA = 21;
+export const SPRINT = 24;
 const TOPE = 36;
 
 /** La escala de velocidad, la misma en las tres pantallas. */
@@ -195,7 +196,7 @@ export function lecturaGol(doc: DocGoles, g: Gol, ex: Explicacion): LecturaGol {
       if (total) {
         const rapidos = [...reaccion.values()].filter((s) => s != null && s <= 2).length;
         /* 16/12/2026 (expertos): cada cifra dice su momento y su base. */
-        cifras.push({ etiqueta: "Al perder · corren hacia atrás", valor: `${rapidos} de ${total}`, nota: `de los ${total} que estaban por delante del balón, a más de 19,8 km/h en 2 s` });
+        cifras.push({ etiqueta: "Al perder · corren hacia atrás", valor: `${rapidos} de ${total}`, nota: `de los ${total} que estaban por delante del balón, a más de ${ALTA} km/h en 2 s` });
         momentos.push({ t: t0, dur: 4, cifra: `${rapidos} de ${total}`, nombre: "Pérdida", nota: "corren hacia atrás en 2 s", acento: rapidos * 2 >= total ? "#2FBF71" : "#E5484D" });
       }
     }
@@ -325,7 +326,7 @@ export function lecturaRuptura(
     cifras.push({ etiqueta: "Carrera", valor: `≈ ${Math.round(pk.v)} km/h`, nota: `${m != null ? `${Math.round(m)} m a alta intensidad` : "punta"}${pk.v >= SPRINT ? " · sprint" : ""}` });
     momentos.push({ t: tDe(pk.n), dur: 3, dorsal, nombre: apellido(clave), cifra: `${Math.round(pk.v)}`, unidad: "km/h", nota: pk.v >= SPRINT ? "sprint · estimado por GPS" : "punta · estimado por GPS", acento: pk.v >= SPRINT ? "#E5484D" : "#F2A93B" });
   }
-  /* Le acompañan: compañeros que pasan la línea del balón por encima de 19,8 en los 5 s después de recibir. */
+  /* Le acompañan: compañeros que pasan la línea del balón por encima de ALTA (21 km/h) en los 5 s después de recibir. */
   const acompanan: string[] = [];
   let conDato = 0;
   const bal = balonEn(j.trayecto, j.tSuyo);

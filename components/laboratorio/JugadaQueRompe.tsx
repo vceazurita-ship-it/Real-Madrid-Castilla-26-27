@@ -2568,7 +2568,7 @@ function SalaGps({
             style={{ color: "rgba(255,255,255,.5)" }}
           >
             Aro verde: le acompañan (pasan la línea del balón por encima de
-            19,8 km/h en los 5 s siguientes). GPS a 2 por segundo (±4 m): la
+            21 km/h en los 5 s siguientes). GPS a 2 por segundo (±4 m): la
             velocidad sale de la posición a 2 s y es aproximada.
           </p>
         </div>

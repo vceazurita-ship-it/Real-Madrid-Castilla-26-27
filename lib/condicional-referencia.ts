@@ -6,11 +6,14 @@
  * enseñe dos pestañas pierde la credibilidad del dato».
  *
  * Desde hoy TODAS las pestañas comparan con lo mismo, y lo escriben igual:
- *   · Equipo: la media de los OTROS partidos con GPS (el abierto nunca entra en su
- *     propia referencia), cada partido pesa lo mismo. Con su n, su rango (mín-máx)
- *     y su banda normal (percentiles 25-75).
- *   · Jugador: la media de SUS otros partidos de 45′ o más con GPS fiable (las
- *     entradas de 15′ inflan el m/min y no son la referencia de un titular).
+ *   · Equipo: la media de los 3 ÚLTIMOS partidos con GPS ANTERIORES al abierto
+ *     (como el panel de los preparadores, 29/12/2026: «es la media de los 3
+ *     últimos»; antes era la media de todos los demás), cada partido pesa lo
+ *     mismo. Con su n, su rango (mín-máx) y su banda normal (percentiles 25-75).
+ *     Si antes del abierto hay menos de 3, los que haya (y es «tendencia»).
+ *   · Jugador: la media de SUS 3 últimos partidos de 45′ o más con GPS fiable
+ *     anteriores al abierto (las entradas de 15′ inflan el m/min y no son la
+ *     referencia de un titular).
  *
  * Sale sólo del índice (fila.comparativa, lib/condicional-partidos.ts): nada de
  * bajarse los partidos enteros.
@@ -22,6 +25,8 @@ import type { JugadorResumen, ResumenComparativa } from "@/lib/condicional-parti
 export const MIN_REF_JUGADOR = 45;
 /** Con menos partidos que esto, la referencia es «tendencia». */
 export const MIN_REF_PARTIDOS = 3;
+/** Cuántos partidos anteriores entran en la referencia: los 3 últimos, como los preparadores. */
+export const ULTIMOS_REF = 3;
 
 type FilaC = FilaIndice & { comparativa?: ResumenComparativa };
 
@@ -66,13 +71,31 @@ function referenciaDe(valores: { v: number | null | undefined; j: number | null 
 /** Las filas del índice con resumen, sin el partido abierto. */
 export const otrosConResumen = (todos: FilaIndice[], partido: string) => (todos as FilaC[]).filter((f) => f.partido !== partido && f.comparativa);
 
-/** La referencia del EQUIPO para una cifra del resumen: los otros partidos con GPS. */
-export function refEquipo(todos: FilaIndice[], partido: string, val: (c: ResumenComparativa) => number | null | undefined): Referencia | null {
-  return referenciaDe(otrosConResumen(todos, partido).map((f) => ({ v: val(f.comparativa!), j: f.jornada ?? null })));
+/** La fecha del partido abierto (para quedarse con los anteriores). */
+const fechaDe = (todos: FilaIndice[], partido: string) => String(todos.find((f) => f.partido === partido)?.fecha ?? "9999");
+
+/** Los ULTIMOS_REF partidos con resumen anteriores al abierto, del más reciente hacia atrás. */
+export function ultimosAntes(todos: FilaIndice[], partido: string, n = ULTIMOS_REF): FilaC[] {
+  const hasta = fechaDe(todos, partido);
+  return otrosConResumen(todos, partido)
+    .filter((f) => String(f.fecha) < hasta)
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))
+    .slice(0, n);
 }
 
+/** La referencia del EQUIPO para una cifra del resumen: la media de sus 3 últimos partidos con GPS antes del abierto. */
+export function refEquipo(todos: FilaIndice[], partido: string, val: (c: ResumenComparativa) => number | null | undefined): Referencia | null {
+  return referenciaDe(ultimosAntes(todos, partido).map((f) => ({ v: val(f.comparativa!), j: f.jornada ?? null })));
+}
+
+const jornadasTexto = (r: Referencia) => {
+  const js = r.jornadas.filter((j): j is number => j != null).sort((a, b) => a - b);
+  return js.length ? ` (J${js.join(", J")})` : "";
+};
+
 /** Cómo se escribe la referencia del equipo, siempre igual. */
-export const textoRefEquipo = (r: Referencia | null) => (r ? `frente a la media de los otros ${r.n} ${r.n === 1 ? "partido" : "partidos"} con GPS${r.tendencia ? " (tendencia)" : ""}` : "");
+export const textoRefEquipo = (r: Referencia | null) =>
+  r ? `frente a la media de ${r.n === 1 ? "su último partido" : `sus ${r.n} últimos partidos`} con GPS${jornadasTexto(r)}${r.tendencia ? " (tendencia)" : ""}` : "";
 
 /** % de diferencia frente a la referencia (null si no hay). */
 export const difPct = (v: number | null | undefined, r: Referencia | null) => (v == null || !r || !r.media ? null : ((v - r.media) / Math.abs(r.media)) * 100);
@@ -85,11 +108,13 @@ export function serieJugador(todos: FilaIndice[], id: string): { fila: FilaIndic
     .sort((a, b) => String(a.fila.fecha).localeCompare(String(b.fila.fecha)));
 }
 
-/** La referencia de un JUGADOR para una cifra: sus otros partidos de 45′ o más. */
+/** La referencia de un JUGADOR para una cifra: sus 3 últimos partidos de 45′ o más antes del abierto. */
 export function refJugador(todos: FilaIndice[], partido: string, id: string, val: (j: JugadorResumen) => number | null | undefined, minimo = MIN_REF_JUGADOR): Referencia | null {
+  const hasta = fechaDe(todos, partido);
   return referenciaDe(
     serieJugador(todos, id)
-      .filter((x) => x.fila.partido !== partido && x.j.min >= minimo)
+      .filter((x) => x.fila.partido !== partido && String(x.fila.fecha) < hasta && x.j.min >= minimo)
+      .slice(-ULTIMOS_REF)
       .map((x) => ({ v: val(x.j), j: x.fila.jornada ?? null })),
   );
 }
@@ -104,7 +129,8 @@ export function maxJugador(todos: FilaIndice[], id: string, val: (j: JugadorResu
   return mejor;
 }
 
-export const textoRefJugador = (r: Referencia | null) => (r ? `frente a sus otros ${r.n} ${r.n === 1 ? "partido" : "partidos"} de ${MIN_REF_JUGADOR}′ o más${r.tendencia ? " (tendencia)" : ""}` : "");
+export const textoRefJugador = (r: Referencia | null) =>
+  r ? `frente a ${r.n === 1 ? "su último partido" : `sus ${r.n} últimos partidos`} de ${MIN_REF_JUGADOR}′ o más${jornadasTexto(r)}${r.tendencia ? " (tendencia)" : ""}` : "";
 
 /*
 | EL SEMÁFORO DEL LUNES (16/12/2026, jueces: «quién llega justo o sobrado y qué

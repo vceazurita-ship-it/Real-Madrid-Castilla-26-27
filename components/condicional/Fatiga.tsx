@@ -8,7 +8,8 @@
 | «La fatiga sólo se ve en el equipo y sin nombres: no se ve quién se cae ni si
 | se repite.» Mapa de calor jugador × cuarto de hora (TRAMOS_15) con el m/min o
 | el HSR/min de cada tramo en % de su primer tramo jugado, o de lo suyo en ese
-| mismo tramo en la temporada (sus otros partidos de 45′ o más). Huecos en gris
+| mismo tramo en sus 3 últimos partidos de 45′ o más antes de este (refJugador,
+| desde el 29/12/2026; antes, todos sus otros). Huecos en gris
 | (menos de 5′ en el tramo), ◆ en el tramo en que entró o salió (jugó menos de
 | 12′ de él). Sale del minuto a minuto del GPS de 10 Hz (porMinuto), el mismo que
 | pinta «El pulso del partido», resumido por jugador en lib/condicional-partidos.ts.
@@ -33,7 +34,7 @@ const PARCIAL = MIN_TRAMO_CAIDA;
 
 type Metrica = "mMin" | "hsrMin";
 type Base = "primero" | "temporada";
-const NOMBRE: Record<Metrica, string> = { mMin: "metros por minuto", hsrMin: "HSR por minuto (a más de 19,8 km/h)" };
+const NOMBRE: Record<Metrica, string> = { mMin: "metros por minuto", hsrMin: "HSR por minuto (a más de 21 km/h)" };
 
 /** El % de un tramo frente a la base elegida (null si no hay con qué). */
 function pctTramo(todos: FilaIndice[], partido: string, j: JugadorResumen, i: number, met: Metrica, base: Base) {
@@ -135,7 +136,7 @@ export function QuienSeCae({ p, rs, todos, abre }: { p: PartidoCondicional; rs: 
       frase={frase}
       info={
         <>
-          <span className="block">Cada jugador de campo, cuarto de hora a cuarto de hora: su ritmo frente a su primer tramo o frente a lo suyo en ese tramo en la temporada.</span>
+          <span className="block">Cada jugador de campo, cuarto de hora a cuarto de hora: su ritmo frente a su primer tramo o frente a lo suyo en ese tramo en sus 3 últimos partidos de 45′ o más.</span>
           {q.medidos.length ? (
             <span className="mt-1.5 block">
               {q.texto[0].toUpperCase() + q.texto.slice(1)}
@@ -150,14 +151,14 @@ export function QuienSeCae({ p, rs, todos, abre }: { p: PartidoCondicional; rs: 
             </span>
           ) : null}
           <span className="mt-1.5 block">
-            Cada casilla: su % {conTemporada ? `de su media en ese mismo tramo en sus otros partidos de ${MIN_REF_JUGADOR}′ o más con GPS` : "de su primer tramo jugado (el equipo, de su primer cuarto)"}; al pasar el ratón, {NOMBRE[met]} y sus minutos. Naranja, {CAIDA} % o más por debajo; verde, {CAIDA} % o más por encima. «·», menos de 5′ en el tramo. ◆, entró o salió en él (menos de {PARCIAL}′ jugados; en el primer o el último cuarto, no cuenta). El 30-45′+ y el 75-90′+ llevan el descuento. Más metros no es mejor: un tramo con menos balón en juego baja sin que haya cansancio. Cuartos de hora del minuto a minuto del GPS de 10 Hz.
+            Cada casilla: su % {conTemporada ? `de su media en ese mismo tramo en sus 3 últimos partidos de ${MIN_REF_JUGADOR}′ o más con GPS antes de este` : "de su primer tramo jugado (el equipo, de su primer cuarto)"}; al pasar el ratón, {NOMBRE[met]} y sus minutos. Naranja, {CAIDA} % o más por debajo; verde, {CAIDA} % o más por encima. «·», menos de 5′ en el tramo. ◆, entró o salió en él (menos de {PARCIAL}′ jugados; en el primer o el último cuarto, no cuenta). El 30-45′+ y el 75-90′+ llevan el descuento. Más metros no es mejor: un tramo con menos balón en juego baja sin que haya cansancio. Cuartos de hora del minuto a minuto del GPS de 10 Hz.
           </span>
         </>
       }
     >
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <Segmentos etiqueta="Qué cifra" valor={met} onCambia={setMet} pequeño opciones={[{ k: "mMin", t: "Metros/min" }, { k: "hsrMin", t: "HSR/min" }]} />
-        <Segmentos etiqueta="Frente a qué" valor={base} onCambia={setBase} pequeño opciones={[{ k: "primero", t: "Su primer tramo" }, { k: "temporada", t: "Su temporada" }]} />
+        <Segmentos etiqueta="Frente a qué" valor={base} onCambia={setBase} pequeño opciones={[{ k: "primero", t: "Su primer tramo" }, { k: "temporada", t: "Sus 3 últimos" }]} />
       </div>
       <div className="-mx-1 overflow-x-auto px-1">
         <table className="w-full min-w-[560px] border-separate border-spacing-[3px] text-sm">

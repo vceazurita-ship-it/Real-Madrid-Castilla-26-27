@@ -31,8 +31,9 @@
 |   lámina entera.
 | - PDF: sólo se montan las láminas que se exportan, una foto por hoja con
 |   `capturaNodo` (iPad/Safari incluidos) y las fuentes incrustadas una vez.
-| - Las medias: las otras jornadas (como mucho 10, las más recientes) se bajan
-|   aquí, una vez (useDocsOpta, con su caché). Cuentas en lib/condicional-post.ts.
+| - Las medias: las jornadas anteriores (como mucho 10, las más recientes) se bajan
+|   y de ellas, la de cada jugador son sus 3 últimas de 45′ o más (29/12/2026). Se
+|   bajan aquí, una vez (useDocsOpta, con su caché). Cuentas en lib/condicional-post.ts.
 */
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
@@ -78,6 +79,7 @@ import {
   minutosJugador,
   momentosEquipo,
   momentosJugador,
+  ultimosDelJugador,
   motivoGps,
   optaPorJugador,
   pctDif,
@@ -106,7 +108,7 @@ import {
 } from "@/lib/condicional-post";
 
 import { useTextosEntrenar } from "@/components/ui/textos-analisis";
-import { MIN_REF_JUGADOR, SEMAFORO, TEXTO_ESTADO, refEquipo, type Estado, type Referencia } from "@/lib/condicional-referencia";
+import { MIN_REF_JUGADOR, SEMAFORO, TEXTO_ESTADO, ULTIMOS_REF, refEquipo, type Estado, type Referencia } from "@/lib/condicional-referencia";
 import { Desplegable, Segmentos } from "@/components/condicional/kit";
 /* ------------------------------------------------------------------ */
 /*  LÁMINA                                                             */
@@ -222,14 +224,14 @@ const LINEA_ES: Record<string, string> = { Defender: "defensas", Midfielder: "ce
 const coma = (n: number, d = 0) => fmt(n, d);
 const signo = (v: number | null) => (v == null ? "" : v > 0 ? `+${v} %` : v < 0 ? `−${Math.abs(v)} %` : "±0 %");
 
-/* Velocidad → color: azul (19,8) → oro (26) → rojo (32+), como en Acciones. */
+/* Velocidad → color: azul (21) → oro (26) → rojo (32+), como en Acciones (29/12/2026: una carrera empieza en 21 km/h; antes 19,8). */
 function colorVel(v: number, C: Paleta) {
   const paradas: [number, number[]][] = [
-    [19.8, C.vel[0]],
+    [21, C.vel[0]],
     [26, C.vel[1]],
     [32, C.vel[2]],
   ];
-  const x = Math.max(19.8, Math.min(32, v));
+  const x = Math.max(21, Math.min(32, v));
   const i = x < 26 ? 0 : 1;
   const [a, ca] = paradas[i];
   const [b, cb] = paradas[i + 1];
@@ -406,7 +408,7 @@ type Informe = {
   /** Quién se cae: la lista de quienSeCae (la misma que Equipo), de más a menos sostenido. */
   sost: Sostenido[];
   acc: AccEquipo | null;
-  /** La media de las acciones y de la presión tras pérdida: refEquipo (los otros partidos con GPS del índice). */
+  /** La media de las acciones y de la presión tras pérdida: refEquipo (los 3 últimos partidos con GPS del índice antes de este, 29/12/2026). */
   accMedia: RefAcciones | null;
   /** La plantilla del lunes: semáforo MD+1/MD+2 de cada jugador de campo (decisionLunes). */
   lunes: FilaLunes[];
@@ -417,7 +419,7 @@ type Informe = {
   pie: string;
   /** El pie entero (con el motivo de cada GPS fuera), para el tooltip. */
   pieLargo: string;
-  /** La temporada de las tres cifras de la portada (rediseño visual, 16/12/2026): metros/min, carrera rápida/min y xG, con la media de los otros. */
+  /** La temporada de las tres cifras de la portada (rediseño visual, 16/12/2026): metros/min, carrera rápida/min y xG, con la media de sus 3 últimos partidos con GPS. */
   serieM: PuntoTemporada[];
   serieH: PuntoTemporada[];
   serieXg: PuntoTemporada[];
@@ -434,7 +436,7 @@ function construyeInforme(p: PartidoCondicional, op: Partido | null, todos: Fila
   const filasMedia = base.media.filter((f) => porId.has(f.partido));
   const media = filasMedia.map((f) => porId.get(f.partido)!);
   const anterior = base.anterior ? (porId.get(base.anterior.partido) ?? null) : null;
-  /* 16/12/2026: la referencia del equipo, la única del área (refEquipo: los otros partidos con GPS del índice, sin este). */
+  /* 16/12/2026: la referencia del equipo, la única del área (refEquipo: desde el 29/12/2026, los 3 últimos partidos con GPS del índice antes de este). */
   const ref = etiquetaReferencia(todos, p.partido);
   const etMedia = ref.et;
   const etAnterior = anterior ? (anterior.jornada != null ? `J${anterior.jornada}` : "la anterior") : "";
@@ -539,7 +541,7 @@ function Flechita({ d, puntos = false, grande = false, neutro = false }: { d: nu
 /*
 | REDISEÑO VISUAL DE LA PORTADA (16/12/2026, jueces: «la portada es el mejor diseño
 | del área: refuérzala»). Cada cifra héroe lleva su micrográfico de la temporada
-| (la jornada abierta en oro, raya en la media de los otros partidos con GPS) y el
+| (la jornada abierta en oro, raya en la media de sus 3 últimos partidos con GPS) y el
 | rango pasa al tooltip; «A corregir / Va bien», una línea por punto con icono,
 | cifra y, si habla de tiempo, seis barras por cuarto de hora. Colores de la
 | paleta (no clases): la lámina sale igual en pantalla, en el móvil y en el PDF.
@@ -622,7 +624,7 @@ function DiapoResumen({ p, inf, movil, entrenar = false }: { p: PartidoCondicion
   const C = usePaleta();
   const total = inf.filas.find((f) => f.k === "total");
   /* El rango de la temporada, al tooltip (jueces, rediseño visual 16/12/2026). */
-  const rango = (r: Referencia | null | undefined, dec: number) => (r ? `Media de ${r.n === 1 ? inf.etMedia : `los otros ${r.n} partidos con GPS`}: ${coma(r.media, dec)}${r.n > 1 ? `; de ${coma(r.min, dec)} a ${coma(r.max, dec)}` : ""}${r.tendencia ? " (tendencia)" : ""}` : "");
+  const rango = (r: Referencia | null | undefined, dec: number) => (r ? `Media de ${r.n === 1 ? inf.etMedia : `sus ${r.n} últimos partidos con GPS`}: ${coma(r.media, dec)}${r.n > 1 ? `; de ${coma(r.min, dec)} a ${coma(r.max, dec)}` : ""}${r.tendencia ? " (tendencia)" : ""}` : "");
   const o = inf.r.opta;
   const fecha = fechaLarga(p.fecha);
   return (
@@ -709,7 +711,7 @@ function DiapoResumen({ p, inf, movil, entrenar = false }: { p: PartidoCondicion
           <Cifra movil={movil} titulo="Metros por minuto" valor={coma(total.este.mMin)} d={total.media ? pctDif(total.este.mMin, total.media.mMin) : null} mediaTxt={total.refM ? `media ${coma(total.refM.media)}` : "por jugador de campo"} rango={rango(total.refM, 0)} serie={inf.serieM} media={total.refM?.media} neutro />
         )}
         {total && (
-          <Cifra movil={movil} titulo="Carrera rápida" valor={coma(total.este.hsrMin, 1)} unidad="m/min" d={total.refH ? pctDif(total.este.hsrMin, total.refH.media) : null} mediaTxt={total.refH ? `media ${coma(total.refH.media, 1)} · +19,8 km/h` : "a más de 19,8 km/h"} rango={rango(total.refH, 1)} serie={inf.serieH} media={total.refH?.media} neutro />
+          <Cifra movil={movil} titulo="Carrera rápida" valor={coma(total.este.hsrMin, 1)} unidad="m/min" d={total.refH ? pctDif(total.este.hsrMin, total.refH.media) : null} mediaTxt={total.refH ? `media ${coma(total.refH.media, 1)} · +21 km/h` : "a más de 21 km/h"} rango={rango(total.refH, 1)} serie={inf.serieH} media={total.refH?.media} neutro />
         )}
         {o && (
           /* xG en neutro y el del rival al lado, del mismo tamaño (jueces: no es una cifra de carga). */
@@ -885,12 +887,12 @@ function DiapoCarreras({ p, inf, movil }: { p: PartidoCondicional; inf: Informe;
         p={p}
         movil={movil}
         seccion="El equipo · las carreras"
-        titulo={`${a.R} rupturas${dR != null ? ` (${dR >= 0 ? "+" : "−"}${Math.abs(dR)} % por minuto jugado frente a la ${refEt === "media" ? `media de los otros ${nRef} partidos` : refEt})` : ""}, ${a.D} desmarques y ${a.P} repliegues`}
-        sub="Carreras de 1 s o más a más de 19,8 km/h de los de campo con GPS fiable. En el campo, cada ruptura: el color dice la velocidad punta."
+        titulo={`${a.R} rupturas${dR != null ? ` (${dR >= 0 ? "+" : "−"}${Math.abs(dR)} % por minuto jugado frente a la ${refEt === "media" ? `media de sus ${nRef} últimos partidos` : refEt})` : ""}, ${a.D} desmarques y ${a.P} repliegues`}
+        sub="Carreras de 1 s o más a más de 21 km/h de los de campo con GPS fiable. En el campo, cada ruptura: el color dice la velocidad punta."
         aviso={inf.aviso || undefined}
       />
       <Fila movil={movil} cols="560px minmax(0,1fr)" h={620}>
-        <Panel titulo={m ? `Frente a ${nRef === 1 ? `la ${inf.etMedia}` : `la media de los otros ${nRef} partidos con GPS`}` : "Del partido"}>
+        <Panel titulo={m ? `Frente a ${nRef === 1 ? `la ${inf.etMedia}` : `la media de sus ${nRef} últimos partidos con GPS`}` : "Del partido"}>
           <TablaAcciones a={a} m={m} etq={refEt} tenue={false} sinPerdida />
         </Panel>
         <Panel titulo={`Rupturas · ${a.R}`} nota="velocidad punta (km/h)">
@@ -913,10 +915,10 @@ function DiapoTrasPerder({ p, inf, movil }: { p: PartidoCondicional; inf: Inform
   /*
   | 16/12/2026 (jueces: «Equipo titula 43 %, Post y Acciones 63 %: una sola cifra de
   | cabecera»). La de cabecera, las pérdidas con 2 o más encima en 5 s; el robo en 8 s,
-  | subdato con su nombre. Las dos frente a la media de los % de los otros partidos
+  | subdato con su nombre. Las dos frente a la media de los % de sus 3 últimos partidos
   | (refEquipo), la misma que Acciones y Método.
   */
-  const refPct = (x: Referencia | null | undefined) => (x ? `media de los otros ${x.n} partidos: ${Math.round(x.media)} % (de ${Math.round(x.min)} a ${Math.round(x.max)})` : "");
+  const refPct = (x: Referencia | null | undefined) => (x ? `media de sus ${x.n} últimos partidos: ${Math.round(x.media)} % (de ${Math.round(x.min)} a ${Math.round(x.max)})` : "");
   const cifras = [
     { t: "Con 2 o más encima en 5 s · más, mejor", v: `${pc(a.dos, a.perd)} %`, base: `${a.dos} de ${a.perd} pérdidas en juego`, d: r?.pctDos ? pc(a.dos, a.perd) - r.pctDos.media : null, ref: refPct(r?.pctDos), grande: true },
     { t: "Subdato · robo en 8 s tras perder", v: `${pc(a.robo8, a.perd)} %`, base: `${a.robo8} de ${a.perd}`, d: r?.pctRobo8 ? pc(a.robo8, a.perd) - r.pctRobo8.media : null, ref: refPct(r?.pctRobo8), grande: false },
@@ -978,7 +980,7 @@ function DiapoEntrenamos({ p, inf, movil }: { p: PartidoCondicional; inf: Inform
 */
 const colorEstado = (e: Estado, C: Paleta) => ({ compensa: C.oro, sobre: C.naranja, falta: C.azul, nivel: C.verde, sinRef: C.tenue })[e];
 const colorPct = (v: number | null, C: Paleta) => (v == null ? C.tenue : v > SEMAFORO.alto ? C.naranja : v < SEMAFORO.bajo ? C.azul : C.texto);
-const REGLA_LUNES = `Criterio de partida del área, ajustable: metros y carrera rápida del partido frente a la media de sus otros partidos de ${MIN_REF_JUGADOR}′ o más con GPS. Menos de ${MIN_REF_JUGADOR}′: MD+1 compensatorio. Más del ${SEMAFORO.alto} % en una de las dos: MD+2 sin alta intensidad. Menos del ${SEMAFORO.bajo} %: MD+2 con alta intensidad. Entre medias: normal.`;
+const REGLA_LUNES = `Criterio de partida del área, ajustable: metros y carrera rápida del partido frente a la media de sus 3 últimos partidos de ${MIN_REF_JUGADOR}′ o más con GPS antes de este (como el panel de los preparadores). Menos de ${MIN_REF_JUGADOR}′: MD+1 compensatorio. Más del ${SEMAFORO.alto} % en una de las dos: MD+2 sin alta intensidad. Menos del ${SEMAFORO.bajo} %: MD+2 con alta intensidad. Entre medias: normal.`;
 
 function DiapoLunes({ p, inf, movil }: { p: PartidoCondicional; inf: Informe; movil: boolean }) {
   const C = usePaleta();
@@ -995,7 +997,7 @@ function DiapoLunes({ p, inf, movil }: { p: PartidoCondicional; inf: Informe; mo
   const cols = "minmax(0,1.5fr) 70px 120px 120px 130px minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.3fr)";
   return (
     <Lamina etiqueta={`Post partido del equipo contra ${p.rival}: plantilla del lunes`} movil={movil}>
-      <Cab p={p} movil={movil} seccion="El equipo · el lunes" titulo={titulo} sub={`Cada uno frente a lo suyo: metros y carrera rápida (más de 19,8 km/h) del partido en % de su media de ${MIN_REF_JUGADOR}′ o más; últimos 15′ = su ritmo en el 75-90′+ frente al 0-15′ (la misma lista que Equipo).`} />
+      <Cab p={p} movil={movil} seccion="El equipo · el lunes" titulo={titulo} sub={`Cada uno frente a lo suyo: metros y carrera rápida (más de 21 km/h) del partido en % de la media de sus 3 últimos partidos de ${MIN_REF_JUGADOR}′ o más; últimos 15′ = su ritmo en el 75-90′+ frente al 0-15′ (la misma lista que Equipo).`} />
       {movil ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {inf.lunes.map((x) => (
@@ -1415,8 +1417,8 @@ function CampoRupturas({ p, cortos, ancho }: { p: PartidoCondicional; cortos: Ma
       </Campo>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6, fontSize: 14, color: C.suave, flexWrap: "wrap" }}>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-          19,8
-          <span style={{ display: "inline-block", width: 70, height: 7, borderRadius: 4, background: `linear-gradient(90deg, ${colorVel(19.8, C)}, ${colorVel(26, C)}, ${colorVel(32, C)})` }} />
+          21
+          <span style={{ display: "inline-block", width: 70, height: 7, borderRadius: 4, background: `linear-gradient(90deg, ${colorVel(21, C)}, ${colorVel(26, C)}, ${colorVel(32, C)})` }} />
           32+ km/h
         </span>
         <span>gruesa: sprint</span>
@@ -1955,8 +1957,9 @@ function DiapoJugador({ p, j, opta, inf, todos, numero, de, movil, parte = "fisi
   const conAcc = acciones.con.length + acciones.sin.length > 0;
   /* Partido a partido, con 3 jornadas o más (jueces, 08/12/2026, tarde: dos puntos dicen lo mismo que la diferencia de la cabecera). */
   const conSerie = d.temporada.length >= 3;
-  /* Sus cifras de cabecera, con su serie y su diferencia con su media (por minuto: los minutos cambian). */
-  const otras = d.temporada.filter((r) => !r.este);
+  /* Sus cifras de cabecera, con su serie y su diferencia con su media (por minuto: los minutos cambian). 29/12/2026: su media, sus 3 últimos partidos de 45′ o más antes de este (como refJugador). */
+  const iEste = d.temporada.findIndex((r) => r.este);
+  const otras = (iEste >= 0 ? d.temporada.slice(0, iEste) : d.temporada).filter((r) => !r.este && r.min >= MIN_REF_JUGADOR).slice(-ULTIMOS_REF);
   const prom = (f: (r: (typeof otras)[number]) => number) => (otras.length ? otras.reduce((a, r) => a + f(r), 0) / otras.length : null);
   /* Con menos de 30′, la cifra sin % (un −100 % en sprints sobre 28′ no es un hecho). */
   const dd = (hoy: number, ref: number | null) => (ref && t && t.min >= 30 ? Math.round(((hoy - ref) / ref) * 100) : null);
@@ -2123,7 +2126,7 @@ function DiapoJugador({ p, j, opta, inf, todos, numero, de, movil, parte = "fisi
                 <AccionesFrente con={acciones.con} sin={acciones.sin} ancho={movil ? A_MOVIL - 30 : 712} movil={movil} />
               </Panel>
             )}
-            <Panel titulo="Minuto a minuto" nota="oro: metros · rojo: > 19,8 km/h · - - el equipo" style={movil ? undefined : { flex: 1 }}>
+            <Panel titulo="Minuto a minuto" nota="oro: metros · rojo: > 21 km/h · - - el equipo" style={movil ? undefined : { flex: 1 }}>
               <MinutoArea p={p} j={j} o={o} mejor={d.mins.mejor} ancho={movil ? A_MOVIL - 30 : 712} alto={conAcc ? 170 : 400} />
             </Panel>
           </div>
@@ -2162,7 +2165,8 @@ function useDatosJugador(p: PartidoCondicional, j: JugadorCondicional, inf: Info
     /* Su temporada sólo con su GPS fiable de hoy (si no, una barra suelta de otra jornada no dice nada). */
     const temporada = gpsOk ? temporadaJugador(todos, j.playerId, p.partido) : [];
     const perfil = gpsOk ? perfilFisico(p, j, todos) : [];
-    const conSuGps = inf.media.filter((x) => x.jugadores.some((y) => y.playerId === j.playerId && y.jugo && y.fiable && y.momentos));
+    /* 29/12/2026: su media, sus 3 últimas jornadas antes de esta con 45′ o más (la misma lista que momentosJugador). */
+    const conSuGps = ultimosDelJugador(p, inf.media, j.playerId);
     const etMedia = etiquetaJornadas(conSuGps);
     const lineaEs = `los otros ${LINEA_ES[j.puesto ?? ""] ?? "de su puesto"}`;
     const tarea = gpsOk ? tareaJugador(p, j, mj.filas, acc, caida, etMedia, lineaEs) : null;

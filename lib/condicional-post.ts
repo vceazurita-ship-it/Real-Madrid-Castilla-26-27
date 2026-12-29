@@ -32,7 +32,7 @@ import {
 } from "@/lib/condicional";
 import { calibracion, cifrasEntre, dominio, posesion, ppda, aPuertaDe, type Ev, type Lado, type Partido } from "@/lib/sala/modelo";
 import { esProgresivo, esRecuperacion, esPerdida } from "@/lib/opta-eventos";
-import { CAIDA_PCT, MIN_ENTERO, decisionLunes, quienSeCae, refEquipo, type Decision, type Estado, type Referencia } from "@/lib/condicional-referencia";
+import { CAIDA_PCT, MIN_ENTERO, MIN_REF_JUGADOR, ULTIMOS_REF, decisionLunes, quienSeCae, refEquipo, type Decision, type Estado, type Referencia } from "@/lib/condicional-referencia";
 import { resumenComparativa, type JugadorResumen, type ResumenComparativa } from "@/lib/condicional-partidos";
 
 export const TIROS = new Set(["Goal", "AttemptSaved", "Miss", "Post"]);
@@ -277,8 +277,12 @@ export type BarraMotor = { k: string; t: string; unidad: string; dec: number; va
 const deLinea = (p: PartidoCondicional, j: JugadorCondicional) => p.jugadores.filter((x) => deCampo(x) && x.momentos!.total.min >= MIN_RANKING && x.puesto === j.puesto);
 const delEquipo = (p: PartidoCondicional) => p.jugadores.filter((x) => deCampo(x) && x.momentos!.total.min >= MIN_RANKING);
 
-/** Su temporada (los otros partidos del índice): metros, HSR, HMLD y sprints por minuto, y la punta media. */
-function suTemporada(otros: FilaIndice[], id: string) {
+/**
+ * Su referencia: metros, HSR, HMLD y sprints por minuto, y la punta media. Desde el
+ * 29/12/2026, sus 3 ÚLTIMOS partidos de 45′ o más antes de este (como refJugador y el
+ * panel de los preparadores); antes, todos sus otros partidos de 20′ o más.
+ */
+function suTemporada(otros: FilaIndice[], id: string, fecha: string) {
   let min = 0;
   let m = 0;
   let hsr = 0;
@@ -286,9 +290,13 @@ function suTemporada(otros: FilaIndice[], id: string) {
   let hmldMin = 0;
   let sprints = 0;
   const vmax: number[] = [];
-  for (const o of otros) {
+  const ultimos = otros
+    .filter((o) => String(o.fecha) < fecha && (o.resumen?.jugadores?.[id]?.min ?? 0) >= MIN_REF_JUGADOR)
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))
+    .slice(0, ULTIMOS_REF);
+  for (const o of ultimos) {
     const x = o.resumen?.jugadores?.[id];
-    if (!x || x.min < 20) continue;
+    if (!x) continue;
     min += x.min;
     m += x.m;
     hsr += x.hsr;
@@ -308,13 +316,13 @@ export function motorJugador(p: PartidoCondicional, j: JugadorCondicional, otros
   if (!t || !j.fiable) return [];
   const linea = deLinea(p, j);
   const eq = delEquipo(p);
-  const temp = suTemporada(otros, j.playerId);
+  const temp = suTemporada(otros, j.playerId, String(p.fecha));
   const med = (xs: JugadorCondicional[], f: (x: JugadorCondicional) => number) => (j.puesto === "Goalkeeper" || xs.length < 2 ? null : mediana(xs.map(f)));
   const filas: { k: string; t: string; unidad: string; dec: number; f: (x: JugadorCondicional) => number; temp: number | null | undefined }[] = [
     { k: "mMin", t: "Metros por minuto", unidad: "m/min", dec: 0, f: (x) => x.momentos!.total.mMin, temp: temp?.mMin },
-    { k: "hsrMin", t: "HSR (> 19,8 km/h)", unidad: "m/min", dec: 1, f: (x) => x.momentos!.total.hsrMin, temp: temp?.hsrMin },
+    { k: "hsrMin", t: "HSR (> 21 km/h)", unidad: "m/min", dec: 1, f: (x) => x.momentos!.total.hsrMin, temp: temp?.hsrMin },
     { k: "hmldMin", t: "HMLD (potencia alta)", unidad: "m/min", dec: 1, f: (x) => x.momentos!.total.hmldMin ?? 0, temp: temp?.hmldMin },
-    { k: "sprints90", t: "Sprints (> 25,2 km/h)", unidad: "por 90′", dec: 1, f: (x) => (x.momentos!.total.sprints / Math.max(1, x.momentos!.total.min)) * 90, temp: temp?.sprints90 },
+    { k: "sprints90", t: "Sprints (SPR > 24 km/h)", unidad: "por 90′", dec: 1, f: (x) => (x.momentos!.total.sprints / Math.max(1, x.momentos!.total.min)) * 90, temp: temp?.sprints90 },
     { k: "accDec", t: "Aceleraciones + frenadas", unidad: "por 10′", dec: 1, f: (x) => ((x.momentos!.total.acc + x.momentos!.total.dec) / Math.max(1, x.momentos!.total.min)) * 10, temp: null },
     { k: "vmax", t: "Velocidad punta", unidad: "km/h", dec: 1, f: (x) => x.momentos!.total.vmax, temp: temp?.vmax },
   ];
@@ -328,7 +336,8 @@ export function motorJugador(p: PartidoCondicional, j: JugadorCondicional, otros
 | compare con el promedio del equipo, con sus compañeros de posición y con él
 | mismo en otros partidos; visualizaciones, menos texto»). Cada métrica, una
 | pista: los compañeros de hoy (puntos; los de su puesto, aparte), la mediana
-| del resto del equipo, la de su línea, su media de otras jornadas y él.
+| del resto del equipo, la de su línea, su media (sus 3 últimas jornadas de 45′ o más
+| antes de esta, 29/12/2026) y él.
 */
 export type Pista = {
   k: string;
@@ -352,14 +361,14 @@ export type Pista = {
 const puestoEn = (v: number, otros: number[]) => (otros.length >= 2 ? { puesto: otros.filter((x) => x > v).length + 1, de: otros.length + 1 } : { puesto: null, de: otros.length + 1 });
 const medianaSi = (xs: number[], n = 2) => (xs.length >= n ? mediana(xs) : null);
 
-/** Su físico del partido entero frente al resto del equipo, a su línea y a su media (las otras jornadas con su GPS fiable). */
+/** Su físico del partido entero frente al resto del equipo, a su línea y a su media (sus 3 últimas jornadas de 45′ o más antes de esta, suTemporada). */
 export function perfilFisico(p: PartidoCondicional, j: JugadorCondicional, indice: FilaIndice[]): Pista[] {
   const t = j.momentos?.total;
   if (!t || !j.fiable) return [];
   const gk = j.puesto === "Goalkeeper";
   const otros = gk ? [] : delEquipo(p).filter((x) => x !== j);
   /* Menos de 30′: su media de otras jornadas no se compara (jueces, 08/12/2026, tarde: un −100 % en 28′ no es un hecho). */
-  const temp = t.min < 30 ? null : suTemporada(indice.filter((f) => f.partido !== p.partido), j.playerId);
+  const temp = t.min < 30 ? null : suTemporada(indice.filter((f) => f.partido !== p.partido), j.playerId, String(p.fecha));
   /*
   | El que jugó menos de 60′ (un cambio): metros y carrera rápida frente a los
   | compañeros EN SUS MISMOS MINUTOS de reloj (jueces, 08/12/2026, tarde: sus
@@ -377,9 +386,9 @@ export function perfilFisico(p: PartidoCondicional, j: JugadorCondicional, indic
   const deTramo = tramo && pmJ.length ? `${pmJ[0][1] + 1}′-${pmJ[pmJ.length - 1][1] + 1}′` : "";
   const defs: { k: string; t: string; unidad: string; dec: number; f: (x: JugadorCondicional) => number | null; media: number | null | undefined; tramo?: 2 | 3 }[] = [
     { k: "mMin", t: "Metros", unidad: "m/min", dec: 0, f: (x) => x.momentos!.total.mMin, media: temp?.mMin, tramo: 2 },
-    { k: "hsrMin", t: "Carrera rápida", unidad: "m/min > 19,8", dec: 1, f: (x) => x.momentos!.total.hsrMin, media: temp?.hsrMin, tramo: 3 },
+    { k: "hsrMin", t: "Carrera rápida", unidad: "m/min > 21", dec: 1, f: (x) => x.momentos!.total.hsrMin, media: temp?.hsrMin, tramo: 3 },
     { k: "hmldMin", t: "Potencia alta", unidad: "m/min HMLD", dec: 1, f: (x) => x.momentos!.total.hmldMin ?? null, media: temp?.hmldMin },
-    { k: "sprints90", t: "Sprints", unidad: "por 90′ > 25,2", dec: 1, f: (x) => (x.momentos!.total.sprints / Math.max(1, x.momentos!.total.min)) * 90, media: temp?.sprints90 },
+    { k: "sprints90", t: "Sprints", unidad: "por 90′ > 24", dec: 1, f: (x) => (x.momentos!.total.sprints / Math.max(1, x.momentos!.total.min)) * 90, media: temp?.sprints90 },
     { k: "accDec", t: "Acel. + frenadas", unidad: "por 10′", dec: 1, f: (x) => ((x.momentos!.total.acc + x.momentos!.total.dec) / Math.max(1, x.momentos!.total.min)) * 10, media: null },
     { k: "vmax", t: "Punta", unidad: "km/h", dec: 1, f: (x) => x.momentos!.total.vmax, media: temp?.vmax },
   ];
@@ -578,7 +587,8 @@ export const nombreMomento = (k: ClaveMomento) => MOMENTOS_POST.find((m) => m.k 
  */
 export function baseDelInforme(p: PartidoCondicional, todos: FilaIndice[]) {
   const otras = todos.filter((f) => f.partido !== p.partido).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
-  const media = otras.slice(0, MAX_BASE);
+  /* 29/12/2026: sólo las ANTERIORES a este (la media de cada jugador son sus 3 últimos de 45′ o más antes del partido, ultimosDelJugador). */
+  const media = otras.filter((f) => String(f.fecha) < String(p.fecha)).slice(0, MAX_BASE);
   const anterior = otras.find((f) => String(f.fecha) < String(p.fecha)) ?? null;
   const ids = [...new Set([...media.map((f) => f.partido), ...(anterior ? [anterior.partido] : [])])];
   return { media, anterior, ids };
@@ -640,8 +650,8 @@ export type FilaEquipo = { k: ClaveMomento; t: string; este: Cifra; media: Cifra
 | LA REFERENCIA ÚNICA EN EL POST (16/12/2026, jueces: «el Post dice +3 % frente a
 | 10 jornadas (J5-J15) y Equipo +6 % frente a 14 partidos»). La media de cada
 | momento ya no sale de bajarse las 10 últimas jornadas: es refEquipo
-| (lib/condicional-referencia.ts), la media de los OTROS partidos con GPS del
-| índice, la misma que Equipo, Partidos y Acciones. La jornada anterior sigue
+| (lib/condicional-referencia.ts), la media de los 3 ÚLTIMOS partidos con GPS del
+| índice antes de este (29/12/2026, como los preparadores; antes, todos los demás), la misma que Equipo, Partidos y Acciones. La jornada anterior sigue
 | saliendo de su documento.
 */
 export function conReferencia(filas: FilaEquipo[], todos: FilaIndice[], partido: string): FilaEquipo[] {
@@ -655,12 +665,12 @@ export function conReferencia(filas: FilaEquipo[], todos: FilaIndice[], partido:
   });
 }
 
-/** «media de los otros 14 partidos con GPS» o, con uno solo, su jornada («J14»). */
+/** «sus 3 últimos partidos con GPS» o, con uno solo, su jornada («J14»). */
 export function etiquetaReferencia(todos: FilaIndice[], partido: string) {
   const r = refEquipo(todos, partido, (c) => c.mMin);
   if (!r) return { n: 0, et: "" };
   if (r.n === 1) return { n: 1, et: r.jornadas[0] != null ? `J${r.jornadas[0]}` : "la otra jornada" };
-  return { n: r.n, et: `los otros ${r.n} partidos con GPS` };
+  return { n: r.n, et: `sus ${r.n} últimos partidos con GPS` };
 }
 
 /** La media de las acciones del equipo con la misma referencia (índice: fila.comparativa.acciones y .tp, sin el partido abierto). */
@@ -734,13 +744,26 @@ export type FilaJugador = {
 export const HSR_MIN_REF = 4;
 
 /**
- * El jugador por momentos: él hoy, su media (sólo jornadas con su GPS fiable)
+ * El jugador por momentos: él hoy, su media (sus 3 últimas jornadas antes de esta con su
+ * GPS fiable y 45′ o más, ultimosDelJugador)
  * y su línea (la mediana de los OTROS de su puesto hoy con 45′ o más y 5′ o
  * más en ese momento; hacen falta dos). Los porteros, sin línea.
  */
-export function momentosJugador(p: PartidoCondicional, j: JugadorCondicional, media: PartidoCondicional[]) {
+/**
+ * Su referencia (29/12/2026, como refJugador y el panel de los preparadores): de las
+ * jornadas bajadas, sus 3 ÚLTIMAS antes de este partido con su GPS fiable y 45′ o más.
+ */
+export function ultimosDelJugador(p: PartidoCondicional, media: PartidoCondicional[], id: string): PartidoCondicional[] {
+  return media
+    .filter((d) => String(d.fecha) < String(p.fecha) && d.jugadores.some((y) => y.playerId === id && y.jugo && y.fiable && (y.momentos?.total.min ?? 0) >= MIN_REF_JUGADOR))
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))
+    .slice(0, ULTIMOS_REF);
+}
+
+export function momentosJugador(p: PartidoCondicional, j: JugadorCondicional, todasMedia: PartidoCondicional[]) {
   const filas: FilaJugador[] = [];
   if (!j.fiable || !j.momentos) return { filas, jornadas: 0 };
+  const media = ultimosDelJugador(p, todasMedia, j.playerId);
   let jornadas = 0;
   for (const { k, t } of MOMENTOS_POST) {
     const suyo = cifraJugador([p], j.playerId, k);
@@ -1007,8 +1030,8 @@ export function temporadaJugador(todos: FilaIndice[], id: string, actual: string
 | El día de la semana de cada tarea (periodización táctica del cuerpo técnico):
 | MD-4 tensión (espacio reducido, transiciones, frenar y arrancar), MD-3
 | duración (espacio grande, carrera rápida, bloques largos). Lo que se cuenta
-| en la tarea es lo mismo que mide el GPS del partido (un solo umbral: 19,8
-| km/h), así se ve en la sesión si se ha cumplido.
+| en la tarea es lo mismo que mide el GPS del partido (un solo umbral: 21
+| km/h, el de los preparadores desde el 29/12/2026), así se ve en la sesión si se ha cumplido.
 |
 | Jueces, 08/12/2026: cada objetivo en la unidad del dato y con la cifra de
 | partida («hoy 7,5 m/min → objetivo ≥ 17,4 m/min (≈ 70 m en cada bloque de
@@ -1023,8 +1046,8 @@ const TAREA_MOMENTO: Partial<Record<ClaveMomento, { md: string; tarea: string }>
   transOf: { md: "MD-4", tarea: "transición tras robo en espacio reducido: apoyo o ruptura en los 5 s siguientes (bloques de 4′)" },
   transDef: { md: "MD-4", tarea: "transición tras pérdida en espacio reducido: presión o repliegue en los 5 s siguientes (bloques de 4′)" },
 };
-export const UMBRAL_HSR = "19,8 km/h";
-const CONTAR_HSR = "los metros a más de 19,8 km/h de cada jugador en cada bloque (GPS)";
+export const UMBRAL_HSR = "21 km/h";
+const CONTAR_HSR = "los metros a más de 21 km/h de cada jugador en cada bloque (GPS)";
 const CONTAR_M = "los metros de cada jugador en cada bloque (GPS)";
 
 /** «corregir» (naranja), «vigilar» (concedimos poco o media de pocas jornadas) o «bien» (verde). */
@@ -1079,7 +1102,7 @@ const sg = (d: number) => `${d > 0 ? "+" : d < 0 ? "−" : "±"}${f0(Math.abs(d)
 /** El objetivo en la unidad del dato, con la cifra de partida y lo que es en un bloque de 4′. */
 function objetivoPorMinuto(que: "m" | "hsr", hoy: number, ref: number, fuente: string) {
   return que === "hsr"
-    ? `hoy ${f1(hoy)} m/min → ≥ ${f1(ref)} m/min de carrera rápida (${f1(ref)} × 4′ = ${f0(ref * 4)} m a más de 19,8 km/h por bloque de 4′); ${fuente}`
+    ? `hoy ${f1(hoy)} m/min → ≥ ${f1(ref)} m/min de carrera rápida (${f1(ref)} × 4′ = ${f0(ref * 4)} m a más de 21 km/h por bloque de 4′); ${fuente}`
     : `hoy ${f0(hoy)} m/min → ≥ ${f0(ref)} m/min (${f0(ref)} × 4′ = ${f0(ref * 4)} m por bloque de 4′); ${fuente}`;
 }
 
@@ -1144,7 +1167,7 @@ export function conclusionesEquipo(args: {
   acc: AccEquipo | null;
   accMedia: { media: AccEquipo; n: number; pctDos?: Referencia | null; pctRobo8?: Referencia | null } | null;
   sost: Sostenido[];
-  /** La referencia de la caída en los otros partidos (caidaDelPartido): % del equipo que se cae. */
+  /** La referencia de la caída en sus 3 últimos partidos (caidaDelPartido): % del equipo que se cae. */
   refCaida?: Referencia | null;
   tramos: Tramo5[];
   cortos: Map<string, string>;
@@ -1194,7 +1217,7 @@ export function conclusionesEquipo(args: {
     cand.push({
       clave: `mom-${peor.f.k}`,
       t: titulo,
-      dato: `${peor.que === "m" ? "Metros" : "Carrera rápida (más de 19,8 km/h)"} ${sg(peor.d)}: ${peor.que === "m" ? f0(hoy) : f1(hoy)} m/min frente a ${peor.que === "m" ? f0(ref) : f1(ref)} de la ${nMedia === 1 ? etiquetaMedia : "media"}${rep != null && rep <= -8 ? `; repliegues, ${acc!.P} frente a ${f0(accMedia!.media.P)} (${sg(rep)} por minuto jugado)` : ""}${opta}`,
+      dato: `${peor.que === "m" ? "Metros" : "Carrera rápida (más de 21 km/h)"} ${sg(peor.d)}: ${peor.que === "m" ? f0(hoy) : f1(hoy)} m/min frente a ${peor.que === "m" ? f0(ref) : f1(ref)} de la ${nMedia === 1 ? etiquetaMedia : "media"}${rep != null && rep <= -8 ? `; repliegues, ${acc!.P} frente a ${f0(accMedia!.media.P)} (${sg(rep)} por minuto jugado)` : ""}${opta}`,
       base: `${f0(reloj)}′ de ${peor.f.t.toLowerCase()} hoy · ${nMedia === 1 ? etiquetaMedia : `media de ${etiquetaMedia}`}${opta ? " · concedido: Opta (más de 10 s con el balón suyo, sin balón parado)" : ""}`,
       md: tm.md,
       tarea: tm.tarea,
@@ -1205,7 +1228,7 @@ export function conclusionesEquipo(args: {
       corto: `${peor.que === "m" ? "Metros" : "Carrera rápida"} ${sg(peor.d)}: ${peor.que === "m" ? f0(hoy) : f1(hoy)} m/min (${nMedia === 1 ? etiquetaMedia : "media"}: ${peor.que === "m" ? f0(ref) : f1(ref)}) en ${f0(reloj)}′`,
       extra: optaCorto || undefined,
       linea: `${peor.f.t}: ${peor.que === "m" ? "metros" : "carrera rápida"} ${sg(peor.d)} (${peor.que === "m" ? f0(hoy) : f1(hoy)} m/min)`,
-      meta: { hoy, obj: ref, unidad: "m/min", dec: peor.que === "m" ? 0 : 1, nota: `${peor.que === "m" ? f0(ref) : f1(ref)} × 4′ = ${f0(ref * 4)} m${peor.que === "hsr" ? " a más de 19,8 km/h" : ""} por bloque` },
+      meta: { hoy, obj: ref, unidad: "m/min", dec: peor.que === "m" ? 0 : 1, nota: `${peor.que === "m" ? f0(ref) : f1(ref)} × 4′ = ${f0(ref * 4)} m${peor.que === "hsr" ? " a más de 21 km/h" : ""} por bloque` },
       peso: -peor.d,
     });
   }
@@ -1243,8 +1266,8 @@ export function conclusionesEquipo(args: {
   | 3. El tramo final (16/12/2026, jueces: «la misma lista que Equipo» y «el objetivo
   | con dato: cuántos bajaron más de un 10 % en los otros partidos»). `sost` es la
   | lista de quienSeCae (caidaDelPartido): primer cuarto de hora (0-15′) frente al
-  | último (75-90′+). El objetivo, el % del equipo que se cae de media en los otros
-  | partidos con GPS (refCaida); sin ella, lo de los dos que más sostuvieron hoy.
+  | último (75-90′+). El objetivo, el % del equipo que se cae de media en sus 3
+  | últimos partidos con GPS (refCaida, 29/12/2026); sin ella, lo de los dos que más sostuvieron hoy.
   */
   const caen = sost.filter((s) => s.d <= -CAIDA_PCT);
   if (sost.length >= 4) {
@@ -1254,7 +1277,7 @@ export function conclusionesEquipo(args: {
     const mejores = sost.slice(0, 2);
     const pctHoy = (caen.length / sost.length) * 100;
     const rc = refCaida && !refCaida.tendencia ? refCaida : null;
-    const refTxt = rc ? `en los otros ${rc.n} partidos con GPS se cae el ${f0(rc.media)} % de media (de ${f0(rc.min)} % a ${f0(rc.max)} %)` : "";
+    const refTxt = rc ? `en sus ${rc.n} últimos partidos con GPS se cayó el ${f0(rc.media)} % de media (de ${f0(rc.min)} % a ${f0(rc.max)} %)` : "";
     const dRc = rc ? pctHoy - rc.media : null;
     const listaCaen = caen.map((s) => corto(s.nombre)).join(", ");
     cand.push({
@@ -1267,18 +1290,18 @@ export function conclusionesEquipo(args: {
       md: "MD-3",
       tarea: "bloques largos al final de la sesión (3 × 6′) con la misma exigencia que el primero",
       objetivo: rc
-        ? `hoy se cayeron ${caen.length} de ${sost.length} (${f0(pctHoy)} %) → que no pase del ${f0(rc.media)} % (la media de los otros ${rc.n} partidos); en la tarea, el último bloque ≥ ${f0(100 - CAIDA_PCT)} % de los metros por minuto del primero`
+        ? `hoy se cayeron ${caen.length} de ${sost.length} (${f0(pctHoy)} %) → que no pase del ${f0(rc.media)} % (la media de sus ${rc.n} últimos partidos); en la tarea, el último bloque ≥ ${f0(100 - CAIDA_PCT)} % de los metros por minuto del primero`
         : `el último bloque ≥ ${f0(100 + Math.max(med, mejores[mejores.length - 1].d))} % de los metros por minuto del primero; lo de ${mejores.map((s) => corto(s.nombre)).join(" y ")} hoy (${mejores.map((s) => sg(s.d)).join(" y ")})`,
       contar: "los metros por minuto de cada jugador en el primer y en el último bloque (GPS)",
       corto: caen.length
-        ? `${cuantosCaen(caen.length, sost)} bajaron un ${CAIDA_PCT} % o más del primer al último cuarto de hora: ${listaCaen}${rc ? ` (${f0(pctHoy)} %; media de los otros ${rc.n} partidos: ${f0(rc.media)} %)` : ""}`
-        : `Nadie bajó un ${CAIDA_PCT} % del primer al último cuarto de hora${rc ? ` (media de los otros ${rc.n} partidos: ${f0(rc.media)} %)` : ""}`,
+        ? `${cuantosCaen(caen.length, sost)} bajaron un ${CAIDA_PCT} % o más del primer al último cuarto de hora: ${listaCaen}${rc ? ` (${f0(pctHoy)} %; media de sus ${rc.n} últimos partidos: ${f0(rc.media)} %)` : ""}`
+        : `Nadie bajó un ${CAIDA_PCT} % del primer al último cuarto de hora${rc ? ` (media de sus ${rc.n} últimos partidos: ${f0(rc.media)} %)` : ""}`,
       extra: caen.length ? `El que más, ${corto(peorS.nombre)}: ${f0(peorS.inicio)} → ${f0(peorS.final)} m/min (${sg(peorS.d)})` : undefined,
       linea: caen.length ? `Último cuarto de hora: caen ≥ ${CAIDA_PCT} % ${cuantosCaen(caen.length, sost)}` : `Último cuarto de hora: nadie cae ≥ ${CAIDA_PCT} % (de los ${sost.length} ${baseCaida(sost)})`,
       cuartos: ritmoPor15(tramos),
       resalta: 5,
       meta: rc
-        ? { hoy: 100 - pctHoy, obj: 100 - rc.media, unidad: "%", dec: 0, nota: `del equipo sin caerse un ${CAIDA_PCT} % (hoy → media de los otros ${rc.n} partidos)` }
+        ? { hoy: 100 - pctHoy, obj: 100 - rc.media, unidad: "%", dec: 0, nota: `del equipo sin caerse un ${CAIDA_PCT} % (hoy → media de sus ${rc.n} últimos partidos)` }
         : { hoy: 100 + med, obj: 100 + Math.max(med, mejores[mejores.length - 1].d), unidad: "%", dec: 0, nota: "del ritmo del primer cuarto de hora (mediana hoy → los que más sostuvieron)" },
       estado: !caen.length || (dRc != null && dRc <= -5) ? "bien" : "corregir",
       tendencia: false,
@@ -1300,7 +1323,7 @@ export function conclusionesEquipo(args: {
       md: "MD-3",
       tarea: "ataque en campo grande con rupturas a la espalda de la defensa",
       objetivo: `hoy ${acc.R} (${acc.Rok} buscadas) → ≥ ${f0(accMedia.media.R)} rupturas por partido con ${f0(accMedia.media.Rok)} buscadas; ${refEt}`,
-      contar: "las carreras de 1 s o más a más de 19,8 km/h hacia delante y a la espalda, y cuántas reciben pase",
+      contar: "las carreras de 1 s o más a más de 21 km/h hacia delante y a la espalda, y cuántas reciben pase",
       corto: `${acc.R} rupturas (${acc.Rok} buscadas) · ${nMedia === 1 ? etiquetaMedia : "media"}: ${f1(accMedia.media.R)} por partido (${sg(d)})`,
       meta: { hoy: acc.R, obj: accMedia.media.R, unidad: "rupturas", dec: 0 },
       linea: `Rupturas: ${acc.R} (${acc.Rok} buscadas), ${sg(d)}`,
@@ -1395,10 +1418,10 @@ const ES_MOMENTO: Partial<Record<ClaveMomento, string>> = {
 export type MetaTarea = { hoy: number; obj: number; unidad: string; dec: number; nota?: string };
 export type TareaJugador = { k: ClaveMomento | null; md: string; tarea: string; objetivo: string; contar: string; porque: string; idea: string; baseCorta: boolean; corto: string; dato: string; meta: MetaTarea | null };
 
-/** «Sin balón hiciste un 48 % menos de carrera rápida (más de 19,8 km/h) que los otros defensas hoy: 7,5 frente a 14,3 m/min.» */
+/** «Sin balón hiciste un 48 % menos de carrera rápida (más de 21 km/h) que los otros defensas hoy: 7,5 frente a 14,3 m/min.» */
 function ideaMomento(k: ClaveMomento, que: "m" | "hsr", d: number, hoy: number, ref: number, refTxt: string) {
   const cuanto = Math.abs(d) < 3 ? "lo mismo" : `un ${f0(Math.abs(d))} % ${d > 0 ? "más" : "menos"}`;
-  const verbo = que === "hsr" ? `hiciste ${cuanto} de carrera rápida (más de 19,8 km/h)` : `corriste ${cuanto}`;
+  const verbo = que === "hsr" ? `hiciste ${cuanto} de carrera rápida (más de 21 km/h)` : `corriste ${cuanto}`;
   const cifras = que === "hsr" ? `${f1(hoy)} frente a ${f1(ref)} m/min` : `${f0(hoy)} frente a ${f0(ref)} m/min`;
   return `${ES_MOMENTO[k] ?? ""} ${verbo} que ${refTxt}: ${cifras}.`;
 }
@@ -1448,13 +1471,13 @@ export function tareaJugador(
       md: tm.md,
       tarea: tm.tarea,
       objetivo: objetivoPorMinuto(peor.que, hoy, ref, `${peor.ref.corto}: ${peor.que === "m" ? f0(ref) : f1(ref)}`),
-      contar: peor.que === "hsr" ? "tus metros a más de 19,8 km/h en cada bloque (GPS)" : "tus metros en cada bloque (GPS)",
+      contar: peor.que === "hsr" ? "tus metros a más de 21 km/h en cada bloque (GPS)" : "tus metros en cada bloque (GPS)",
       porque: `${peor.f.t}: ${peor.que === "m" ? "metros" : "carrera rápida"} ${sg(peor.d)} frente a ${peor.ref.txt.replace(/^tu /, "su ")} (en ${f0(peor.f.suyo.min)}′)`,
       idea: ideaMomento(peor.f.k, peor.que, peor.d, hoy, ref, peor.ref.txt),
       baseCorta,
       corto: `${peor.f.t}: ${peor.que === "hsr" ? "carrera rápida" : "metros por minuto"} ${sg(peor.d)}`,
       dato: `${peor.que === "m" ? f0(hoy) : f1(hoy)} m/min frente a ${peor.que === "m" ? f0(ref) : f1(ref)} ${peor.ref.quien === "media" ? `de ${peor.ref.corto}` : peor.ref.quien === "linea" ? `de ${peor.ref.corto.replace(/^la de /, "")}` : "del resto del equipo hoy"}`,
-      meta: { hoy, obj: ref, unidad: "m/min", dec: peor.que === "m" ? 0 : 1, nota: `${peor.que === "m" ? f0(ref) : f1(ref)} × 4′ = ${f0(ref * 4)} m${peor.que === "hsr" ? " a más de 19,8 km/h" : ""} por bloque` },
+      meta: { hoy, obj: ref, unidad: "m/min", dec: peor.que === "m" ? 0 : 1, nota: `${peor.que === "m" ? f0(ref) : f1(ref)} × 4′ = ${f0(ref * 4)} m${peor.que === "hsr" ? " a más de 21 km/h" : ""} por bloque` },
     };
   }
   const idx = p.jugadores.indexOf(j);
@@ -1512,8 +1535,8 @@ export function tareaJugador(
     k: null,
     md: "MD-3",
     tarea: "mantener el volumen: la misma tarea de campo grande del equipo",
-    objetivo: `hoy ${f0(total.suyo.mMin)} m/min y ${f1(total.suyo.hsrMin)} m/min a más de 19,8 km/h → repetirlo (≈ ${f0(total.suyo.hsrMin * 4)} m a más de 19,8 km/h en cada bloque de 4′); lo tuyo hoy`,
-    contar: "tus metros y tus metros a más de 19,8 km/h en cada bloque (GPS)",
+    objetivo: `hoy ${f0(total.suyo.mMin)} m/min y ${f1(total.suyo.hsrMin)} m/min a más de 21 km/h → repetirlo (≈ ${f0(total.suyo.hsrMin * 4)} m a más de 21 km/h en cada bloque de 4′); lo tuyo hoy`,
+    contar: "tus metros y tus metros a más de 21 km/h en cada bloque (GPS)",
     porque: `ninguna caída de un 10 % o más${ref ? ` frente a ${ref.txt.replace(/^tu /, "su ")}` : ""} en momentos de 10′ o más`,
     idea: ref && total.suyo.mMin
       ? ideaMomento("total", "m", ((total.suyo.mMin - ref.mMin) / ref.mMin) * 100, total.suyo.mMin, ref.mMin, ref.txt)

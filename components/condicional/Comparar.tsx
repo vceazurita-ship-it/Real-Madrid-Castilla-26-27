@@ -53,7 +53,8 @@
 |
 | Tercera ronda (16/12/2026, jueces: «una sola referencia»):
 | - «Su media», por defecto, es la MISMA población que la pestaña Jugador:
-|   sus otros partidos de 45′ o más (refJugador, lib/condicional-referencia.ts)
+|   sus 3 últimos partidos de 45′ o más antes del abierto (refJugador,
+|   lib/condicional-referencia.ts; desde el 29/12/2026, antes todos los demás)
 |   y se escribe con textoRefJugador. «Todos» suma los de 20′ o más; los de
 |   menos de 20′ quedan desmarcados (chip con sus minutos), se marcan a mano.
 | - Cada partido pesa lo mismo en una media (como refJugador y refEquipo): las
@@ -68,8 +69,8 @@
 |   caída del último cuarto de hora (75-90′+ frente a 0-15′).
 | - Momento de menos de 10′ en un lado: sin %, con la base escrita («11,3
 |   frente a 4,0 en 8′»).
-| - Equipo: la media por defecto, los otros partidos con resumen (refEquipo), sin
-|   el abierto, escrita con textoRefEquipo.
+| - Equipo: la media por defecto, los 3 últimos partidos con GPS antes del abierto
+|   (refEquipo, 29/12/2026), escrita con textoRefEquipo.
 |
 | Cuarta ronda (16/12/2026, jueces: «HSR 7,9 frente a 5,2 arriba y 5,1 en Métrica a
 | métrica»):
@@ -122,7 +123,7 @@ import { EnlaceVista } from "@/components/condicional/utiles";
 import { LlevarAlMicrociclo } from "@/components/microciclo/LlevarAlMicrociclo";
 import { deCampo, docPartidoCondicional, fmt as fmtLib, PUESTO_ES, type ClaveMomento, type FilaIndice, type JugadorCondicional, type PartidoCondicional } from "@/lib/condicional";
 import { TRAMOS_15, type JugadorResumen, type ResumenComparativa } from "@/lib/condicional-partidos";
-import { decisionLunes, MIN_REF_JUGADOR, MIN_REF_PARTIDOS, otrosConResumen, quienSeCae, refEquipo, refJugador, SEMAFORO, TEXTO_ESTADO, textoRefEquipo, textoRefJugador, type Decision, type Estado, type Referencia } from "@/lib/condicional-referencia";
+import { decisionLunes, MIN_REF_JUGADOR, MIN_REF_PARTIDOS, otrosConResumen, quienSeCae, refEquipo, refJugador, SEMAFORO, TEXTO_ESTADO, textoRefEquipo, textoRefJugador, ULTIMOS_REF, ultimosAntes, type Decision, type Estado, type Referencia } from "@/lib/condicional-referencia";
 
 import { Entrenar } from "@/components/ui/textos-analisis";
 /* Lo que no tiene dato no se nombra: sin guion en vacío (el fmt de lib/condicional da «—»). */
@@ -257,7 +258,7 @@ function perfilEquipo(docs: PartidoCondicional[]) {
 type Metrica = { k: string; t: string; u: string; dec: number; valor: (s: Suma) => number | null; abs?: (s: Suma) => string };
 const METRICAS: Metrica[] = [
   { k: "mMin", t: "Metros", u: "m/min", dec: 0, valor: (s) => s.m / s.min, abs: (s) => `${fmt(s.m)} m` },
-  { k: "hsrMin", t: "Carrera rápida (HSR, > 19,8 km/h)", u: "m/min", dec: 1, valor: (s) => s.hsr / s.min, abs: (s) => `${fmt(s.hsr)} m` },
+  { k: "hsrMin", t: "Carrera rápida (HSR, > 21 km/h)", u: "m/min", dec: 1, valor: (s) => s.hsr / s.min, abs: (s) => `${fmt(s.hsr)} m` },
   { k: "hmldMin", t: "Carga alta (HMLD)", u: "m/min", dec: 1, valor: (s) => s.hmld / s.min, abs: (s) => `${fmt(s.hmld)} m` },
   { k: "explMin", t: "Explosiva", u: "m/min", dec: 1, valor: (s) => s.expl / s.min, abs: (s) => `${fmt(s.expl)} m` },
   { k: "sprints", t: "Sprints", u: "por 90′", dec: 1, valor: (s) => (s.sprints / s.min) * 90, abs: (s) => `${fmt(s.sprints)}` },
@@ -368,7 +369,7 @@ type Kpi<T = JugadorResumen> = { k: string; t: string; c: string; frase: string;
 const por90 = (n: number, j: JugadorResumen) => (j.min > 0 ? (n / j.min) * 90 : null);
 const KPI: Kpi[] = [
   { k: "mMin", t: "Metros", c: "Metros", frase: "metros", u: "m/min", dec: 0, v: (j) => j.mMin },
-  { k: "hsrMin", t: "Carrera rápida (HSR)", c: "HSR", frase: "carrera rápida (HSR, más de 19,8 km/h)", u: "m/min", dec: 1, v: (j) => j.hsrMin },
+  { k: "hsrMin", t: "Carrera rápida (HSR)", c: "HSR", frase: "carrera rápida (HSR, más de 21 km/h)", u: "m/min", dec: 1, v: (j) => j.hsrMin },
   { k: "hmldMin", t: "Carga alta (HMLD)", c: "HMLD", frase: "carga alta (HMLD)", u: "m/min", dec: 1, v: (j) => j.hmldMin },
   { k: "sprints", t: "Sprints", c: "Sprints", frase: "sprints", u: "por 90′", dec: 1, v: (j) => por90(j.sprints, j) },
   { k: "accDec", t: "Acel.+fren.", c: "Acel.+fren.", frase: "aceleraciones y frenadas", u: "por 90′", dec: 1, v: (j) => por90(j.accDec, j) },
@@ -377,7 +378,7 @@ const KPI: Kpi[] = [
 /* El equipo, del índice (fila.comparativa): las mismas cifras por jugador de campo. Sin la punta: la del índice es la del más rápido y la de «Métrica a métrica», la media de sus puntas. */
 const KPI_EQ: Kpi<ResumenComparativa>[] = [
   { k: "mMin", t: "Metros", c: "Metros", frase: "metros", u: "m/min", dec: 0, v: (c) => c.mMin },
-  { k: "hsrMin", t: "Carrera rápida (HSR)", c: "HSR", frase: "carrera rápida (HSR, más de 19,8 km/h)", u: "m/min", dec: 1, v: (c) => c.hsrMin },
+  { k: "hsrMin", t: "Carrera rápida (HSR)", c: "HSR", frase: "carrera rápida (HSR, más de 21 km/h)", u: "m/min", dec: 1, v: (c) => c.hsrMin },
   { k: "hmldMin", t: "Carga alta (HMLD)", c: "HMLD", frase: "carga alta (HMLD)", u: "m/min", dec: 1, v: (c) => c.hmldMin },
   { k: "sprints", t: "Sprints", c: "Sprints", frase: "sprints", u: "por 90′", dec: 1, v: (c) => c.sprints90 },
   { k: "accDec", t: "Acel.+fren.", c: "Acel.+fren.", frase: "aceleraciones y frenadas", u: "por 90′", dec: 1, v: (c) => (c.acc10 + c.dec10) * 9 },
@@ -415,7 +416,7 @@ const percentil = (x: number | null, xs: number[]) => (x == null || !xs.length ?
 type RefB = {
   /** El valor de B en cada cifra (media de partidos, cada uno pesa lo mismo). */
   v: (k: Kpi) => number | null;
-  /** «frente a sus otros 9 partidos de 45′ o más». */
+  /** «frente a sus 3 últimos partidos de 45′ o más». */
   texto: string;
   /** Cuántos partidos (o apariciones) hay detrás. */
   n: number;
@@ -446,8 +447,10 @@ function CompararJugador({ p, todos, selector }: { p: PartidoCondicional; todos:
   const otrasFilas = todos.filter((f) => f.partido !== p.partido);
   /* Las jornadas en las que A tiene GPS fiable, desde el índice (sin bajarlas). */
   const deA = otrasFilas.filter((f) => minDe(f, aId) != null);
-  /* Por defecto, la población de la pestaña Jugador (refJugador): sus otros partidos de 45′ o más. */
-  const largos = deA.filter((f) => (resDe(f, aId)?.min ?? 0) >= MIN_REF_JUGADOR).map((f) => f.partido);
+  /* Por defecto, la población de la pestaña Jugador (refJugador): sus 3 últimos partidos de 45′ o más antes del abierto (29/12/2026). */
+  const todosLargos = deA.filter((f) => (resDe(f, aId)?.min ?? 0) >= MIN_REF_JUGADOR);
+  const largosAntes = todosLargos.filter((f) => String(f.fecha) < String(p.fecha)).sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)));
+  const largos = largosAntes.slice(0, ULTIMOS_REF).map((f) => f.partido);
   const [bJornada, setBJornada] = useState(p.partido);
   const [bId, setBId] = useState("");
   const [suJornada, setSuJornada] = useState("");
@@ -662,11 +665,12 @@ function CompararJugador({ p, todos, selector }: { p: PartidoCondicional; todos:
             onCambia={setMarcadas}
             minutos={(f) => minDe(f, aId)}
             atajos={[
-              { t: `${MIN_REF_JUGADOR}′ o más`, ids: largos },
+              { t: `Últimos ${ULTIMOS_REF}`, ids: largos },
+              { t: `${MIN_REF_JUGADOR}′ o más`, ids: todosLargos.map((f) => f.partido) },
               { t: `Todos (${MIN_CORTO}′+)`, ids: deA.filter((f) => (minDe(f, aId) ?? 0) >= MIN_CORTO).map((f) => f.partido) },
-              ...[3, 5].filter((n) => largos.length > n).map((n) => ({ t: `Últimos ${n}`, ids: largos.slice(0, n) })),
+              ...(largosAntes.length > 5 ? [{ t: "Últimos 5", ids: largosAntes.slice(0, 5).map((f) => f.partido) }] : []),
             ]}
-            info={`Por defecto, sus partidos de ${MIN_REF_JUGADOR}′ o más sin el abierto: la misma media que la pestaña Jugador. «Todos» suma los de ${MIN_CORTO}′ o más; «Últimos 3/5», sus últimos de ${MIN_REF_JUGADOR}′ o más. Los de menos de ${MIN_CORTO}′ (borde discontinuo) sólo entran a mano: una entrada corta infla el m/min.`}
+            info={`Por defecto, sus ${ULTIMOS_REF} últimos partidos de ${MIN_REF_JUGADOR}′ o más antes del abierto (como el panel de los preparadores): la misma media que la pestaña Jugador. «${MIN_REF_JUGADOR}′ o más», todos los de la temporada; «Todos» suma los de ${MIN_CORTO}′ o más; «Últimos 5», sus 5 últimos de ${MIN_REF_JUGADOR}′ o más antes del abierto. Los de menos de ${MIN_CORTO}′ (borde discontinuo) sólo entran a mano: una entrada corta infla el m/min.`}
           />
         )}
       </div>
@@ -715,7 +719,7 @@ function fraseTitular(nombre: string, filas: FilaKpi[], texto: string, min: numb
 }
 /* Cómo se hace la media (jueces: «explicar por qué la media sale distinta según el bloque, o unificar»): unificada, y dicho. */
 const COMO_MEDIA = "En una media de varios partidos, cada partido pesa lo mismo (la media de las cifras por minuto de cada uno, como en la pestaña Jugador); el titular, el radar y «Partido» en «Métrica a métrica» salen de ese mismo cálculo.";
-/* El equipo: si la cifra que más se separa queda dentro o fuera de lo normal (p25-p75 de los otros partidos). */
+/* El equipo: si la cifra que más se separa queda dentro o fuera de lo normal (p25-p75 de sus 3 últimos partidos con GPS, la referencia). */
 type Normal = { fuera: boolean; r: Referencia; top: FilaKpi };
 function Titular({ nombre, min, filas, texto, tendencia, decision, normal }: { nombre: string; min: number | null; filas: FilaKpi[]; texto: string; tendencia: boolean; decision?: Decision | null; normal?: Normal | null }) {
   const frase = fraseTitular(nombre, filas, texto, min);
@@ -755,7 +759,7 @@ function Titular({ nombre, min, filas, texto, tendencia, decision, normal }: { n
       )}
       {normal && (
         <>
-          <Pastilla color={normal.fuera ? ESTADO.alto : ESTADO.bien} fuerte titulo={`Lo normal: la mitad central de los otros ${normal.r.n}, de ${fmt(normal.r.p25, normal.top.k.dec)} a ${fmt(normal.r.p75, normal.top.k.dec)} ${normal.top.k.u}`}>
+          <Pastilla color={normal.fuera ? ESTADO.alto : ESTADO.bien} fuerte titulo={`Lo normal: la mitad central de ${normal.r.n === 1 ? "su último partido" : `sus ${normal.r.n} últimos`}, de ${fmt(normal.r.p25, normal.top.k.dec)} a ${fmt(normal.r.p75, normal.top.k.dec)} ${normal.top.k.u}`}>
             {normal.top.k.c} {normal.fuera ? "fuera de lo normal" : "en lo normal"}
           </Pastilla>
         </>
@@ -771,10 +775,10 @@ function Titular({ nombre, min, filas, texto, tendencia, decision, normal }: { n
         )}
         {normal && (
           <span className="mt-1.5 block">
-            {mayus(sinParentesis(normal.top.k.frase))} {normal.fuera ? "fuera de lo normal" : "dentro de lo normal"}: la mitad central de los otros {normal.r.n} va de {fmt(normal.r.p25, normal.top.k.dec)} a {fmt(normal.r.p75, normal.top.k.dec)} {normal.top.k.u}.
+            {mayus(sinParentesis(normal.top.k.frase))} {normal.fuera ? "fuera de lo normal" : "dentro de lo normal"}: la mitad central de {normal.r.n === 1 ? "su último partido" : `sus ${normal.r.n} últimos partidos`} va de {fmt(normal.r.p25, normal.top.k.dec)} a {fmt(normal.r.p75, normal.top.k.dec)} {normal.top.k.u}.
           </span>
         )}
-        <span className="mt-1.5 block text-white/60">HSR: carrera rápida, más de 19,8 km/h. HMLD: carga alta. El cambio va en gris: más no es siempre mejor. {COMO_MEDIA}</span>
+        <span className="mt-1.5 block text-white/60">HSR: carrera rápida, más de 21 km/h. HMLD: carga alta. El cambio va en gris: más no es siempre mejor. {COMO_MEDIA}</span>
       </InfoTip>
     </section>
   );
@@ -974,8 +978,10 @@ function FilaCaida({ a, pob, comoB }: { a: JugadorResumen; pob: JugadorResumen[]
 function CompararEquipo({ p, todos, selector }: { p: PartidoCondicional; todos: FilaIndice[]; selector: ReactNode }) {
   const [modo, setModo] = useState<"media" | "jornada">("media");
   const otras = todos.filter((f) => f.partido !== p.partido);
-  /* La media por defecto: la de refEquipo, los otros partidos con resumen (el abierto nunca entra en su referencia). */
-  const deRef = otrosConResumen(todos, p.partido).map((f) => f.partido);
+  /* La media por defecto: la de refEquipo, los 3 últimos partidos con resumen antes del abierto (29/12/2026, como los preparadores). */
+  const deRef = ultimosAntes(todos, p.partido).map((f) => f.partido);
+  const todasRef = otrosConResumen(todos, p.partido).map((f) => f.partido);
+  const antesRef = ultimosAntes(todos, p.partido, Infinity).map((f) => f.partido);
   const ref = refEquipo(todos, p.partido, (c) => c.mMin);
   const [otra, setOtra] = useState(otras[0]?.partido ?? "");
   const [marcadas, setMarcadas] = useState<string[] | null>(null);
@@ -1009,7 +1015,7 @@ function CompararEquipo({ p, todos, selector }: { p: PartidoCondicional; todos: 
   const ejesEq: EjeRadar[] = cA && filasEq.length ? [...filasEq.map((f) => ({ k: f.k.k, t: f.k.c, u: f.k.u, dec: f.k.dec, a: f.va, b: f.vb })), { k: "pico5", t: "Pico 5′", u: "m/min", dec: 0, a: cA.pico5?.mMin ?? null, b: refOMedia((c) => c.pico5?.mMin ?? null) }] : [];
   const textoEq = modo === "jornada" ? `frente a ${etiquetaJ(filaDe(otra) ?? { jornada: null, rival: "la otra jornada" })}` : esDefecto && ref ? textoRefEquipo(ref) : `frente a la media de ${filasB.length} ${filasB.length === 1 ? "partido marcado" : "partidos marcados"}`;
   const tendEq = modo === "media" && filasB.length < MIN_REF_PARTIDOS;
-  /* Dentro o fuera de lo normal (p25-p75 de los otros partidos), sólo con la referencia por defecto. */
+  /* Dentro o fuera de lo normal (p25-p75 de sus 3 últimos partidos con GPS), sólo con la referencia por defecto. */
   const normal: Normal | null = (() => {
     if (!(modo === "media" && esDefecto)) return null;
     const top = filasEq.filter((x) => INTENSAS.includes(x.k.k) && x.d != null).sort((x, y) => Math.abs(y.d!) - Math.abs(x.d!))[0];
@@ -1076,8 +1082,8 @@ function CompararEquipo({ p, todos, selector }: { p: PartidoCondicional; todos: 
             filas={otras}
             marcadas={media}
             onCambia={setMarcadas}
-            atajos={[{ t: "Todas", ids: deRef }, ...[3, 5].filter((n) => deRef.length > n).map((n) => ({ t: `Últimas ${n}`, ids: deRef.slice(0, n) }))]}
-            info="Por defecto, la referencia de toda el área: los otros partidos con GPS, sin el abierto; cada partido pesa lo mismo."
+            atajos={[{ t: `Últimas ${ULTIMOS_REF}`, ids: deRef }, { t: "Todas", ids: todasRef }, ...(antesRef.length > 5 ? [{ t: "Últimas 5", ids: antesRef.slice(0, 5) }] : [])]}
+            info="Por defecto, la referencia de toda el área: los 3 últimos partidos con GPS antes del abierto (como el panel de los preparadores); cada partido pesa lo mismo."
           />
         )}
       </div>
@@ -1408,7 +1414,7 @@ function Tarjeta({ lado, color, letra, aviso, cifra }: { lado: Lado; color: stri
         <div className="grid grid-cols-2 gap-2">
           {[
             { v: cifra.m, dec: 0, u: "m/min", t: "Metros por minuto" },
-            { v: cifra.hsr, dec: 1, u: "HSR m/min", t: "Carrera rápida (HSR, más de 19,8 km/h) por minuto" },
+            { v: cifra.hsr, dec: 1, u: "HSR m/min", t: "Carrera rápida (HSR, más de 21 km/h) por minuto" },
           ]
             .filter((x) => x.v != null)
             .map((x) => (
@@ -1628,7 +1634,7 @@ function QueHacemos({ a, b, quien, tendenciaB, baseB }: { a: Perfil; b: Perfil; 
   }
   if (!peor) return null;
   const metrica = peor.que === "hsr" ? "HSR" : "metros";
-  const contando = peor.que === "hsr" ? "contando las carreras a más de 19,8 km/h" : "contando los metros por minuto";
+  const contando = peor.que === "hsr" ? "contando las carreras a más de 21 km/h" : "contando los metros por minuto";
   const texto = `${quien} · ${peor.t}: ${metrica} ${signo(peor.c.d!)} (${fmt(peor.c.va, peor.c.dec)} frente a ${fmt(peor.c.vb, peor.c.dec)} m/min, en ${fmt(peor.minA)}′ frente a ${fmt(peor.minB)}′) → tarea de ${TAREA[peor.k]}, ${contando}${tendenciaB ? ` (tendencia: B es la ${baseB})` : ""}`;
   return (
     <Entrenar>

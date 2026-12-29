@@ -29,7 +29,8 @@
 | Tercera ronda (16/12/2026, jueces: «una sola referencia»):
 | - Titular y ▲/▼: cada partido frente a la media de los OTROS (refEquipo de
 |   lib/condicional-referencia.ts, escrita con textoRefEquipo): el abierto nunca
-|   entra en su propia media. El gráfico lleva esa raya y la banda normal (mitad
+|   entra en su propia media. Desde el 29/12/2026, la de sus 3 ÚLTIMOS partidos con
+|   GPS antes de él (como el panel de los preparadores), no la de todos los demás. El gráfico lleva esa raya y la banda normal (mitad
 |   central, p25-p75), rotuladas; en el móvil, su propio lienzo (≥ 220 px, rótulos
 |   de 12 px).
 | - «Quién se cae» por partido: de los que estuvieron en el primer y en el último
@@ -163,10 +164,10 @@ const caida2 = (c: ResumenComparativa) => (c.partes[1] && c.partes[2] && c.parte
 const METRICAS: Metrica[] = [
   { k: "mMin", c: "Metros", t: "Metros/min", largo: "Metros por minuto y jugador de campo", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.mMin, tabla: true },
   /* Siglas con su nombre en castellano (16/12/2026, jueces). */
-  { k: "hsrMin", c: "HSR", t: "Carrera rápida (HSR)", largo: "Carrera rápida (HSR): metros por minuto a más de 19,8 km/h", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.hsrMin, tabla: true },
+  { k: "hsrMin", c: "HSR", t: "Carrera rápida (HSR)", largo: "Carrera rápida (HSR): metros por minuto a más de 21 km/h", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.hsrMin, tabla: true },
   { k: "hmldMin", c: "HMLD", t: "Carga alta (HMLD)", largo: "Carga alta (HMLD): metros por minuto con potencia metabólica de más de 25,5 W/kg (correr rápido, acelerar o frenar fuerte)", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.hmldMin, tabla: true },
-  { k: "explMin", c: "Explosiva", t: "Explosiva/min", largo: "Distancia explosiva: carga alta (HMLD) por debajo de 19,8 km/h (arrancar, cambiar de ritmo)", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.explMin },
-  { k: "sprints90", c: "Sprints/90′", t: "Sprints/90′", largo: "Sprints (más de 25,2 km/h 1 s o más) por jugador cada 90′", u: "", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.sprints90, tabla: true },
+  { k: "explMin", c: "Explosiva", t: "Explosiva/min", largo: "Distancia explosiva: carga alta (HMLD) por debajo de 21 km/h (arrancar, cambiar de ritmo)", u: "m/min", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.explMin },
+  { k: "sprints90", c: "Sprints/90′", t: "Sprints/90′", largo: "Sprints (SPR: más de 24 km/h 0,5 s o más) por jugador cada 90′", u: "", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.sprints90, tabla: true },
   { k: "accdec", c: "Acel.+fren.", t: "Acel.+fren./10′", largo: "Aceleraciones y frenadas de más de 3 m/s² por jugador cada 10′", u: "", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.acc10 + x.c.dec10, tabla: true },
   { k: "pico5", c: "Pico 5′", t: "Pico 5′", largo: "Los 5 minutos de más ritmo del equipo (m/min por jugador)", u: "m/min", dec: 0, grupo: "Ritmo", sentido: null, val: (x) => x.c.pico5?.mMin ?? null, tabla: true },
   { k: "vmax", t: "Punta", largo: "La velocidad más alta del partido (el más rápido)", u: "km/h", dec: 1, grupo: "Ritmo", sentido: null, val: (x) => x.c.vmax },
@@ -212,11 +213,11 @@ const METRICAS: Metrica[] = [
   { k: "defensaOrg", t: "Defensa organizada", largo: "Metros por minuto en defensa organizada", u: "m/min", dec: 0, grupo: "Momentos", sentido: null, val: (x) => x.c.momentos.defensaOrg?.mMin ?? null },
   { k: "dosEncima", c: "2+ encima", t: "Pérdidas con 2 o más encima", largo: "Pérdidas con 2 o más de los nuestros encima en 5 s", u: "%", dec: 0, grupo: "Presión", sentido: "mas", val: (x) => pctDe(x.c.tp?.dosEncima, x.c.tp?.perdidas), tabla: true, base: (x) => (x.c.tp ? `${x.c.tp.dosEncima} de ${x.c.tp.perdidas}` : null) },
   { k: "robo8", c: "Robo 8 s", t: "Robo en 8 s", largo: "Pérdidas que recuperamos en 8 s o menos", u: "%", dec: 0, grupo: "Presión", sentido: "mas", val: (x) => pctDe(x.c.tp?.robo8, x.c.tp?.perdidas), tabla: true, base: (x) => (x.c.tp ? `${x.c.tp.robo8} de ${x.c.tp.perdidas}` : null) },
-  { k: "R", c: "Rupturas", t: "Rupturas por 10′", largo: "Rupturas por cada 10′ de balón en juego: carreras a más de 19,8 km/h hacia delante, a la espalda", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.R, x), tabla: true, base: (x) => baseAcc(x.c.acciones?.R, x) },
+  { k: "R", c: "Rupturas", t: "Rupturas por 10′", largo: "Rupturas por cada 10′ de balón en juego: carreras a más de 21 km/h hacia delante, a la espalda", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.R, x), tabla: true, base: (x) => baseAcc(x.c.acciones?.R, x) },
   { k: "Rok", c: "Rupt. con pase", t: "Rupturas con pase por 10′", largo: "Rupturas en las que le buscan o recibe, por cada 10′ de balón en juego", u: "", dec: 1, grupo: "Acciones", sentido: "mas", val: (x) => por10(x.c.acciones?.Rok, x), base: (x) => baseAcc(x.c.acciones?.Rok, x) },
-  { k: "P", c: "Repliegues", t: "Repliegues por 10′", largo: "Repliegues por cada 10′ de balón en juego: carreras a más de 19,8 km/h hacia nuestra portería sin balón", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.P, x), tabla: true, base: (x) => baseAcc(x.c.acciones?.P, x) },
-  { k: "Q", c: "Presiones", t: "Presiones por 10′", largo: "Presiones por cada 10′ de balón en juego: carreras a más de 19,8 km/h hacia el que tiene el balón", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.Q, x), base: (x) => baseAcc(x.c.acciones?.Q, x) },
-  { k: "C", c: "Conducciones", t: "Conducciones por 10′", largo: "Conducciones por cada 10′ de balón en juego: carreras a más de 19,8 km/h con el balón", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.C, x), base: (x) => baseAcc(x.c.acciones?.C, x) },
+  { k: "P", c: "Repliegues", t: "Repliegues por 10′", largo: "Repliegues por cada 10′ de balón en juego: carreras a más de 21 km/h hacia nuestra portería sin balón", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.P, x), tabla: true, base: (x) => baseAcc(x.c.acciones?.P, x) },
+  { k: "Q", c: "Presiones", t: "Presiones por 10′", largo: "Presiones por cada 10′ de balón en juego: carreras a más de 21 km/h hacia el que tiene el balón", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.Q, x), base: (x) => baseAcc(x.c.acciones?.Q, x) },
+  { k: "C", c: "Conducciones", t: "Conducciones por 10′", largo: "Conducciones por cada 10′ de balón en juego: carreras a más de 21 km/h con el balón", u: "", dec: 1, grupo: "Acciones", sentido: null, val: (x) => por10(x.c.acciones?.C, x), base: (x) => baseAcc(x.c.acciones?.C, x) },
   { k: "area", c: "Llegadas área", t: "Llegadas al área por 10′", largo: "Llegadas al área por cada 10′ de balón en juego: carreras a alta intensidad que acaban en el área rival", u: "", dec: 1, grupo: "Acciones", sentido: "mas", val: (x) => por10(x.c.acciones?.area, x), base: (x) => baseAcc(x.c.acciones?.area, x) },
   { k: "catM", c: "Metros Catapult", t: "Metros/min (Catapult)", largo: "Distancia oficial de Catapult por minuto y jugador de campo (Excel de los preparadores)", u: "m/min", dec: 1, grupo: "Catapult", sentido: null, val: (x) => x.c.catapult?.mMin ?? null },
   { k: "catPl", c: "Player Load", t: "Player Load/min", largo: "Player Load oficial de Catapult por minuto y jugador", u: "", dec: 2, grupo: "Catapult", sentido: null, val: (x) => x.c.catapult?.plMin ?? null, tabla: true },
@@ -408,7 +409,7 @@ export function VistaPartidos({ p, todos }: { p: PartidoCondicional; todos: Fila
   const faltan = todos.length - partidos.length;
   /* «Qué se mira», compartido por el gráfico y la tabla del móvil (sus tarjetas lo enseñan primero). */
   const [k, setK] = useState("mMin");
-  /* La referencia única (refEquipo): cada partido frente a la media de los OTROS del índice. */
+  /* La referencia única (refEquipo): cada partido frente a la media de sus 3 últimos con GPS antes de él (29/12/2026). */
   const porC = useMemo(() => new Map(partidos.map((x) => [x.c, x] as const)), [partidos]);
   const refDe: RefDe = (m, id) => refEquipo(todos, id, valDe(m, porC));
 
@@ -453,9 +454,9 @@ export function VistaPartidos({ p, todos }: { p: PartidoCondicional; todos: Fila
         <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[13px] leading-relaxed">
           <li>GPS: el 10 Hz de Catapult de cada partido, repartido por momentos del juego con Opta y Hudl (los relojes se comprueban en cada partido; los que no pasan no están). Sólo jugadores de campo con GPS fiable; el portero, aparte.</li>
           <li>Por minuto = metros totales entre minutos totales de todos ellos. Sprints y aceleraciones, por jugador cada 90′ o cada 10′, para que un partido con más cambios no cuente más.</li>
-          <li>Una sola referencia en toda el área: la media de los OTROS partidos con GPS (cada partido pesa lo mismo; el abierto nunca entra en la suya), con su rango y su mitad central (percentiles 25-75), la misma que Equipo y el Post. ▲/▼ en la tabla: la cifra de ese partido se separa más de un {UMBRAL_MARCA} % de la media de los demás (en las cifras que ya son un %, más de 3 puntos). Verde o naranja sólo donde más es claramente mejor o peor (pérdidas, presión tras pérdida, xG…); en ritmo, más no es mejor: depende del partido.</li>
+          <li>Una sola referencia en toda el área: la media de los 3 últimos partidos con GPS antes de cada partido (como el panel de los preparadores; cada partido pesa lo mismo y él nunca entra en la suya), con su rango y su mitad central (percentiles 25-75), la misma que Equipo y el Post. ▲/▼ en la tabla: la cifra de ese partido se separa más de un {UMBRAL_MARCA} % de la media de sus 3 anteriores (en las cifras que ya son un %, más de 3 puntos). Verde o naranja sólo donde más es claramente mejor o peor (pérdidas, presión tras pérdida, xG…); en ritmo, más no es mejor: depende del partido.</li>
           <li>Pico 5′: la ventana de 5 minutos seguidos de más metros por minuto del equipo. «2.ª frente a 1.ª» y «Últimos 15′»: cuánto cambia el ritmo (negativo = se cae).</li>
-          <li>Catapult: las cifras oficiales del Excel por partes de los preparadores (su tiempo en el campo); más de 21 km/h es su zona, no nuestro HSR (19,8). Opta: xG, xG en contra y PPDA de su directo.</li>
+          <li>Catapult: las cifras oficiales del Excel por partes de los preparadores (su tiempo en el campo). Desde el 29/12/2026 usamos sus mismos umbrales: HSR más de 21 km/h, VHSR más de 24, sprint más de 28, SPR más de 24 km/h de 0,5 s o más y aceleraciones y frenadas de ±3 m/s² de 0,4 s o más; los minutos pueden diferir de 0,5 a 3′ porque ellos cortan las partes a mano en Catapult y nosotros con el reloj de Opta y los cambios. Opta: xG, xG en contra y PPDA de su directo.</li>
           <li>Rupturas, repliegues, presiones, conducciones y llegadas al área, por cada 10′ de balón en juego (un partido con más balón parado no cuenta menos); el total del partido, al lado («52 en 53′»).</li>
           <li>Frecuencia cardiaca media (FC): sólo los jugadores de campo con pulsómetro válido, media del partido de {FC_VALIDA} lpm o más (por debajo, la banda perdió el contacto y Catapult promedia con esos huecos), y sólo si son {FC_MIN_JUGADORES} o más; al lado, cuántos («9 de 14 con banda»).</li>
           <li>Con menos de {MIN_GRUPO} partidos en un grupo (por ejemplo, empatados), su media es tendencia y se atenúa. Con 5 por grupo no se dan diferencias en %: la media y el rango (mín-máx) de cada grupo. «Separa»: las mitades centrales (p25-p75) de los dos grupos no se cruzan y sus medias se apartan un {SEPARA_MIN} % o más ({SEPARA_MIN} puntos en las cifras que ya son un %); criterio de partida, ajustable. Con menos de {GRUPO_FIRME} partidos por grupo, tendencia.</li>
@@ -488,7 +489,7 @@ function ElegirMetrica({ valor, onCambia, partidos }: { valor: string; onCambia:
   );
 }
 
-/* La referencia de un partido: la media de los OTROS (refEquipo). `refDe(m, id)`; con su diferencia, en % o en puntos si la cifra ya es un %. */
+/* La referencia de un partido: la media de sus 3 últimos anteriores con GPS (refEquipo). `refDe(m, id)`; con su diferencia, en % o en puntos si la cifra ya es un %. */
 type RefDe = (m: Metrica, partido: string) => Referencia | null;
 const valDe = (m: Metrica, porC: Map<ResumenComparativa, Partido>) => (c: ResumenComparativa) => {
   const x = porC.get(c);
@@ -502,7 +503,7 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK, refDe }: { parti
   const estrecho = useEstrecho(640);
   const m = met(k);
   const puntos = partidos.map((x) => ({ x, v: m.val(x) })).filter((q): q is { x: Partido; v: number } => q.v != null);
-  /* UNA referencia: la media de los otros partidos (sin el abierto), con su banda normal (p25-p75). */
+  /* UNA referencia: la media de los 3 últimos partidos con GPS antes del abierto, con su banda normal (p25-p75). */
   const ref = refDe(m, abierto);
   /* En el móvil, su propio lienzo (jueces: «al menos 220 px de alto y rótulos de 11 px»): a 340 px de ancho, 12 px de rótulo son ≈ 12 px. */
   const W = estrecho ? 360 : 1000;
@@ -553,7 +554,7 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK, refDe }: { parti
   const decRef = m.dec > 1 ? m.dec : Math.abs(hi - lo) < 10 ? 1 : 0;
   const fuera = ab && ref ? ab.v < ref.p25 || ab.v > ref.p75 : null;
 
-  /* El titular en una línea (rediseño visual): la cifra héroe del abierto, su puesto, su Delta frente a la media de los otros y si está en lo normal. */
+  /* El titular en una línea (rediseño visual): la cifra héroe del abierto, su puesto, su Delta frente a la media de sus 3 últimos y si está en lo normal. */
   const frase =
     puntos.length < 2 ? null : ab && puesto ? (
       <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -581,7 +582,7 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK, refDe }: { parti
         <>
           <span className="block">{m.largo}.</span>
           <span className="mt-1.5 block">
-            Cada punto, un partido, del color de su resultado; la raya, la media de los otros partidos (sin el abierto); la franja, lo normal (la mitad central, del percentil 25 al 75). La media y lo normal son de toda la temporada aunque se filtre (la misma referencia que Equipo y el Post).
+            Cada punto, un partido, del color de su resultado; la raya, la media de los 3 últimos partidos con GPS antes del abierto (como el panel de los preparadores); la franja, lo normal (la mitad central de esos, del percentil 25 al 75). La media y lo normal no cambian aunque se filtre (la misma referencia que Equipo y el Post).
             {m.sentido == null && m.grupo !== "Opta" ? " Más no es mejor: depende de lo que pidió el partido (por eso el cambio va en gris)." : ""}
           </span>
           {ab && dif && ref ? (
@@ -632,7 +633,7 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK, refDe }: { parti
               {ref && (
                 <g>
                   <line x1={PI} x2={W - PD} y1={yDe(ref.media)} y2={yDe(ref.media)} stroke={tinta(0.55)} strokeDasharray="6 5" strokeWidth={1.5}>
-                    <title>{`Media de los otros ${ref.n}: ${num(ref.media, m.dec)}`}</title>
+                    <title>{`Media de ${ref.n === 1 ? "su último partido" : `sus ${ref.n} últimos`}: ${num(ref.media, m.dec)}`}</title>
                   </line>
                 </g>
               )}
@@ -699,7 +700,7 @@ function Evolucion({ partidos, todos, indice, abierto, k, setK, refDe }: { parti
             {ref && (
               <>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: tinta(0.55) }} /> Media de los otros {ref.n}: {num(ref.media, m.dec)}
+                  <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: tinta(0.55) }} /> Media de {ref.n === 1 ? "su último partido" : `sus ${ref.n} últimos`}: {num(ref.media, m.dec)}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-2.5 w-4 rounded-sm" style={{ background: tinta(0.12) }} /> Lo normal {rango(m, ref.p25, ref.p75)}
@@ -763,7 +764,7 @@ function mideScroll(el: HTMLElement, set: (f: (s: EstadoScroll) => EstadoScroll)
 /*
 | EL MAPA DE CALOR (rediseño visual, 16/12/2026, jueces: «números iguales que no se
 | leen en 2 segundos»). Cada celda, su fondo según cuánto se separa ese partido de
-| la media de los OTROS (refEquipo, la referencia única): por encima, naranja; por
+| la media de sus 3 últimos anteriores (refEquipo, la referencia única): por encima, naranja; por
 | debajo, azul; y verde/naranja de «mejor/peor» sólo donde más es claramente mejor
 | o peor (pérdidas, presión tras pérdida, xG…). Más intenso, más se separa (3, 6 y
 | 12 % o puntos). El texto, siempre en tinta.
@@ -809,7 +810,7 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
   const elegida = met(k);
   const tres = [elegida, ...columnas.filter((m) => m.k !== elegida.k)].slice(0, 3);
   const calor = modo === "calor";
-  /* ▲/▼ (modo «Cifras»): cada partido frente a la media de los OTROS (refEquipo), como el titular; en las cifras que ya son un %, más de 3 puntos. */
+  /* ▲/▼ (modo «Cifras»): cada partido frente a la media de sus 3 últimos anteriores (refEquipo), como el titular; en las cifras que ya son un %, más de 3 puntos. */
   const marca = (m: Metrica, v: number | null, partido: string) => {
     const r = refDe(m, partido);
     const md = r?.media ?? null;
@@ -818,14 +819,14 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
     if (!fuera) return null;
     const bueno = m.sentido ? (m.sentido === "mas" ? dif! > 0 : dif! < 0) : null;
     return (
-      <span className="ml-1 text-[10px]" style={{ color: bueno == null ? tinta(0.55) : bueno ? MEJOR : PEOR }} aria-label={dif! > 0 ? "por encima de la media de los demás" : "por debajo de la media de los demás"}>
+      <span className="ml-1 text-[10px]" style={{ color: bueno == null ? tinta(0.55) : bueno ? MEJOR : PEOR }} aria-label={dif! > 0 ? "por encima de la media de sus 3 últimos" : "por debajo de la media de sus 3 últimos"}>
         {dif! > 0 ? "▲" : "▼"}
       </span>
     );
   };
   /* Lo que dice la celda al pasar: la cifra, su base, quiénes y frente a qué. */
   const tituloCelda = (m: Metrica, x: Partido, v: number | null, r: Referencia | null, d: number | null) =>
-    [`${m.t} · ${etiqueta(x.f)}: ${conU(m, v)}`, m.base?.(x), m.nombres?.(x), r && d != null ? `${d > 0 ? "+" : d < 0 ? "−" : "±"}${fmt(Math.abs(d))}${m.u === "%" ? " puntos" : " %"} frente a la media de los otros ${r.n} (${conU(m, r.media)})` : null].filter(Boolean).join(" · ");
+    [`${m.t} · ${etiqueta(x.f)}: ${conU(m, v)}`, m.base?.(x), m.nombres?.(x), r && d != null ? `${d > 0 ? "+" : d < 0 ? "−" : "±"}${fmt(Math.abs(d))}${m.u === "%" ? " puntos" : " %"} frente a la media de ${r.n === 1 ? "su último partido" : `sus ${r.n} últimos`} (${conU(m, r.media)})` : null].filter(Boolean).join(" · ");
   /* La frase: cuántas cifras del abierto se separan de su media (más de UMBRAL_MARCA). */
   const xAb = partidos.find((x) => x.f.partido === abierto);
   const separadas = xAb ? columnas.map((m) => ({ m, d: calorDe(m, m.val(xAb), refDe(m, abierto)).d ?? 0 })).filter((x) => Math.abs(x.d) > UMBRAL_MARCA).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)) : [];
@@ -862,7 +863,7 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
         <>
           <span className="block">Elige el grupo de cifras (al lado, cuántas tiene con dato). Pulsa una columna para ordenar. En «⋯» de cada fila: llevarlo al cara a cara (hasta 4; el punto de color al lado del nombre dice cuáles están), abrir el partido, su Post o la Réplica 2D. En el móvil, siglas cortas (HSR, HMLD) y la unidad una vez, arriba.</span>
           <span className="mt-1.5 block">
-            Calor: cada celda frente a la media de los otros partidos (sin ese). Naranja, por encima; azul, por debajo; verde o naranja de mejor/peor sólo donde más es claramente mejor o peor. Más intenso, más se separa (3, {UMBRAL_MARCA} y 12 %; en las cifras que ya son un %, puntos). «Cifras»: los números con ▲/▼ si se separan más de un {UMBRAL_MARCA} %.
+            Calor: cada celda frente a la media de los 3 últimos partidos con GPS antes de ese. Naranja, por encima; azul, por debajo; verde o naranja de mejor/peor sólo donde más es claramente mejor o peor. Más intenso, más se separa (3, {UMBRAL_MARCA} y 12 %; en las cifras que ya son un %, puntos). «Cifras»: los números con ▲/▼ si se separan más de un {UMBRAL_MARCA} %.
           </span>
           <span className="mt-1.5 block">Metros/min, carrera rápida (HSR), carga alta (HMLD) y pico, en m/min por jugador de campo; las acciones, por cada 10′ de balón en juego (al pasar, el total y los minutos). Con el ratón sobre una columna, qué es; sobre una celda, su base.</span>
         </>
@@ -1019,7 +1020,7 @@ function Tabla({ partidos, abierto, cara, alterna, k, refDe }: { partidos: Parti
               </tbody>
               <tfoot>
                 <tr className="font-semibold text-white">
-                  <td className="sticky bottom-0 left-0 z-30 border-t border-white/15 bg-[#121820] px-2 py-2" style={scroll.izq ? { boxShadow: SOMBRA_FIJA } : undefined} title="La media de los otros partidos, sin el abierto">
+                  <td className="sticky bottom-0 left-0 z-30 border-t border-white/15 bg-[#121820] px-2 py-2" style={scroll.izq ? { boxShadow: SOMBRA_FIJA } : undefined} title="La media de los 3 últimos partidos con GPS antes del abierto">
                     <span className="block whitespace-nowrap">Referencia del abierto</span>
                   </td>
                   <td className="sticky bottom-0 z-20 border-t border-white/15 bg-[#121820] px-2 py-2" />

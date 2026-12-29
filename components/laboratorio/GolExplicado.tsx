@@ -20,7 +20,7 @@ import { Cesped, H, W, aMedioCampo } from "@/components/condicional/Secuencias";
 import { hrefFichaRival, hrefVista, useEstrecho } from "@/components/condicional/utiles";
 import { SelectorJornada, hrefCodingPartido, hrefReplica, leeDireccion, partidoPedido, type PartidoIndice } from "@/components/laboratorio/ReplicaPartido";
 import { AMARILLO, ChuletaTeclas, CurvaTV, Destello, EstelaVel, FichaDatoTV, LeyendaVel, PortadaTV, useRelojSala, useSincronia, useTeclasSala, useVideoDeLaParte } from "@/components/laboratorio/sala-tv";
-import { lecturaGol, rotuloEn } from "@/lib/laboratorio/gps-sala";
+import { ALTA, lecturaGol, rotuloEn } from "@/lib/laboratorio/gps-sala";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { InfoTip, Pastilla } from "@/components/ui/kit";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
@@ -548,7 +548,7 @@ function Explicador({ doc, g, fecha, otroGol, pie }: { doc: DocGoles; g: Gol; fe
               {clave && (
                 <text x={cx0} y={cy0 - 24 * K} textAnchor="middle" fontSize={16 * K} fontWeight={800} fill={marcado ? "#FFFFFF" : col} stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
                   {J?.nombre.split(" ").slice(-1)[0]}
-                  {marcado && v != null && v >= 19.8 ? ` · ${Math.round(v)} km/h` : ""}
+                  {marcado && v != null && v >= ALTA ? ` · ${Math.round(v)} km/h` : ""}
                 </text>
               )}
               {/* Tras la pérdida: cuánto tarda en correr hacia atrás (rojo si más de 2 s o no corre). */}

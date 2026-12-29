@@ -9,7 +9,8 @@
 | entradas de 15′ con partidos completos.» Minibarras de cada partido suyo con
 | GPS (serieJugador): minutos, m/min, HSR/min, HMLD/min, sprints cada 90′ y pico
 | de 3′; la jornada abierta en oro, las de menos de 45′ en gris claro y la raya en
-| su referencia (sus otros partidos de 45′ o más, refJugador). Y la carga
+| su referencia (sus 3 últimos partidos de 45′ o más antes de este, refJugador,
+| desde el 29/12/2026). Y la carga
 | reciente: sus 3 últimos partidos frente a 3 veces su media (sólo partidos).
 |
 | «Su exigencia máxima» (antes «Su peor escenario»; 2.ª vuelta: «se lee como mal
@@ -75,7 +76,7 @@ export function SuTemporada({ j, todos, partido }: { j: JugadorResumen; todos: F
             </span>
           ) : null}
           <span className="mt-1.5 block">
-            Cada barra, un partido suyo con GPS fiable (el número, la jornada): en oro, el que estás viendo; en gris claro, los de menos de {MIN_REF_JUGADOR}′ (no entran en su media: las entradas cortas inflan el «por minuto»). La raya discontinua, su media de los otros partidos de {MIN_REF_JUGADOR}′ o más; el cambio, frente a ella. Al pasar el ratón, la jornada, la cifra y sus minutos.
+            Cada barra, un partido suyo con GPS fiable (el número, la jornada): en oro, el que estás viendo; en gris claro, los de menos de {MIN_REF_JUGADOR}′ (no entran en su media: las entradas cortas inflan el «por minuto»). La raya discontinua, la media de sus 3 últimos partidos de {MIN_REF_JUGADOR}′ o más antes de este (como el panel de los preparadores); el cambio, frente a ella. Al pasar el ratón, la jornada, la cifra y sus minutos.
           </span>
         </>
       }

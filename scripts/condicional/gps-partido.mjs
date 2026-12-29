@@ -779,8 +779,31 @@ for (const g of gps) {
   /* Sólo lo que grabó su GPS (13/12/2026): si se apagó antes de salir (o se encendió tarde), cuenta su tramo grabado. */
   const gIni = g.desde;
   const gFin = (g.refMs - ref0) / 1000 + g.s[g.n - 1];
-  const a2 = Math.max(a, gIni);
-  const b2 = Math.min(b, gFin);
+  let a2 = Math.max(a, gIni);
+  let b2 = Math.min(b, gFin);
+  /*
+  | Minutos de Catapult cuando Opta se va (29/12/2026, revisión con el Excel oficial:
+  | Fortea J10 y J16 y Aguado J5 salían con el partido entero y habían jugado una
+  | parte; Yáñez, Leiva y Fettal en el J14, minutos cambiados). En el 10 Hz de los
+  | preparadores cada muestra dice si estaba en el campo: si sus minutos en el campo
+  | y los de los cambios de Opta difieren más de 3′, manda el tramo de Catapult.
+  */
+  const tramosCat = DE_PREPARADORES ? (g.catapult?.tramos ?? []) : [];
+  if (tramosCat.length) {
+    const base = (g.refMs - ref0) / 1000;
+    const enPartes = (x, y) => Math.max(0, Math.min(y, finParte[1]) - Math.max(x, T0[1])) + Math.max(0, Math.min(y, finParte[2]) - Math.max(x, T0[2]));
+    const minOpta = enPartes(a2, b2) / 60;
+    const minCat = g.catapult.min1 + g.catapult.min2;
+    if (Math.abs(minOpta - minCat) > 3) {
+      const ca = Math.max(base + tramosCat[0].a, gIni);
+      const cb = Math.min(base + tramosCat[tramosCat.length - 1].b, gFin);
+      if (cb - ca >= 60) {
+        console.log(`  ${visible(g.opta.jugador)}: los cambios de Opta le dan ${Math.round(minOpta * 10) / 10}′ y Catapult lo tiene ${Math.round(minCat * 10) / 10}′ en el campo: manda Catapult`);
+        a2 = ca;
+        b2 = cb;
+      }
+    }
+  }
   if (b2 - a2 < 60) {
     /* Su GPS no grabó lo que jugó: sale (con lo de Opta) pero fuera de las cuentas, con su motivo. */
     enCampo.set(id, [a, b]);
@@ -815,9 +838,19 @@ if (cuadreMinutos) {
 /*  7. MÉTRICAS POR JUGADOR Y MOMENTO                                  */
 /* ------------------------------------------------------------------ */
 
-/* Bandas de velocidad (km/h) y umbrales de uso común con Catapult; ajustables. */
-const BANDAS = [0, 7, 15, 19.8, 25.2];
-const HSR = 19.8;
+/*
+| Bandas de velocidad (km/h) y umbrales: LOS DE LOS PREPARADORES DEL CASTILLA
+| (29/12/2026, el analista con la foto de su panel de Catapult del J17): HSR
+| > 21 km/h, VHSR > 24, sprint > 28; SPR = esfuerzos de más de 24 km/h de
+| medio segundo o más; aceleraciones y frenadas de ±3 m/s² de 0,4 s o más.
+| Calibrado con el 10 Hz de Joan y Cestero contra su panel: >21 375/371 m,
+| >24 139/131, >28 44/43, SPR 9/9 y 12/12, frenadas 37/39. Antes eran 19,8 y
+| 25,2 (otra convención): no casaba con lo que enseña el preparador.
+*/
+const BANDAS = [0, 7, 15, 21, 24];
+const HSR = 21;
+const VHSR = 24;
+const SPRINT_28 = 28;
 /*
 | HMLD Y DISTANCIA EXPLOSIVA (03/12/2026, el analista). Potencia metabólica
 | (W/kg) de cada décima con el modelo de di Prampero (2005, Osgnach 2010):
@@ -825,7 +858,7 @@ const HSR = 19.8;
 |   P = CE · v (v en m/s).
 | HMLD: metros con P > 25,5 W/kg (alta carga metabólica: correr rápido y
 | también acelerar). Distancia explosiva: la parte del HMLD por debajo de
-| 19,8 km/h (lo que el HSR no ve: arrancar, cambiar de ritmo).
+| 21 km/h (lo que el HSR no ve: arrancar, cambiar de ritmo).
 */
 const POT_ALTA = 25.5;
 const G = 9.81;
@@ -835,7 +868,10 @@ const potencia = (vKmh, a) => {
   const ce = (155.4 * es ** 5 - 30.4 * es ** 4 - 43.3 * es ** 3 + 46.3 * es ** 2 + 19.5 * es + 3.6) * em * 1.29;
   return Math.max(0, ce) * (vKmh / 3.6);
 };
-const SPRINT = 25.2;
+const SPRINT = 24;
+/* Duración mínima de un SPR y de una aceleración o frenada, en décimas (0,5 s y 0,4 s, como Catapult en el panel del preparador). */
+const SPRINT_MIN = HZ / 2;
+const ACC_MIN = 4;
 const ACC = 3;
 const DEC = -3;
 const MOMENTOS = {
@@ -853,7 +889,7 @@ const MOMENTOS = {
   abpOf: "ABP a favor",
   abpDef: "ABP en contra",
 };
-const vacio = () => ({ s: 0, m: 0, bandas: BANDAS.map(() => 0), hsr: 0, hmld: 0, expl: 0, sprintM: 0, sprints: 0, esfAI: 0, acc: 0, dec: 0, pl: 0, vmax: 0, malas: 0 });
+const vacio = () => ({ s: 0, m: 0, bandas: BANDAS.map(() => 0), hsr: 0, vhsr: 0, m28: 0, hmld: 0, expl: 0, sprintM: 0, sprints: 0, esfAI: 0, acc: 0, dec: 0, pl: 0, vmax: 0, malas: 0 });
 /* Por minuto de partido (para las líneas de tiempo de la página): metros y metros a alta intensidad. */
 /* El minuto de cada parte, con su parte: «p-m» (el descuento de la 1.ª no pisa el 45 de la 2.ª). */
 const minutoDe = (k) => {
@@ -928,7 +964,7 @@ for (const g of gps) {
   | umbral y sigue mientras no baje de él más de 0,3 s; cuenta si dura ≥ 1 s, se
   | apunta al momento en que empezó y suma su distancia entera.
   */
-  const episodio = (umbral, alCerrar) => {
+  const episodio = (umbral, alCerrar, minimo = HZ) => {
     let dentro = false;
     let bajo = 0;
     let sobre = 0;
@@ -949,18 +985,22 @@ for (const g of gps) {
         } else if (dentro && ++bajo > 3) this.cierra();
       },
       cierra() {
-        if (dentro && sobre >= HZ) alCerrar(mom, m);
+        if (dentro && sobre >= minimo) alCerrar(mom, m);
         dentro = false;
         bajo = 0;
       },
     };
   };
-  const sprint = episodio(SPRINT, (mom, m) => {
-    for (const n of mom) {
-      acum[n].sprints++;
-      acum[n].sprintM += m;
-    }
-  });
+  const sprint = episodio(
+    SPRINT,
+    (mom, m) => {
+      for (const n of mom) {
+        acum[n].sprints++;
+        acum[n].sprintM += m;
+      }
+    },
+    SPRINT_MIN,
+  );
   const esfAI = episodio(HSR, (mom) => {
     for (const n of mom) acum[n].esfAI++;
   });
@@ -1007,6 +1047,8 @@ for (const g of gps) {
       while (b > 0 && v < BANDAS[b]) b--;
       a.bandas[b] += dm;
       if (v >= HSR) a.hsr += dm;
+      if (v >= VHSR) a.vhsr += dm;
+      if (v >= SPRINT_28) a.m28 += dm;
       if (alta) {
         a.hmld += dm;
         if (v < HSR) a.expl += dm;
@@ -1035,16 +1077,16 @@ for (const g of gps) {
         (pos[k] === 1 ? huella.conBalon : huella.sinBalon)[cy * HX + cx] += 1;
       }
     }
-    /* Esfuerzos: se cuentan una vez, en el momento en que empiezan; sprint ≥ 1 s, aceleración y frenada ≥ 0,5 s. */
+    /* Esfuerzos: se cuentan una vez, en el momento en que empiezan; SPR ≥ 0,5 s, aceleración y frenada ≥ 0,4 s. */
     sprint.paso(v, dm, ms);
     esfAI.paso(v, dm, ms);
     if (g.a[j] >= ACC) {
       if (++enAcc === 1) accMom = ms;
-      if (enAcc === HZ / 2) for (const n of accMom) acum[n].acc++;
+      if (enAcc === ACC_MIN) for (const n of accMom) acum[n].acc++;
     } else enAcc = 0;
     if (g.a[j] <= DEC) {
       if (++enDec === 1) decMom = ms;
-      if (enDec === HZ / 2) for (const n of decMom) acum[n].dec++;
+      if (enDec === ACC_MIN) for (const n of decMom) acum[n].dec++;
     } else enDec = 0;
   }
   sprint.cierra();
@@ -1114,6 +1156,8 @@ for (const g of gps) {
     bandas: a.bandas.map(Math.round),
     hsr: Math.round(a.hsr),
     hsrMin: porMin(a.hsr, a.s),
+    vhsr: Math.round(a.vhsr),
+    m28: Math.round(a.m28),
     hmld: Math.round(a.hmld),
     hmldMin: porMin(a.hmld, a.s),
     expl: Math.round(a.expl),
@@ -1385,7 +1429,7 @@ const informe = {
   campo: equiposOpta.find((e) => e.teamId === CASTILLA)?.campo ?? null,
   goles: { nuestros: equiposOpta.find((e) => e.teamId === CASTILLA)?.Goal ?? null, suyos: rival?.Goal ?? null },
   hecho: new Date().toISOString(),
-  version: 1,
+  version: 2,
   /* momentos: de dónde salen balón en juego, posesiones y ABP ("hudl" o, mientras Hudl no tenga el partido, "opta"). */
   fuentes: { gps: DE_PREPARADORES ? "Catapult, 10 Hz de los preparadores físicos (con campo/banquillo)" : "Catapult OpenField, 10 Hz", opta: `opta:directo:${PARTIDO}`, hudl: SIN_HUDL ? "pendiente" : "timeline-hudl.json", momentos: FUENTE_MOMENTOS },
   momentosDe: FUENTE_MOMENTOS,
@@ -1394,7 +1438,7 @@ const informe = {
     optaHudl: desfaseHudl,
     pruebas: { ...pruebas, coherenciaPosesion: coherencia, sinHudl: SIN_HUDL, sensibilidad, anchoS: [s1.anchoS, s2.anchoS] },
   },
-  reglas: { bandas: BANDAS, hsr: HSR, sprint: SPRINT, acc: ACC, dec: DEC, transicion: TRANSICION, sprintMinS: 1, accMinS: 0.5, potenciaAlta: POT_ALTA },
+  reglas: { bandas: BANDAS, hsr: HSR, vhsr: VHSR, sprint: SPRINT, sprint28: SPRINT_28, acc: ACC, dec: DEC, transicion: TRANSICION, sprintMinS: SPRINT_MIN / HZ, accMinS: ACC_MIN / HZ, potenciaAlta: POT_ALTA },
   momentos: MOMENTOS,
   controles,
   /* Las cifras oficiales de Catapult de cada uno (Excel de los preparadores), por id de Opta: total del partido y estado de cada parte. */
@@ -1666,7 +1710,7 @@ console.log(`Secuencias: ${secuencias.length} (${Object.entries(secuencias.reduc
 | Petición del analista (03/12/2026): «cuántas rupturas, en qué momentos y a qué
 | velocidad; los mejores en presión tras pérdida, los mejores repliegues, los que
 | más se desmarcan… apoyado en Opta y Catapult». Definido con los expertos:
-|   · Carrera = 1 s o más seguido por encima de 19,8 km/h (la misma regla del HSR),
+|   · Carrera = 1 s o más seguido por encima de 21 km/h (la misma regla del HSR),
 |     con el balón en juego. Sale del GPS a 10 Hz.
 |   · El balón = las acciones de Opta (al segundo), con el pase llevado a su punto
 |     final; entre dos acciones a ≤ 6 s se interpola. Sin balón a ≤ 2 s, la carrera

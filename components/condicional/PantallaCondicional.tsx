@@ -112,9 +112,9 @@ type PorMinuto = "mMin" | "hsrMin" | "hmldMin" | "explMin";
 const porMinutoSeguro = (x: Metricas, clave: PorMinuto, minimo = MIN_MUESTRA) => (x.min >= minimo ? (x[clave] ?? null) : null);
 /* 03/12/2026 (el analista): HSR, HMLD y distancia explosiva, con su nombre de siempre. */
 const NOMBRE_METRICA: Record<PorMinuto, { corto: string; largo: string }> = {
-  hsrMin: { corto: "HSR", largo: "HSR · m/min a más de 19,8 km/h" },
+  hsrMin: { corto: "HSR", largo: "HSR · m/min a más de 21 km/h" },
   hmldMin: { corto: "HMLD", largo: "HMLD · m/min con potencia metabólica > 25,5 W/kg" },
-  explMin: { corto: "Explosiva", largo: "Distancia explosiva · m/min de HMLD por debajo de 19,8 km/h" },
+  explMin: { corto: "Explosiva", largo: "Distancia explosiva · m/min de HMLD por debajo de 21 km/h" },
   mMin: { corto: "Metros", largo: "m/min" },
 };
 
@@ -320,7 +320,7 @@ function Partido({ id, otros, todos, partidos, elige }: { id: string; otros: Fil
       {vista === "jugador" && <VistaJugador p={p} js={orden} id={jugadorId} setId={setJugadorId} todos={todos} rs={rs} lunes={lunes} ir={() => { setVista("acciones"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
       {vista === "comparar" && <VistaComparar p={p} todos={todos} />}
       {vista === "partidos" && <VistaPartidos p={p} todos={todos} />}
-      {vista === "acciones" && <VistaAcciones p={p} abre={abre} otros={otros} />}
+      {vista === "acciones" && <VistaAcciones p={p} abre={abre} otros={otros} todos={todos} />}
       {vista === "secuencias" && <VistaSecuencias p={p} abre={abre} unSolo={!otros.length} />}
       {vista === "post" && <VistaPost p={p} js={orden} otros={otros} todos={todos} />}
       {vista === "metodo" && <VistaMetodo p={p} ir={setVista} todos={todos} lunes={lunes} />}
@@ -520,7 +520,8 @@ function IrA({ p }: { p: PartidoCondicional }) {
 | LAS CUATRO CIFRAS DEL PARTIDO (04/12/2026; 16/12/2026, rediseño visual: «una sola
 | cifra grande con su comparación y un micrográfico de 15 barras»). Cada una con
 | Heroe: el cambio frente a la referencia única (neutro: la carga no es buena ni
-| mala) y la temporada, la jornada abierta en oro y la raya en la media de los otros.
+| mala) y la temporada, la jornada abierta en oro y la raya en la media de los otros
+| (29/12/2026: de sus 3 últimos partidos con GPS antes del abierto, como los preparadores).
 | Las frases («más no es mejor», «lo ideal, cerca de 0», la posesión), al ⓘ.
 */
 function CifrasEquipo({ p, todos }: { p: PartidoCondicional; todos: FilaIndice[] }) {
@@ -530,7 +531,7 @@ function CifrasEquipo({ p, todos }: { p: PartidoCondicional; todos: FilaIndice[]
   const posNuestra = conBalonPct(p);
   const ritmo = ritmoHoy(todos, p);
   const sens = p.relojes.pruebas?.sensibilidad;
-  /* 16/12/2026 (jueces: «la misma pregunta da +6, +5 y +3 %»): la referencia única, la media de los OTROS partidos con GPS. */
+  /* 16/12/2026 (jueces: «la misma pregunta da +6, +5 y +3 %»): la referencia única; desde el 29/12/2026, la media de sus 3 ÚLTIMOS partidos con GPS antes del abierto. */
   const refM = refEquipo(todos, p.partido, (c) => c.mMin);
   const refH = refEquipo(todos, p.partido, (c) => c.hsrMin);
   const refB = refEquipo(todos, p.partido, brechaDe);
@@ -542,7 +543,7 @@ function CifrasEquipo({ p, todos }: { p: PartidoCondicional; todos: FilaIndice[]
   const estrecho = useEstrecho(640);
   /* 16/12/2026 (3.ª vuelta, análisis: «una leyenda mínima del micrográfico en el ⓘ»): la misma frase en las cuatro. */
   const nSerie = serieEquipo(todos, p, () => null, null).length;
-  const leyenda = ` Barras: los ${nSerie} partidos con GPS de la temporada, la dorada es hoy; la raya discontinua, la media de los otros.`;
+  const leyenda = ` Barras: los ${nSerie} partidos con GPS de la temporada, la dorada es hoy; la raya discontinua, la media de sus 3 últimos partidos con GPS antes de hoy.`;
   return (
     <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
       <Heroe
@@ -564,7 +565,7 @@ function CifrasEquipo({ p, todos }: { p: PartidoCondicional; todos: FilaIndice[]
         delta={refH ? <Delta pct={difPct(tot.hsrMin, refH)} sufijo={vs(refH, 1)} /> : null}
         serie={serieEquipo(todos, p, (c) => c.hsrMin, tot.hsrMin, 1)}
         media={refH?.media}
-        info={<>Carrera rápida: metros por minuto a más de 19,8 km/h, por jugador de campo. {refH ? `${signoPct(difPct(tot.hsrMin, refH))} ${textoRefEquipo(refH)} (${fmt(refH.media, 1)}; de ${fmt(refH.min, 1)} a ${fmt(refH.max, 1)}).` : ""} Más no es mejor: dice cuánta carga lleva la semana.{leyenda}</>}
+        info={<>Carrera rápida: metros por minuto a más de 21 km/h, por jugador de campo. {refH ? `${signoPct(difPct(tot.hsrMin, refH))} ${textoRefEquipo(refH)} (${fmt(refH.media, 1)}; de ${fmt(refH.min, 1)} a ${fmt(refH.max, 1)}).` : ""} Más no es mejor: dice cuánta carga lleva la semana.{leyenda}</>}
       />
       <Heroe
         etiqueta={estrecho ? "Sin vs con" : "Sin balón vs con balón"}
@@ -576,7 +577,7 @@ function CifrasEquipo({ p, todos }: { p: PartidoCondicional; todos: FilaIndice[]
           <>
             {brecha > 0 ? `Corremos un ${brecha} % más sin balón que con él` : `Corremos un ${Math.abs(brecha)} % más con balón que sin él`} ({fmt(sinB.mMin)} m/min sin balón · {fmt(conB.mMin)} con balón). Lo ideal, cerca de 0 o por debajo.
             {p.controles?.brecha?.ic90 ? ` ${p.controles.brecha.aFavor} de ${p.controles.brecha.n} jugadores corren más sin balón.` : sens ? ` Se mantiene aunque el reloj se mueva 2 s (de +${fmt(Math.min(sens.menos2.brecha, sens.mas2.brecha), 0)} a +${fmt(Math.max(sens.menos2.brecha, sens.mas2.brecha), 0)} %).` : ""}
-            {refB ? ` Los otros ${refB.n} partidos, ${Math.round(refB.media)} % de media (el cambio, en puntos).` : ""}
+            {refB ? ` ${refB.n === 1 ? "Su último partido" : `Sus ${refB.n} últimos partidos`} con GPS, ${Math.round(refB.media)} % de media (el cambio, en puntos).` : ""}
             {leyenda} Hacia arriba, más carrera sin balón; hacia abajo (bajo la raya del cero), más con balón.
           </>
         }
@@ -675,7 +676,7 @@ function QueToca({ p, abre, otros, todos, lunes }: { p: PartidoCondicional; abre
       titulo: "Carga del partido",
       cifra: `${cifraN} de ${lunes.length}`,
       base: cifraQue,
-      ref: `de los ${lunes.length} jugadores de campo con GPS fiable, ${cifraN} ${cifraQue} (metros u HSR por encima del 120 % de sus otros partidos de 45′ o más; entre 80 y 120 %, en su nivel; con menos de 45′, compensatorio, y con menos de 15′, entrada corta) · la misma cuenta que la Plantilla del lunes`,
+      ref: `de los ${lunes.length} jugadores de campo con GPS fiable, ${cifraN} ${cifraQue} (metros u HSR por encima del 120 % de la media de sus 3 últimos partidos de 45′ o más; entre 80 y 120 %, en su nivel; con menos de 45′, compensatorio, y con menos de 15′, entrada corta) · la misma cuenta que la Plantilla del lunes`,
       grafico: (
         <div className="space-y-1 text-xs">
           {barras.map((x) => (
@@ -832,7 +833,7 @@ function QueToca({ p, abre, otros, todos, lunes }: { p: PartidoCondicional; abre
       ),
       texto: (
         <>
-          {bp.nota ? <>Base: {bp.nota}. </> : null}De {perd.length} pérdidas con dato, en {conDos.length} se echan encima 2 o más de los nuestros en 5 s; robamos en 8 s {rc} de esas {conDos.length} y {rs} de las {nMenos} restantes. {rup.length} rupturas (carreras a la espalda a más de 19,8 km/h), {rupOk} con un pase hacia él (Opta).
+          {bp.nota ? <>Base: {bp.nota}. </> : null}De {perd.length} pérdidas con dato, en {conDos.length} se echan encima 2 o más de los nuestros en 5 s; robamos en 8 s {rc} de esas {conDos.length} y {rs} de las {nMenos} restantes. {rup.length} rupturas (carreras a la espalda a más de 21 km/h), {rupOk} con un pase hacia él (Opta).
         </>
       ),
       accion: <>Ver quién presiona y quién rompe, con su vídeo.</>,
@@ -1000,7 +1001,7 @@ const VENTANAS: { k: "m" | "ai" | "hm"; t: string; claves: ["m1" | "ai1" | "hm1"
 */
 const EVO: { k: "mMin" | "hsrMin" | "hmldMin" | "sinMin" | "conMin"; t: string; d: number }[] = [
   { k: "mMin", t: "Metros por minuto", d: 1 },
-  { k: "hsrMin", t: "Carrera rápida (HSR, +19,8 km/h)", d: 1 },
+  { k: "hsrMin", t: "Carrera rápida (HSR, +21 km/h)", d: 1 },
   { k: "hmldMin", t: "Carga alta (HMLD)", d: 1 },
   /* 27/12/2026 (análisis: «157 y 148 sin unidad, por encima del total»): son m/min sólo con el balón en juego. */
   { k: "sinMin", t: "m/min sin balón, en juego", d: 0 },
@@ -1036,10 +1037,10 @@ function Evolucion({ p, todos }: { p: PartidoCondicional; todos: FilaIndice[] })
     <Bloque
       id="temporada"
       titulo="La temporada, jornada a jornada"
-      frase={rM ? `Ritmo ${fmt(ritmoHoy(todos, p), 1)} m/min: ${signoPct(difPct(ritmoHoy(todos, p), rM))} frente a la media de los otros ${rM.n}` : `Ritmo ${fmt(ritmoHoy(todos, p), 1)} m/min`}
+      frase={rM ? `Ritmo ${fmt(ritmoHoy(todos, p), 1)} m/min: ${signoPct(difPct(ritmoHoy(todos, p), rM))} frente a la media de ${rM.n === 1 ? "su último partido" : `sus ${rM.n} últimos`}` : `Ritmo ${fmt(ritmoHoy(todos, p), 1)} m/min`}
       info={
         <>
-          Cada jornada con GPS: el equipo por minuto (jugadores de campo con GPS fiable). En oro, la que estás viendo; la raya, la media de los otros partidos con GPS (la referencia de toda el área).
+          Cada jornada con GPS: el equipo por minuto (jugadores de campo con GPS fiable). En oro, la que estás viendo; la raya, la media de los 3 últimos partidos con GPS antes de ella (la referencia de toda el área, como el panel de los preparadores).
           {rM ? ` El % y la raya, ${textoRefEquipo(rM)} (el partido abierto no entra en su propia media; cada partido pesa lo mismo).` : ""} Pasa por encima de cada barra para ver la jornada.
         </>
       }
@@ -1389,7 +1390,7 @@ function CosteMomentos({ p }: { p: PartidoCondicional }) {
       frase={ataque && tdef ? `Tras perder, ${fmt(tdef.hmldMin / Math.max(0.1, ataque.hmldMin), 1)}× la carga alta del ataque organizado${tdef.minFase < MIN_TENDENCIA ? " (tendencia)" : ""}` : undefined}
       info={
         <>
-          Metros por minuto del equipo en cada momento (barra; la parte viva, el HSR a más de 19,8 km/h) y, a la derecha, la carga alta (HMLD, que suma además los arranques) con los minutos de cada momento.
+          Metros por minuto del equipo en cada momento (barra; la parte viva, el HSR a más de 21 km/h) y, a la derecha, la carga alta (HMLD, que suma además los arranques) con los minutos de cada momento.
           {ataque && tdef ? ` Tras perder, HMLD ${fmt(tdef.hmldMin, 1)} frente a ${fmt(ataque.hmldMin, 1)} m/min en el ataque organizado; en metros, ${fmt(tdef.mMin / ataque.mMin, 1)} veces.` : ""} Las fases con menos de {MIN_MUESTRA}′ no salen.
         </>
       }
@@ -2034,8 +2035,8 @@ const ACC_ENTRENAR: AccEntrenar[] = [
     cuenta: "pérdidas cerca de él en las que se echa encima en 5 s",
     hoy: (a) => `${a.tpPresiona} de ${a.tpCerca} cerca (${Math.round((100 * a.tpPresiona) / Math.max(1, a.tpCerca))} %)`,
   },
-  { k: "repliegues", t: "Repliegues", tipo: "repliegues", u: "por 90′", dec: 1, val: (a, m) => (a.P / m) * 90, tarea: "transición defensiva: al perder, repliegue por detrás del balón a la señal (bloques de 4′)", cuenta: "sus carreras hacia nuestra portería a más de 19,8 km/h tras perder (GPS)", hoy: (a, m) => `${a.P} en ${fmt(m)}′` },
-  { k: "rupturas", t: "Rupturas", tipo: "rupturas", u: "por 90′", dec: 1, val: (a, m) => (a.R / m) * 90, tarea: "ataque en campo grande con ruptura a la espalda a la señal del pasador (bloques de 4′)", cuenta: "sus carreras de 1 s o más a más de 19,8 km/h hacia la espalda (GPS) y cuántas reciben pase", hoy: (a, m) => `${a.R} en ${fmt(m)}′` },
+  { k: "repliegues", t: "Repliegues", tipo: "repliegues", u: "por 90′", dec: 1, val: (a, m) => (a.P / m) * 90, tarea: "transición defensiva: al perder, repliegue por detrás del balón a la señal (bloques de 4′)", cuenta: "sus carreras hacia nuestra portería a más de 21 km/h tras perder (GPS)", hoy: (a, m) => `${a.P} en ${fmt(m)}′` },
+  { k: "rupturas", t: "Rupturas", tipo: "rupturas", u: "por 90′", dec: 1, val: (a, m) => (a.R / m) * 90, tarea: "ataque en campo grande con ruptura a la espalda a la señal del pasador (bloques de 4′)", cuenta: "sus carreras de 1 s o más a más de 21 km/h hacia la espalda (GPS) y cuántas reciben pase", hoy: (a, m) => `${a.R} en ${fmt(m)}′` },
   { k: "area", t: "Llegadas al área", tipo: "area", u: "por 90′", dec: 1, val: (a, m) => ((a.areaN ?? a.area) / m) * 90, tarea: "finalización con llegada desde segunda línea al área (bloques de 4′)", cuenta: "sus carreras que acaban en el área rival (GPS)", hoy: (a, m) => `${a.areaN ?? a.area} en ${fmt(m)}′` },
 ];
 function QueEntrenamosJugador({ p, r, todos }: { p: PartidoCondicional; r: JugadorResumen; todos: FilaIndice[] }) {
@@ -2294,12 +2295,12 @@ function VistaJugador({ p, js, id, setId, todos, rs, lunes, ir }: { p: PartidoCo
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
           <Heroe etiqueta="Minutos" valor={`${fmt(M.total.min)}′`} pie={`${fmt(M.enJuego.min)}′ con el balón en juego`} />
           <Heroe etiqueta="Ritmo · m/min" valor={fmt(M.total.mMin, 1)} pie={comparable ? `${pTot.puesto}.º de ${pTot.de} del equipo` : undefined} info={frenteLinea(M.total.mMin, mlM, linea)} />
-          <Heroe etiqueta="HSR · m/min" valor={fmt(M.total.hsrMin, 1)} pie={comparable ? `${pHsr.puesto}.º de ${pHsr.de} del equipo` : undefined} info={`Carrera rápida, a más de 19,8 km/h. ${frenteLinea(M.total.hsrMin, mlHsr, linea) ?? ""}`} />
+          <Heroe etiqueta="HSR · m/min" valor={fmt(M.total.hsrMin, 1)} pie={comparable ? `${pHsr.puesto}.º de ${pHsr.de} del equipo` : undefined} info={`Carrera rápida, a más de 21 km/h. ${frenteLinea(M.total.hsrMin, mlHsr, linea) ?? ""}`} />
           <Heroe etiqueta="HMLD · m/min" valor={fmt(M.total.hmldMin, 1)} pie={comparable ? `${pHmld.puesto}.º de ${pHmld.de} del equipo` : undefined} info={`Carga alta: correr, acelerar y frenar fuerte. ${frenteLinea(M.total.hmldMin ?? 0, mlHmld, linea) ?? ""}`} />
           <Heroe etiqueta="Metros" valor={fmt(M.total.m)} />
-          <Heroe etiqueta="HSR · m" valor={fmt(M.total.hsr)} pie={`${M.total.esfAI} esfuerzos`} info="Metros a más de 19,8 km/h y cuántos esfuerzos." />
-          <Heroe etiqueta="HMLD · m" valor={fmt(M.total.hmld)} pie={`explosiva ${fmt(M.total.expl)} m`} info="Potencia metabólica > 25,5 W/kg; la explosiva, el HMLD por debajo de 19,8 km/h." />
-          <Heroe etiqueta="Sprints" valor={fmt(M.total.sprints)} pie={`${fmt(M.total.sprintM)} m`} info="A más de 25,2 km/h, 1 s o más." />
+          <Heroe etiqueta="HSR · m" valor={fmt(M.total.hsr)} pie={`${M.total.esfAI} esfuerzos`} info="Metros a más de 21 km/h y cuántos esfuerzos (1 s o más por encima)." />
+          <Heroe etiqueta="HMLD · m" valor={fmt(M.total.hmld)} pie={`explosiva ${fmt(M.total.expl)} m`} info="Potencia metabólica > 25,5 W/kg; la explosiva, el HMLD por debajo de 21 km/h." />
+          <Heroe etiqueta="Sprints" valor={fmt(M.total.sprints)} pie={`${fmt(M.total.sprintM)} m`} info="SPR: esfuerzos a más de 24 km/h de 0,5 s o más (como el panel de los preparadores); los metros, los de esos esfuerzos." />
           <Heroe etiqueta="Vel. máx · km/h" valor={fmt(M.total.vmax, 1)} pie={comparable ? `${pVmax.puesto}.º de ${pVmax.de} del equipo` : undefined} />
           <Heroe
             etiqueta="Su minuto más exigente"
@@ -3037,7 +3038,7 @@ function VistaMetodo({ p, ir, todos, lunes }: { p: PartidoCondicional; ir: (v: V
             )}
             {ct?.acciones && (
               <PruebaOk ok={(ct.acciones.conBalonPct ?? 0) >= 80} titulo="Las acciones tienen el balón al lado:">
-                de {ct.acciones.carreras} carreras a más de 19,8 km/h, el {ct.acciones.conBalonPct} % tiene una acción de Opta a 2 s o menos (sin ella no se clasifica como ruptura, apoyo o presión); la presión tras pérdida se mide en {ct.acciones.perdidasConBalon} de {ct.acciones.perdidas} pérdidas{bp.sinMedir ? " (en las demás, Opta no da la posición del balón al perder)" : ""}.
+                de {ct.acciones.carreras} carreras a más de 21 km/h, el {ct.acciones.conBalonPct} % tiene una acción de Opta a 2 s o menos (sin ella no se clasifica como ruptura, apoyo o presión); la presión tras pérdida se mide en {ct.acciones.perdidasConBalon} de {ct.acciones.perdidas} pérdidas{bp.sinMedir ? " (en las demás, Opta no da la posición del balón al perder)" : ""}.
               </PruebaOk>
             )}
             {ct?.catapult && ct.catapult.n > 0 && (ct.catapult.oficial ? (
@@ -3118,10 +3119,10 @@ function VistaMetodo({ p, ir, todos, lunes }: { p: PartidoCondicional; ir: (v: V
             <b className="text-white">Distancia explosiva:</b> el HMLD a menos de {fmt(p.reglas.hsr, 1)} km/h (arrancar, cambiar de ritmo). Hoy, {fmt(eq.explMin, 1)} m/min ({eq.hmldMin ? Math.round((eq.explMin / eq.hmldMin) * 100) : 0} % del HMLD).<VerEn ir={ir} ancla="coste" texto="lo que cuesta cada momento" />
           </li>
           <li>
-            <b className="text-white">Sprint:</b> más de {fmt(p.reglas.sprint, 1)} km/h durante 1 s o más. Hoy, {fmt(eq.sprints10, 1)} cada 10′ ({base}).<VerEn ir={ir} ancla="numeros" texto="todos los números" />
+            <b className="text-white">Sprint (SPR):</b> más de {fmt(p.reglas.sprint, 1)} km/h durante {fmt(p.reglas.sprintMinS ?? 1, 1)} s o más.{p.reglas.vhsr ? <> VHSR, metros a más de {fmt(p.reglas.vhsr, 1)} km/h; sprint en metros, a más de {fmt(p.reglas.sprint28 ?? 28, 1)}.</> : null} Hoy, {fmt(eq.sprints10, 1)} cada 10′ ({base}).<VerEn ir={ir} ancla="numeros" texto="todos los números" />
           </li>
           <li>
-            <b className="text-white">Aceleración y frenada:</b> más de {p.reglas.acc} m/s² durante medio segundo. Hoy, {fmt(eq.acc10, 1)} y {fmt(eq.dec10, 1)} cada 10′ ({base}).<VerEn ir={ir} ancla="numeros" texto="todos los números" />
+            <b className="text-white">Aceleración y frenada:</b> más de {p.reglas.acc} m/s² durante {fmt(p.reglas.accMinS ?? 0.5, 1)} s o más. Hoy, {fmt(eq.acc10, 1)} y {fmt(eq.dec10, 1)} cada 10′ ({base}).<VerEn ir={ir} ancla="numeros" texto="todos los números" />
           </li>
           <li>
             <b className="text-white">Minuto más exigente:</b> la ventana de 1 (y de 5) minutos con más metros dentro de cada parte. Es un solo minuto: se compara con su media.
@@ -3143,7 +3144,7 @@ function VistaMetodo({ p, ir, todos, lunes }: { p: PartidoCondicional; ir: (v: V
           <BookOpen size={15} className="shrink-0 text-[#C8A96B]" aria-hidden /> Las siglas: HSR, HMLD y sprint <Cuenta n={3} que="siglas" /> <span className={FLECHA}>▾</span>
         </summary>
         <p className="mt-2 text-sm leading-relaxed text-white/70">
-          Carrera rápida (HSR), más de {fmt(p.reglas.hsr, 1)} km/h · carga alta (HMLD), correr rápido, acelerar o frenar fuerte (más de {fmt(p.reglas.potenciaAlta ?? 25.5, 1)} W/kg) · sprint, más de {fmt(p.reglas.sprint, 1)} km/h durante 1 s o más. Con el partido de ejemplo, en «Para el preparador físico».
+          Carrera rápida (HSR), más de {fmt(p.reglas.hsr, 1)} km/h · carga alta (HMLD), correr rápido, acelerar o frenar fuerte (más de {fmt(p.reglas.potenciaAlta ?? 25.5, 1)} W/kg) · sprint (SPR), más de {fmt(p.reglas.sprint, 1)} km/h durante {fmt(p.reglas.sprintMinS ?? 1, 1)} s o más. Con el partido de ejemplo, en «Para el preparador físico».
         </p>
       </details>
       <details className={ACORDEON}>
@@ -3189,7 +3190,7 @@ function QueMiroElLunes({ p, todos, lunes }: { p: PartidoCondicional; todos: Fil
   const br = pct(sinB.mMin, conB.mMin);
   /*
   | 16/12/2026 (jueces): cada tarjeta, un titular de lectura corto y su referencia
-  | (la media de los otros partidos, del índice); la tarjeta entera abre la vista.
+  | (la media de sus 3 últimos partidos con GPS antes de este, del índice); la tarjeta entera abre la vista.
   | Las pérdidas, de la misma base que «Jugadas» (basePerdidas): la diferencia, dicha.
   */
   /* 16/12/2026 (jueces: «el +14 % y el 63 % tienen que salir de la referencia única y decir n y si el abierto entra»): refEquipo. */
@@ -3208,7 +3209,7 @@ function QueMiroElLunes({ p, todos, lunes }: { p: PartidoCondicional; todos: Fil
       cifra: `${signo(br)} %`,
       etiqueta: "sin balón vs con balón",
       lectura: refBr
-        ? `Sin balón frente a con balón: hoy ${signo(br)} %; en los otros ${refBr.n} ${refBr.n === 1 ? "partido" : "partidos"}, ${signo(Math.round(refBr.media))} % de media`
+        ? `Sin balón frente a con balón: hoy ${signo(br)} %; en ${refBr.n === 1 ? "su último partido" : `sus ${refBr.n} últimos partidos`} con GPS, ${signo(Math.round(refBr.media))} % de media`
         : `Sin balón frente a con balón: hoy ${signo(br)} %`,
       linea: refBr
         ? Math.abs(br - refBr.media) < 2

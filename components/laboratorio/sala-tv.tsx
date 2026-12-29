@@ -756,7 +756,7 @@ export function VelocimetroTV({ v, punta, dorsal, nombre, donde = "bottom-[8%] r
         {punta != null && <span className="absolute -top-1 h-4 w-0.5" style={{ left: pc(punta), background: AMARILLO }} title="Su punta en la jugada" />}
       </div>
       <p className="mt-0.5 text-[9px] sm:text-[10px]" style={{ color: "rgba(255,255,255,.6)" }}>
-        estimado por GPS · rayas: 19,8 y 25,2 km/h
+        estimado por GPS · rayas: {ALTA} y {SPRINT} km/h
       </p>
     </div>
   );
@@ -782,7 +782,7 @@ export function LeyendaVel({ estimada = false }: { estimada?: boolean }) {
         <span key={z.nombre} className="inline-flex items-center gap-1">
           <span className="inline-block h-1.5 w-4 rounded-full" style={{ background: z.color }} />
           {z.nombre}
-          {i === 1 ? " (7-19,8)" : i === 2 ? " (19,8-25,2)" : i === 3 ? " (+25,2)" : ""}
+          {i === 1 ? ` (7-${ALTA})` : i === 2 ? ` (${ALTA}-${SPRINT})` : i === 3 ? ` (+${SPRINT})` : ""}
         </span>
       ))}
     </p>

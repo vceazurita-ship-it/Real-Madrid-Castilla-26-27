@@ -811,7 +811,7 @@ export function explicaGol(doc: DocGoles, g: Gol): Explicacion {
         const vs = (g.vel[j] ?? []).slice(Math.round(t0 * hz), Math.round((t0 + 5) * hz)).filter((v): v is number => v != null);
         const vmax = vs.length ? Math.max(...vs) : null;
         if (vmax == null) continue;
-        if (vmax < 19.8) suma(j, -1, `repliegue lento tras la pérdida (${Math.round(vmax)} km/h)`, t0);
+        if (vmax < 21 /* umbral HSR de los preparadores desde el 29/12/2026; antes 19,8 */) suma(j, -1, `repliegue lento tras la pérdida (${Math.round(vmax)} km/h)`, t0);
         else if (vmax > 25) suma(j, 1, `repliegue a ${Math.round(vmax)} km/h`, t0);
       }
     }

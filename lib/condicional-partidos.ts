@@ -20,7 +20,8 @@ import { deCampo, mediaEquipo, type ClaveMomento, type PartidoCondicional } from
 
 /* 2 (16/12/2026, jueces): FC media sólo con pulsómetro válido, y cuántos lo tienen (catapult.nFc / nFcValida).
    3 (16/12/2026, jueces: «Plantilla del lunes», «Su temporada», fatiga por tramos): una fila por jugador de campo. */
-export const VERSION_COMPARATIVA = 3;
+/* 4 (29/12/2026): umbrales de los preparadores (HSR > 21, SPR > 24, > 28) y vhsr, m28, acc, dec, hmld por jugador. */
+export const VERSION_COMPARATIVA = 4;
 
 /**
  * Un jugador de campo en un partido (v3), para su temporada y su referencia sin bajarse los partidos.
@@ -38,8 +39,14 @@ export type JugadorResumen = {
   mMin: number;
   hsr: number;
   hsrMin: number;
+  /** Metros a más de 24 km/h (VHSR) y a más de 28 (sprint), como el panel de los preparadores. Desde la v4. */
+  vhsr?: number;
+  m28?: number;
+  hmld?: number;
   hmldMin: number;
   sprints: number;
+  acc?: number;
+  dec?: number;
   accDec: number;
   vmax: number | null;
   pico: { m1: number | null; m3: number | null; m5: number | null; ai1: number | null; ai3: number | null; ai5: number | null; minuto: number | null; parte: number | null };
@@ -233,8 +240,13 @@ export function resumenComparativa(p: PartidoCondicional & { catapultOficial?: R
       mMin: r1(t.mMin),
       hsr: Math.round(t.hsr),
       hsrMin: r1(t.hsrMin),
+      vhsr: Math.round(t.vhsr ?? 0),
+      m28: Math.round(t.m28 ?? 0),
+      hmld: Math.round(t.hmld ?? 0),
       hmldMin: r1(t.hmldMin ?? 0),
       sprints: t.sprints,
+      acc: t.acc,
+      dec: t.dec,
       accDec: t.acc + t.dec,
       vmax: t.vmax ? r1(t.vmax) : null,
       pico: { m1: pk?.m1 ?? null, m3: pk?.m3 ?? null, m5: pk?.m5 ?? null, ai1: pk?.ai1 ?? null, ai3: pk?.ai3 ?? null, ai5: pk?.ai5 ?? null, minuto: pk?.donde?.minuto ?? null, parte: pk?.donde?.parte ?? null },

@@ -1217,7 +1217,7 @@ function Replica({ doc, fecha, partidos, momento }: { doc: DocReplica; fecha: st
                       </span>
                     ))}
                   </span>
-                  <InfoTip etiqueta="Cómo se lee: tardan en volver">Mediana de segundos, tras perder y estando por delante del balón, hasta correr hacia atrás a más de 19,8 km/h (estimado con la posición del GPS). Sólo los que pasan de 2 s con 3 pérdidas o más. Menos es mejor.</InfoTip>
+                  <InfoTip etiqueta="Cómo se lee: tardan en volver">Mediana de segundos, tras perder y estando por delante del balón, hasta correr hacia atrás a más de 21 km/h (estimado con la posición del GPS). Sólo los que pasan de 2 s con 3 pérdidas o más. Menos es mejor.</InfoTip>
                 </li>
               )}
             </ul>
