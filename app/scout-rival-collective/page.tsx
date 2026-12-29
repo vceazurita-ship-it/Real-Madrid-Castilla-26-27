@@ -109,6 +109,7 @@ import { CorreccionesEnJuego } from "@/components/rivals/CorreccionesEnJuego";
 import { RepliegueParte } from "@/components/rivals/RepliegueParte";
 import { LineasRival } from "@/components/rivals/LineasRival";
 import { TerciosRival } from "@/components/rivals/TerciosRival";
+import { RedPasesRival } from "@/components/rivals/RedPasesRival";
 import { SociedadesRival } from "@/components/rivals/SociedadesRival";
 import { SalidaPivote } from "@/components/rivals/SalidaPivote";
 import { JuegoDirecto } from "@/components/rivals/JuegoDirecto";
@@ -2388,11 +2389,13 @@ export default function ScoutRivalCollective() {
           )}
 
           {!modoEdicion && rivalActivo?.EQUIPO && (
-            <Capitulo id="rival-progresion" numero="3" titulo="Con balón · la progresión" pregunta="Cómo llega arriba: directo o por dentro, a qué velocidad, por qué banda y con qué sociedades">
+            <Capitulo id="rival-progresion" numero="3" titulo="Con balón · la progresión" pregunta="Cómo llega arriba: directo o por dentro, a qué velocidad, por qué banda, quién mueve su red de pases y con qué sociedades">
                 <ProgresionRival equipo={rivalActivo.EQUIPO} />
                 <JuegoDirecto equipo={rivalActivo.EQUIPO} />
                 <VelocidadProgresion equipo={rivalActivo.EQUIPO} />
                 <AmplitudBanda equipo={rivalActivo.EQUIPO} nombres={nombresRival} />
+                {/* 29/12/2026: su red de pases entera y, debajo, la del último tercio (sus sociedades). */}
+                <RedPasesRival equipo={rivalActivo.EQUIPO} nombres={nombresRival} />
                 <SociedadesRival equipo={rivalActivo.EQUIPO} nombres={nombresRival} />
             </Capitulo>
           )}
