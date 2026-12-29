@@ -72,6 +72,12 @@ export async function conectaOpta() {
       continue;
     }
 
+      /* 29/12/2026: la ventana a su sitio (pequeña, abajo a la derecha), por si Chrome ya estaba abierto. */
+      {
+        const mandaCdp = (method, params = {}) => new Promise((ok, mal) => { const i = ++n; const t = setTimeout(() => { pendientes.delete(i); mal(new Error(method)); }, 10_000); pendientes.set(i, (d) => { clearTimeout(t); d.error ? mal(new Error(d.error.message)) : ok(d.result); }); ws.send(JSON.stringify({ id: i, method, params })); });
+        await (await import("./chrome-ventana.cjs")).default.colocaVentana(mandaCdp);
+      }
+
     const pide = async (ruta, cuerpo) => {
       const d = await evalua(
         `fetch(${JSON.stringify(ruta)}, ${JSON.stringify({ method: cuerpo ? "POST" : "GET", headers: { "Content-Type": "application/json" }, body: cuerpo ? JSON.stringify(cuerpo) : undefined })}).then(async (r) => [r.status, r.headers.get("content-type") || "", await r.text()]).catch((e) => [0, "", String(e)])`,
@@ -195,7 +201,7 @@ export async function abreChromeOpta() {
   const { spawn } = await import("node:child_process");
   const chrome = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe"].find((r) => fs.existsSync(r));
   if (!chrome) return false;
-  spawn(chrome, [`--remote-debugging-port=${PUERTO_OPTA}`, `--user-data-dir=${process.env.LOCALAPPDATA}\\rmcf-opta`, "--no-first-run", "--no-default-browser-check", "--window-size=1500,950", "https://realmadrid.opta.trumediasports.com/soccer/league-tables"], { stdio: "ignore", detached: true }).unref();
+  spawn(chrome, [`--remote-debugging-port=${PUERTO_OPTA}`, `--user-data-dir=${process.env.LOCALAPPDATA}\\rmcf-opta`, "--no-first-run", "--no-default-browser-check", ...(await import("./chrome-ventana.cjs")).default.banderasVentana("1500,950"), "https://realmadrid.opta.trumediasports.com/soccer/league-tables"], { stdio: "ignore", detached: true }).unref();
   for (let i = 0; i < 40; i++) {
     if ((await pestanas())?.some((t) => t.type === "page" && t.url.includes("trumedia"))) {
       await espera(8000);

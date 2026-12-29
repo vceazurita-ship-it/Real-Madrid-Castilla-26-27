@@ -13,6 +13,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 
 import { X, paso, pausa } from "./x-comun.mjs";
+import { banderasVentana, vistaFija } from "./chrome-ventana.cjs";
 
 const PUERTO = Number(process.env.X_PUERTO ?? 9336);
 const PERFIL = path.join(process.env.LOCALAPPDATA ?? os.homedir(), "rmcf-x");
@@ -43,7 +44,7 @@ export async function abreChrome() {
   fs.mkdirSync(PERFIL, { recursive: true });
   spawn(
     CHROME,
-    [`--remote-debugging-port=${PUERTO}`, `--user-data-dir=${PERFIL}`, "--no-first-run", "--no-default-browser-check", "--window-size=1300,950", PERFIL_URL],
+    [`--remote-debugging-port=${PUERTO}`, `--user-data-dir=${PERFIL}`, "--no-first-run", "--no-default-browser-check", ...banderasVentana("1300,950"), PERFIL_URL],
     { stdio: "ignore", detached: true },
   ).unref();
 
@@ -106,6 +107,7 @@ export async function conecta() {
   };
 
   /* 23/11/2026: con el Chrome minimizado la pestaña va «hidden» y X no carga más al bajar; así cuenta como visible sin sacar la ventana. */
+  await vistaFija(manda, { ancho: 1300, alto: 950 });
   await manda("Emulation.setFocusEmulationEnabled", { enabled: true }).catch(() => undefined);
   await manda("Page.setWebLifecycleState", { state: "active" }).catch(() => undefined);
 

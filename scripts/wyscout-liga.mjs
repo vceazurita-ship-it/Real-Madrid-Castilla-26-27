@@ -90,6 +90,7 @@ import path from "node:path";
 import os from "node:os";
 import { strFromU8, unzipSync } from "fflate";
 import { esperaTurno } from "./chrome-turno.mjs";
+import { banderasVentana, vistaFija } from "./chrome-ventana.cjs";
 
 /* El punto de control de la pasada (04/11/2026): ver `wyscout-punto.cjs`. */
 const PUNTO = createRequire(import.meta.url)("./wyscout-punto.cjs");
@@ -258,7 +259,8 @@ function abreChrome() {
       | siguiente arranca ya dentro, que es lo que hace posible programarlo.
       */
       "--restore-last-session",
-      "--window-size=1600,1000",
+      /* 29/12/2026: ventana mínima; la página se pinta a 1600×1000 (vistaFija en conecta). */
+      ...banderasVentana(),
       ...(EN_LA_NUBE ? ["--no-sandbox", "--disable-dev-shm-usage"] : []),
       "https://wyscout.hudl.com/app/",
     ],
@@ -519,6 +521,8 @@ async function conecta() {
       /* Que el plazo no retenga al proceso 30 s después de acabar. */
       plazo.unref?.();
     });
+
+  await vistaFija(manda);
 
   const js = async (codigo) => {
     const r = await manda("Runtime.evaluate", {

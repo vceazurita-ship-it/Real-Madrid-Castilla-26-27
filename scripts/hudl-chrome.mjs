@@ -19,6 +19,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { esperaTurno, sueltaTurno } from "./chrome-turno.mjs";
+import { banderasVentana, vistaFija } from "./chrome-ventana.cjs";
 
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -73,7 +74,7 @@ export async function abreHudl() {
         `--user-data-dir=${PERFIL}`,
         "--no-first-run",
         "--no-default-browser-check",
-        "--window-size=1600,1000",
+        ...banderasVentana(),
         "about:blank",
       ],
       { stdio: "ignore", detached: true },
@@ -105,7 +106,7 @@ export async function abreHudl() {
       await espera(3000 * intento);
 
       if (!(await pestanas()) && CHROME) {
-        spawn(CHROME, [`--remote-debugging-port=${PUERTO}`, `--user-data-dir=${PERFIL}`, "--no-first-run", "--no-default-browser-check", "--window-size=1600,1000", "about:blank"], { stdio: "ignore", detached: true }).unref();
+        spawn(CHROME, [`--remote-debugging-port=${PUERTO}`, `--user-data-dir=${PERFIL}`, "--no-first-run", "--no-default-browser-check", ...banderasVentana(), "about:blank"], { stdio: "ignore", detached: true }).unref();
         loAbrimos = true;
         for (let i = 0; i < 60 && !(await pestanas()); i++) await espera(500);
       }
@@ -166,6 +167,7 @@ export async function abreHudl() {
 
   await manda("Network.enable", { maxResourceBufferSize: 50_000_000, maxTotalBufferSize: 200_000_000 });
   await manda("Page.enable");
+  await vistaFija(manda);
 
   /* Las cookies guardadas, antes de pedir nada. */
   try {

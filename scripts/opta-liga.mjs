@@ -42,6 +42,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
+import { banderasVentana } from "./chrome-ventana.cjs";
 import { createRequire as crearRequireDatos } from "node:module";
 const { createClient } = crearRequireDatos(import.meta.url)("../lib/datos/cliente.cjs"); /* con reserva: lib/datos/cliente.cjs */
 
@@ -132,7 +133,7 @@ async function abreChrome() {
       "--no-first-run",
       "--no-default-browser-check",
       "--restore-last-session",
-      "--window-size=1500,950",
+      ...banderasVentana("1500,950"),
       `${SITIO}/soccer/league-tables`,
     ],
     { stdio: "ignore", detached: true },
@@ -240,6 +241,12 @@ export async function conecta() {
       });
       ws.send(JSON.stringify({ id: i, method: "Runtime.evaluate", params: { expression: expresion, awaitPromise: true, returnByValue: true } }));
     });
+
+      /* 29/12/2026: la ventana a su sitio (pequeña, abajo a la derecha), por si Chrome ya estaba abierto. */
+      {
+        const mandaCdp = (method, params = {}) => new Promise((ok, mal) => { const i = ++id; const t = setTimeout(() => { pend.delete(i); mal(new Error(method)); }, 10_000); pend.set(i, (d) => { clearTimeout(t); d.error ? mal(new Error(d.error.message)) : ok(d.result); }); ws.send(JSON.stringify({ id: i, method, params })); });
+        await (await import("./chrome-ventana.cjs")).default.colocaVentana(mandaCdp);
+      }
 
   return { evalua, cierra: () => ws.close() };
 }
