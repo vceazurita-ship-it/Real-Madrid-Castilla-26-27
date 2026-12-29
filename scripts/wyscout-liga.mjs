@@ -1031,7 +1031,13 @@ async function esperaLogin(nav) {
   if (!cuenta) {
     console.log("  (No hay cuenta guardada: con scripts\\guardar-clave-wys.cmd entraría solo.)");
   } else if (intentada) {
-    console.log("  La cuenta guardada no ha entrado: ¿ha cambiado la contraseña? Vuelve a guardarla con scripts\\guardar-clave-wys.cmd.");
+    /* 29/12/2026: casi siempre no es la contraseña sino la cuenta abierta en otro aparato. */
+    const enUso = await nav.js(`return /en uso en otro dispositivo|already in use|another device/i.test((document.body || {}).innerText || "");`).catch(() => false);
+    console.log(
+      enUso
+        ? "  La cuenta de Wyscout está abierta en otro aparato y no se ha forzado más (para no echar a quien la usa): se reintenta en la siguiente pasada."
+        : "  La cuenta guardada no ha entrado: ¿ha cambiado la contraseña? Vuelve a guardarla con scripts\\guardar-clave-wys.cmd.",
+    );
   }
 
   /*
@@ -1163,14 +1169,28 @@ async function fotoDelFallo(nav, que) {
   }
 }
 
+let sesionPerdida = false;
+
 async function vaAlGrupoUnaVez(nav) {
   await nav.manda("Page.navigate", { url: "https://wyscout.hudl.com/app/" });
 
   /*
-  | `/app/` no siempre abre la lista de países: **abre la última aplicación
-  | que se usó**. Si se quedó en el buscador de jugadores hay que volver a
-  | «Platform» por el lanzador, o los tres clics siguientes caen en el vacío.
+  | 29/12/2026: la sesión se cae a veces a media pasada y los intentos
+  | siguientes chocaban contra «Iniciar sesión» («No sale "Platform"…» en cada
+  | equipo, una hora). Probado: la cuenta guardada entra, pero Wyscout dice
+  | «Tu cuenta ya está en uso en otro dispositivo»: alguien la está usando (el
+  | analista, en otro aparato). No se le echa a mitad de su trabajo: se para la
+  | pasada limpia y la siguiente sigue desde el punto de control.
   */
+  await espera(2500);
+  const fuera = await nav
+    .js(`return /identity\\.hudl\\.com|\\/login/i.test(location.href) || !!document.querySelector("input[type=email], input#username");`)
+    .catch(() => false);
+  if (fuera) {
+    sesionPerdida = true;
+    throw new Error("La sesión de Wyscout se ha cerrado a media pasada (la cuenta se está usando en otro sitio)");
+  }
+
   if (!(await nav.esperaA("Albania", 30))) {
     await abreAplicacion(nav, "Platform");
   }
@@ -3255,6 +3275,12 @@ async function principal() {
       */
       /* Con `--parar` la gracia es quedarse donde está, para poder mirarlo. */
       if (bandera("parar")) break;
+
+      if (sesionPerdida) {
+        console.log("\n  La cuenta de Wyscout se está usando en otro sitio: se para aquí y la siguiente pasada sigue desde este punto.");
+        process.exitCode = 1;
+        break;
+      }
 
       /* Si el camino de vuelta se cuelga, pestaña nueva y a por el siguiente:
          el reintento del próximo equipo rehace el camino desde cero. */

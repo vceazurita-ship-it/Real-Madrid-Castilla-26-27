@@ -658,6 +658,7 @@ const WYSCOUT_SOLO_MIRA_MS = 30 * 60_000;
 const WYSCOUT_SOLO_CADA_MS = 6 * 3_600_000;
 
 let wyscoutSoloMirado = 0;
+const wyscoutSoloTopeDicho = new Set();
 
 const { alrededorDe } = require(path.join(RAIZ, "lib/castilla/calendario.ts"));
 
@@ -709,9 +710,35 @@ async function wyscoutSolo(encargos, estados) {
     /* sin índice, con más razón */
   }
 
+  /*
+  | TOPE DE INTENTOS (29/12/2026, revisión de procesos): el partido de Huesca
+  | se pidió solo seis días seguidos (17-44 min de descarga cada vez). Como
+  | mucho tres pasadas automáticas por partido; luego, sólo a mano en Ajustes.
+  */
+  const FICHERO_INTENTOS = path.join(RAIZ, ".cache", "wyscout", "solo-intentos.json");
+  let intentos = {};
+  try {
+    intentos = JSON.parse(fs.readFileSync(FICHERO_INTENTOS, "utf8"));
+  } catch {
+    /* primera vez */
+  }
+  if ((intentos[fecha] ?? 0) >= 3) {
+    if (!wyscoutSoloTopeDicho.has(fecha)) apunta(`Wyscout: el partido contra ${anterior.rival} del ${fecha} sigue sin salir tras 3 pasadas solas; ya sólo se pide a mano.`);
+    wyscoutSoloTopeDicho.add(fecha);
+    return;
+  }
+  intentos[fecha] = (intentos[fecha] ?? 0) + 1;
+  try {
+    fs.mkdirSync(path.dirname(FICHERO_INTENTOS), { recursive: true });
+    fs.writeFileSync(`${FICHERO_INTENTOS}.tmp`, JSON.stringify(intentos));
+    fs.renameSync(`${FICHERO_INTENTOS}.tmp`, FICHERO_INTENTOS);
+  } catch {
+    /* sin fichero, se pide igual */
+  }
+
   await marca("wyscout", {
     pedidoEn: new Date().toISOString(),
-    pedidoPor: `el ordenador del club, solo: falta el partido contra ${anterior.rival} (${fecha})`,
+    pedidoPor: `el ordenador del club, solo: falta el partido contra ${anterior.rival} (${fecha}, intento ${intentos[fecha]} de 3)`,
     plan: [],
   });
 
@@ -1633,7 +1660,7 @@ function leeEstadoAgentes() {
   } catch {
     /* primera vez */
   }
-  return { post: e.post ?? {}, previa: e.previa ?? {}, gasto: e.gasto ?? { dia: "", usd: 0 }, mantenimiento: e.mantenimiento ?? { dia: "", huellaAviso: "" } };
+  return { post: e.post ?? {}, previa: e.previa ?? {}, gasto: e.gasto ?? { dia: "", usd: 0 }, mantenimiento: e.mantenimiento ?? { dia: "", huellaAviso: "" }, ultimoCoste: e.ultimoCoste ?? {} };
 }
 
 function guardaEstadoAgentes(e) {
@@ -1769,6 +1796,19 @@ async function miraAgentes(estados) {
 
   if (!orden) return;
 
+  /*
+  | 29/12/2026 (revisión de procesos): el tope se miraba sólo antes de empezar
+  | y una previa de 8,49 $ lo dejaba en 9,35 $ con tope de 6. Si lo que costó
+  | la última vez lo pasaría y ya se ha gastado algo hoy (más de 1 $, o sea
+  | más que el mantenimiento), se espera a mañana: la primera del día sale siempre.
+  */
+  const previsto = estado.ultimoCoste?.[orden] ?? 0;
+  if (orden !== "mantenimiento" && estado.gasto.usd > 1 && estado.gasto.usd + previsto > AGENTES_TOPE_DIA_USD) {
+    if (topeAgentesDichoEl !== hoy) apunta(`Agentes (${orden}): la última costó ${previsto.toFixed(2)} $ y hoy van ${estado.gasto.usd.toFixed(2)} $ (tope ${AGENTES_TOPE_DIA_USD} $): se deja para mañana.`);
+    topeAgentesDichoEl = hoy;
+    return;
+  }
+
   enMarcha.add("agentes");
 
   const nombre = `${orden}${jornada ? ` J${jornada}` : ""}`;
@@ -1811,6 +1851,8 @@ async function miraAgentes(estados) {
     const despues = leeEstadoAgentes();
     if (despues.gasto.dia !== hoy) despues.gasto = { dia: hoy, usd: 0 };
     despues.gasto.usd = +(despues.gasto.usd + gastoDe(dice)).toFixed(2);
+    /* Lo que costó esta vez, para no lanzar la siguiente si se pasaría del tope (29/12/2026). */
+    if (gastoDe(dice) > 0) despues.ultimoCoste = { ...(despues.ultimoCoste ?? {}), [orden]: gastoDe(dice) };
     if (orden === "mantenimiento") despues.mantenimiento.dia = hoy;
 
     if (codigo !== 0) {
@@ -2338,6 +2380,7 @@ function enMarchaAhora() {
 }
 
 let reinicioDicho = "";
+let reinicioDichoEn = 0;
 
 /** Si hay un reinicio pedido y nada en marcha: sale y vuelve a lanzar la tarea programada. */
 async function miraReinicio() {
@@ -2347,8 +2390,13 @@ async function miraReinicio() {
 
   if (ocupado.length) {
     const texto = ocupado.join(", ");
-    if (texto !== reinicioDicho) apunta(`Reinicio pedido: espera a que acabe ${texto}.`);
-    reinicioDicho = texto;
+    /* 29/12/2026: el directo de Opta entra y sale cada pocos segundos y cada
+       cambio era una línea (350 por hora): como mucho una cada 5 minutos. */
+    if (texto !== reinicioDicho && Date.now() - reinicioDichoEn > 5 * 60_000) {
+      apunta(`Reinicio pedido: espera a que acabe ${texto}.`);
+      reinicioDicho = texto;
+      reinicioDichoEn = Date.now();
+    }
     return;
   }
 

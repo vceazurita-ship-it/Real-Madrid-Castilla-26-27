@@ -77,8 +77,20 @@ try {
 
     sal(0, filas.length ? filas.map(([p, e]) => `${p}: ${e} (${doc.donde?.[p] ?? "?"})`).join("\n") : `nada apuntado hoy (${hoy})`);
   } else if (orden === "sello" && a && /^(ok|fallo)$/.test(b ?? "")) {
-    await guardaDoc(`nube:${a}`, "nube", { dia: hoy, estado: b, en: new Date().toISOString() });
-    sal(0);
+    /*
+    | 29/12/2026 (revisión de procesos): la nube pasa cada 2 h y un «fallo»
+    | tardío pisaba el «ok» de la mañana, y el PC rehacía los clips ya hechos.
+    | Un fallo no borra un ok de menos de 14 h: se apunta aparte.
+    */
+    const ahora = new Date().toISOString();
+    const previo = b === "fallo" ? (await lee([`nube:${a}`]))?.[`nube:${a}`] : null;
+    if (previo?.estado === "ok" && Date.now() - (Date.parse(previo.en ?? "") || 0) < 14 * 3_600_000) {
+      await guardaDoc(`nube:${a}`, "nube", { ...previo, ultimoFallo: ahora });
+      sal(0, `sello: se queda el ok de ${previo.en} (fallo apuntado aparte)`);
+    } else {
+      await guardaDoc(`nube:${a}`, "nube", { dia: hoy, estado: b, en: ahora });
+      sal(0);
+    }
   } else if (orden === "clips-local") {
     const docs = await lee(["nube:opta-clips", "opta:clips-castilla"]);
     const sello = docs?.["nube:opta-clips"];
