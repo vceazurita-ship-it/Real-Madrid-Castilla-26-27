@@ -729,9 +729,12 @@ async function wyscoutSolo(encargos, estados) {
 | y apunta en .cache/wyscout/a-hudl.json cuándo Hudl la enseña con timeline.
 | Con eso, y si aún no hay carpeta «Jnn …» en PARTIDOS/ANALISIS, se pide aquí
 | el encargo `partido` de esa jornada, una sola vez por partido
-| (`partidoPedidoEn`). De 8 a 21 h: la jornada nocturna usa el mismo Chrome.
+| (apuntado en a-hudl-pedidos.json, aparte del estado del script). De 8 a 21 h: la jornada nocturna usa el mismo Chrome.
 */
 const A_HUDL = path.join(RAIZ, ".cache", "wyscout", "a-hudl.json");
+
+/* Lo que ya se ha pedido va aparte: a-hudl.json lo escribe wyscout-a-hudl.mjs. */
+const A_HUDL_PEDIDOS = path.join(RAIZ, ".cache", "wyscout", "a-hudl-pedidos.json");
 
 const CARPETAS_ANALISIS = path.join(RAIZ, "..", "..", "PARTIDOS", "ANALISIS");
 
@@ -766,8 +769,16 @@ async function partidoSolo(encargos, estados) {
 
   if (!hechas) return;
 
+  let pedidos = {};
+
+  try {
+    pedidos = JSON.parse(fs.readFileSync(A_HUDL_PEDIDOS, "utf8"));
+  } catch {
+    /* ninguno todavía */
+  }
+
   const listo = Object.entries(estado.partidos ?? {})
-    .filter(([fecha, p]) => p.hecho && p.jornada && !p.partidoPedidoEn && Date.now() - Date.parse(fecha) < 10 * 86_400_000)
+    .filter(([fecha, p]) => p.hecho && p.jornada && !p.partidoPedidoEn && !pedidos[fecha] && Date.now() - Date.parse(fecha) < 10 * 86_400_000)
     .find(([, p]) => !hechas.some((c) => new RegExp(`^J0?${p.jornada} `).test(c)));
 
   if (!listo) return;
@@ -781,8 +792,9 @@ async function partidoSolo(encargos, estados) {
     plan: [],
   });
 
-  estado.partidos[fecha] = { ...p, partidoPedidoEn: new Date().toISOString() };
-  fs.writeFileSync(A_HUDL, JSON.stringify(estado, null, 2), "utf8");
+  pedidos[fecha] = { jornada: p.jornada, pedidoEn: new Date().toISOString() };
+  fs.writeFileSync(`${A_HUDL_PEDIDOS}.tmp`, JSON.stringify(pedidos, null, 2), "utf8");
+  fs.renameSync(`${A_HUDL_PEDIDOS}.tmp`, A_HUDL_PEDIDOS);
 
   apunta(`Partido: pedido solo el análisis de la J${p.jornada} (${p.rival ?? fecha}), ya en Hudl con timeline.`);
 }

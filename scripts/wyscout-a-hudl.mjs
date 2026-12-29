@@ -74,9 +74,18 @@ const leeEstado = () => {
   }
 };
 
+/* Se relee antes de escribir y sólo se tocan las fechas de esta pasada (la
+   espera del Chrome puede ser larga); a un temporal y se renombra. */
+const tocadas = new Set();
+
 const guardaEstado = (e) => {
+  const ahora = leeEstado();
+
+  for (const f of tocadas) if (e.partidos[f]) ahora.partidos[f] = { ...ahora.partidos[f], ...e.partidos[f] };
+
   fs.mkdirSync(path.dirname(ESTADO), { recursive: true });
-  fs.writeFileSync(ESTADO, JSON.stringify(e, null, 2), "utf8");
+  fs.writeFileSync(`${ESTADO}.tmp`, JSON.stringify(ahora, null, 2), "utf8");
+  fs.renameSync(`${ESTADO}.tmp`, ESTADO);
 };
 
 function fin(codigo, texto) {
@@ -255,12 +264,22 @@ async function principal() {
     console.log(`  ${nombre} · Hudl: ${h.resumen}`);
 
     if (h.codigo === 0) {
+      tocadas.add(p.fecha);
       estado.partidos[p.fecha] = { ...previo, jornada: p.jornada, rival: p.rival, hecho: true, confirmadoEn: new Date().toISOString(), hudl: h.resumen };
       notas.push(`${nombre} ya en Hudl con timeline`);
       continue;
     }
 
     if (h.codigo === 2) return fin(2, "la sesión de Hudl no entra: hay que abrir scripts\\actualizar-wys.cmd y entrar una vez a mano");
+
+    /* Sólo se manda si Hudl ha dicho «no está» (3). Con cualquier otra cosa
+       (Chrome ocupado, fallo al listar, plazo agotado) no se sabe si ya está:
+       mandarlo podía dejar una copia repetida. Se mira en la siguiente pasada. */
+    if (h.codigo !== 3) {
+      esperando = true;
+      notas.push(`${nombre}: no se ha podido mirar Hudl (${h.resumen ?? `código ${h.codigo}`}); se mira en la siguiente pasada`);
+      continue;
+    }
 
     /* Mandado y Hudl aún procesando: se espera hasta 24 h antes de repetir. */
     if (previo.mandadoEn && Date.now() - Date.parse(previo.mandadoEn) < REENVIO_MS) {
@@ -309,6 +328,7 @@ async function principal() {
         notas.push(`${r.nombre}: se mandaría «${wy.titulo}» (Wyscout ${wy.id}, ${wy.eventos ? "con" : "sin"} eventos)`);
       } else if (wy.mandado) {
         esperando = true;
+        tocadas.add(r.fecha);
         estado.partidos[r.fecha] = {
           ...previo,
           jornada: r.jornada,
