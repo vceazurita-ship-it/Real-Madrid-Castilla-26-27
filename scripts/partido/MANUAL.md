@@ -143,6 +143,14 @@ del que cometió la falta entre el balón y su portería, portero incluido,
 contados en la táctica; si no se ven todos, `?`) y la nota revisados. Formato:
 `id;zona;carril;distancia;entre;nota`, sin punto y coma dentro de la nota.
 
+**Sin vídeo táctico (`videoTactico` null, regla del analista del 29/12/2026):**
+zona, carril y distancia ya vienen de las coordenadas de Opta (la nota de la
+base acaba en «Sitio: Opta.»): **no las cambies** aunque la tele parezca otra
+cosa, y deja «Sitio: Opta.» al final de tu nota. «entre» se cuenta en la
+panorámica de Hudl; si no se ven todos, `?`. `tramos.json` es `[]` y el
+segundo de robos y pérdidas es el de Hudl. Lo hace
+`scripts/partido/opta-sin-tactica.cjs` (el orquestador lo lanza solo).
+
 ### 7. Informe
 `informe.md`: lo hecho, lo que no se pudo ver y por qué, lo raro del vídeo, y
 cuántas filas lleva cada fichero contra `conteo.json`.

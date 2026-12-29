@@ -143,6 +143,14 @@ if "%SALIDA%"=="2" (
   goto :limpieza
 )
 
+if "%SALIDA%"=="10" (
+  echo. >> "%LOG%"
+  echo LA CUENTA DE WYSCOUT ESTA EN USO EN OTRO APARATO: no se ha forzado para no echar a quien la usa. Se reintenta en la siguiente pasada. >> "%LOG%"
+  echo LA CUENTA DE WYSCOUT ESTA EN USO EN OTRO APARATO. Se reintentara.
+  set "CODIGO=10"
+  goto :limpieza
+)
+
 if "%SALIDA%"=="7" (
   echo. >> "%LOG%"
   echo CHROME NO RESPONDE: la pestana de Wyscout se colgo incluso tras reiniciarlo. No se ha bajado nada. >> "%LOG%"

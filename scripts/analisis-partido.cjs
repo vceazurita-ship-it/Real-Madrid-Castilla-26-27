@@ -407,7 +407,7 @@ async function principal() {
   console.log(`Hoja: ${datos.etiqueta} · ${rivalHoja} · carpeta ${CARPETA}`);
   console.log(`Cámara táctica: ${tactico ?? "NO ESTÁ en PARTIDOS"}`);
 
-  if (!tactico) anota("Cámara táctica", false, `no hay vídeo «J ${String(partido.jornada).padStart(2, "0")} - …» en PARTIDOS: lo que sólo se ve con ella queda con «?»`);
+  if (!tactico) anota("Cámara táctica", false, `no hay vídeo «J ${String(partido.jornada).padStart(2, "0")} - …» en PARTIDOS: el sitio de las faltas sale de Opta y los defensores se cuentan en la panorámica de Hudl`);
 
   /* ---------------- 2 ---------------- */
 
@@ -426,7 +426,7 @@ async function principal() {
     */
     let w = await corre("cmd.exe", ["/d", "/c", path.join(RAIZ, "scripts", "wyscout-semanal.cmd"), "--forzar"]);
 
-    for (let intento = 2; intento <= 3 && ![0, 2, 3, 4, 5, 6, 8, 9].includes(w.codigo); intento += 1) {
+    for (let intento = 2; intento <= 3 && ![0, 2, 3, 4, 5, 6, 8, 9, 10].includes(w.codigo); intento += 1) {
       console.log(`Wyscout: ha fallado (código ${w.codigo}); intento ${intento} de 3 en 2 minutos`);
       await new Promise((listo) => setTimeout(listo, 120_000));
       w = await corre("cmd.exe", ["/d", "/c", path.join(RAIZ, "scripts", "wyscout-semanal.cmd"), "--forzar"]);
@@ -441,6 +441,7 @@ async function principal() {
       7: [false, "el Chrome de Wyscout se quedó colgado incluso tras reiniciarlo: no se ha bajado nada"],
       6: [false, "Wyscout está con una cuenta que no deja bajar todas las columnas: no se ha bajado nada; cambia de cuenta con scripts\\cambiar-cuenta-wys.cmd"],
       8: [false, "bajado y publicado a medias: faltan equipos o jugadores (mira la línea INCOMPLETO en .cache\\wyscout)"],
+      10: [false, "la cuenta de Wyscout está abierta en otro aparato y no se ha forzado (para no echar a quien la usa): no se ha bajado nada; se reintenta sola en la siguiente pasada"],
       9: [false, "bajado, pero hay commits sin subir que no son de datos: no se ha publicado"],
     };
 
@@ -587,6 +588,20 @@ async function principal() {
     fs.copyFileSync(path.join(CARPETA, "faltas", `${lado}-hudl.csv`), path.join(dirFaltas, `${lado}-partido.csv`));
   }
 
+  /* Sin cámara táctica (29/12/2026, petición del analista: «que siempre se
+     tenga en cuenta»): el sitio de cada falta sale de las coordenadas de Opta
+     y el desfase no hace falta (tramos.json = []). Se repite antes del paso 6
+     por si el análisis de vídeo ha reescrito las filas. */
+  const optaSinTactica = async () => {
+    if (tactico) return;
+
+    const o = await node("scripts/partido/opta-sin-tactica.cjs", "--carpeta", CARPETA);
+
+    if (o.resumen) console.log(`  (RESUMEN del paso) ${o.resumen}`);
+  };
+
+  await optaSinTactica();
+
   /* ---------------- 5 ---------------- */
 
   if (bandera("sin-claude")) {
@@ -695,6 +710,8 @@ async function principal() {
     deAntes("Escribir en las hojas y publicar");
   } else {
     paso(6, "escribiendo en las hojas de ABP y publicando");
+
+    await optaSinTactica();
 
     /* Si el análisis de vídeo no dejó las filas, al menos las del dato. */
     const dirHoja = path.join(CARPETA, "hoja");

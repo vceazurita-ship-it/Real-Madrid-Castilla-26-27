@@ -1033,6 +1033,7 @@ async function esperaLogin(nav) {
   } else if (intentada) {
     /* 29/12/2026: casi siempre no es la contraseña sino la cuenta abierta en otro aparato. */
     const enUso = await nav.js(`return /en uso en otro dispositivo|already in use|another device/i.test((document.body || {}).innerText || "");`).catch(() => false);
+    if (enUso) cuentaEnUso = true;
     console.log(
       enUso
         ? "  La cuenta de Wyscout está abierta en otro aparato y no se ha forzado más (para no echar a quien la usa): se reintenta en la siguiente pasada."
@@ -1050,6 +1051,13 @@ async function esperaLogin(nav) {
   | vistazo en el registro, y ya lo reintenta la pasada siguiente.
   */
   if (bandera("desatendido")) {
+    /* 29/12/2026: con la cuenta abierta en otro aparato no hay nada que guardar. */
+    if (cuentaEnUso) {
+      console.log("\n  LA CUENTA DE WYSCOUT ESTÁ EN USO EN OTRO APARATO: no se ha forzado; se reintenta en la siguiente pasada.\n");
+
+      return false;
+    }
+
     /* Un solo remedio, el que toca (09/10/2026): decía «guarda la clave» y
        dos líneas después «abre actualizar-wys.cmd». */
     console.log(
@@ -1170,6 +1178,8 @@ async function fotoDelFallo(nav, que) {
 }
 
 let sesionPerdida = false;
+/* La cuenta estaba abierta en otro aparato al entrar (sale con código 10, no 2: no es la contraseña). */
+let cuentaEnUso = false;
 
 async function vaAlGrupoUnaVez(nav) {
   await nav.manda("Page.navigate", { url: "https://wyscout.hudl.com/app/" });
@@ -3009,11 +3019,12 @@ async function principal() {
     if (!(await esperaLogin(nav))) {
       console.log("  No se ha iniciado sesión. Nada que hacer.\n");
 
-      apuntaFallo("entrar", "no se ha podido iniciar sesión en Wyscout");
+      apuntaFallo("entrar", cuentaEnUso ? "la cuenta de Wyscout está en uso en otro aparato" : "no se ha podido iniciar sesión en Wyscout");
 
       /* Un código propio: quien lo lanza sin mirar necesita distinguir «hay
-         que volver a entrar en Wyscout» de «se ha roto algo». */
-      process.exitCode = 2;
+         que volver a entrar en Wyscout» de «se ha roto algo». 10 = la cuenta
+         está abierta en otro aparato (29/12/2026). */
+      process.exitCode = cuentaEnUso ? 10 : 2;
 
       return;
     }

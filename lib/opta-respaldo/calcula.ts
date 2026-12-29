@@ -711,3 +711,23 @@ export function accionesParaVideo(r: RespaldoOpta): AccionVideoOpta[] {
     }
   return [...salida.values()];
 }
+
+/**
+ * Las faltas de UN partido desde su evento a evento (29/12/2026). Lo usa
+ * `scripts/partido/opta-sin-tactica.cjs`: sin cámara táctica del club, el
+ * sitio de cada falta (zona, carril y distancia hacia la portería que ataca
+ * quien la saca) sale de las coordenadas de Opta, no de mirar la tele.
+ */
+export function faltasDelPartido(p: PartidoOpta, directo: DocDirecto, clips: ClipsVideo = {}): FaltaOpta[] {
+  const ev = leeEventos(directo?.eventos).sort((a, b) => a.parte - b.parte || a.segundo - b.segundo);
+  const jugadores: JugadorDirecto[] = leeJugadores(directo?.jugadores);
+  return faltasDe({
+    p,
+    ev,
+    nombre: new Map(jugadores.map((j) => [j.id, j.nombre])),
+    puesto: new Map(),
+    goles: [],
+    saques: new Set(),
+    clips,
+  });
+}

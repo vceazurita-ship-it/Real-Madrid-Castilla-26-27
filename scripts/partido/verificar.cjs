@@ -316,6 +316,7 @@ function git(...args) {
       of === quiere.aFavor && def === quiere.enContra && enApp,
       `${of} de ${quiere.aFavor} a favor y ${def} de ${quiere.enContra} en contra` +
         (sinEntre ? ` · ${sinEntre} sin defensores contados (la imagen no los enseña)` : "") +
+        (lineas.some((l) => (l.campos[5] ?? "").includes("Sitio: Opta.")) ? " · sitio de Opta" : "") +
         (enApp ? "" : " · FALTA en lib/faltas/datos.ts"),
     );
   }
@@ -349,7 +350,7 @@ function git(...args) {
       "Robos y transiciones",
       robos > 0 && tramos && enApp,
       `${robos} robos` +
-        (tramos ? " · desfase de la cámara táctica medido" : " · SIN medir el desfase con la cámara táctica") +
+        (tramos ? (P.videoTactico ? " · desfase de la cámara táctica medido" : " · sin cámara táctica: tiempos de Hudl, sitio de Opta") : " · SIN medir el desfase con la cámara táctica") +
         (enApp ? "" : " · FALTA en lib/transiciones/datos.ts"),
     );
 
@@ -376,7 +377,7 @@ function git(...args) {
         "Pérdidas y transiciones",
         perdidas > 0 && tramos && enAppPerdidas,
         `${perdidas} pérdidas` +
-          (tramos ? " · desfase de la cámara táctica medido" : " · SIN medir el desfase con la cámara táctica") +
+          (tramos ? (P.videoTactico ? " · desfase de la cámara táctica medido" : " · sin cámara táctica: tiempos de Hudl, sitio de Opta") : " · SIN medir el desfase con la cámara táctica") +
           (enAppPerdidas ? "" : " · FALTA en lib/transiciones/datos.ts"),
       );
     }

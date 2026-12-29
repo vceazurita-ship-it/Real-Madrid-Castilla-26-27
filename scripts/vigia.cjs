@@ -1129,6 +1129,7 @@ const MOTIVO_WYSCOUT = {
   7: [false, "el Chrome de Wyscout se quedó colgado incluso tras reiniciarlo, o lo tenía ocupado el análisis del partido (el ordenador del club, bloqueado o sin red): no se ha bajado nada; vuelve a pedirlo"],
   6: [false, "Wyscout está abierto con una cuenta que no deja bajar todas las columnas: no se ha bajado nada. Cambia de cuenta con doble clic en scripts\\cambiar-cuenta-wys.cmd"],
   8: [false, "bajado y publicado A MEDIAS: faltan equipos o jugadores (lo que falta conserva lo de la semana pasada). Vuelve a pedirlo: sólo intentará lo que falta"],
+  10: [false, "la cuenta de Wyscout está abierta en otro aparato y no se ha forzado (para no echar a quien la usa): no se ha bajado nada; se reintenta sola en la siguiente pasada"],
   9: [false, "bajado y guardado, pero en el ordenador del club hay commits sin subir que no son de datos: no se ha publicado nada. Un «git push» a mano lo publica todo cuando se haya mirado"],
 };
 
