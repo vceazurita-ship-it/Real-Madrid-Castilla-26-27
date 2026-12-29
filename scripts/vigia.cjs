@@ -720,6 +720,75 @@ async function wyscoutSolo(encargos, estados) {
 
 /*
 |--------------------------------------------------------------------------
+| EL ANÁLISIS DEL PARTIDO, SOLO (29/12/2026)
+|--------------------------------------------------------------------------
+|
+| El analista: «deja ese proceso automático que se lance cada 6 horas tras
+| cada partido nuestro para no tener que estar preocupado yo». La copia de
+| Wyscout ya llega sola a Hudl (scripts/wyscout-a-hudl.mjs, tarea «Clips 6h»)
+| y apunta en .cache/wyscout/a-hudl.json cuándo Hudl la enseña con timeline.
+| Con eso, y si aún no hay carpeta «Jnn …» en PARTIDOS/ANALISIS, se pide aquí
+| el encargo `partido` de esa jornada, una sola vez por partido
+| (`partidoPedidoEn`). De 8 a 21 h: la jornada nocturna usa el mismo Chrome.
+*/
+const A_HUDL = path.join(RAIZ, ".cache", "wyscout", "a-hudl.json");
+
+const CARPETAS_ANALISIS = path.join(RAIZ, "..", "..", "PARTIDOS", "ANALISIS");
+
+let partidoSoloMirado = 0;
+
+async function partidoSolo(encargos, estados) {
+  if (Date.now() - partidoSoloMirado < WYSCOUT_SOLO_MIRA_MS) return;
+
+  partidoSoloMirado = Date.now();
+
+  if (estados.partido !== "libre" || enMarcha.has("partido") || enMarcha.has("wyscout") || estados.wyscout === "pedido") return;
+
+  const hora = horaDeMadrid();
+
+  if (hora < 8 || hora >= 21) return;
+
+  let estado;
+
+  try {
+    estado = JSON.parse(fs.readFileSync(A_HUDL, "utf8"));
+  } catch {
+    return;
+  }
+
+  const hechas = (() => {
+    try {
+      return fs.readdirSync(CARPETAS_ANALISIS);
+    } catch {
+      return null;
+    }
+  })();
+
+  if (!hechas) return;
+
+  const listo = Object.entries(estado.partidos ?? {})
+    .filter(([fecha, p]) => p.hecho && p.jornada && !p.partidoPedidoEn && Date.now() - Date.parse(fecha) < 10 * 86_400_000)
+    .find(([, p]) => !hechas.some((c) => new RegExp(`^J0?${p.jornada} `).test(c)));
+
+  if (!listo) return;
+
+  const [fecha, p] = listo;
+
+  await marca("partido", {
+    pedidoEn: new Date().toISOString(),
+    pedidoPor: `el ordenador del club, solo: J${p.jornada} ${p.rival ?? ""} ya está en Hudl con timeline`,
+    jornada: p.jornada,
+    plan: [],
+  });
+
+  estado.partidos[fecha] = { ...p, partidoPedidoEn: new Date().toISOString() };
+  fs.writeFileSync(A_HUDL, JSON.stringify(estado, null, 2), "utf8");
+
+  apunta(`Partido: pedido solo el análisis de la J${p.jornada} (${p.rival ?? fecha}), ya en Hudl con timeline.`);
+}
+
+/*
+|--------------------------------------------------------------------------
 | LA REVISIÓN DIARIA DE LOS PARTIDOS QUE FALTAN EN WYSCOUT (11/10/2026)
 |--------------------------------------------------------------------------
 |
@@ -2073,6 +2142,9 @@ async function ronda() {
 
   /* Y Wyscout por su cuenta tras cada partido, si nadie lo ha pedido. */
   await wyscoutSolo(encargos, estados).catch((error) => apunta(`Wyscout solo: no se ha podido mirar (${claro(error.message)}).`));
+
+  /* Y el análisis del partido en cuanto la copia de Wyscout está en Hudl con timeline. */
+  await partidoSolo(encargos, estados).catch((error) => apunta(`Partido solo: no se ha podido mirar (${claro(error.message)}).`));
 
   /* Y una vez al día, qué partidos faltan en Wyscout, con su correo. */
   await revisionDiaria(encargos, estados).catch((error) => apunta(`Revisión diaria: no se ha podido hacer (${claro(error.message)}).`));

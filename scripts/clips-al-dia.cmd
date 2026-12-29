@@ -15,6 +15,7 @@ rem     solo entran si la nube no ha pasado bien hoy o si el ultimo partido
 rem     salio "sin marcador" en Opta (sinReloj), que se corta del video de
 rem     Hudl y eso solo puede hacerse en este PC (nube-pasos.mjs clips-local).
 rem  2. (RETIRADO 12/12/2026) El video de cada jugador del proximo rival de Opta.
+rem  0. (29/12/2026) Wyscout a Hudl: scripts/wyscout-a-hudl.mjs.
 rem  3. Condicional: el GPS de la jornada (scripts/condicional/al-dia.mjs).
 rem     Lo ya hecho o "sin certeza" con los mismos ficheros no se repite.
 rem
@@ -42,6 +43,13 @@ if errorlevel 1 (
   exit /b 0
 )
 
+rem 29/12/2026, el analista: "mandalo directamente tu a hudl y deja ese proceso
+rem automatico que se lance cada 6 horas tras cada partido nuestro". La copia
+rem de Wyscout (con timeline) a la biblioteca del Castilla en Hudl; sin partido
+rem pendiente ni abre Chrome. Confirmado en Hudl, el vigia pide el analisis.
+echo --- Wyscout a Hudl: nuestro ultimo partido · %DATE% %TIME% --- >> "%LOG%"
+call node scripts\wyscout-a-hudl.mjs >> "%LOG%" 2>&1
+echo. >> "%LOG%"
 echo --- Clips de los nuestros (Opta) · %DATE% %TIME% --- >> "%LOG%"
 call node scripts\nube-pasos.mjs clips-local >> "%LOG%" 2>&1
 if errorlevel 1 goto :tras_opta
