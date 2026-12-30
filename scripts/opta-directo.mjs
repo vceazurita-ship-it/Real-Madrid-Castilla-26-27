@@ -207,6 +207,7 @@ async function enChrome(ruta, init) {
         return null;
       }
     };
+    (await import("./chrome-ventana.cjs")).default.usaChrome(PUERTO_CHROME); /* antes de conectar (30/12/2026) */
     if (!(await pestanas())?.some((t) => t.type === "page" && t.url.includes("trumedia"))) {
       const fs = await import("node:fs");
       const { spawn } = await import("node:child_process");
@@ -249,7 +250,6 @@ async function enChrome(ruta, init) {
       }
       pagina = (expr) => evalua(expr, 240_000);
       pagina.cierra = () => ws.close();
-      (await import("./chrome-ventana.cjs")).default.usaChrome(PUERTO_CHROME);
       break;
     }
     if (!pagina) throw new Error("Ninguna pestaña de Opta del Chrome del club contesta (puerto 9335).");

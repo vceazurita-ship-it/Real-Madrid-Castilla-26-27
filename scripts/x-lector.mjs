@@ -38,6 +38,7 @@ async function pestanas() {
 }
 
 export async function abreChrome() {
+  usaChrome(PUERTO);
   if (await pestanas()) return true;
   if (!CHROME) return false;
 
@@ -56,6 +57,7 @@ export async function abreChrome() {
 }
 
 export async function conecta() {
+  usaChrome(PUERTO); /* antes de conectar (30/12/2026) */
   let pag = ((await pestanas()) ?? []).find((p) => p.type === "page" && /\/\/(x|twitter)\.com/.test(p.url));
 
   if (!pag) {
@@ -65,7 +67,6 @@ export async function conecta() {
     await pausa(6000, 8000);
   }
 
-  usaChrome(PUERTO);
   const ws = new WebSocket(pag.webSocketDebuggerUrl);
   await new Promise((ok, mal) => {
     ws.onopen = ok;

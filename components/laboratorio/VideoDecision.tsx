@@ -312,11 +312,15 @@ function Escenario({ doc, probabilidad, pos, total, ve }: { doc: DocDecisionVide
       id = requestAnimationFrame(paso);
     };
     id = requestAnimationFrame(paso);
-    return () => {
-      cancelAnimationFrame(id);
-      if (reanuda.current) window.clearTimeout(reanuda.current);
-    };
+    return () => cancelAnimationFrame(id);
   }, [pausaEnPase, tPase]);
+  /* El temporizador de la pausa sólo se olvida al salir (cambiar «En el pase» en plena pausa no deja el vídeo parado). */
+  useEffect(
+    () => () => {
+      if (reanuda.current) window.clearTimeout(reanuda.current);
+    },
+    [],
+  );
 
   const repite = useCallback(() => {
     const v = video.current;

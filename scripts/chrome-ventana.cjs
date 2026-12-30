@@ -180,7 +180,10 @@ function usaChrome(puerto) {
       } catch {
         /* nada */
       }
-      if (process.env.RMCF_CHROME_ABIERTO === "1") continue;
+      if (process.env.RMCF_CHROME_ABIERTO === "1") {
+        fs.rmSync(path.join(USO, `${p}.lanzado`), { force: true });
+        continue;
+      }
       try {
         spawn(process.execPath, [__filename, "--recoge", String(p), ...ids], { detached: true, stdio: "ignore", windowsHide: true }).unref();
       } catch {
@@ -224,11 +227,30 @@ function otrosUsando(puerto, yo) {
 }
 
 async function recoge(puerto, ids) {
-  await new Promise((ok) => setTimeout(ok, 4000));
+  await new Promise((ok) => setTimeout(ok, 6000));
   if (otrosUsando(puerto, process.pid)) return;
   const base = `http://127.0.0.1:${puerto}`;
   const marca = path.join(USO, `${puerto}.lanzado`);
-  if (fs.existsSync(marca)) {
+  /* La marca vale si es reciente de verdad: recién puesta (< 90 s) el Chrome aún
+     espera a quien lo abrió (el directo tarda en conectar) y no se cierra; con
+     más de 12 h es de un arranque que no se recogió y no manda (no se cierra un
+     Chrome que el analista haya abierto a mano después). */
+  let edad = null;
+  try {
+    edad = Date.now() - fs.statSync(marca).mtimeMs;
+  } catch {
+    /* sin marca */
+  }
+  if (edad != null && edad < 90_000) {
+    await new Promise((ok) => setTimeout(ok, 90_000 - edad + 2000));
+    if (otrosUsando(puerto, process.pid)) return;
+    edad = 90_000;
+  }
+  if (edad != null && edad > 12 * 3_600_000) {
+    fs.rmSync(marca, { force: true });
+    edad = null;
+  }
+  if (edad != null) {
     try {
       const v = await (await fetch(`${base}/json/version`, { signal: AbortSignal.timeout(5000) })).json();
       const ws = new WebSocket(v.webSocketDebuggerUrl);

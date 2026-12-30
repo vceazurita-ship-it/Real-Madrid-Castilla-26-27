@@ -210,6 +210,7 @@ async function conectaNube() {
 export async function conecta() {
   if (EN_LA_NUBE) return conectaNube();
 
+  usaChrome(PUERTO); /* antes de conectar (30/12/2026) */
   await abreChrome();
 
   let pag = (await pestanas()).find((p) => p.type === "page" && p.url.includes("trumedia"));
@@ -220,7 +221,6 @@ export async function conecta() {
     apuntaPestana(PUERTO, pag.id);
     await espera(8000);
   }
-  usaChrome(PUERTO);
 
   const ws = new WebSocket(pag.webSocketDebuggerUrl);
   await new Promise((ok, mal) => { ws.onopen = ok; ws.onerror = mal; });

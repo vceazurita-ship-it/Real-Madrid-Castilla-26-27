@@ -24,6 +24,8 @@ async function pestanas() {
 }
 
 export async function conectaOpta() {
+  /* 30/12/2026: el testigo, ANTES de conectar: así el recogedor de otro script que acaba no cierra este Chrome mientras conectamos. */
+  (await import("./chrome-ventana.cjs")).default.usaChrome(PUERTO_OPTA);
   const lista = ((await pestanas()) ?? []).filter((t) => t.type === "page" && t.url.includes("trumedia")).reverse();
   for (const p of lista) {
     const ws = new WebSocket(p.webSocketDebuggerUrl);
@@ -86,7 +88,6 @@ export async function conectaOpta() {
       return { status, tipo, texto };
     };
 
-    (await import("./chrome-ventana.cjs")).default.usaChrome(PUERTO_OPTA);
     return herramientas(pide, () => ws.close());
   }
   return conectaOptaConClave();
@@ -197,6 +198,7 @@ function herramientas(pide, cierra) {
 
 /** Abre el Chrome de Opta con su perfil si está cerrado (la sesión vive en el perfil). */
 export async function abreChromeOpta() {
+  (await import("./chrome-ventana.cjs")).default.usaChrome(PUERTO_OPTA);
   if ((await pestanas())?.some((t) => t.type === "page" && t.url.includes("trumedia"))) return true;
   const fs = await import("node:fs");
   const { spawn } = await import("node:child_process");

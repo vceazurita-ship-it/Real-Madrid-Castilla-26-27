@@ -250,7 +250,11 @@ export function Cesped({ children, etiqueta, compacto = false, mitad, altoMax, c
       {lamina}
       <button
         type="button"
-        onClick={comoTele.conmuta}
+        onClick={(e) => {
+          /* Que no llegue al clic del campo (Rompe líneas: volver al inicio de la jugada). */
+          e.stopPropagation();
+          comoTele.conmuta();
+        }}
         className="absolute right-1 top-1 rounded-md bg-black/55 px-1.5 py-0.5 text-[11px] font-semibold text-white/80 hover:bg-black/75"
         title={`Dar la vuelta al campo para que se vea como en la tele (ahora: ${comoTele.origen === "del vídeo" ? "sacado del vídeo" : comoTele.origen === "a mano" ? "puesto a mano" : "sin dato del vídeo, atacamos a la derecha"})`}
         aria-label="Dar la vuelta al campo, como en la tele"
