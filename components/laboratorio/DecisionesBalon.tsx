@@ -11,7 +11,7 @@ import { Bloque, Heroe, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit"
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { DOCS_OPTA } from "@/lib/opta";
 import { terminado } from "@/lib/opta-archivo";
-import { COLS, FILAS, MIN_PASES_JUGADOR, TERCIOS, UMBRAL_CONSERVADOR, leePartidos, modeloDe, opcion, partidoD, porJugador, porTiempo, retiene, type FilaJugador, type Modelo, type PaseLeido, type PartidoD } from "@/lib/laboratorio/decisiones";
+import { COLS, FILAS, MIN_PASES_JUGADOR, TERCIOS, UMBRAL_CONSERVADOR, leePartidos, modeloDe, opcionVista, partidoD, porJugador, porTiempo, retiene, type FilaJugador, type Modelo, type PaseLeido, type PartidoD, type Vista } from "@/lib/laboratorio/decisiones";
 import { SalaDecisiones, type LineaIndice } from "@/components/laboratorio/VideoDecision";
 import { NOMBRE_CASTILLA_DIRECTO } from "@/lib/laboratorio/jugada-que-rompe";
 import { partidoDe, type DocPartido } from "@/lib/sala/modelo";
@@ -407,7 +407,13 @@ function EnVideo({ modelo, partidos, jugador }: { modelo: Modelo; partidos: Part
       vivo = false;
     };
   }, []);
-  const probabilidad = useCallback((x: number, y: number, fx: number, fy: number) => opcion(modelo, x, y, fx, fy), [modelo]);
+  const probabilidad = useCallback((x: number, y: number, fx: number, fy: number, vista: Vista) => opcionVista(modelo, x, y, fx, fy, vista), [modelo]);
+  const nombres = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of partidos) for (const [id, j] of Object.entries(p.jugadores)) m.set(id, j.nombre);
+    return m;
+  }, [partidos]);
+  const nombreDe = useCallback((id: string | null) => (id ? nombres.get(id) ?? "" : ""), [nombres]);
   const rotulos = useMemo(() => partidos.map((p) => ({ id: p.id, fecha: p.fecha, rival: p.rival })), [partidos]);
   if (indice == null) return null;
   const n = Object.values(indice).filter((c) => c.video && c.estado !== "descartada" && c.estado !== "sin vídeo" && (!jugador || c.jugador === jugador.id)).length;
@@ -417,7 +423,7 @@ function EnVideo({ modelo, partidos, jugador }: { modelo: Modelo; partidos: Part
       frase={n ? `${n} pases${jugador ? ` de ${jugador.nombre}` : ""} con la jugada leída del vídeo, partido a partido` : jugador ? `Aún no hay pases de ${jugador.nombre} en vídeo` : "Los primeros pases en vídeo llegan con la pasada de la noche"}
       info={<>Como en el vídeo del hilo de @carzo4, montado como la réplica del partido: eliges la jornada y la clase de pase, y el vídeo de Opta corre con cada jugador y su estela; en el pase se para 2,5 s con la línea a cada compañero a la vista y lo que suele salir ese pase desde ahí (verde ≥ 80 %, ámbar ≥ 60 %, rojo por debajo), en verde grueso la opción que más suele valer, en blanco discontinuo la que dio y el rival más cercano con cuánto tarda en llegar. Al lado, la decisión en cifras, el campo visto desde arriba y las opciones ordenadas. Abajo, la tira de pases del partido; ← → cambia de pase, espacio pausa, R repite. Los pases salen cada noche del ordenador del club (los conservadores, los que trasladan el problema y las mejores decisiones de nuestros 3 últimos partidos); el sitio de cada uno tiene 2-4 m de error.</>}
     >
-      <SalaDecisiones indice={indice} partidos={rotulos} probabilidad={probabilidad} jugador={jugador ? { id: jugador.id, nombre: jugador.nombre } : null} />
+      <SalaDecisiones indice={indice} partidos={rotulos} probabilidad={probabilidad} nombreDe={nombreDe} jugador={jugador ? { id: jugador.id, nombre: jugador.nombre } : null} />
     </Bloque>
   );
 }

@@ -138,12 +138,16 @@ export function partidoD(p: Partido, nuestro: Lado, rival: string): PartidoD {
 /*  EL MODELO                                                          */
 /* ------------------------------------------------------------------ */
 
-type Acum = { n: number; v: number; ok: number; /** acertados con receptor y cuántos trasladan el problema */ nr: number; tr: number };
-export type Modelo = { zona: Acum[]; pareja: Map<number, Acum> };
+type Acum = { n: number; v: number; ok: number; /** acertados con receptor y cuántos trasladan el problema */ nr: number; tr: number; /** xPV sumado de los acertados */ vok: number };
+type Suma = { n: number; v: number };
+/** `entra`: pases acertados que llegan a cada zona (xPV); `pierde`: pases fallados que salen de cada zona (xPV). */
+export type Modelo = { zona: Acum[]; pareja: Map<number, Acum>; entra: Suma[]; pierde: Suma[] };
 
 export function modeloDe(partidos: PartidoD[]): Modelo {
-  const zona: Acum[] = Array.from({ length: COLS * FILAS }, () => ({ n: 0, v: 0, ok: 0, nr: 0, tr: 0 }));
+  const zona: Acum[] = Array.from({ length: COLS * FILAS }, () => ({ n: 0, v: 0, ok: 0, nr: 0, tr: 0, vok: 0 }));
   const pareja = new Map<number, Acum>();
+  const entra: Suma[] = Array.from({ length: COLS * FILAS }, () => ({ n: 0, v: 0 }));
+  const pierde: Suma[] = Array.from({ length: COLS * FILAS }, () => ({ n: 0, v: 0 }));
   for (const pd of partidos)
     for (const s of pd.pases) {
       const o = zonaDe(s.x, s.y), d = zonaDe(s.fx, s.fy);
@@ -152,10 +156,19 @@ export function modeloDe(partidos: PartidoD[]): Modelo {
       z.v += s.v;
       z.ok += s.ok ? 1 : 0;
       const k = o * 100 + d;
-      const a = pareja.get(k) ?? { n: 0, v: 0, ok: 0, nr: 0, tr: 0 };
+      const a = pareja.get(k) ?? { n: 0, v: 0, ok: 0, nr: 0, tr: 0, vok: 0 };
       a.n++;
       a.v += s.v;
       a.ok += s.ok ? 1 : 0;
+      if (s.ok) {
+        a.vok += s.v;
+        z.vok += s.v;
+        entra[d].n++;
+        entra[d].v += s.v;
+      } else {
+        pierde[o].n++;
+        pierde[o].v += s.v;
+      }
       if (s.tr != null) {
         z.nr++;
         a.nr++;
@@ -166,7 +179,7 @@ export function modeloDe(partidos: PartidoD[]): Modelo {
       }
       pareja.set(k, a);
     }
-  return { zona, pareja };
+  return { zona, pareja, entra, pierde };
 }
 
 export type Lectura = {
@@ -185,10 +198,39 @@ export type Lectura = {
 export function opcion(m: Modelo, x: number, y: number, fx: number, fy: number): { pOk: number; ev: number } {
   const o = zonaDe(x, y), d = zonaDe(fx, fy);
   const z = m.zona[o];
-  const a = m.pareja.get(o * 100 + d) ?? { n: 0, v: 0, ok: 0, nr: 0, tr: 0 };
+  const a = m.pareja.get(o * 100 + d) ?? { n: 0, v: 0, ok: 0, nr: 0, tr: 0, vok: 0 };
   const w = a.n / (a.n + ENCOGE);
   const mediaZona = z.n ? z.v / z.n : 0;
   return { pOk: w * (a.n ? a.ok / a.n : 0) + (1 - w) * (z.n ? z.ok / z.n : 0.8), ev: w * (a.n ? a.v / a.n : 0) + (1 - w) * mediaZona };
+}
+
+/** Lo que se ve en la imagen para una opción de pase (metros). */
+export type Vista = { /** rival más cerca de la línea de pase (perpendicular, entre los dos) */ linea: number | null; /** rival más cerca del compañero */ marca: number | null; /** largo del pase */ largo: number };
+
+/**
+ * Una opción de pase leída del vídeo (30/12/2026, «mejora más decisiones»).
+ * El acierto parte del habitual de esa pareja de zonas y se corrige con lo que
+ * se ve: rival en la línea de pase, compañero marcado y largo del pase
+ * (estimación; los pesos son de criterio, no ajustados con datos de posición).
+ * El valor es lo que suele ganarse al completar ese pase menos lo que cuesta
+ * perderlo desde esa zona: pOk · xPV(acertado o→d) + (1 − pOk) · xPV(fallado desde o).
+ */
+export function opcionVista(m: Modelo, x: number, y: number, fx: number, fy: number, v: Vista): { pOk: number; ev: number; pZona: number } {
+  const o = zonaDe(x, y), d = zonaDe(fx, fy);
+  const base = opcion(m, x, y, fx, fy).pOk;
+  const lim = (p: number) => Math.min(0.985, Math.max(0.02, p));
+  const logit = (p: number) => Math.log(lim(p) / (1 - lim(p)));
+  const linea = Math.min(v.linea ?? 6, 6), marca = Math.min(v.marca ?? 6, 6);
+  const ajuste = 0.5 * (linea - 2.5) + 0.35 * (marca - 2.5) - 0.035 * (v.largo - 15);
+  const pOk = 1 / (1 + Math.exp(-(logit(base) + ajuste)));
+  const a = m.pareja.get(o * 100 + d);
+  const e = m.entra[d];
+  const vEntra = e.n ? e.v / e.n : 0;
+  const wOk = a?.ok ? a.ok / (a.ok + ENCOGE) : 0;
+  const vOk = wOk * (a && a.ok ? a.vok / a.ok : 0) + (1 - wOk) * vEntra;
+  const p = m.pierde[o];
+  const vMal = p.n ? p.v / p.n : -0.01;
+  return { pOk, ev: pOk * vOk + (1 - pOk) * vMal, pZona: base };
 }
 
 export function lee(m: Modelo, s: PaseD): Lectura {
@@ -196,7 +238,7 @@ export function lee(m: Modelo, s: PaseD): Lectura {
   const z = m.zona[o];
   const mediaZona = z.n ? z.v / z.n : 0;
   const okZona = z.n ? z.ok / z.n : 0.8;
-  const a = m.pareja.get(o * 100 + d) ?? { n: 0, v: 0, ok: 0, nr: 0, tr: 0 };
+  const a = m.pareja.get(o * 100 + d) ?? { n: 0, v: 0, ok: 0, nr: 0, tr: 0, vok: 0 };
   const w = a.n / (a.n + ENCOGE);
   const ev = w * (a.n ? a.v / a.n : 0) + (1 - w) * mediaZona;
   const pOk = w * (a.n ? a.ok / a.n : 0) + (1 - w) * okZona;
