@@ -24,6 +24,8 @@ const DOMINIOS = [
   "besoccer.com",
   "assets.realmadrid.com",
   "supabase.co",
+  /* 30/12/2026: las fotos vacías de la hoja RIVALES se rellenan de Transfermarkt (BeSoccer, cerrado). */
+  "img.a.transfermarkt.technology",
 ];
 
 /** Saltos de redirección que se siguen como mucho. */

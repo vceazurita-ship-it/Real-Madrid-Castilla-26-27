@@ -78,7 +78,7 @@ const NUESTRO = /^(real madrid( c| castilla)?|juvenil a)$/i;
 
 const madrid = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-type Crudo = {
+export type Crudo = {
   id?: string;
   slug?: string;
   week?: string | null;
@@ -131,6 +131,11 @@ const URL_DIARIO = (desde: string, hasta: string) =>
 
 /** Un tramo del calendario del club (fechas AAAA-MM-DD, en UTC). Sólo en el servidor. */
 export async function traeTramo(desde: string, hasta: string): Promise<PartidoCasa[]> {
+  return (await traeCrudos(desde, hasta)).map(leePartido).filter((p): p is PartidoCasa => p != null);
+}
+
+/** Los partidos tal cual los da el club, de todas las secciones (30/12/2026: también lo usa el calendario del Castilla). */
+export async function traeCrudos(desde: string, hasta: string): Promise<Crudo[]> {
   const r = await fetch(URL_DIARIO(desde, hasta), {
     headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 (RMCF Castilla, calendario del club)" },
     signal: AbortSignal.timeout(40_000),
@@ -138,7 +143,7 @@ export async function traeTramo(desde: string, hasta: string): Promise<PartidoCa
   });
   if (!r.ok) throw new Error(`realmadrid.com ${r.status}`);
   const j = (await r.json()) as { data?: { matchList?: { items?: Crudo[] } } };
-  return (j.data?.matchList?.items ?? []).map(leePartido).filter((p): p is PartidoCasa => p != null);
+  return j.data?.matchList?.items ?? [];
 }
 
 /** La temporada en curso (julio a junio) en tramos de tres meses, para que cada consulta sea corta. */

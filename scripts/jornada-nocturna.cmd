@@ -399,10 +399,18 @@ if defined SOLO if not defined HACER_5 (
   echo Dorsales de las plantillas rivales: de la pasada anterior >> "%LOG%"
   goto :tras_5
 )
-rem  25/12/2026: solo BeSoccer; con el antirrobots se salta (no es fallo).
+rem  30/12/2026: con BeSoccer cerrado, Transfermarkt (scripts/rivals-transfermarkt.mjs):
+rem  dorsales confirmados por Opta, fotos vacias y alturas. Un equipo que no
+rem  conteste no es fallo; sale con 1 solo si no contesta ninguno.
 if defined BESOCCER_CERRADO (
   echo. >> "%LOG%"
-  echo Dorsales de las plantillas rivales: BeSoccer cerrado, se salta >> "%LOG%"
+  echo --- Plantillas rivales con Transfermarkt ^(BeSoccer cerrado^) --- >> "%LOG%"
+  call node scripts\rivals-transfermarkt.mjs --dorsales --fotos --alturas >> "%LOG%" 2>&1
+  if errorlevel 1 (
+    echo FALLO en rivals-transfermarkt ^(codigo !errorlevel!^) >> "%LOG%"
+    set "HUBO_FALLO=1"
+    set "PASOS_FALLO=!PASOS_FALLO!, rivals-transfermarkt"
+  )
   goto :tras_5
 )
 echo. >> "%LOG%"
@@ -425,10 +433,10 @@ if defined SOLO if not defined HACER_6 (
   echo Fotos que faltan: de la pasada anterior >> "%LOG%"
   goto :tras_6
 )
-rem  25/12/2026: solo BeSoccer; con el antirrobots se salta (no es fallo).
+rem  30/12/2026: con BeSoccer cerrado, las fotos vacias las rellena Transfermarkt en el paso anterior.
 if defined BESOCCER_CERRADO (
   echo. >> "%LOG%"
-  echo Fotos que faltan: BeSoccer cerrado, se salta >> "%LOG%"
+  echo Fotos que faltan: las ha rellenado Transfermarkt en el paso anterior >> "%LOG%"
   goto :tras_6
 )
 echo. >> "%LOG%"

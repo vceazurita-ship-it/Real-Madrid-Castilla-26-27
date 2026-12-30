@@ -1,5 +1,10 @@
 /**
- * NUESTRO CALENDARIO, DE BESOCCER.
+ * NUESTRO CALENDARIO: DE LA WEB DEL CLUB (desde el 30/12/2026; antes, BeSoccer).
+ *
+ * 30/12/2026: BeSoccer sirve una página antirrobots desde el 02/12. Ahora manda el
+ * calendario oficial de realmadrid.com (lib/castilla/calendario-club.ts): jornada,
+ * hora oficial y marcador; los nombres de los rivales se quedan como estaban.
+ * BeSoccer sólo si el club no contesta y BeSoccer está abierto.
  *
  * La plataforma sabía las fechas de los rivales pero no las nuestras: el
  * calendario de la quiniela se quedó **sin los partidos del Castilla** a
@@ -32,6 +37,8 @@ require(path.join(RAIZ, "scripts/cargador-ts.cjs"));
 const { createClient } = require(path.join(RAIZ, "lib/datos/cliente.cjs")); /* con reserva */
 
 const { leeCalendario } = require(path.join(RAIZ, "lib/quiniela/besoccer.ts"));
+const { traeCrudos, tramosDeTemporada } = require(path.join(RAIZ, "lib/club/partidos-casa.ts"));
+const { delClub, juntaConPrevio } = require(path.join(RAIZ, "lib/castilla/calendario-club.ts"));
 const { CLAVE_CALENDARIO, DESDE, ordenaPartidos } = require(
   path.join(RAIZ, "lib/castilla/calendario.ts"),
 );
@@ -77,28 +84,59 @@ function pagina(url) {
   }
 }
 
-async function main() {
+/** Lo que ya hay guardado (para conservar los nombres de los rivales y las horas sin oficializar). */
+async function previos(env) {
+  if (!env) return [];
+  const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+  const { data } = await supabase.from("app_documents").select("data").eq("key", CLAVE_CALENDARIO).maybeSingle();
+  return Array.isArray(data?.data?.partidos) ? data.data.partidos : [];
+}
+
+/** El calendario oficial del club, la temporada entera en tramos de tres meses. */
+async function delCalendarioDelClub() {
+  const crudos = [];
+  for (const [desde, hasta] of tramosDeTemporada()) crudos.push(...(await traeCrudos(desde, hasta)));
+  return delClub(crudos);
+}
+
+/** BeSoccer, sólo si está abierto (scripts/besoccer-abierto.cjs sale con 0). */
+function deBesoccer() {
+  try {
+    execFileSync(process.execPath, [path.join(RAIZ, "scripts", "besoccer-abierto.cjs")], { stdio: "ignore", timeout: 60_000 });
+  } catch {
+    return { partidos: [], motivo: "BeSoccer sigue con la página antirrobots" };
+  }
   const { cuerpo, estado } = pagina(URL_CASTILLA);
+  /* La página trae DOS temporadas, las dos con «Jornada 4»: se corta por fecha. */
+  const partidos = ordenaPartidos((cuerpo ? leeCalendario(cuerpo) : []).filter((uno) => uno.cuando >= DESDE));
+  return { partidos, motivo: partidos.length ? "" : `BeSoccer ha contestado ${estado} sin partidos` };
+}
 
-  const todos = cuerpo ? leeCalendario(cuerpo) : [];
-
-  /*
-  | La página trae DOS temporadas, las dos con «Jornada 4».
-  |
-  | Es la misma trampa que costó los resultados de la quiniela: aquí se corta
-  | por fecha, que es lo único que las separa de verdad.
-  */
-  const partidos = ordenaPartidos(todos.filter((uno) => uno.cuando >= DESDE));
-
-  if (partidos.length === 0) {
-    console.error(
-      `[calendario] BeSoccer ha contestado ${estado} con ${cuerpo.length} bytes y ningún partido de esta temporada.` +
-        (estado === 200 ? " Página sin calendario: es el bloqueo a los servidores." : ""),
-    );
-
-    console.log("RESUMEN: BeSoccer no ha dado el calendario del Castilla");
-
-    return salir(1);
+async function main() {
+  const env = entorno();
+  const antes = await previos(env).catch(() => []);
+  let partidos = [];
+  let fuente = "la web del club";
+  let detalle = "";
+  try {
+    const club = await delCalendarioDelClub();
+    if (club.length) {
+      const junto = juntaConPrevio(club, antes);
+      partidos = ordenaPartidos(junto.partidos);
+      detalle = ` · ${junto.cambiados} cambiado(s), ${junto.nuevos} nuevo(s)`;
+    }
+  } catch (error) {
+    console.warn(`[calendario] la web del club no contesta (${error.message}); pruebo BeSoccer si está abierto.`);
+  }
+  if (!partidos.length) {
+    const b = deBesoccer();
+    partidos = b.partidos;
+    fuente = "BeSoccer";
+    if (!partidos.length) {
+      console.log(`RESUMEN: calendario del Castilla sin cambios: ni la web del club ni BeSoccer lo han dado (${b.motivo}); se queda el guardado`);
+      /* No es un fallo de la noche: el guardado sigue valiendo y se reintenta en la próxima pasada. */
+      return salir(0);
+    }
   }
 
   const jugados = partidos.filter((uno) => uno.golesLocal !== null).length;
@@ -120,8 +158,6 @@ async function main() {
 
     return salir(0);
   }
-
-  const env = entorno();
 
   if (!env) {
     console.error("[calendario] faltan las llaves de Supabase.");
@@ -148,9 +184,9 @@ async function main() {
   }
 
   console.log(
-    `RESUMEN: calendario del Castilla al día (${partidos.length} partidos${
+    `RESUMEN: calendario del Castilla al día con ${fuente} (${partidos.length} partidos${
       siguiente ? `, el próximo el ${siguiente.cuando.slice(0, 10)}` : ""
-    })`,
+    }${detalle})`,
   );
 
   return salir(0);

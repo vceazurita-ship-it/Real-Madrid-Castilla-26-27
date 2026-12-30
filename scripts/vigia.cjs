@@ -572,8 +572,8 @@ const enMarcha = new Set();
  * El calendario del Castilla, que no es un encargo de nadie.
  *
  * Lo necesita el microciclo para saber cuándo se juega el próximo partido, y
- * cambia poco: se refresca al arrancar y cada seis horas. Es **una** página de
- * BeSoccer, así que no molesta a nada.
+ * cambia poco: se refresca al arrancar y cada seis horas. Desde el 30/12/2026, del
+ * calendario oficial de realmadrid.com (cuatro consultas cortas).
  */
 let calendarioEn = 0;
 
@@ -582,17 +582,8 @@ const CALENDARIO_CADA_MS = 6 * 3_600_000;
 async function refrescaCalendario() {
   calendarioEn = Date.now();
 
-  /* 25/12/2026: sólo vive de BeSoccer. Con su página antirrobots (lo mira una vez
-     al día opta-directo-vigia.cjs con besoccer-abierto.cjs) no se le pide nada:
-     los marcadores los pone Opta (calendarioConOpta) y las horas, la RFEF. */
-  try {
-    const sabido = JSON.parse(fs.readFileSync(path.join(RAIZ, ".cache", "opta-directo-vigia", "besoccer.json"), "utf8"));
-
-    if (sabido?.abierto === false && Date.now() - (sabido.miradoEn ?? 0) < 26 * 3_600_000) return;
-  } catch {
-    /* sin saberlo, se intenta */
-  }
-
+  /* 30/12/2026: sale de la web oficial del club (BeSoccer sólo si el club no contesta y BeSoccer está abierto):
+     ya no se salta con BeSoccer cerrado. */
   const { codigo, texto } = await ejecuta("calendario", process.execPath, [
     path.join(RAIZ, "scripts/castilla-calendario.cjs"),
   ]);
