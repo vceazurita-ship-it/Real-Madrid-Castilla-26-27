@@ -71,7 +71,7 @@ export function CapasLamina({
     }, "capa:portero");
 
   return (
-    <div className={`flex flex-col gap-2 border-b border-white/10 px-3 py-2 ${className}`}>
+    <div id="x-idea-radar-2026-53-h1" className={`flex scroll-mt-28 flex-col gap-2 border-b border-white/10 px-3 py-2 ${className}`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">
           <Layers size={13} aria-hidden /> Capas
@@ -94,6 +94,7 @@ export function CapasLamina({
           </Button>
         )}
 
+        <span id="x-idea-radar-2026-53-h3" className="scroll-mt-28" aria-hidden />
         <Button
           icon={Shield}
           aria-pressed={porteroActiva}
