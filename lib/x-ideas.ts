@@ -47,6 +47,27 @@ export const CUENTAS_X: readonly CuentaX[] = [
     foco:
       "Es una cuenta que PINTA datos de fútbol: lo que vale de ella es CÓMO lo dibuja (tipo de gráfico, cómo encuadra el campo, qué codifica con color, tamaño o posición, cómo anota y ordena, cómo compara). Mira las imágenes (te paso los ficheros: ábrelos con Read) y saca la forma de pintar que mejoraría una pantalla que YA tiene ese dato. Describe el gráfico con precisión para que se pueda programar sin ver la imagen.",
   },
+  /*
+   * 30/12/2026 (el analista: «como opciones de X a incorporar igual que los dos
+   * que ya tenemos, para ir siguiéndoles y añadiendo si interesa»).
+   * @carzo4 (César Arzo) piensa la toma de decisiones con balón; su hilo del
+   * 29/12 dio /laboratorio/decisiones. @hamedcodebox (Codebox) construye con
+   * Claude una app que reconstruye la jugada del vídeo en 2D/3D (Tactiko
+   * Replay/Board): línea de fuera de juego, pases, lupa que vuelve atrás, vista
+   * de jugador. Publica mucho que no es fútbol: se ignora.
+   */
+  {
+    cuenta: "carzo4",
+    imagenes: false,
+    foco:
+      "Es un analista que estudia la TOMA DE DECISIONES del jugador con balón (calidad de la decisión frente a la ejecución y el resultado, tiempo disponible, ventanas de pase, presión). Interesan sus variables, preguntas y formas de medir que podamos llevar a /laboratorio/decisiones o a la ficha del jugador con lo que tenemos (Opta evento a evento, Wyscout, Hudl, GPS); di qué no se puede sin tracking.",
+  },
+  {
+    cuenta: "hamedcodebox",
+    imagenes: true,
+    foco:
+      "Es un desarrollador que construye con Claude una herramienta de análisis táctico por vídeo (reconstruir la jugada en 2D/3D, línea de fuera de juego, pases, lupa, vista del jugador, pizarra animada). Ignora todo lo que no sea esa herramienta (boxeo, fichajes, opiniones). Interesa CÓMO resuelve la telestración y la reconstrucción para mejorar la pizarra de vídeo del coding, la pizarra táctica y los clips; ojo: el analista quitó el 3D de la sala por calidad, así que sólo propón 3D si se ve claramente mejor que lo que hubo.",
+  },
 ];
 
 export const claveLecturaX = (cuenta: string) => `x:${cuenta}`;

@@ -8992,6 +8992,7 @@ export const AYUDAS: AyudaDePagina[] = [
         titulo: "Actualizaciones automáticas desde X",
         filas: [
           { que: "Las cuentas (23/11/2026)", es: "Se siguen @fernandosb9 (ideas de análisis) y @Q84_DANI, que pinta datos de fútbol: de él interesa sobre todo cómo lo dibuja (tipo de gráfico, encuadre del campo, colores, anotaciones) para llevarlo a una pantalla que ya tiene ese dato. Una fila de lectura por cuenta y, encima de las ideas, el filtro «Todas · @cuenta · n» con las pendientes de cada una; cada idea dice de qué cuenta sale", cuenta: "De @Q84_DANI se bajan también las imágenes de cada publicación y Claude las mira (sólo leerlas). La primera pasada repasó sus dos últimos meses (scripts/x-ideas.mjs --cuenta Q84_DANI --dias 60); desde entonces, sólo lo nuevo cada mañana" },
+          { que: "Dos cuentas más (30/12/2026)", es: "@carzo4 (César Arzo: toma de decisiones con balón; su hilo del 29/12 dio /laboratorio/decisiones) y @hamedcodebox (Codebox: reconstruye la jugada del vídeo en 2D/3D con línea de fuera de juego, pases y vista de jugador). Salen en la fila de lectura y en el filtro como las demás", cuenta: "lib/x-ideas.ts, CUENTAS_X: a @carzo4 se le piden variables y formas de medir la decisión con lo que tenemos; de @hamedcodebox se miran también las imágenes y se ignora lo que no sea su herramienta (publica mucho de boxeo y fichajes); el 3D sólo si mejora claramente lo que se quitó de la sala" },
           { que: "Leído / Falta iniciar sesión en X", es: "Cuándo se leyó cada cuenta por última vez (cada mañana a las 7:45 o con «Leer ahora»), cuántas publicaciones nuevas y cuántas ideas salieron; si falta la sesión o X pide comprobación, lo dice y no se insiste" },
           { que: "Plegadas", es: "Cada idea es una línea (título, pantalla y estado) que se despliega al pulsarla; las que están añadiéndose, deshaciéndose o no salieron, abiertas. Las ya añadidas o deshechas van juntas y plegadas en «Ya añadidas o deshechas», como las descartadas. Lo que se abre a mano se recuerda en el aparato" },
           { que: "Cada idea", es: "Qué cambiar, en qué pantalla y por qué; para qué fase y momento de la semana, qué decisión ayuda a tomar, de qué dato real sale (Opta, Wyscout, nuestras hojas o BeSoccer) con su muestra mínima y un ejemplo de lectura; con un trozo de la publicación y su enlace a X. Primero las que sirven para el próximo partido, luego las de la semana y al final las de fondo", cuenta: "Las saca Claude de las publicaciones nuevas con la lista de pantallas de esta ayuda; pensando como el cuerpo técnico y sin repetir las ya propuestas (añadidas o descartadas); se tiran las que no encajan en ninguna pantalla, las que no dicen de qué dato real salen y las repetidas" },
@@ -9010,7 +9011,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Con el ordenador del club apagado no se pierde nada: el encargo queda apuntado y empieza al encenderlo.",
       "El catálogo de actualizaciones (y «Lo que se hace solo») sale de lib/actualizaciones.ts: un proceso nuevo que no se añada allí no aparece.",
     ],
-    revisada: "2026-12-27",
+    revisada: "2026-12-30",
   },
 
   /* ==================== TAREAS Y ALERTAS (12/11/2026) ==================== */
@@ -12032,6 +12033,41 @@ export const AYUDAS: AyudaDePagina[] = [
       "Un jugador con menos de 450′ de liga sale en los chips pero no en las cifras; el umbral se dice una vez en la leyenda.",
       "Si el guardado no llega a la hoja, se sigue en edición y se reintenta solo.",
       "«¿Quién lo ejecuta mejor?» compara perfiles estadísticos con los del puesto, no cómo rindió jugando allí; los porteros no entran y hacen falta al menos dos contenidos medidos.",
+    ],
+  },
+  /* ==================== DECISIONES CON BALÓN (30/12/2026) ==================== */
+  {
+    ruta: "/laboratorio/decisiones",
+    titulo: "Decisiones con balón",
+    resumen:
+      "¿Un pase acertado es siempre una buena decisión? Cada pase en juego del Castilla separado en decisión, ejecución y resultado, con el evento a evento de Opta; sólo el administrador. Idea del hilo de @carzo4 en X (29/12/2026).",
+    origen:
+      "Los documentos opta:directo:<partido> de nuestros partidos terminados (lista en opta:directo:archivo, «Real Madrid II»), leídos en el navegador. Candado de administrador en app/laboratorio/decisiones/layout.tsx y en el menú (Admin).",
+    revisada: "2026-12-30",
+    bloques: [
+      {
+        titulo: "Qué hay",
+        filas: [
+          { que: "Qué partidos", es: "Segmentos Temporada / Últimos 5 / Último. El modelo aprende siempre de todos los partidos leídos; el filtro sólo cambia qué pases se enseñan" },
+          { que: "Pase acertado ≠ buena decisión", es: "Titular «85 % de acierto, pero N de cada 100 pases fáciles fueron por debajo de lo que da su zona» y tres cifras: acierto, «acertados pero conservadores» (de cuántos pases fáciles) y el valor de lo que elegimos (milésimas de xPV por pase frente a la opción habitual). Método y límites en el ⓘ" },
+          { que: "Quién acierta y quién elige", es: "Un punto por jugador (con 80 pases o más en la temporada, 40 en 5 partidos, 15 en uno): a la derecha más acierto, arriba elige opciones que valen más que la habitual; rayas en la media del equipo. Abajo a la derecha, el «95 % de acierto» que elige lo fácil. Pinchar un punto abre su ficha" },
+          { que: "Ficha del jugador", es: "Decisión, ejecución y resultado contra la media del equipo (barras desde el cero con la raya del equipo) y un campo con sus «acertados pero conservadores»: punto donde sale, flecha adonde va; al pasar el ratón, partido, parte, minuto, segundos con balón y decisión" },
+          { que: "Tiempo con balón · qué gana o pierde", es: "Por tramos (menos de 1,5 s, 1,5-3, 3-6, más de 6) el % de pases progresivos y el acierto, del equipo o del jugador elegido: la «ventana de oportunidad» del hilo vista sin tracking" },
+        ],
+      },
+      {
+        titulo: "Cómo se calcula",
+        filas: [
+          { que: "Zonas", es: "El campo en 6 × 3 zonas hacia la portería de quien pasa", cuenta: "lib/laboratorio/decisiones.ts (zonaDe)" },
+          { que: "Decisión", es: "Media del xPV de Opta de todos los pases (buenos y fallados, de los dos equipos) entre la zona de origen y la de destino, menos la media de todos los pases que salen de esa zona. Parejas de zonas con poca muestra se encogen hacia la media de su zona (n / (n + 12))", cuenta: "modeloDe y lee en lib/laboratorio/decisiones.ts" },
+          { que: "Ejecución", es: "1 si salió, 0 si no, menos el % de acierto de esa pareja de zonas: completar uno difícil suma, fallar uno fácil resta" },
+          { que: "Resultado", es: "El xPV real de la acción en Opta" },
+          { que: "Tiempo con balón", es: "Segundos desde el pase que le llega (o su recuperación o intercepción) hasta que pasa; más de 20 s o sin dato, fuera" },
+          { que: "Rival encima", es: "Una entrada, duelo, falta, intercepción, pase bloqueado o recuperación del rival a menos de 15 m del sitio del pase en los 4 s anteriores. Opta lo registra poco (2 % de los pases): es una señal, no la presión real" },
+          { que: "Acertado pero conservador", es: "Completado, con 2 s o más, sin rival encima y una decisión por debajo de −4 milésimas de xPV" },
+          { que: "Lo que no sabe", es: "Sin tracking no ve dónde estaban compañeros y rivales: «la habitual» es lo que suele dar esa zona, no la mejor opción que había en esa jugada. Los delanteros que descargan de espaldas salen «conservadores» aunque sea lo que pide el juego: se lee con el puesto" },
+        ],
+      },
     ],
   },
   /* ==================== RADAR SEMANAL (26/12/2026) ==================== */

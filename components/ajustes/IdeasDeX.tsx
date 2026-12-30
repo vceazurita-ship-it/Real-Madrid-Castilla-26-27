@@ -242,8 +242,8 @@ export function IdeasDeX({
         Actualizaciones automáticas desde X
       </h2>
       <p className="mt-1 max-w-3xl text-[12px] text-white/45">
-        Cada mañana a las 7:45 se leen las publicaciones nuevas de {CUENTAS_X.map((c) => `@${c.cuenta}`).join(" y ")} y se saca de cada una lo que sirva para mejorar esta app
-        (de @Q84_DANI, que pinta datos, sobre todo cómo lo dibuja: se miran también sus imágenes).
+        Cada mañana a las 7:45 se leen las publicaciones nuevas de {new Intl.ListFormat("es", { type: "conjunction" }).format(CUENTAS_X.map((c) => `@${c.cuenta}`))} y se saca de cada una lo que sirva para mejorar esta app
+        (de @Q84_DANI, que pinta datos, sobre todo cómo lo dibuja; de @carzo4, cómo medir la toma de decisiones; de @hamedcodebox, cómo reconstruye y dibuja la jugada del vídeo).
         «Añadir» la programa y la publica el ordenador del club; si algo no compila, no se publica nada.
       </p>
 
