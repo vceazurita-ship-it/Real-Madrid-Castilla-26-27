@@ -5,14 +5,14 @@
  * @carzo4 «¿Un pase acertado es siempre una buena decisión?»).
  * Las cuentas y lo que NO sabe el modelo, en lib/laboratorio/decisiones.ts.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Bloque, Heroe, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { DOCS_OPTA } from "@/lib/opta";
 import { terminado } from "@/lib/opta-archivo";
 import { COLS, FILAS, MIN_PASES_JUGADOR, TERCIOS, UMBRAL_CONSERVADOR, leePartidos, modeloDe, opcion, partidoD, porJugador, porTiempo, retiene, type FilaJugador, type Modelo, type PaseLeido, type PartidoD } from "@/lib/laboratorio/decisiones";
-import { VideoDecision, type DocDecisionVideo } from "@/components/laboratorio/VideoDecision";
+import { SalaDecisiones, type LineaIndice } from "@/components/laboratorio/VideoDecision";
 import { NOMBRE_CASTILLA_DIRECTO } from "@/lib/laboratorio/jugada-que-rompe";
 import { partidoDe, type DocPartido } from "@/lib/sala/modelo";
 
@@ -129,7 +129,7 @@ function Pantalla({ nuestros }: { nuestros: PartidoArchivo[] }) {
         <Dispersion jugadores={jugadores} elegido={jugador?.id ?? null} onElige={setElegido} />
       </Bloque>
 
-      <EnVideo modelo={modelo} jugador={jugador && elegido ? jugador : null} />
+      <EnVideo modelo={modelo} partidos={partidos} jugador={jugador && elegido ? jugador : null} />
 
       {jugador && <FichaJugador j={jugador} equipo={equipo} leidos={leidos.filter((s) => s.j === jugador.id)} nombres={nombres} />}
 
@@ -394,13 +394,9 @@ function Retiene({ leidos, equipo, quien }: { leidos: PaseLeido[]; equipo: PaseL
 /*  EN VÍDEO (el hilo de @carzo4 pintado sobre la tele)                */
 /* ------------------------------------------------------------------ */
 
-type LineaIndice = { estado: string; clase?: string; jugador?: string; nombre?: string; segundo?: number; parte?: number; video?: string | null; hecho?: string };
-const CLASE_TXT: Record<string, string> = { conservador: "Conservador", traslada: "Traslada el problema", mejor: "Buena decisión" };
-
-function EnVideo({ modelo, jugador }: { modelo: Modelo; jugador: FilaJugador | null }) {
+/* La jugada en vídeo, a modo réplica (30/12/2026: «lo de ahora es un desastre y poco funcional»). */
+function EnVideo({ modelo, partidos, jugador }: { modelo: Modelo; partidos: PartidoD[]; jugador: FilaJugador | null }) {
   const [indice, setIndice] = useState<Record<string, LineaIndice> | null>(null);
-  const [abierto, setAbierto] = useState<DocDecisionVideo | null>(null);
-  const [cargandoClip, setCargandoClip] = useState<string | null>(null);
   useEffect(() => {
     let vivo = true;
     fetch("/api/docs?key=decisiones-video:indice")
@@ -411,47 +407,17 @@ function EnVideo({ modelo, jugador }: { modelo: Modelo; jugador: FilaJugador | n
       vivo = false;
     };
   }, []);
-  const clips = Object.entries(indice ?? {})
-    .filter(([, c]) => c.video && c.estado !== "descartada" && (!jugador || c.jugador === jugador.id))
-    .sort((a, b) => String(b[1].hecho ?? "").localeCompare(String(a[1].hecho ?? "")));
-  const abre = async (clave: string) => {
-    setCargandoClip(clave);
-    try {
-      const r = await fetch(`/api/docs?key=${encodeURIComponent(`decisiones-video:${clave.split("|").join(":")}`)}`);
-      const j = r.ok ? await r.json() : null;
-      if (j?.data?.video) setAbierto(j.data as DocDecisionVideo);
-    } finally {
-      setCargandoClip(null);
-    }
-  };
+  const probabilidad = useCallback((x: number, y: number, fx: number, fy: number) => opcion(modelo, x, y, fx, fy), [modelo]);
+  const rotulos = useMemo(() => partidos.map((p) => ({ id: p.id, fecha: p.fecha, rival: p.rival })), [partidos]);
   if (indice == null) return null;
+  const n = Object.values(indice).filter((c) => c.video && c.estado !== "descartada" && c.estado !== "sin vídeo" && (!jugador || c.jugador === jugador.id)).length;
   return (
     <Bloque
-      titulo="En vídeo · el pase pintado sobre la tele"
-      frase={clips.length ? `${clips.length} pases${jugador ? ` de ${jugador.nombre}` : ""} con la jugada leída del vídeo` : jugador ? `Aún no hay pases de ${jugador.nombre} en vídeo` : "Los primeros pases en vídeo llegan con la pasada de la noche"}
-      info={<>Como en el vídeo del hilo de @carzo4: sobre el corte de Opta, cada jugador con su estela; en el pase, la línea a cada compañero a la vista con lo que suele salir ese pase desde ahí (verde ≥ 80 %, ámbar ≥ 60 %, rojo por debajo), en verde grueso la opción que más suele valer y en blanco discontinuo la que dio; y el rival más cercano con su distancia, a qué velocidad se acerca y en cuánto llega. Los jugadores y el campo los lee del vídeo el ordenador del club cada noche (el motor de visión, en la CPU) en los pases que más dicen de nuestros 3 últimos partidos: los acertados pero conservadores, los que trasladan el problema y las mejores decisiones. El sitio de cada uno tiene 2-4 m de error; quien está fuera de plano no tiene línea.</>}
+      titulo="En vídeo · la decisión pintada sobre la tele"
+      frase={n ? `${n} pases${jugador ? ` de ${jugador.nombre}` : ""} con la jugada leída del vídeo, partido a partido` : jugador ? `Aún no hay pases de ${jugador.nombre} en vídeo` : "Los primeros pases en vídeo llegan con la pasada de la noche"}
+      info={<>Como en el vídeo del hilo de @carzo4, montado como la réplica del partido: eliges la jornada y la clase de pase, y el vídeo de Opta corre con cada jugador y su estela; en el pase se para 2,5 s con la línea a cada compañero a la vista y lo que suele salir ese pase desde ahí (verde ≥ 80 %, ámbar ≥ 60 %, rojo por debajo), en verde grueso la opción que más suele valer, en blanco discontinuo la que dio y el rival más cercano con cuánto tarda en llegar. Al lado, la decisión en cifras, el campo visto desde arriba y las opciones ordenadas. Abajo, la tira de pases del partido; ← → cambia de pase, espacio pausa, R repite. Los pases salen cada noche del ordenador del club (los conservadores, los que trasladan el problema y las mejores decisiones de nuestros 3 últimos partidos); el sitio de cada uno tiene 2-4 m de error.</>}
     >
-      {clips.length ? (
-        <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {clips.slice(0, 24).map(([clave, c]) => (
-            <button
-              key={clave}
-              type="button"
-              onClick={() => void abre(clave)}
-              className="flex min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-left hover:bg-white/[0.07]"
-            >
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-white">{cargandoClip === clave ? "…" : "▶"}</span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold text-white">{c.nombre ?? "?"} · {Math.floor((c.segundo ?? 0) / 60)}′</span>
-                <span className="block truncate text-[11px] text-white/55">{CLASE_TXT[c.clase ?? ""] ?? c.clase}{c.estado === "estimada" ? " · lectura estimada" : ""}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <p className="text-sm text-white/60">El ordenador del club los prepara de noche: cada pase pasa por el motor que lee a los jugadores del vídeo (unos 3 min por corte).</p>
-      )}
-      {abierto ? <VideoDecision doc={abierto} probabilidad={(x, y, fx, fy) => opcion(modelo, x, y, fx, fy)} alCerrar={() => setAbierto(null)} /> : null}
+      <SalaDecisiones indice={indice} partidos={rotulos} probabilidad={probabilidad} jugador={jugador ? { id: jugador.id, nombre: jugador.nombre } : null} />
     </Bloque>
   );
 }
