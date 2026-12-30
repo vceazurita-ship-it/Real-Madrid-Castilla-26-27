@@ -24,6 +24,7 @@
 
 import { mismoJugador } from "@/lib/informe-partido/modelo";
 import type { ResumenLineas } from "@/lib/sala/lineas";
+import type { PerfilLado } from "@/lib/sala/fuera-de-lo-normal";
 import { enArea, minutosJugados, reloj, rotuloJugador, type Lado, type Partido } from "@/lib/sala/modelo";
 import { entradasPorTramo } from "@/lib/sala/esteril";
 import { robosPorTramo, type RobosTramo } from "@/lib/sala/robos";
@@ -124,6 +125,8 @@ export type ResumenPartido = {
   hV: Huella;
   /** Las líneas de cada equipo (lib/sala/lineas.ts, desde el 30/11/2026; los resúmenes guardados antes no las traen). */
   lin?: { L: ResumenLineas; V: ResumenLineas };
+  /** Lo de cada equipo y cada jugador en el partido (lib/sala/fuera-de-lo-normal, desde el 30/12/2026: las alertas del banquillo; los resúmenes de antes no lo traen). */
+  per?: { L: PerfilLado; V: PerfilLado };
 };
 
 /** Lo habitual de un equipo: lo que hace y lo que concede, por partido, en sus últimos partidos. */

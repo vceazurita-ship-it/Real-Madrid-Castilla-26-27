@@ -5,6 +5,22 @@
 | BANQUILLO (28/12/2026) — la sala en una pantalla, para el directo
 |--------------------------------------------------------------------------
 |
+| 30/12/2026, REDISEÑO (el analista: «el modo banquillo no me gusta; debe
+| estar más bien para alertar de lo que se sale de lo normal en sala de video
+| convencional o en el promedio nuestro o del rival, ya sea colectivo o
+| individual, de lo que sabemos antes del partido»). Ahora es un PANEL DE
+| ALERTAS (lib/sala/fuera-de-lo-normal): cada cifra de la sala (remates, xG,
+| toques y pases al área, pases, pérdidas, robos y su altura, duelos, PPDA,
+| líneas) y cada jugador, hoy frente a sus 5 últimos partidos y a lo que suele
+| conceder el otro, más los avisos de la propia sala; ordenadas por fuerza y
+| en dos columnas, nosotros | rival (sin el Castilla, local | visitante), con
+| «Colectivo / Individual». Cada una dice la cifra contra su referencia, cuánto
+| se desvía, desde cuándo y lleva al bloque de la sala, a la ficha o al vídeo.
+| Lo de antes (órdenes y «Para la semana» con sus enlaces) queda en una fila
+| debajo; el campo de remates y «Para los cambios» siguen en la sala completa.
+| Se abre y se cierra igual (botón, B, ?tv=1, ?vista=banquillo; por defecto en
+| juego) y la T sigue abriendo el Descanso. Lo de abajo es la historia.
+|
 | Los tres jueces de la sala (fútbol, análisis y marketing): «en juego, una
 | vista que quepa sin desplazar en una tableta de 1024×768 y en la tele». Lleva
 | el marcador y el reloj compactos, tres órdenes como máximo (orden corta y una
@@ -43,15 +59,17 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import Link from "next/link";
 import { ArrowUpRight, Check, LayoutGrid, Radio, SkipForward, Tv, X } from "lucide-react";
 
-import { InfoTip } from "@/components/ui/kit";
+import { InfoTip, Segmentos } from "@/components/ui/kit";
 import type { Conclusion } from "@/components/sala/Contexto";
-import { Cambios } from "@/components/sala/Cambios";
-import { AvisoNovedad, Lineas, NombreEquipo, S, type EnlaceJugador, type Novedad } from "@/components/sala/piezas";
+import { AvisoNovedad, NombreEquipo, S, type EnlaceJugador, type Novedad } from "@/components/sala/piezas";
+import { ID_ROBOS } from "@/components/sala/RobosTramos";
+import type { ResumenPartido } from "@/lib/sala/historial";
+import { baseDe, fueraDeLoNormal, type AlertaRara } from "@/lib/sala/fuera-de-lo-normal";
 import { nombreLista } from "@/lib/sala/liga";
 import { urlGolesDelEquipo } from "@/lib/rivals/goles-en-video";
 import { urlPostDelPartido } from "@/lib/post-partido";
 import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
-import { ORDEN_DOMINIO, cambiosDe, cifrasEntre, enDescanso, nombreEquipoCorto, parteEn, reloj, relojEn, type Alerta, type Cifras, type Consigna, type FichaGol, type Lado, type Partido, type Tiro } from "@/lib/sala/modelo";
+import { ORDEN_DOMINIO, enDescanso, nombreEquipoCorto, parteEn, reloj, relojEn, type Alerta, type Cifras, type Consigna, type FichaGol, type Lado, type Partido } from "@/lib/sala/modelo";
 
 /* ------------------------------------------------------------------ */
 /*  LAS ÓRDENES: orden corta y una referencia                          */
@@ -412,72 +430,93 @@ export function BotonBanquillo({ activo, onClick }: { activo: boolean; onClick: 
 }
 
 /* ------------------------------------------------------------------ */
-/*  EL CAMPO DE LOS ÚLTIMOS 15′                                        */
+/*  LAS ALERTAS: lo que se sale de lo normal (30/12/2026)              */
 /* ------------------------------------------------------------------ */
 
-/* Las mismas coordenadas que el campo de la sala (105 × 68 → 1050 × 680; el local ataca a la derecha). */
-const cx = (l: Lado, x: number) => (l === "L" ? x : 100 - x) * 10.5;
-const cy = (l: Lado, y: number) => (l === "L" ? 100 - y : y) * 6.8;
 const dos = (v: number) => v.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const uno = (v: number) => v.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** Las que se ven de cada lado antes de «Ver N más» (caben en una tableta de 1024 × 768 sin desplazar la página). */
+const A_LA_VISTA = 6;
 
-/** 3.ª ronda (28/12/2026, los tres jueces): acabado (`todo`), el campo pinta todo el partido con sus goles; en juego, los últimos 15′. */
-function CampoU15({ p, t, todo = false, className = "" }: { p: Partido; t: number; todo?: boolean; className?: string }) {
-  const desde = todo ? 0 : Math.max(0, t - 15);
-  const queTramo = todo ? "todo el partido" : "los últimos 15 minutos";
-  const { tiros, L, V } = useMemo(() => cifrasEntre(p, desde, t), [p, desde, t]);
-  const color = (l: Lado) => (l === "L" ? p.local.color : p.visitante.color);
-  const cuenta = (l: Lado, c: Cifras) => (
-    <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap">
-      <span aria-hidden style={{ color: color(l) }}>●</span>
-      <NombreEquipo p={p} l={l} lado={18} />
-      <b className="tabular-nums">{c.tiros}</b>
-      <span style={{ color: S.tenue }}>· {dos(c.xg)} xG</span>
-    </span>
-  );
-  const punto = (s: Tiro, i: number) => {
-    const x = cx(s.lado, s.x);
-    const y = cy(s.lado, s.y);
-    const r = 9 + Math.sqrt(Math.max(0, s.xG)) * 34;
-    const c = color(s.lado);
-    if (s.bloqueado) return <path key={i} d={`M ${x - 10} ${y - 10} L ${x + 10} ${y + 10} M ${x + 10} ${y - 10} L ${x - 10} ${y + 10}`} stroke={c} strokeWidth={5} strokeLinecap="round" />;
-    return (
-      <g key={i}>
-        <circle cx={x} cy={y} r={r} fill={s.aPuerta || s.gol ? c : "transparent"} fillOpacity={0.85} stroke={s.gol ? S.oro : c} strokeWidth={s.gol ? 7 : 4} />
-        {s.gol && <text x={x} y={y - r - 8} textAnchor="middle" fontSize={30} fontWeight={800} fill={S.oro}>{relojEn(p, s.min)}</text>}
-      </g>
-    );
-  };
+type FiltroAlertas = "todo" | "equipo" | "jugador";
+
+/** Una alerta: quién y desde cuándo, el titular con cuánto se desvía, las cifras contra su referencia y dónde verlo. */
+function TarjetaAlerta({ a, p, enlace, onIr, conVideo }: { a: AlertaRara; p: Partido; enlace?: EnlaceJugador; onIr?: (bloque: string) => void; conVideo: boolean }) {
+  const color = a.tono === "favor" ? S.favor : a.tono === "aviso" ? S.aviso : S.info;
+  const muy = a.fuerza >= 4;
+  const ficha = a.ambito === "jugador" && a.jugador ? enlace?.(a.lado, a.jugador)?.ficha : undefined;
+  const ancla = a.bloque === "sala-robos" ? ID_ROBOS : a.bloque;
+  /* El vídeo, donde lo hay: los goles del equipo en las alertas de remate y de eficacia. */
+  const golesEquipo = conVideo && p.fecha && /-(tiros|xg|toquesArea)$|^sala-(eficaz|xg)-/.test(a.clave) && p.eventos.some((e) => e.lado === a.lado && e.tipo === "Goal");
+  const enlaceCls = "inline-flex min-h-[32px] items-center gap-1 whitespace-nowrap font-semibold underline decoration-dotted underline-offset-2 pointer-coarse:min-h-[44px]";
   return (
-    <section className={`flex min-h-0 min-w-0 flex-1 flex-col rounded-2xl p-3 ${className}`} style={{ background: S.panel, border: `1px solid ${S.borde}` }} aria-label={`Remates de ${queTramo}`}>
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h2 className="flex items-center gap-1.5 text-[clamp(13px,0.85vw+0.35vh,20px)] font-bold uppercase tracking-[0.12em]" style={{ color: S.suave }}>
-          {todo ? "Remates · todo el partido" : "Remates · últimos 15′"}
-          {!todo && (
-            <span className="font-semibold normal-case tracking-normal" style={{ color: S.tenue }}>
-              {relojEn(p, desde)}-{relojEn(p, t)}
-            </span>
-          )}
-          <InfoTip etiqueta="Cómo se lee el campo">
-            Los remates de los dos equipos en {todo ? "todo el partido (acabado ya no hay cambio que decidir)" : "los últimos 15 minutos de juego"}, contados desde el evento a evento de Opta. Tamaño = xG; relleno = a puerta; hueco = fuera; ✕ = bloqueado; borde dorado = gol, con su minuto. El local ataca hacia la derecha (los rótulos de encima lo dicen).
-          </InfoTip>
-        </h2>
-        <p className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[clamp(14px,0.9vw+0.4vh,22px)] font-semibold">
-          {cuenta("L", L)}
-          {cuenta("V", V)}
+    <li className="min-w-0 rounded-2xl px-3.5 py-[0.8vh]" style={{ background: `${color}14`, borderLeft: `${muy ? 6 : 4}px solid ${color}` }} title={`Fuerza ${uno(a.fuerza)}: desviaciones típicas sobre lo esperado (desde 2 se alerta; desde 4, muy raro)`}>
+      <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-[clamp(11px,0.6vw+0.3vh,16px)] font-bold uppercase tracking-[0.1em]" style={{ color: S.tenue }}>
+        <span className="min-w-0 truncate" style={{ color: S.suave }}>{a.ambito === "jugador" ? a.quien : a.ambito === "sala" ? "Aviso de la sala" : "Equipo"}</span>
+        {a.desde && <span className="font-mono normal-case tracking-normal tabular-nums">{a.desde === "inicio" ? "desde el inicio" : `desde el ${a.desde}`}</span>}
+        {a.poca && <span className="normal-case tracking-normal">· tendencia</span>}
+        {muy && <span style={{ color }}>· muy raro</span>}
+      </p>
+      <p className="mt-0.5 flex min-w-0 items-baseline justify-between gap-2">
+        <span className="min-w-0 text-[clamp(16px,1.05vw+0.5vh,30px)] font-bold leading-tight [overflow-wrap:anywhere]" style={{ color: S.texto }}>{a.titulo}</span>
+        {a.desvio && <span className="shrink-0 font-mono text-[clamp(14px,0.9vw+0.4vh,26px)] font-black tabular-nums" style={{ color }}>{a.desvio}</span>}
+      </p>
+      <p className="mt-0.5 text-[clamp(12px,0.65vw+0.35vh,19px)] leading-snug [overflow-wrap:anywhere] md:line-clamp-2" style={{ color: S.tenue }}>{a.cifra}</p>
+      <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-3 text-[clamp(12px,0.65vw+0.35vh,18px)]">
+        {onIr && (
+          <button type="button" onClick={() => onIr(ancla)} className={enlaceCls} style={{ color: S.oro }} title="Cierra el banquillo y lleva a ese bloque de la sala">
+            Verlo en la sala <ArrowUpRight size={14} aria-hidden />
+          </button>
+        )}
+        {ficha && (
+          <Link href={ficha} className={enlaceCls} style={{ color: S.oro }}>
+            Su ficha <ArrowUpRight size={14} aria-hidden />
+          </Link>
+        )}
+        {golesEquipo && (
+          <BotonGolesEnVideo equipo={(a.lado === "L" ? p.local : p.visitante).nombre} lado="favor" partido={p.id} fecha={p.fecha.slice(0, 10)} className={enlaceCls} title="Los goles del partido en vídeo">
+            <span style={{ color: S.oro }}>▶ Sus goles</span>
+          </BotonGolesEnVideo>
+        )}
+      </p>
+    </li>
+  );
+}
+
+/** Un lado (nosotros o el rival): su escudo, cuántas alertas y contra cuántos partidos, y la lista por fuerza. */
+function ColumnaAlertas({ p, l, rotulo, lista, base, cargando, final, ...resto }: { p: Partido; l: Lado; rotulo: string; lista: AlertaRara[]; base: number; cargando: boolean; final: boolean; enlace?: EnlaceJugador; onIr?: (bloque: string) => void; conVideo: boolean }) {
+  const [todas, setTodas] = useState(false);
+  const vistas = todas ? lista : lista.slice(0, A_LA_VISTA);
+  return (
+    <section className="flex min-h-0 min-w-0 flex-col rounded-2xl p-3" style={{ background: S.panel, border: `1px solid ${S.borde}` }} aria-label={`Alertas: ${rotulo}`}>
+      <h2 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[clamp(13px,0.85vw+0.35vh,20px)] font-bold uppercase tracking-[0.12em]" style={{ color: S.suave }}>
+        <span>{rotulo}</span>
+        <NombreEquipo p={p} l={l} lado={18} className="normal-case tracking-normal" />
+        <span className="font-mono normal-case tracking-normal tabular-nums" style={{ color: S.tenue }}>
+          · {lista.length} {lista.length === 1 ? "alerta" : "alertas"}
+        </span>
+        <span className="w-full text-[clamp(11px,0.6vw+0.3vh,15px)] font-semibold normal-case tracking-normal" style={{ color: S.tenue }}>
+          {base ? `frente a sus ${base} últimos partidos${final ? "" : ", llevado al minuto"}` : cargando ? "cargando sus últimos partidos…" : "sin partidos previos: sólo los avisos de la sala"}
+        </span>
+      </h2>
+      {lista.length === 0 ? (
+        <p className="mt-2 text-[clamp(14px,0.8vw+0.4vh,20px)]" style={{ color: S.tenue }}>
+          {cargando ? "Cargando…" : final ? "Nada se salió de lo normal." : "Nada se sale de lo normal por ahora."}
         </p>
-      </div>
-      {/* El sentido, como en el campo de la sala completa. */}
-      <div className="mt-1 flex min-w-0 items-center justify-between gap-2 px-[2%] text-[clamp(12px,0.7vw+0.3vh,18px)] font-bold">
-        <span className="inline-flex min-w-0 items-center gap-1.5" style={{ color: p.visitante.color }}>← ataca <NombreEquipo p={p} l="V" lado={16} /></span>
-        <span className="inline-flex min-w-0 items-center gap-1.5" style={{ color: p.local.color }}>ataca <NombreEquipo p={p} l="L" lado={16} /> →</span>
-      </div>
-      <div className="relative mt-1 min-h-[200px] flex-1 md:min-h-0">
-        <svg viewBox="-24 -16 1098 712" preserveAspectRatio="xMidYMid meet" className="absolute inset-0 h-full w-full" role="img" aria-label={`Campo con ${tiros.length} remates de ${queTramo}`}>
-          <rect x="-24" y="-16" width="1098" height="712" rx="18" fill="#06231A" />
-          <Lineas />
-          {tiros.map(punto)}
-        </svg>
-      </div>
+      ) : (
+        <ol className="mt-[0.8vh] grid min-h-0 content-start gap-[0.8vh] md:overflow-y-auto md:pr-1">
+          {vistas.map((a) => (
+            <TarjetaAlerta key={a.clave} a={a} p={p} {...resto} />
+          ))}
+          {lista.length > A_LA_VISTA && (
+            <li>
+              <button type="button" onClick={() => setTodas((x) => !x)} className="inline-flex min-h-[44px] items-center rounded-full px-4 text-[clamp(13px,0.75vw+0.3vh,18px)] font-semibold" style={{ border: `1px solid ${S.borde}`, color: S.suave }}>
+                {todas ? "Ver menos" : `Ver ${lista.length - A_LA_VISTA} más`}
+              </button>
+            </li>
+          )}
+        </ol>
+      )}
     </section>
   );
 }
@@ -610,6 +649,9 @@ export function Banquillo({
   estadoDato,
   novedad,
   onNovedad,
+  previos,
+  equiposOpta,
+  onIr,
 }: {
   p: Partido;
   t: number;
@@ -645,8 +687,14 @@ export function Banquillo({
   novedad?: Novedad | null;
   /** Ir al bloque de la novedad (cierra el banquillo: el bloque está en todo el análisis). */
   onNovedad?: (n: Novedad) => void;
+  /** 30/12/2026: los resúmenes de los últimos partidos de los dos (usePrevios); null mientras se cargan. */
+  previos?: ResumenPartido[] | null;
+  /** Los nombres de Opta de cada lado (los de los resúmenes). */
+  equiposOpta?: Record<Lado, string>;
+  /** Ir a un bloque de la sala (cierra el banquillo). */
+  onIr?: (bloque: string) => void;
 }) {
-  /* Un solo minuto para el marcador, el campo, las órdenes y los cambios. */
+  /* Un solo minuto para el marcador, las alertas y las órdenes. */
   const tm = minutoSala(p, t);
   const descanso = enDescanso(p, tm);
   const parte = parteEn(p, tm);
@@ -655,7 +703,15 @@ export function Banquillo({
   const fecha = fechaCorta(p.fecha);
   const estado = final ? `${esUltimo ? "Último partido" : "Final"}${fecha ? ` · ${fecha}` : ""}` : enDirecto && !siguiendo ? `Parado en el ${relojEn(p, tm)}` : `${descanso ? "Descanso" : parte >= 2 ? "2.ª parte" : "1.ª parte"}${p.acabado && fecha ? ` · ${fecha}` : ""}`;
   const ordenes = useMemo(() => ordenesBanquillo(p, alertas, tocar, mirada, ventanaTocar ?? (descanso ? "1.ª parte" : `hasta el ${relojEn(p, tm)}`), final), [p, alertas, tocar, mirada, ventanaTocar, descanso, tm, final]);
-  const cambios = useMemo(() => cambiosDe(p, tm, final), [p, tm, final]);
+  /* 30/12/2026 (el analista): lo que se sale de lo normal, frente a sus últimos partidos y a lo que concede el otro. */
+  const eqL = equiposOpta?.L ?? p.local.nombre, eqV = equiposOpta?.V ?? p.visitante.nombre;
+  const equipos = useMemo(() => ({ L: eqL, V: eqV }), [eqL, eqV]);
+  const rarezas = useMemo(() => fueraDeLoNormal(p, tm, { equipos, previos: previos ?? [], sala: alertas, final }), [p, tm, equipos, previos, alertas, final]);
+  const base = useMemo(() => baseDe({ equipos, previos: previos ?? [] }), [equipos, previos]);
+  const [filtro, setFiltro] = useState<FiltroAlertas>("todo");
+  const pasa = (a: AlertaRara) => filtro === "todo" || (filtro === "jugador" ? a.ambito === "jugador" : a.ambito !== "jugador");
+  const ladoA: Lado = p.nuestro ?? "L";
+  const ladoB: Lado = ladoA === "L" ? "V" : "L";
   const corner = final ? (planProximo?.id ? { id: planProximo.id, texto: `Marcas en córner${planProximo.equipo ? `: ${nombreEquipoCorto(planProximo.equipo)}` : ""}` } : null) : rivalId ? { id: rivalId, texto: "Marcas en córner" } : null;
   /*
    * 3.ª ronda (28/12/2026, análisis): acabado, bajo «Para la semana», los enlaces del partido con el rival
@@ -790,68 +846,92 @@ export function Banquillo({
       </header>
 
       {/*
-        A 390 px (marketing): órdenes, «Para los cambios» y el campo, en ese orden (la columna de la izquierda se
-        deshace con `contents` y cada pieza lleva su `order`); desde md, órdenes y campo a la izquierda.
+        30/12/2026 (el analista): el banquillo es un panel de alertas de lo que se sale de lo normal. Desde md, dos
+        columnas (nosotros | rival; sin el Castilla, local | visitante), cada una con su lista por fuerza y su propio
+        desplazamiento; a 390 px, una debajo de otra. Debajo, en una fila, las órdenes (o «Para la semana»).
       */}
-      <div className={`grid min-w-0 gap-[1.2vh] sm:gap-[1vw] md:min-h-0 md:flex-1 md:grid-rows-[minmax(0,1fr)] ${cambios ? "grid-cols-1 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]" : "grid-cols-1 md:grid-cols-2"}`}>
-        <div className={`min-h-0 min-w-0 gap-[1.2vh] ${cambios ? "contents md:flex md:flex-col" : "flex flex-col md:contents"}`}>
-          {/* LAS ÓRDENES: la orden corta en grande; una referencia debajo. */}
+      <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 className="flex items-center gap-1.5 text-[clamp(13px,0.85vw+0.35vh,20px)] font-bold uppercase tracking-[0.12em]" style={{ color: S.suave }}>
+          {final ? "Lo que se salió de lo normal" : "Lo que se sale de lo normal"}
+          <InfoTip etiqueta="Cómo se calculan las alertas">
+            Cada cifra de hoy (hasta el minuto que se ve; acabado, el partido entero) contra lo que se sabía antes: la media de sus 5 últimos partidos y lo que suele conceder el otro en los suyos, llevadas al minuto; y cada jugador contra su ritmo por 90′ en esos partidos (con 20′ o más en cada uno, 2 partidos y 150′ como mínimo; hoy, 20′ jugados). Se alerta desde 2 desviaciones típicas (2,2 en el jugador), con una diferencia mínima en su unidad y 1,35 veces la media (1,5 en el jugador); desde 4, «muy raro». Las líneas, desde 5 m y el 30′. «Desde el 35′» = desde ahí se mantiene. Arriba, lo más raro; de lo que cuenta lo mismo (remates, xG y toques en el área), sólo la más fuerte. También entran los avisos de la sala (quién manda, merece más, por dónde llega…). Verde, bueno para nosotros; naranja, malo; azul, ni bueno ni malo.
+          </InfoTip>
+        </h2>
+        <Segmentos<FiltroAlertas>
+          valor={filtro}
+          onCambia={setFiltro}
+          etiqueta="Qué alertas"
+          opciones={[
+            { k: "todo", t: "Todo", n: rarezas.length },
+            { k: "equipo", t: "Colectivo", n: rarezas.filter((a) => a.ambito !== "jugador").length },
+            { k: "jugador", t: "Individual", n: rarezas.filter((a) => a.ambito === "jugador").length },
+          ]}
+        />
+      </div>
+      <div className="grid min-w-0 grid-cols-1 gap-[1.2vh] sm:gap-[1vw] md:min-h-0 md:flex-1 md:grid-cols-2 md:grid-rows-[minmax(0,1fr)]">
+        {([ladoA, ladoB] as Lado[]).map((l) => (
+          <ColumnaAlertas
+            key={l}
+            p={p}
+            l={l}
+            rotulo={p.nuestro ? (l === p.nuestro ? "Nosotros" : "Rival") : l === "L" ? "Local" : "Visitante"}
+            lista={rarezas.filter((a) => a.lado === l && pasa(a))}
+            base={base[l]}
+            cargando={previos == null}
+            final={final}
+            enlace={enlace}
+            onIr={onIr}
+            conVideo={enlacesSemana}
+          />
+        ))}
+      </div>
+
+      {/* Lo que daba antes el banquillo, en una fila: las órdenes en juego o «Para la semana» acabado, y sus enlaces. */}
+      {(ordenes.length > 0 || enlacesFinal.length > 0) && (
+        <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl px-3 py-[0.6vh]" style={{ background: "rgba(255,138,61,0.06)", border: `1px solid ${S.borde}` }}>
           {ordenes.length > 0 && (
-            <div className="order-1 grid shrink-0 gap-[0.6vh] md:order-none">
-              {final && (
-                <p className="text-[clamp(12px,0.7vw+0.3vh,18px)] font-bold uppercase tracking-[0.12em]" style={{ color: S.suave }}>
-                  Para la semana
-                </p>
-              )}
-              <ol className="grid gap-[0.9vh]" aria-label={final ? "Para la semana" : "Órdenes para el banquillo"}>
+            <>
+              <span className="text-[clamp(11px,0.6vw+0.3vh,16px)] font-bold uppercase tracking-[0.12em]" style={{ color: S.suave }}>
+                {final ? "Para la semana" : "Órdenes"}
+              </span>
+              <ol className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1" aria-label={final ? "Para la semana" : "Órdenes para el banquillo"}>
                 {ordenes.map((o, i) => (
-                  <li key={o.clave} className="min-w-0 rounded-2xl px-4 py-[0.9vh]" style={{ background: "rgba(255,138,61,0.08)", borderLeft: `4px solid ${o.tendencia ? S.tenue : S.aviso}` }} title={[o.conclusion, o.orden, o.cifra, o.base].filter(Boolean).join(" · ")}>
-                    <p className="text-[clamp(17px,1.15vw+0.55vh,32px)] font-bold leading-tight">
-                      <span className="mr-2 tabular-nums" style={{ color: S.oro }}>{i + 1}</span>
-                      <span style={{ color: S.texto }}>{o.corta}</span>
-                    </p>
-                    <p className="mt-0.5 flex min-w-0 flex-wrap items-baseline gap-x-2 text-[clamp(12px,0.7vw+0.35vh,20px)] leading-snug" style={{ color: S.tenue }}>
-                      <span className="min-w-0 md:line-clamp-2">
-                        {o.ref}
-                        {o.tendencia ? " · tendencia" : ""}
-                      </span>
-                      {o.gol && p.fecha && (
-                        <BotonGolesEnVideo
-                          equipo={(o.gol.lado === "L" ? p.local : p.visitante).nombre}
-                          lado="favor"
-                          partido={p.id}
-                          fecha={p.fecha.slice(0, 10)}
-                          className="inline-flex min-h-[32px] items-center whitespace-nowrap font-semibold underline decoration-dotted underline-offset-2 pointer-coarse:min-h-[44px]"
-                          title={`Los goles del partido en vídeo, con el de ${o.gol.goleador} (${reloj(o.gol.reloj, o.gol.parte)})`}
-                        >
-                          <span style={{ color: S.oro }}>▶ Ver el gol</span>
-                        </BotonGolesEnVideo>
-                      )}
-                      {/* 4.ª ronda (análisis): acabado, la pizarra del próximo rival (el de este partido ya está jugado). */}
-                      {o.tema === "corner" && corner && (
-                        <Link href={`/abp-pizarra?rival=${encodeURIComponent(corner.id)}`} className="inline-flex min-h-[32px] items-center gap-1 whitespace-nowrap font-semibold underline decoration-dotted underline-offset-2 pointer-coarse:min-h-[44px]" style={{ color: S.oro }}>
-                          {corner.texto} <ArrowUpRight size={14} aria-hidden />
-                        </Link>
-                      )}
-                    </p>
+                  <li key={o.clave} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[clamp(13px,0.75vw+0.35vh,20px)] font-semibold" title={[o.conclusion, o.orden, o.cifra, o.base].filter(Boolean).join(" · ")}>
+                    <span className="font-mono tabular-nums" style={{ color: S.oro }}>{i + 1}</span>
+                    <span style={{ color: o.tendencia ? S.suave : S.texto }}>{o.corta}</span>
+                    {o.gol && p.fecha && (
+                      <BotonGolesEnVideo
+                        equipo={(o.gol.lado === "L" ? p.local : p.visitante).nombre}
+                        lado="favor"
+                        partido={p.id}
+                        fecha={p.fecha.slice(0, 10)}
+                        className="inline-flex min-h-[32px] items-center whitespace-nowrap font-semibold underline decoration-dotted underline-offset-2 pointer-coarse:min-h-[44px]"
+                        title={`Los goles del partido en vídeo, con el de ${o.gol.goleador} (${reloj(o.gol.reloj, o.gol.parte)})`}
+                      >
+                        <span style={{ color: S.oro }}>▶ Ver el gol</span>
+                      </BotonGolesEnVideo>
+                    )}
+                    {o.tema === "corner" && corner && (
+                      <Link href={`/abp-pizarra?rival=${encodeURIComponent(corner.id)}`} className="inline-flex min-h-[32px] items-center gap-1 whitespace-nowrap underline decoration-dotted underline-offset-2 pointer-coarse:min-h-[44px]" style={{ color: S.oro }}>
+                        {corner.texto} <ArrowUpRight size={14} aria-hidden />
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ol>
-              {final && enlacesFinal.length > 0 && (
-                <nav aria-label="Enlaces del partido" className="flex min-w-0 flex-wrap gap-2">
-                  {enlacesFinal.map((x) => (
-                    <Link key={x.href} href={x.href} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3.5 text-[clamp(13px,0.75vw+0.35vh,19px)] font-semibold" style={{ border: "1px solid rgba(233,196,106,0.55)", color: S.texto, background: "rgba(233,196,106,0.1)" }}>
-                      <ArrowUpRight size={16} aria-hidden style={{ color: S.oro }} /> {x.texto}
-                    </Link>
-                  ))}
-                </nav>
-              )}
-            </div>
+            </>
           )}
-          <CampoU15 p={p} t={tm} todo={final} className="order-3 md:order-none" />
+          {enlacesFinal.length > 0 && (
+            <nav aria-label="Enlaces del partido" className="flex min-w-0 flex-wrap gap-2 md:ml-auto">
+              {enlacesFinal.map((x) => (
+                <Link key={x.href} href={x.href} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-[clamp(12px,0.7vw+0.3vh,18px)] font-semibold pointer-coarse:min-h-[44px]" style={{ border: "1px solid rgba(233,196,106,0.55)", color: S.texto, background: "rgba(233,196,106,0.1)" }}>
+                  <ArrowUpRight size={15} aria-hidden style={{ color: S.oro }} /> {x.texto}
+                </Link>
+              ))}
+            </nav>
+          )}
         </div>
-        {cambios && <Cambios p={p} cambios={cambios} enlace={enlace} final={final} className="order-2 md:order-none" />}
-      </div>
+      )}
     </div>
   );
 }

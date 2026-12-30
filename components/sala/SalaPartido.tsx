@@ -1002,6 +1002,30 @@ export function SalaPartido() {
   }, []);
   /* 28/12/2026 (jueces): la vista de banquillo (por defecto en directo; B, ?tv=1, ?vista=banquillo) y el descanso (T, o solo al llegar). */
   const vistaSala = useVistaSala({ partido, t: tVista, activo: !!partido && !!calculo && !sinEventos && !eligiendo, enDirecto, hoyEnJuego: !!hoyCastilla?.enJuego });
+  /*
+   * 30/12/2026 (el analista: el banquillo alerta de lo que se sale de lo normal frente a lo que se sabía antes): los
+   * nombres de Opta de cada lado (los de los resúmenes) y, en un partido sin el Castilla, sus 5 previos sólo con el
+   * banquillo abierto (en los del Castilla ya están: `previos`). La misma copia del aparato.
+   */
+  const equiposOpta = useMemo<Record<"L" | "V", string> | undefined>(() => {
+    if (!partido) return undefined;
+    if (conPlan && partido.nuestro) return partido.nuestro === "L" ? { L: CASTILLA_EN_OPTA, V: rivalOpta } : { L: rivalOpta, V: CASTILLA_EN_OPTA };
+    const eqs = todas.find((x) => x.partido === partido.id)?.equipos ?? [];
+    const L = eqs.includes(partido.local.nombre) ? partido.local.nombre : (eqs.find((e) => e !== partido.visitante.nombre) ?? partido.local.nombre);
+    const V = eqs.includes(partido.visitante.nombre) ? partido.visitante.nombre : (eqs.find((e) => e !== L) ?? partido.visitante.nombre);
+    return { L, V };
+  }, [partido, todas, rivalOpta, conPlan]);
+  const previosBanq = usePrevios(FUENTES[fuente].prefijo, todas, equiposOpta ? [equiposOpta.L, equiposOpta.V] : [], partido?.fecha ?? "", vistaSala.banquillo && !conPlan);
+  const previosBanquillo = conPlan ? (previos.sinPartidos ? [] : previos.lista) : previosBanq.sinPartidos ? [] : previosBanq.lista;
+  /* «Verlo en la sala» desde una alerta: cierra el banquillo y baja al bloque (el cuerpo de la sala ya está debajo). */
+  const irABloque = useCallback(
+    (bloque: string) => {
+      vistaSala.alterna();
+      if (bloque === "sala-avisos") setColumna("avisos");
+      window.setTimeout(() => document.getElementById(bloque)?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+    },
+    [vistaSala],
+  );
 
   /* El tramo que se mira: si el elegido aún no existe (2.ª parte en el minuto 20), todo el partido. */
   const disponibles = useMemo(() => {
@@ -1777,7 +1801,9 @@ export function SalaPartido() {
           enlacesSemana={fuente === "castilla"}
           planProximo={planProximo}
           titular={calculo.titular.texto}
-          alertas={calculo.alertas} tocar={tocar} mirada={cruce?.mirada ?? []} ventanaTocar={tramo !== "todo" && disponibles[tramo] ? ventana?.nombre : undefined} enlace={enlaceJugador} onCierra={vistaSala.alterna} onDescanso={vistaSala.abreDescanso} estadoDato={estadoDato} novedad={novedad} onNovedad={irANovedad} />
+          alertas={calculo.alertas} tocar={tocar} mirada={cruce?.mirada ?? []} ventanaTocar={tramo !== "todo" && disponibles[tramo] ? ventana?.nombre : undefined} enlace={enlaceJugador} onCierra={vistaSala.alterna} onDescanso={vistaSala.abreDescanso} estadoDato={estadoDato} novedad={novedad} onNovedad={irANovedad}
+          /* 30/12/2026: las alertas de lo que se sale de lo normal (lib/sala/fuera-de-lo-normal). */
+          previos={previosBanquillo} equiposOpta={equiposOpta} onIr={irABloque} />
       )}
       {vistaSala.descanso && partido && calculo && <Descanso p={partido} t={tVista} c={calculo.c} titular={calculo.titular.texto} alertas={calculo.alertas} tocar={tocar} mirada={cruce?.mirada ?? []} onCierra={vistaSala.cierraDescanso} segundaEmpezada={vistaSala.segundaEmpezada} onVolver={vistaSala.vuelveAlBanquillo} />}
     </div>

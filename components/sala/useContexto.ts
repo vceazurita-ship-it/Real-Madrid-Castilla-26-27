@@ -9,7 +9,9 @@
  * - Previos: los documentos opta:directo:<id> de los 5 últimos partidos
  *   acabados de cada equipo antes de este (~250 KB cada uno la primera vez;
  *   el resumen que se guarda son unos cientos de bytes por partido, con las
- *   líneas de cada equipo desde el 30/11/2026).
+ *   líneas de cada equipo desde el 30/11/2026; desde el 30/12/2026 también
+ *   lo de cada equipo y cada jugador para las alertas del banquillo, unos
+ *   7 KB más por partido).
  * - Duelos: el mismo cálculo que el informe del partido
  *   (lib/informe-partido/rival-datos.ts, duelosYVistazo): Wyscout
  *   (/api/data-analisis, 5 MB del propio servidor, no de la base), su once
@@ -27,6 +29,7 @@ import { mismoClub } from "@/lib/rivals/mismoClub";
 import { normalizarOnce, rivalOnceKey } from "@/lib/rivals/once";
 import { huella, type ResumenPartido } from "@/lib/sala/historial";
 import { resumenLineas } from "@/lib/sala/lineas";
+import { perfilPartido } from "@/lib/sala/fuera-de-lo-normal";
 import { golesHasta, partidoDe, type DocPartido } from "@/lib/sala/modelo";
 
 type Fila = Record<string, unknown>;
@@ -68,14 +71,15 @@ async function resumenDe(prefijo: string, id: string): Promise<ResumenPartido | 
   /* 30/11/2026: los resúmenes de antes no traen las líneas; se bajan una sola vez más y se guardan con ellas. */
   /* 12/12/2026: y los de antes del dominio estéril no traen las entradas al área por tramo: lo mismo, una sola vez. */
   /* 12/12/2026: y lo mismo con los robos por tramo (dónde roba cada uno). */
-  if (guardado?.lin && guardado.hL.entradas && guardado.hV.entradas && guardado.hL.rob && guardado.hV.rob) return guardado;
+  /* 30/12/2026: y lo mismo con el perfil de equipo y jugadores (las alertas del banquillo, lib/sala/fuera-de-lo-normal). */
+  if (guardado?.lin && guardado.hL.entradas && guardado.hV.entradas && guardado.hL.rob && guardado.hV.rob && guardado.per) return guardado;
   /* Revisión 29/11: una lectura fallida se repite una vez (antes el habitual salía con menos partidos sin decirlo). */
   const d = (await doc<DocPartido>(prefijo + id)) ?? (await doc<DocPartido>(prefijo + id));
   const p = d ? partidoDe(d) : null;
   /* Sin acabar: no se guarda (se mira la próxima vez). Si no llega, vale el resumen viejo, sin líneas. */
   if (!p || !p.acabado) return guardado ?? null;
   const g = golesHasta(p, p.ultimo);
-  const r: ResumenPartido = { id, fecha: p.fecha.slice(0, 10), L: d?.equipos?.filas?.length ? nombreOpta(d, "L") : p.local.nombre, V: d?.equipos?.filas?.length ? nombreOpta(d, "V") : p.visitante.nombre, goles: [g.filter((x) => x.lado === "L").length, g.filter((x) => x.lado === "V").length], hL: huella(p, "L"), hV: huella(p, "V"), lin: { L: resumenLineas(p, "L"), V: resumenLineas(p, "V") } };
+  const r: ResumenPartido = { id, fecha: p.fecha.slice(0, 10), L: d?.equipos?.filas?.length ? nombreOpta(d, "L") : p.local.nombre, V: d?.equipos?.filas?.length ? nombreOpta(d, "V") : p.visitante.nombre, goles: [g.filter((x) => x.lado === "L").length, g.filter((x) => x.lado === "V").length], hL: huella(p, "L"), hV: huella(p, "V"), lin: { L: resumenLineas(p, "L"), V: resumenLineas(p, "V") }, per: perfilPartido(p) };
   guarda(COPIA + prefijo + id, r);
   return r;
 }
