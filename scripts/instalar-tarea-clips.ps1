@@ -25,7 +25,8 @@ $raiz = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $lote = Join-Path $raiz "scripts\clips-al-dia.cmd"
 if (-not (Test-Path $lote)) { throw "No encuentro $lote." }
 
-$accion = New-ScheduledTaskAction -Execute "cmd.exe" -Argument "/c `"$lote`"" -WorkingDirectory $raiz
+# 30/12/2026: la consola sale minimizada y sin quitar el foco (scripts\en-pequeno.vbs).
+$accion = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$raiz\scripts\en-pequeno.vbs`" `"$lote`"" -WorkingDirectory $raiz
 $cada6h = New-ScheduledTaskTrigger -Daily -At "06:00"
 $cada6h.Repetition = (New-ScheduledTaskTrigger -Once -At "06:00" -RepetitionInterval (New-TimeSpan -Hours 6) -RepetitionDuration (New-TimeSpan -Hours 13)).Repetition
 $trasPartido = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Saturday, Sunday, Monday -At "10:00"

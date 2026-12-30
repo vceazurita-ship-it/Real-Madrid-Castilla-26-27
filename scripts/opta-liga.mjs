@@ -42,7 +42,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { banderasVentana } from "./chrome-ventana.cjs";
+import { banderasVentana, usaChrome, marcaLanzado, apuntaPestana } from "./chrome-ventana.cjs";
 import { createRequire as crearRequireDatos } from "node:module";
 const { createClient } = crearRequireDatos(import.meta.url)("../lib/datos/cliente.cjs"); /* con reserva: lib/datos/cliente.cjs */
 
@@ -125,6 +125,7 @@ async function abreChrome() {
   if (!CHROME) throw new Error("No encuentro Chrome en Program Files.");
 
   fs.mkdirSync(PERFIL, { recursive: true });
+  marcaLanzado(PUERTO);
   spawn(
     CHROME,
     [
@@ -216,8 +217,10 @@ export async function conecta() {
   if (!pag) {
     const nueva = await fetch(`http://127.0.0.1:${PUERTO}/json/new?${SITIO}/soccer/league-tables`, { method: "PUT" });
     pag = await nueva.json();
+    apuntaPestana(PUERTO, pag.id);
     await espera(8000);
   }
+  usaChrome(PUERTO);
 
   const ws = new WebSocket(pag.webSocketDebuggerUrl);
   await new Promise((ok, mal) => { ws.onopen = ok; ws.onerror = mal; });

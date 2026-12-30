@@ -185,7 +185,7 @@ async function chromeDeOpta() {
   /* 29/12/2026: Chrome ya abierto sin la pestaña de Opta → pestaña nueva, no otra ventana. */
   const abierto = await fetch(`http://127.0.0.1:${PUERTO_OPTA}/json/version`).then(() => true, () => false);
   if (abierto) await fetch(`http://127.0.0.1:${PUERTO_OPTA}/json/new?${SITIO_OPTA}/soccer/league-tables`, { method: "PUT" }).catch(() => null);
-  else spawn(chrome, [`--remote-debugging-port=${PUERTO_OPTA}`, `--user-data-dir=${perfil}`, "--no-first-run", "--no-default-browser-check", ...require("./chrome-ventana.cjs").banderasVentana("1500,950"), `${SITIO_OPTA}/soccer/league-tables`], { stdio: "ignore", detached: true }).unref();
+  else if (require("./chrome-ventana.cjs").marcaLanzado(PUERTO_OPTA) ?? true) spawn(chrome, [`--remote-debugging-port=${PUERTO_OPTA}`, `--user-data-dir=${perfil}`, "--no-first-run", "--no-default-browser-check", ...require("./chrome-ventana.cjs").banderasVentana("1500,950"), `${SITIO_OPTA}/soccer/league-tables`], { stdio: "ignore", detached: true }).unref();
   for (let i = 0; i < 40; i++) {
     await new Promise((ok) => setTimeout(ok, 1000));
     if (await vivo()) return true;

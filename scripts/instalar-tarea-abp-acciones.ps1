@@ -39,8 +39,8 @@ if ($previa) {
     Unregister-ScheduledTask -TaskName $nombre -Confirm:$false
 }
 
-$accion = New-ScheduledTaskAction -Execute "cmd.exe" `
-    -Argument "/c `"$lote`"" `
+# 30/12/2026: la consola sale minimizada y sin quitar el foco (scripts\en-pequeno.vbs).
+$accion = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$raiz\scripts\en-pequeno.vbs`" `"$lote`"" `
     -WorkingDirectory $raiz
 
 # Todos los dias a las 08:40, y cada dos horas hasta las 20:40 si esa falla.

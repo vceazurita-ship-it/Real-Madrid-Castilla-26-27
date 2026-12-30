@@ -131,4 +131,125 @@ async function colocaVentana(manda) {
   }
 }
 
-module.exports = { banderasVentana, vistaFija, colocaVentana, sitioVentana, VISTA };
+/*
+  RECOGER AL TERMINAR (30/12/2026). El analista: «que los navegadores que abres
+  por cualquier proceso, cuando termines, cierres esa pestaña o ventana».
+
+  Cada script que se conecta a un Chrome del club por su puerto llama a
+  `usaChrome(puerto)`: deja un testigo con su pid en .cache/chrome-uso. Si fue
+  él quien arrancó ese Chrome, `marcaLanzado(puerto)`; si sólo le abrió una
+  pestaña, `apuntaPestana(puerto, id)`. Al salir el proceso (también con
+  process.exit) queda un recogedor suelto que, a los pocos segundos y sólo si
+  ningún otro proceso vivo sigue usando ese puerto:
+   - si el Chrome lo arrancó un script, lo cierra entero (Browser.close: la
+     sesión de Opta, X… vive en el perfil y sobrevive, comprobado el 30/12);
+   - si lo abrió el analista a mano, cierra sólo las pestañas que abrimos.
+  Un Chrome abierto a mano nunca se cierra.
+*/
+const { spawn } = require("child_process");
+
+const USO = path.join(__dirname, "..", ".cache", "chrome-uso");
+const apuntes = new Map(); // puerto → Set de ids de pestaña
+let recogedor = false;
+
+const pidVivo = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+};
+
+function usaChrome(puerto) {
+  puerto = Number(puerto);
+  if (!puerto) return;
+  try {
+    fs.mkdirSync(USO, { recursive: true });
+    fs.writeFileSync(path.join(USO, `${puerto}-${process.pid}.pid`), String(Date.now()));
+  } catch {
+    /* sin testigo: el recogedor de otro proceso podría cerrarlo antes; no rompe nada */
+  }
+  if (!apuntes.has(puerto)) apuntes.set(puerto, new Set());
+  if (recogedor) return;
+  recogedor = true;
+  process.on("exit", () => {
+    for (const [p, ids] of apuntes) {
+      try {
+        fs.rmSync(path.join(USO, `${p}-${process.pid}.pid`), { force: true });
+      } catch {
+        /* nada */
+      }
+      if (process.env.RMCF_CHROME_ABIERTO === "1") continue;
+      try {
+        spawn(process.execPath, [__filename, "--recoge", String(p), ...ids], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+      } catch {
+        /* sin recogedor, se queda abierto como antes */
+      }
+    }
+  });
+}
+
+function marcaLanzado(puerto) {
+  try {
+    fs.mkdirSync(USO, { recursive: true });
+    fs.writeFileSync(path.join(USO, `${Number(puerto)}.lanzado`), new Date().toISOString());
+  } catch {
+    /* nada */
+  }
+}
+
+function apuntaPestana(puerto, id) {
+  if (!id) return;
+  usaChrome(puerto);
+  apuntes.get(Number(puerto))?.add(String(id));
+}
+
+/** ¿Otro proceso vivo usa este puerto? Borra los testigos de procesos muertos. */
+function otrosUsando(puerto, yo) {
+  let hay = false;
+  let nombres = [];
+  try {
+    nombres = fs.readdirSync(USO);
+  } catch {
+    return false;
+  }
+  for (const n of nombres) {
+    const m = n.match(/^(\d+)-(\d+)\.pid$/);
+    if (!m || Number(m[1]) !== puerto || Number(m[2]) === yo) continue;
+    if (pidVivo(Number(m[2]))) hay = true;
+    else fs.rmSync(path.join(USO, n), { force: true });
+  }
+  return hay;
+}
+
+async function recoge(puerto, ids) {
+  await new Promise((ok) => setTimeout(ok, 4000));
+  if (otrosUsando(puerto, process.pid)) return;
+  const base = `http://127.0.0.1:${puerto}`;
+  const marca = path.join(USO, `${puerto}.lanzado`);
+  if (fs.existsSync(marca)) {
+    try {
+      const v = await (await fetch(`${base}/json/version`, { signal: AbortSignal.timeout(5000) })).json();
+      const ws = new WebSocket(v.webSocketDebuggerUrl);
+      await new Promise((ok, mal) => {
+        ws.onopen = ok;
+        ws.onerror = mal;
+        setTimeout(mal, 5000);
+      });
+      ws.send(JSON.stringify({ id: 1, method: "Browser.close" }));
+      await new Promise((ok) => setTimeout(ok, 1500));
+    } catch {
+      /* ya estaba cerrado */
+    }
+    fs.rmSync(marca, { force: true });
+    return;
+  }
+  for (const id of ids) await fetch(`${base}/json/close/${id}`, { signal: AbortSignal.timeout(5000) }).catch(() => null);
+}
+
+if (require.main === module && process.argv[2] === "--recoge") {
+  recoge(Number(process.argv[3]), process.argv.slice(4)).finally(() => process.exit(0));
+}
+
+module.exports = { banderasVentana, vistaFija, colocaVentana, sitioVentana, VISTA, usaChrome, marcaLanzado, apuntaPestana };

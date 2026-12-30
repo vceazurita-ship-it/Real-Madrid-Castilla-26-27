@@ -13,7 +13,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 
 import { X, paso, pausa } from "./x-comun.mjs";
-import { banderasVentana, vistaFija } from "./chrome-ventana.cjs";
+import { banderasVentana, vistaFija, usaChrome, marcaLanzado, apuntaPestana } from "./chrome-ventana.cjs";
 
 const PUERTO = Number(process.env.X_PUERTO ?? 9336);
 const PERFIL = path.join(process.env.LOCALAPPDATA ?? os.homedir(), "rmcf-x");
@@ -42,6 +42,7 @@ export async function abreChrome() {
   if (!CHROME) return false;
 
   fs.mkdirSync(PERFIL, { recursive: true });
+  marcaLanzado(PUERTO);
   spawn(
     CHROME,
     [`--remote-debugging-port=${PUERTO}`, `--user-data-dir=${PERFIL}`, "--no-first-run", "--no-default-browser-check", ...banderasVentana("1300,950"), PERFIL_URL],
@@ -60,9 +61,11 @@ export async function conecta() {
   if (!pag) {
     const nueva = await fetch(`http://127.0.0.1:${PUERTO}/json/new?${PERFIL_URL}`, { method: "PUT" });
     pag = await nueva.json();
+    apuntaPestana(PUERTO, pag.id);
     await pausa(6000, 8000);
   }
 
+  usaChrome(PUERTO);
   const ws = new WebSocket(pag.webSocketDebuggerUrl);
   await new Promise((ok, mal) => {
     ws.onopen = ok;

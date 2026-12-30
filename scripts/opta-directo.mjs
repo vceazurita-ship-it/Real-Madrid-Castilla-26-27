@@ -213,8 +213,9 @@ async function enChrome(ruta, init) {
       const chrome = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe"].find((r) => fs.existsSync(r));
       if (chrome) {
         /* 29/12/2026: Chrome ya abierto sin la pestaña de Opta → pestaña nueva, no otra ventana. */
-        if (await pestanas()) await fetch(`http://127.0.0.1:${PUERTO_CHROME}/json/new?${SITIO}/soccer/league-tables`, { method: "PUT" }).catch(() => null);
-        else spawn(chrome, [`--remote-debugging-port=${PUERTO_CHROME}`, `--user-data-dir=${process.env.LOCALAPPDATA}\\rmcf-opta`, "--no-first-run", "--no-default-browser-check", ...(await import("./chrome-ventana.cjs")).default.banderasVentana("1500,950"), `${SITIO}/soccer/league-tables`], { stdio: "ignore", detached: true }).unref();
+        const cv = (await import("./chrome-ventana.cjs")).default;
+        if (await pestanas()) cv.apuntaPestana(PUERTO_CHROME, (await fetch(`http://127.0.0.1:${PUERTO_CHROME}/json/new?${SITIO}/soccer/league-tables`, { method: "PUT" }).then((r) => r.json()).catch(() => null))?.id);
+        else if (cv.marcaLanzado(PUERTO_CHROME) ?? true) spawn(chrome, [`--remote-debugging-port=${PUERTO_CHROME}`, `--user-data-dir=${process.env.LOCALAPPDATA}\\rmcf-opta`, "--no-first-run", "--no-default-browser-check", ...(await import("./chrome-ventana.cjs")).default.banderasVentana("1500,950"), `${SITIO}/soccer/league-tables`], { stdio: "ignore", detached: true }).unref();
         for (let i = 0; i < 40 && !(await pestanas())?.some((t) => t.type === "page" && t.url.includes("trumedia")); i++) await espera(1000);
         await espera(8000);
       }
@@ -248,6 +249,7 @@ async function enChrome(ruta, init) {
       }
       pagina = (expr) => evalua(expr, 240_000);
       pagina.cierra = () => ws.close();
+      (await import("./chrome-ventana.cjs")).default.usaChrome(PUERTO_CHROME);
       break;
     }
     if (!pagina) throw new Error("Ninguna pestaña de Opta del Chrome del club contesta (puerto 9335).");
