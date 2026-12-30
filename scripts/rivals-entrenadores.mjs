@@ -109,7 +109,7 @@ async function main() {
     const cambioEnTemporada = actual.desde > inicio;
     const ficha = {
       equipo: e.nombre,
-      actual: { nombre: actual.nombre, desde: actual.desde, nacimiento: actual.nacimiento, partidos: actual.partidos, ppp: actual.ppp },
+      actual: { nombre: actual.nombre, desde: actual.desde, nacimiento: actual.nacimiento, partidos: actual.partidos, ppp: actual.ppp, interinoAntes: !!actual.interinoAntes },
       anterior: anterior ? { nombre: anterior.nombre, desde: anterior.desde, hasta: anterior.hasta, partidos: anterior.partidos, ppp: anterior.ppp } : null,
       cambioEnTemporada,
       opta: { conEl: suyos.length - antes, antes },

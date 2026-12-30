@@ -19,6 +19,8 @@
  *   por partido frente a la mediana, y qué hacemos.
  */
 
+import { mismoClub } from "@/lib/rivals/mismoClub";
+import { useRecorte } from "@/lib/rivals/recorte-partidos";
 import { useEffect, useMemo, useState } from "react";
 import { Play } from "lucide-react";
 import { cargaResumenesRfef, resumenDelPartido, urlResumen } from "@/lib/rivals/resumen-de-partido";
@@ -57,6 +59,7 @@ function frente(valor: number, mediana: number, margen: number) {
 
 export function TiraJornadas({ equipo }: { equipo: string }) {
   const { doc } = useRivalInforme({ alEntrar: true });
+  const recorte = useRecorte();
   /* El mismo par fuerte/flojo que Plantillas y el Plan (16/11/2026, jueces de fútbol). */
   const perfiles = useRivalPerfiles(equipo);
   const { tablas } = useOptaLigero();
@@ -107,7 +110,9 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
           jornada: Number(/jornada\s*(\d+)/i.exec(String(partido.competicion ?? ""))?.[1] ?? 0) || null,
         };
       })
-      .filter((j): j is NonNullable<typeof j> => j !== null);
+      .filter((j): j is NonNullable<typeof j> => j !== null)
+      /* Cómo juega «con el entrenador de ahora» (30/12/2026): sólo sus partidos desde que llegó. */
+      .filter((j) => !recorte || !mismoClub(equipo, recorte.equipo) || j.iso >= recorte.desde);
 
     /* La referencia de la liga: la clasificación de BeSoccer, equipo a equipo. */
     const total = informe.clasificacion?.total ?? [];
@@ -124,7 +129,7 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
         : null;
 
     return { partidos, liga, propia };
-  }, [doc, equipo]);
+  }, [doc, equipo, recorte]);
 
   if (!datos || !datos.partidos.length) return null;
 

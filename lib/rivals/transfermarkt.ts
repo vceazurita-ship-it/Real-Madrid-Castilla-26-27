@@ -142,10 +142,13 @@ export function leeEntrenadoresTM(html: string): EntrenadorTM[] {
     /* El nombre va en el enlace con title (el primero es la foto, sin texto). */
     const nombre = limpia(fila.match(/<a title="([^"]+)"[^>]*href="[^"]*\/profil\/trainer\//)?.[1] ?? "");
     if (!nombre) continue;
-    /* Fechas por orden: nacimiento, comienzo y, si ya se fue, salida. */
-    const todas = [...fila.matchAll(/\d{2}\/\d{2}\/\d{4}/g)].map((m) => fechaIso(m[0])!);
-    if (todas.length < 2) continue;
-    const [nacimiento, desde, hasta] = todas;
+    /* El nacimiento va en la tabla del nombre; comienzo y salida, en sus celdas centradas (la salida, vacía si sigue). */
+    const nacimiento = fechaIso(fila.match(/<table class=inline-table>[\s\S]*?<\/table>/)?.[0] ?? "");
+    const centradas = [...fila.replace(/<table class=inline-table>[\s\S]*?<\/table>/, "").matchAll(/<td class="zentriert">([^<]*)<\/td>/g)].map((m) => m[1].trim());
+    const fechas = centradas.filter((c) => c === "" || /^\d{2}\/\d{2}\/\d{4}$/.test(c));
+    const desde = fechaIso(fechas[0] ?? "");
+    if (!desde) continue;
+    const hasta = fechaIso(fechas[1] ?? "");
     const partidos = fila.match(/leistungsdatenDetail[^>]*>(\d+)</)?.[1];
     const ppp = fila.match(/>(\d+,\d+)\s*</)?.[1];
     out.push({ nombre, nacimiento: nacimiento ?? null, desde, hasta: hasta ?? null, partidos: partidos ? Number(partidos) : null, ppp: ppp ? Number(ppp.replace(",", ".")) : null });

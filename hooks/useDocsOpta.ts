@@ -19,7 +19,8 @@ import { recortaDocOpta, useRecorte, type Recorte } from "@/lib/rivals/recorte-p
 const recortes = new WeakMap<object, Map<string, unknown>>();
 function recortaDoc(clave: string, doc: unknown, r: NonNullable<Recorte>): unknown {
   /* Los de un partido suelto (evento a evento) ya llegan filtrados por qué ids se piden. */
-  if (!doc || typeof doc !== "object" || /^opta:directo:(?!archivo$)/.test(clave)) return doc;
+  /* Lo nuestro (opta:castilla*) no se toca: el recorte es del rival. */
+  if (!doc || typeof doc !== "object" || /^opta:directo:(?!archivo$)/.test(clave) || clave.startsWith("opta:castilla")) return doc;
   const k = `${r.equipo}|${r.desde}|${r.fuera.size}`;
   let m = recortes.get(doc);
   if (!m) recortes.set(doc, (m = new Map()));
