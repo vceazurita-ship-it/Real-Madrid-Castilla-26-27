@@ -18,10 +18,13 @@
  *   rivals:alturas y de otras cosas); sólo se rellenan las vacías.
  * - Un dorsal vacío en Transfermarkt no borra el de la hoja; a los
  *   «NO EN PLANTILLA» no se les toca nada.
- * - Un dorsal que CAMBIA sólo se escribe si lo confirma Opta en sus 3 últimos
- *   partidos: alguien con ese apellido lleva el número nuevo y nadie con ese
- *   apellido lleva el viejo (30/12/2026: «Manu Sánchez» 16 en Transfermarkt y
- *   «Manuel Sánchez Ruiz» 29 en Opta son dos jugadores). Rellenar uno vacío, sí.
+ * - DORSALES (30/12/2026, el analista: «la fuente más fiable es el acta de la
+ *   RFEF y si no Opta y Wyscout, mucho más que Transfermarkt»): el acta de la
+ *   RFEF no se puede leer (resultados.rfef.es prohíbe a todos los programas en
+ *   su robots.txt) y Wyscout no trae dorsal, así que MANDA OPTA: el número con
+ *   el que jugó en su partido más reciente (de sus 3 últimos). Transfermarkt
+ *   sólo rellena un dorsal VACÍO de quien aún no ha salido en Opta; nunca
+ *   cambia uno.
  * - rivals:alturas sigue con su forma (id de BeSoccer → cm): se pone la altura
  *   de Transfermarkt a quien tiene foto de BeSoccer; lo demás se queda.
  * - 3 s entre páginas (lo pide su robots.txt), una página por equipo.
@@ -109,12 +112,33 @@ async function dorsalesOpta(nombreEquipo) {
   }
   return out;
 }
-/** ¿Opta confirma el cambio de dorsal? */
-function confirma(opta, nombre, viejo, nuevo) {
-  const apellido = sinTildes(nombre).split(/[^a-z]+/).filter((t) => t.length > 2).slice(-1)[0];
-  if (!apellido) return false;
-  const suyos = opta.filter((j) => sinTildes(j.nombre).includes(apellido));
-  return suyos.some((j) => j.dorsal === nuevo) && !suyos.some((j) => viejo != null && j.dorsal === viejo);
+/**
+ * El jugador de Opta que es esta fila de la hoja. Estricto (30/12/2026: por
+ * apellido solo salían «Fernando Torres» por José David Fernández Torres o
+ * «Marc Aznar» por Diego Aznar):
+ * - nombre de pila Y apellido final de Opta en el nombre de la hoja (completo o
+ *   deportivo), o un apodo de una palabra igual al nombre deportivo («Koke»);
+ * - y ningún otro jugador de su equipo en Opta con ese apellido («Manu Sánchez»
+ *   16 y «Manuel Sánchez Ruiz» 29 en el Torremolinos: no se toca).
+ * Devuelve el dorsal de su partido más reciente.
+ */
+function optaDe(fila, opta) {
+  const tk = (n) => sinTildes(n).split(/[^a-z]+/).filter((t) => t.length > 1);
+  const tokens = new Set([...tk(fila.JUGADOR), ...tk(fila["NOMBRE DEPORTIVO"])]);
+  const deportivo = tk(fila["NOMBRE DEPORTIVO"] || fila.JUGADOR);
+  const porNombre = new Map();
+  for (const j of opta) if (j.dorsal && !porNombre.has(j.nombre)) porNombre.set(j.nombre, j);
+  const todos = [...porNombre.values()];
+  const cand = todos.filter((j) => {
+    const t = tk(j.nombre);
+    if (t.length === 1) return deportivo.length === 1 && deportivo[0] === t[0] || (deportivo[0] === t[0] && deportivo.length <= 2);
+    return t.length > 1 && tokens.has(t[0]) && tokens.has(t[t.length - 1]);
+  });
+  if (cand.length !== 1) return null;
+  const elegido = cand[0];
+  const apellido = tk(elegido.nombre).slice(-1)[0];
+  if (tk(elegido.nombre).length > 1 && todos.some((j) => j.nombre !== elegido.nombre && tk(j.nombre).includes(apellido))) return null;
+  return elegido;
 }
 
 async function escribeFila(fila, intentos = 3) {
@@ -150,47 +174,49 @@ async function main() {
   for (const riv of equipos) {
     const filas = hoja.filter((f) => f.ID_EQUIPO === riv && f.JUGADOR && String(f.ESTADO ?? "").toUpperCase() !== "NO EN PLANTILLA");
     if (!filas.length) continue;
-    let jugadores;
+    filasTotal += filas.length;
+    /* 1) Opta: el dorsal con el que ha jugado en su último partido (3 últimos). Manda. */
+    let opta = [];
+    try {
+      opta = await dorsalesOpta(TM_EQUIPOS[riv].nombre);
+    } catch {
+      opta = [];
+    }
+    const conOpta = new Set();
+    for (const fila of filas) {
+      const o = optaDe(fila, opta);
+      if (!o) continue;
+      conOpta.add(fila.ID_JUGADOR);
+      const viejo = numero(fila.DORSAL);
+      if (o.dorsal !== viejo) cambiosDorsal.push({ riv, nombre: fila["NOMBRE DEPORTIVO"] || fila.JUGADOR, viejo, nuevo: o.dorsal, ok: "Opta", deOpta: o.nombre, fila: { ...fila, DORSAL: o.dorsal } });
+    }
+    /* 2) Transfermarkt: fotos vacías, alturas y sólo el dorsal vacío de quien aún no ha salido en Opta. */
+    let jugadores = [];
     try {
       jugadores = await plantilla(riv);
     } catch (error) {
-      fallos++;
-      console.log(`${riv}: Transfermarkt no ha dado la plantilla (${error.message}); se salta.`);
-      continue;
+      console.log(`${riv}: Transfermarkt no ha dado la plantilla (${error.message}).`);
     }
     if (!jugadores.length) {
       fallos++;
-      console.log(`${riv}: la página no trae plantilla; se salta.`);
+      console.log(`${riv} ${TM_EQUIPOS[riv].nombre}: ${conOpta.size} con dorsal de Opta · sin Transfermarkt`);
       continue;
     }
     const { parejas, dudosas } = emparejaTM(filas, jugadores);
-    filasTotal += filas.length;
     parejasTotal += parejas.length;
     dudosasTotal += dudosas.length;
     for (const { fila, tm } of parejas) {
       const nombre = fila["NOMBRE DEPORTIVO"] || fila.JUGADOR;
-      const viejo = numero(fila.DORSAL);
-      if (tm.dorsal != null && tm.dorsal !== viejo) cambiosDorsal.push({ riv, nombre, viejo, nuevo: tm.dorsal, nombreTM: tm.nombre, fila: { ...fila, DORSAL: tm.dorsal } });
+      if (!conOpta.has(fila.ID_JUGADOR) && numero(fila.DORSAL) == null && tm.dorsal != null) cambiosDorsal.push({ riv, nombre, viejo: null, nuevo: tm.dorsal, ok: "hueco", fila: { ...fila, DORSAL: tm.dorsal } });
       if (!String(fila.FOTO ?? "").trim() && tm.foto) fotos.push({ riv, nombre, foto: tm.foto, fila: { ...fila, FOTO: tm.foto } });
       const id = resfuId(fila.FOTO);
       if (id && tm.altura) alturas[id] = tm.altura;
     }
-    console.log(`${riv} ${TM_EQUIPOS[riv].nombre}: ${parejas.length} de ${filas.length} emparejados${dudosas.length ? ` · ${dudosas.length} sin dos señales (no se tocan)` : ""}`);
+    console.log(`${riv} ${TM_EQUIPOS[riv].nombre}: ${conOpta.size} con dorsal de Opta · ${parejas.length} de ${filas.length} en Transfermarkt${dudosas.length ? ` · ${dudosas.length} sin dos señales` : ""}`);
   }
 
-  /* Cada cambio, con su confirmación: hueco que se rellena, o Opta lo ve igual. */
-  for (const c of cambiosDorsal) {
-    if (c.viejo == null) c.ok = "hueco";
-    else {
-      try {
-        c.ok = confirma(await dorsalesOpta(TM_EQUIPOS[c.riv].nombre), c.nombreTM, c.viejo, c.nuevo) ? "Opta" : "";
-      } catch {
-        c.ok = "";
-      }
-    }
-    console.log(`  dorsal ${c.riv} ${String(c.nombre).padEnd(26)} ${c.viejo ?? "—"} -> ${c.nuevo}  ${c.ok === "Opta" ? "(confirmado por Opta)" : c.ok === "hueco" ? "(estaba vacío)" : "(sin confirmar: no se escribe)"}`);
-  }
-  const dorsalesSeguros = cambiosDorsal.filter((c) => c.ok);
+  for (const c of cambiosDorsal) console.log(`  dorsal ${c.riv} ${String(c.nombre).padEnd(26)} ${c.viejo ?? "—"} -> ${c.nuevo}  ${c.ok === "Opta" ? `(Opta, su último partido: ${c.deOpta})` : "(estaba vacío; Transfermarkt, aún sin jugar)"}`);
+  const dorsalesSeguros = cambiosDorsal;
   for (const f of fotos) console.log(`  foto   ${f.riv} ${f.nombre}`);
 
   /* Alturas: se juntan con las que había (forma de siempre: id de BeSoccer → cm). */
@@ -236,7 +262,7 @@ async function main() {
   }
 
   const partes = [`${parejasTotal} de ${filasTotal} jugadores emparejados con Transfermarkt`];
-  partes.push(`${dorsalesSeguros.length} dorsal(es) seguros ${DORSALES ? "escritos" : "por escribir"}${cambiosDorsal.length > dorsalesSeguros.length ? ` y ${cambiosDorsal.length - dorsalesSeguros.length} sin confirmar` : ""}`);
+  partes.push(`${dorsalesSeguros.length} dorsal(es) ${DORSALES ? "escritos" : "por escribir"} (Opta manda; Transfermarkt sólo huecos)`);
   partes.push(`${fotos.length} foto(s) vacía(s) ${FOTOS ? "rellenadas" : "por rellenar"}`);
   if (ALTURAS) partes.push(`${alturasCambiadas} altura(s) al día`);
   if (dudosasTotal) partes.push(`${dudosasTotal} sin dos señales (sin tocar)`);
