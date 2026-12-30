@@ -165,13 +165,13 @@ function Dispersion({ jugadores, elegido, onElige }: { jugadores: FilaJugador[];
     <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label="Acierto en el pase frente al valor de lo que elige, por jugador">
       <line x1={px(mx)} x2={px(mx)} y1={m.t} y2={H - m.b} stroke="currentColor" className="text-white/25" strokeDasharray="5 5" />
       <line x1={m.l} x2={W - m.r} y1={py(0)} y2={py(0)} stroke="currentColor" className="text-white/25" strokeDasharray="5 5" />
-      <text x={W - m.r} y={m.t + 12} textAnchor="end" fontSize="12" className="fill-white/55">acierta y elige con ambición</text>
-      <text x={W - m.r} y={H - m.b - 8} textAnchor="end" fontSize="12" className="fill-white/55">acierta eligiendo lo fácil</text>
-      <text x={m.l + 4} y={m.t + 12} fontSize="12" className="fill-white/55">arriesga y falla más</text>
-      <text x={(m.l + W - m.r) / 2} y={H - 8} textAnchor="middle" fontSize="12" className="fill-white/60">% de acierto en el pase →</text>
-      <text transform={`translate(14 ${(m.t + H - m.b) / 2}) rotate(-90)`} textAnchor="middle" fontSize="12" className="fill-white/60">valor de lo que elige →</text>
+      <text x={W - m.r} y={m.t + 12} textAnchor="end" fontSize="12" fill="currentColor" className="text-white/55">acierta y elige con ambición</text>
+      <text x={W - m.r} y={H - m.b - 8} textAnchor="end" fontSize="12" fill="currentColor" className="text-white/55">acierta eligiendo lo fácil</text>
+      <text x={m.l + 4} y={m.t + 12} fontSize="12" fill="currentColor" className="text-white/55">arriesga y falla más</text>
+      <text x={(m.l + W - m.r) / 2} y={H - 8} textAnchor="middle" fontSize="12" fill="currentColor" className="text-white/60">% de acierto en el pase →</text>
+      <text transform={`translate(14 ${(m.t + H - m.b) / 2}) rotate(-90)`} textAnchor="middle" fontSize="12" fill="currentColor" className="text-white/60">valor de lo que elige →</text>
       {[x0 + 0.02, mx, x1 - 0.02].map((v, i) => (
-        <text key={i} x={px(v)} y={H - m.b + 16} textAnchor="middle" fontSize="11" className="fill-white/50 font-mono">{pc(v)}</text>
+        <text key={i} x={px(v)} y={H - m.b + 16} textAnchor="middle" fontSize="11" fill="currentColor" className="text-white/50 font-mono">{pc(v)}</text>
       ))}
       {jugadores.map((j) => {
         const on = j.id === elegido;
@@ -180,7 +180,7 @@ function Dispersion({ jugadores, elegido, onElige }: { jugadores: FilaJugador[];
             <title>{`${j.nombre} · ${j.pases} pases · ${pc(j.acierto)} de acierto · decisión ${mil(j.decision)}‰ · ${j.conservadores} acertados pero conservadores`}</title>
             <circle cx={px(j.acierto)} cy={py(j.decision)} r={on ? 15 : 12} fill={on ? ORO_CP : "#1f2a37"} stroke={on ? "#fff" : ORO_CP} strokeWidth={on ? 2 : 1.5} />
             <text x={px(j.acierto)} y={py(j.decision) + 4} textAnchor="middle" fontSize="11" fontWeight="700" fill={on ? "#0B0F14" : "#fff"}>{j.dorsal}</text>
-            <text x={px(j.acierto)} y={py(j.decision) - (on ? 19 : 16)} textAnchor="middle" fontSize="11" className="fill-white/75">{j.nombre}</text>
+            <text x={px(j.acierto)} y={py(j.decision) - (on ? 19 : 16)} textAnchor="middle" fontSize="11" fill="currentColor" className="text-white/75">{j.nombre}</text>
           </g>
         );
       })}

@@ -88,7 +88,9 @@ function pagina(url) {
 async function previos(env) {
   if (!env) return [];
   const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
-  const { data } = await supabase.from("app_documents").select("data").eq("key", CLAVE_CALENDARIO).maybeSingle();
+  const { data, error } = await supabase.from("app_documents").select("data").eq("key", CLAVE_CALENDARIO).maybeSingle();
+  /* Sin leer lo guardado no se escribe: se perderían los nombres de siempre, las horas de la RFEF y los marcadores de Opta. */
+  if (error) throw new Error(`no se ha podido leer ${CLAVE_CALENDARIO}: ${error.message}`);
   return Array.isArray(data?.data?.partidos) ? data.data.partidos : [];
 }
 
@@ -114,7 +116,13 @@ function deBesoccer() {
 
 async function main() {
   const env = entorno();
-  const antes = await previos(env).catch(() => []);
+  let antes;
+  try {
+    antes = await previos(env);
+  } catch (error) {
+    console.log(`RESUMEN: calendario del Castilla sin tocar: ${error.message}; se reintenta en la próxima pasada`);
+    return salir(0);
+  }
   let partidos = [];
   let fuente = "la web del club";
   let detalle = "";
