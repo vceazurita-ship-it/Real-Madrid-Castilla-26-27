@@ -143,6 +143,9 @@ import { CarasNuevas, useCarasNuevas, useMinutosOpta } from "@/components/rivals
 import { AmenazaXT } from "@/components/rivals/AmenazaXT";
 import { PlanoLaterales } from "@/components/rivals/PlanoLaterales";
 import { Relacionista } from "@/components/data/Relacionista";
+import { HuecoPlantilla } from "@/components/rivals/HuecoPlantilla";
+import { FondoDeArmario } from "@/components/rivals/FondoDeArmario";
+import { ConQuienDelante } from "@/components/rivals/ConQuienDelante";
 import { cuadranteDe, CUADRANTES } from "@/lib/rivals/laterales-plano";
 import { AvisoContraNosotros, FranjaContraNosotros } from "@/components/rivals/ContraNosotros";
 import { useOptaLigero } from "@/hooks/useOptaLigero";
@@ -4019,6 +4022,22 @@ export default function RivalPlayersPage() {
     [fichaPorWyscout],
   );
 
+  /*
+  | FONDO DE ARMARIO (30/12/2026, idea de X): su once probable y sus bajas de
+  | la hoja con el nombre de Wyscout, que es con el que se mide.
+  */
+  const titularesWyscout = useMemo(
+    () =>
+      pitchTeam === selectedTeam
+        ? plantillaDelRival.filter((p) => titularesVistosSet.has(playerKey(p))).map((p) => perfilesPorFicha.get(idDeJugador(p))?.jugador ?? "").filter(Boolean)
+        : [],
+    [pitchTeam, selectedTeam, plantillaDelRival, titularesVistosSet, perfilesPorFicha],
+  );
+  const bajasWyscout = useMemo(
+    () => plantillaDelRival.filter((p) => bajaDe(p)).map((p) => perfilesPorFicha.get(idDeJugador(p))?.jugador ?? "").filter(Boolean),
+    [plantillaDelRival, perfilesPorFicha],
+  );
+
   const lateralesQueSuben = useMemo(() => {
     const plano = pitchTeam === selectedTeam ? perfilesRival?.laterales : null;
     if (!plano) return [];
@@ -5422,6 +5441,11 @@ export default function RivalPlayersPage() {
                       </section>
                     )}
 
+                    {/* FONDO DE ARMARIO — el recambio de cada titular del once probable (Wyscout, 30/12/2026, idea de X). */}
+                    {selectedTeam && !loading && titularesWyscout.length > 0 && (
+                      <FondoDeArmario equipo={selectedTeam} titulares={titularesWyscout} bajas={bajasWyscout} nombreDe={nombreDeLateral} />
+                    )}
+
                     {listPlayers.length === 0 && (
                       <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-10 text-center text-white/40">
                         {/* Que diga qué hacer: con filtros, quitarlos; sin
@@ -6252,6 +6276,19 @@ export default function RivalPlayersPage() {
                 </div>
               )}
 
+              {/* EL HUECO DE SU PLANTILLA — el puesto más flojo frente a la categoría (Wyscout, 30/12/2026, idea de X). */}
+
+              {selectedTeam && !loading && (
+                <HuecoPlantilla
+                  equipo={selectedTeam}
+                  nombreDe={nombreDeLateral}
+                  abreJugador={(wyscout) => {
+                    const ficha = fichaPorWyscout.get(wyscout);
+                    return ficha ? () => openPlayer(ficha) : null;
+                  }}
+                />
+              )}
+
               {/* QUIÉN CREA LA AMENAZA — xT/90 de pases y conducciones, npxG/90 y xA/90 (Opta, 26/11/2026). */}
               {/* 15/12/2026 (jueces): tras «Cómo llega» y antes de «Caras nuevas»: lee el evento a evento de 12 partidos y tarda unos segundos; justo bajo el campograma, lo primero era un esqueleto. */}
 
@@ -7006,6 +7043,18 @@ export default function RivalPlayersPage() {
                       foco={perfilDelEditado.jugador}
                     />
                   </div>
+                )}
+
+                {/* Si es lateral: con qué extremo delante juega cómo (Opta, 30/12/2026, idea de X). */}
+
+                {!isCreating && perfilDelEditado?.puesto === "LAT" && (editForm.NOMBRE_EQUIPO || selectedTeam) && (
+                  <ConQuienDelante
+                    equipo={String(editForm.NOMBRE_EQUIPO || selectedTeam || "")}
+                    clave={idDeJugador(editForm)}
+                    plantilla={plantillaDelEditado}
+                    claveDe={idDeJugador}
+                    titulares={String(editForm.NOMBRE_EQUIPO || selectedTeam) === selectedTeam ? titularesClavesFicha : new Set<string>()}
+                  />
                 )}
 
                 {/* Y si ya jugamos contra ellos, lo que hizo contra nosotros frente a su media (Opta, 27/11/2026). */}

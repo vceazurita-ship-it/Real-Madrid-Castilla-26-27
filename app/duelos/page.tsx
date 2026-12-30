@@ -55,6 +55,8 @@ import { PaseProfundidad } from "@/components/duelos/pase-profundidad";
 import { SegundaJugada } from "@/components/duelos/segunda-jugada";
 import { ConSinSociedad } from "@/components/duelos/con-sin-sociedad";
 import { PlanoCentrales } from "@/components/duelos/plano-centrales";
+import { FacetasDelExtremo } from "@/components/duelos/facetas-extremo";
+import { SeParece } from "@/components/duelos/se-parece-a";
 import { centralesDelDuelo, type PlanoCentrales as PlanoDeCentrales } from "@/lib/duelos-centrales";
 import { lecturaDelAjuste, robadoresDelOnce, rotuloZona, UMBRAL_ROBADOR, type RoboJugador } from "@/lib/duelos-robador";
 import { baseSuyaDe, dibujoDeWyscout, huecosDeBloques, onceProbableDelRival, puestoDelSuyo, nuestrosDe, onceNuestroDe, onceSuyoDe, separaSinPareja, sinChoqueDeNombres, suyosDe } from "@/lib/duelos-onces";
@@ -1143,7 +1145,7 @@ export default function DuelosPage() {
                       {duelosVistos
                         .filter((d) => d.def.zona === z.key && d.veredicto !== "sin-datos" && !tendencias.has(d.def.clave))
                         .map((d) => (
-                          <Tarjeta key={`${d.def.clave}|${d.nuestros.map((j) => j.clave).join(",")}|${d.suyos.map((j) => j.clave).join(",")}`} d={d} activo={elegido === d.def.clave} onElige={() => setElegido(d.def.clave)} equipo={equipoVisto} modo={modo} roboDe={roboDe} huecoDe={huecoDe} regate={regateDelDuelo(d, planoRegate, jugadores ?? [])} delLado={pivoteDelLado(d)} centrales={centralesDelDuelo(d, equipoVisto, jugadores ?? [])} {...anclasDe(d)} />
+                          <Tarjeta key={`${d.def.clave}|${d.nuestros.map((j) => j.clave).join(",")}|${d.suyos.map((j) => j.clave).join(",")}`} d={d} activo={elegido === d.def.clave} onElige={() => setElegido(d.def.clave)} equipo={equipoVisto} modo={modo} roboDe={roboDe} huecoDe={huecoDe} regate={regateDelDuelo(d, planoRegate, jugadores ?? [])} delLado={pivoteDelLado(d)} centrales={centralesDelDuelo(d, equipoVisto, jugadores ?? [])} todos={jugadores ?? []} {...anclasDe(d)} />
                         ))}
                     </div>
                   </div>
@@ -1161,7 +1163,7 @@ export default function DuelosPage() {
                       </summary>
                       <div className="mt-4 grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
                         {pocos.map((d) => (
-                          <Tarjeta key={`poco-${d.def.clave}`} d={d} activo={elegido === d.def.clave} onElige={() => setElegido(d.def.clave)} equipo={equipoVisto} modo={modo} roboDe={roboDe} huecoDe={huecoDe} regate={regateDelDuelo(d, planoRegate, jugadores ?? [])} delLado={pivoteDelLado(d)} centrales={centralesDelDuelo(d, equipoVisto, jugadores ?? [])} {...anclasDe(d)} />
+                          <Tarjeta key={`poco-${d.def.clave}`} d={d} activo={elegido === d.def.clave} onElige={() => setElegido(d.def.clave)} equipo={equipoVisto} modo={modo} roboDe={roboDe} huecoDe={huecoDe} regate={regateDelDuelo(d, planoRegate, jugadores ?? [])} delLado={pivoteDelLado(d)} centrales={centralesDelDuelo(d, equipoVisto, jugadores ?? [])} todos={jugadores ?? []} {...anclasDe(d)} />
                         ))}
                       </div>
                     </details>
@@ -2273,6 +2275,7 @@ function Tarjeta({
   anclaCarril,
   anclaNueve,
   centrales,
+  todos = [],
 }: {
   d: ResultadoDuelo;
   activo: boolean;
@@ -2291,6 +2294,8 @@ function Tarjeta({
   anclaNueve?: string;
   /** Sólo en el duelo de nuestro delantero: sus centrales, duelos/90 contra % ganados (27/11/2026). */
   centrales?: PlanoDeCentrales | null;
+  /** Los jugadores de Wyscout de la categoría: «Se parece a…» y las facetas del extremo (30/12/2026). */
+  todos?: FilaJugador[];
 }) {
   const [verParejas, setVerParejas] = useState(false);
   /* Lo que dice la franja del carril de su extremo: null hasta que hay dato. */
@@ -2470,6 +2475,14 @@ function Tarjeta({
           <NueveQueBaja equipo={equipo} nueve={d.suyos[0]} centrales={d.nuestros} suyos={d.suyos.map((j) => j.corto ?? j.nombre)} ancla={anclaNueve} />
         </div>
       )}
+
+      {/* Las cinco facetas de cada extremo del duelo, suyo o nuestro (30/12/2026, idea de X). */}
+      {(d.def.tipo === "lateral-extremo" || d.def.tipo === "extremo-lateral") && todos.length > 0 && (
+        <FacetasDelExtremo jugadores={d.def.tipo === "lateral-extremo" ? d.suyos : d.nuestros} todos={todos} />
+      )}
+
+      {/* Se parece a… (30/12/2026, idea de X): sus jugadores frente a los rivales que ya nos hemos encontrado. */}
+      {modo !== "nuestro" && todos.length > 0 && <SeParece jugadores={d.suyos} todos={todos} />}
 
       {d.altura && (
         <p className="mt-3 text-xs text-white/45">

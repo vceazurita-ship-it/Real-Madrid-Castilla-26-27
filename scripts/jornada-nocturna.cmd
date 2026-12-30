@@ -591,6 +591,17 @@ rem  sin boton no se ve, y eran 75 min de CPU cada noche. Para volver, quitar lo
 rem echo --- Jugada en 3D desde el video ^(vision3d^) --- >> "%LOG%"
 rem call node scripts\vision3d.mjs --minutos 75 >> "%LOG%" 2>&1
 
+rem --- 14. Decisiones con balon en video (30/12/2026) ---
+rem
+rem  El mismo motor de vision, sobre cortes de 7 s de los pases que mas dicen de
+rem  nuestros 3 ultimos partidos (conservadores, los que trasladan el problema y
+rem  las mejores decisiones): /laboratorio/decisiones los pinta sobre la tele
+rem  como el video del hilo de @carzo4. Tope 60 min (unos 5 min por pase); lo
+rem  que no llega, la noche siguiente. Nunca cuenta como fallo.
+echo. >> "%LOG%"
+echo --- Decisiones con balon en video ^(decisiones-video^) --- >> "%LOG%"
+call node scripts\decisiones-video.mjs --minutos 60 >> "%LOG%" 2>&1
+
 echo. >> "%LOG%"
 if defined HUBO_FALLO (
   echo TERMINADO CON FALLOS · %DATE% %TIME% >> "%LOG%"

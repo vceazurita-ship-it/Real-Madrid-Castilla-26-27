@@ -28,6 +28,11 @@
  *   debajo de −UMBRAL_CONSERVADOR). Es la cifra del hilo: el 95 % de acierto
  *   que esconde progresiones desaprovechadas.
  *
+ * - «TRASLADA EL PROBLEMA» (30/12/2026, cola de ideas de X): pase acertado
+ *   cuyo receptor la pierde, la despeja o falla su siguiente pase en 5 s o
+ *   menos (o el rival recupera antes de que la toque). Se compara con lo
+ *   habitual en la misma pareja de zonas: es un indicio, no una culpa.
+ *
  * LO QUE NO SABE (dicho en la pantalla): no ve dónde estaban los compañeros ni
  * los rivales, así que «la habitual» es lo que suele dar esa zona, no la mejor
  * opción que había de verdad en esa jugada.
@@ -41,6 +46,10 @@ export const UMBRAL_CONSERVADOR = 0.004;
 export const MIN_PASES_JUGADOR = 80;
 const PRESION_S = 4;
 const PRESION_M = 15;
+const TRASLADA_S = 5;
+/** Lo que hace el receptor que cuenta como perderla. */
+const PIERDE = new Set(["Dispossessed", "Clearance", "Error", "BallTouch"]);
+const RECUPERA = new Set(["BallRecovery", "Interception"]);
 const DEFENSIVAS = new Set(["Tackle", "Challenge", "Foul", "Interception", "BlockedPass", "BallRecovery"]);
 
 export const zonaDe = (x: number, y: number) => Math.min(COLS - 1, Math.max(0, Math.floor(x / (100 / COLS)))) * FILAS + Math.min(FILAS - 1, Math.max(0, Math.floor(y / (100 / FILAS))));
@@ -53,6 +62,8 @@ export type PaseD = {
   /** Minuto del reloj y parte. */
   m: number;
   p: number;
+  /** `gameClock` de Opta en segundos (la clave del corte de vídeo `partido|parte|segundo`). */
+  s?: number;
   x: number;
   y: number;
   fx: number;
@@ -62,6 +73,9 @@ export type PaseD = {
   /** Segundos con balón (null si no se sabe). */
   t: number | null;
   pr: boolean;
+  /** Receptor (pase acertado) y si el receptor la pierde en ≤ 5 s («traslada el problema»). */
+  r?: string;
+  tr?: boolean;
 };
 
 export type PartidoD = { id: string; fecha: string; rival: string; jugadores: Record<string, { nombre: string; dorsal: string }>; pases: PaseD[] };
@@ -89,7 +103,23 @@ export function pasesDe(p: Partido, nuestro: Lado): PaseD[] {
           break;
         }
       }
-      out.push({ n: e.lado === nuestro, j: e.jugador, m: Math.round(e.reloj * 10) / 10, p: e.parte, x: e.x, y: e.y, fx: e.fx, fy: e.fy, ok: e.ok, v: e.xPV ?? 0, t: t == null ? null : Math.round(t * 10) / 10, pr });
+      /* ¿Traslada el problema? Lo primero que pasa con el receptor en los 5 s siguientes. */
+      let tr: boolean | undefined;
+      if (e.ok && e.receptor) {
+        tr = false;
+        for (let k = i + 1; k < ev.length; k++) {
+          const d = ev[k];
+          if (d.parte !== e.parte || (d.min - e.min) * 60 > TRASLADA_S) break;
+          if (d.lado !== e.lado && RECUPERA.has(d.tipo)) {
+            tr = true;
+            break;
+          }
+          if (d.jugador !== e.receptor) continue;
+          tr = (d.tipo === "Pass" && !d.ok) || (PIERDE.has(d.tipo) && (d.tipo !== "BallTouch" || !d.ok)) || (d.tipo === "TakeOn" && !d.ok);
+          break;
+        }
+      }
+      out.push({ n: e.lado === nuestro, j: e.jugador, m: Math.round(e.reloj * 10) / 10, p: e.parte, s: Math.round(e.reloj * 60), x: e.x, y: e.y, fx: e.fx, fy: e.fy, ok: e.ok, v: e.xPV ?? 0, t: t == null ? null : Math.round(t * 10) / 10, pr, ...(e.ok && e.receptor ? { r: e.receptor, tr } : {}) });
     }
     /* Quién tiene el balón ahora: el receptor de un pase bueno, o quien recupera. */
     if (e.tipo === "Pass" && e.ok && e.receptor) recibe.set(`${e.parte}|${e.receptor}`, e.min);
@@ -108,11 +138,11 @@ export function partidoD(p: Partido, nuestro: Lado, rival: string): PartidoD {
 /*  EL MODELO                                                          */
 /* ------------------------------------------------------------------ */
 
-type Acum = { n: number; v: number; ok: number };
+type Acum = { n: number; v: number; ok: number; /** acertados con receptor y cuántos trasladan el problema */ nr: number; tr: number };
 export type Modelo = { zona: Acum[]; pareja: Map<number, Acum> };
 
 export function modeloDe(partidos: PartidoD[]): Modelo {
-  const zona: Acum[] = Array.from({ length: COLS * FILAS }, () => ({ n: 0, v: 0, ok: 0 }));
+  const zona: Acum[] = Array.from({ length: COLS * FILAS }, () => ({ n: 0, v: 0, ok: 0, nr: 0, tr: 0 }));
   const pareja = new Map<number, Acum>();
   for (const pd of partidos)
     for (const s of pd.pases) {
@@ -122,29 +152,59 @@ export function modeloDe(partidos: PartidoD[]): Modelo {
       z.v += s.v;
       z.ok += s.ok ? 1 : 0;
       const k = o * 100 + d;
-      const a = pareja.get(k) ?? { n: 0, v: 0, ok: 0 };
+      const a = pareja.get(k) ?? { n: 0, v: 0, ok: 0, nr: 0, tr: 0 };
       a.n++;
       a.v += s.v;
       a.ok += s.ok ? 1 : 0;
+      if (s.tr != null) {
+        z.nr++;
+        a.nr++;
+        if (s.tr) {
+          z.tr++;
+          a.tr++;
+        }
+      }
       pareja.set(k, a);
     }
   return { zona, pareja };
 }
 
-export type Lectura = { decision: number; ejecucion: number; resultado: number; dificultad: number; conservador: boolean; progresivo: boolean };
+export type Lectura = {
+  decision: number;
+  ejecucion: number;
+  resultado: number;
+  dificultad: number;
+  conservador: boolean;
+  progresivo: boolean;
+  /** Acertado y el receptor la pierde en ≤ 5 s; y lo habitual en esa pareja de zonas (0-1). */
+  traslada: boolean;
+  trHabitual: number;
+};
+
+/** Lo que suele salir (pOk) y valer (ev, xPV) un pase de (x, y) a (fx, fy) en Opta 0-100: las líneas del vídeo. */
+export function opcion(m: Modelo, x: number, y: number, fx: number, fy: number): { pOk: number; ev: number } {
+  const o = zonaDe(x, y), d = zonaDe(fx, fy);
+  const z = m.zona[o];
+  const a = m.pareja.get(o * 100 + d) ?? { n: 0, v: 0, ok: 0, nr: 0, tr: 0 };
+  const w = a.n / (a.n + ENCOGE);
+  const mediaZona = z.n ? z.v / z.n : 0;
+  return { pOk: w * (a.n ? a.ok / a.n : 0) + (1 - w) * (z.n ? z.ok / z.n : 0.8), ev: w * (a.n ? a.v / a.n : 0) + (1 - w) * mediaZona };
+}
 
 export function lee(m: Modelo, s: PaseD): Lectura {
   const o = zonaDe(s.x, s.y), d = zonaDe(s.fx, s.fy);
   const z = m.zona[o];
   const mediaZona = z.n ? z.v / z.n : 0;
   const okZona = z.n ? z.ok / z.n : 0.8;
-  const a = m.pareja.get(o * 100 + d) ?? { n: 0, v: 0, ok: 0 };
+  const a = m.pareja.get(o * 100 + d) ?? { n: 0, v: 0, ok: 0, nr: 0, tr: 0 };
   const w = a.n / (a.n + ENCOGE);
   const ev = w * (a.n ? a.v / a.n : 0) + (1 - w) * mediaZona;
   const pOk = w * (a.n ? a.ok / a.n : 0) + (1 - w) * okZona;
   const decision = ev - mediaZona;
   const conservador = s.ok && !s.pr && (s.t ?? 0) >= 2 && decision < -UMBRAL_CONSERVADOR;
-  return { decision, ejecucion: (s.ok ? 1 : 0) - pOk, resultado: s.v, dificultad: 1 - pOk, conservador, progresivo: s.fx - s.x >= 10 };
+  const wr = a.nr / (a.nr + ENCOGE);
+  const trHabitual = wr * (a.nr ? a.tr / a.nr : 0) + (1 - wr) * (z.nr ? z.tr / z.nr : 0);
+  return { decision, ejecucion: (s.ok ? 1 : 0) - pOk, resultado: s.v, dificultad: 1 - pOk, conservador, progresivo: s.fx - s.x >= 10, traslada: Boolean(s.ok && s.tr), trHabitual };
 }
 
 /* ------------------------------------------------------------------ */
@@ -166,6 +226,10 @@ export type FilaJugador = {
   base: number;
   presionados: number;
   tiempoMedio: number | null;
+  /** Pases acertados con receptor, cuántos trasladan el problema y cuántos «tocarían» con lo habitual de sus parejas de zonas. */
+  conReceptor: number;
+  trasladan: number;
+  trasladanHabitual: number;
 };
 
 export type PaseLeido = PaseD & Lectura & { partido: string; fecha: string; rival: string };
@@ -199,6 +263,9 @@ export function porJugador(leidos: PaseLeido[], partidos: PartidoD[]): FilaJugad
       base,
       presionados: ss.filter((s) => s.pr).length,
       tiempoMedio: ts.length ? ts.reduce((a, b) => a + b, 0) / ts.length : null,
+      conReceptor: ss.filter((s) => s.ok && s.tr != null).length,
+      trasladan: ss.filter((s) => s.traslada).length,
+      trasladanHabitual: ss.filter((s) => s.ok && s.tr != null).reduce((a, s) => a + s.trHabitual, 0),
     });
   }
   return filas.sort((a, b) => b.pases - a.pases);
@@ -226,5 +293,31 @@ export function porTiempo(leidos: PaseLeido[]): FilaTiempo[] {
       progresivos: n ? ss.filter((s) => s.progresivo).length / n : 0,
       presionados: n ? ss.filter((s) => s.pr).length / n : 0,
     };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/*  ¿QUÉ GANA O PIERDE CUANDO RETIENE? (cola de ideas de X, 30/12/2026) */
+/* ------------------------------------------------------------------ */
+
+export const TRAMOS_RETIENE = [
+  { k: "corto", t: "< 2 s", desde: 0, hasta: 2 },
+  { k: "medio", t: "2-4 s", desde: 2, hasta: 4 },
+  { k: "largo", t: "> 4 s", desde: 4, hasta: 99 },
+] as const;
+export const TERCIOS = ["Campo propio", "Medio", "Último tercio"] as const;
+export const tercioDe = (x: number) => (x < 100 / 3 ? 0 : x < 200 / 3 ? 1 : 2);
+
+export type CeldaRetiene = { pases: number; acierto: number; decision: number; perdidas: number };
+const celda = (ss: PaseLeido[]): CeldaRetiene => {
+  const n = ss.length;
+  return { pases: n, acierto: n ? ss.filter((s) => s.ok).length / n : 0, decision: n ? ss.reduce((a, s) => a + s.decision, 0) / n : 0, perdidas: n ? ss.filter((s) => !s.ok).length / n : 0 };
+};
+
+/** Por tramo de tiempo con balón (< 2, 2-4, > 4 s): el total y por tercio del campo. */
+export function retiene(leidos: PaseLeido[]): { tramo: string; total: CeldaRetiene; tercios: CeldaRetiene[] }[] {
+  return TRAMOS_RETIENE.map((r) => {
+    const ss = leidos.filter((s) => s.t != null && s.t >= r.desde && s.t < r.hasta);
+    return { tramo: r.t, total: celda(ss), tercios: TERCIOS.map((_, k) => celda(ss.filter((s) => tercioDe(s.x) === k))) };
   });
 }

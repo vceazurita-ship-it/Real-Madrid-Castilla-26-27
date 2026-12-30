@@ -3,6 +3,7 @@ import { reescribeTextos } from "@/lib/abp/textos-jugadores";
 /* Importación circular a propósito (siglas.ts lee `siglaDe` de aquí): sólo funciones, nada al cargar el módulo. */
 import { siglasSinChoque } from "@/lib/abp/siglas";
 import type { Player } from "@/types/player";
+import type { SegundaJugada, ZonaPortero } from "@/lib/abp/capas-lamina";
 import { idVigente } from "@/lib/fichajes";
 import { BASES, JORNADA_DESDE_BASE, baseDe, rivalesDeBase, sitiosDeBase, trazosDeBase } from "./pizarra-base";
 import {
@@ -903,6 +904,16 @@ export type SlidePizarra = {
    * no sale en el PDF, el PPT, «Tal cual», el PDF por jugador ni el informe.
    */
   oculta?: boolean;
+  /**
+   * Segunda jugada del córner (30/12/2026): zonas de caída del rechace con
+   * su jugador. Optativa; ver `lib/abp/capas-lamina.ts`.
+   */
+  segunda?: SegundaJugada;
+  /**
+   * Zona del portero dibujada sobre el campo (30/12/2026), con aviso si el
+   * balón cae dentro. Optativa; ver `lib/abp/capas-lamina.ts`.
+   */
+  zonaPortero?: ZonaPortero;
 };
 
 /** El tablero tal como se exporta: sin las diapositivas ocultas (12/12/2026). */
@@ -1627,6 +1638,9 @@ export function huellaTablero(rival: string, slides: SlidePizarra[]) {
          existieran conservan su huella y no salen como «distintas». */
       ...(slide.trazos?.length ? [huellaTrazos(slide.trazos)] : []),
       ...(slide.rivales?.length ? [huellaRivales(slide.rivales)] : []),
+      /* Las capas de segunda jugada y zona del portero (30/12/2026): sólo si existen. */
+      ...(slide.segunda ? [JSON.stringify(slide.segunda)] : []),
+      ...(slide.zonaPortero ? [JSON.stringify(slide.zonaPortero)] : []),
     ]),
   ]);
 }

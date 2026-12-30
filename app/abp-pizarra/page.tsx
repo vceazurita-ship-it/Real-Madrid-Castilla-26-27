@@ -88,6 +88,8 @@ import {
   SaveState,
 } from "@/components/abp/ui";
 import { TableroSlide } from "@/components/abp/pizarra/TableroSlide";
+import { CapasLamina } from "@/components/abp/pizarra/CapasLamina";
+import { limitaZonaPortero } from "@/lib/abp/capas-lamina";
 import { SelectorJugador } from "@/components/abp/pizarra/SelectorJugador";
 import { CambiaJugador } from "@/components/abp/pizarra/CambiaJugador";
 import { PizarrasJugadores } from "@/components/abp/pizarra/PizarrasJugadores";
@@ -4126,6 +4128,15 @@ export default function PizarraAbpPage() {
                       </div>
                     )}
 
+                    {/* 30/12/2026: capas de ayuda (segunda jugada del córner y zona del portero). */}
+                    <CapasLamina
+                      slide={slide}
+                      slides={tablero?.slides ?? []}
+                      players={porId}
+                      onCambiar={mutaSlide}
+                      className={`max-sm:order-4 ${editarMovil ? "" : "max-sm:hidden"}`}
+                    />
+
                     {/* 07/11/2026 (jueces): en el móvil, la acción principal va
                         encima de la lámina y no escondida debajo: en vertical es
                         una miniatura que no se lee. */}
@@ -4232,6 +4243,29 @@ export default function PizarraAbpPage() {
                         cambiaRivalDibujado(id, { x, y }, `gesto:${gesto.current}`)
                       }
                       onCambiarTexto={cambiaTextoEnSitio}
+                      onMoverCapa={(cual, x, y) =>
+                        mutaSlide((actual) => {
+                          if (cual === "portero" || cual === "tam-portero") {
+                            const zona = actual.zonaPortero;
+
+                            if (!zona) return actual;
+
+                            /* El tirador es la esquina de abajo a la derecha: el centro no se mueve, crece hacia los dos lados. */
+                            const nueva =
+                              cual === "portero"
+                                ? { ...zona, x, y }
+                                : { ...zona, w: Math.abs(x - zona.x) * 2, h: Math.abs(y - zona.y) * 2 };
+
+                            return { ...actual, zonaPortero: limitaZonaPortero(nueva) };
+                          }
+
+                          const zonas = { ...(actual.segunda?.zonas ?? {}) };
+
+                          zonas[cual] = { ...zonas[cual], x, y };
+
+                          return { ...actual, segunda: { activa: actual.segunda?.activa ?? true, zonas } };
+                        }, `gesto:${gesto.current}`)
+                      }
                       /* 17/11/2026 (jueces, ronda 20): sin empezar, las consignas nombran a jugadores de otra jornada: se dice en la lámina. */
                       origenConsignas={
                         !guardado && !leyendo && slide.notas.some((n) => n.trim())

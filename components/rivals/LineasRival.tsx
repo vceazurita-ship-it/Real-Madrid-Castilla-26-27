@@ -31,6 +31,10 @@ import { casaEquipo } from "@/lib/opta-eventos";
 import { mediaResumenes, resumenLineas, type CifrasLineas, type Modo, type ResumenLineas } from "@/lib/sala/lineas";
 import { partidoDe, type DocPartido } from "@/lib/sala/modelo";
 import { LaminaLineasSala, TramosRival, type PartidoRival } from "@/components/rivals/LineasRivalSala";
+import { BalonesProblema } from "@/components/rivals/BalonesProblema";
+import { HastaDondeLlega } from "@/components/rivals/HastaDondeLlega";
+import { PacienciaRitmo } from "@/components/rivals/PacienciaRitmo";
+import { BandaFuerte } from "@/components/rivals/BandaFuerte";
 
 type PartidoArchivo = { partido?: string; fecha?: string; equipos?: string[] };
 type Archivo = { partidos?: PartidoArchivo[] };
@@ -373,6 +377,11 @@ function Bloque({ rivalId, nombreRival, suyos, ids, partidosRival }: { rivalId: 
     </section>
     {/* 30/12/2026: dónde roba y cuándo llega por tramos de 15′, como en la sala. */}
     <TramosRival partidos={partidosRival} rivalId={rivalId} nombre={nombreRival} />
+    {/* 30/12/2026, ideas de X aprobadas: a quién apretar en su salida, hasta dónde deja llegar, con cuántos pases se le hace daño y qué pasa si se le tapa su banda fuerte. */}
+    <BalonesProblema partidos={partidosRival} rivalId={rivalId} nombre={nombreRival} />
+    <HastaDondeLlega partidos={partidosRival} rivalId={rivalId} nombre={nombreRival} />
+    <PacienciaRitmo partidos={partidosRival} rivalId={rivalId} nombre={nombreRival} />
+    <BandaFuerte partidos={partidosRival} rivalId={rivalId} nombre={nombreRival} />
     </>
   );
 }

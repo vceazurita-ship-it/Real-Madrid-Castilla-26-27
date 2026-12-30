@@ -48,6 +48,7 @@ import {
 } from "@/lib/abp/pizarra";
 import type { TipoTrazo, TrazoPizarra } from "@/lib/abp/trazos";
 import { aLienzo, aMetros } from "@/lib/abp-lab/puente-pizarra";
+import { segundaDeJugador } from "@/lib/abp/capas-lamina";
 import { nombreRivalPieza } from "@/lib/abp/nombre-rival";
 import { porteroPropioDeLaLamina } from "@/lib/abp/rivales-implicitos";
 import {
@@ -155,6 +156,11 @@ export type CometidoAccion = {
    * el borde). La que asoma en el recorte entra entera.
    */
   flechas?: { x0: number; y0: number; x1: number; y1: number }[];
+  /**
+   * Su zona de segunda jugada en el córner (30/12/2026): «Segunda jugada:
+   * frontal». Sólo con la capa encendida y si le toca; vacía, no sale.
+   */
+  segunda?: string;
 };
 
 /** Lo que ocupa algo en la foto de la lámina (píxeles de la foto): el «TÚ» no lo tapa. */
@@ -652,6 +658,8 @@ function cometidosCrudos(
     const marcaPunto =
       (dorsalSuyo && (slide.rivales ?? []).find((otro) => otro.dorsal?.trim() === dorsalSuyo)) || null;
 
+    const suSegunda = segundaDeJugador(slide, playerId);
+
     const foco = [
       ...suyas.filter((f) => f.x >= 0 && f.y >= 0).map((f) => ({ x: f.x, y: f.y })),
       ...susTrazos.flatMap((t) => [
@@ -659,6 +667,8 @@ function cometidosCrudos(
         ...(t.cx != null && t.cy != null ? [{ x: t.cx, y: t.cy }] : []),
       ]),
       ...(marcaPunto ? [{ x: marcaPunto.x, y: marcaPunto.y }] : []),
+      /* Su zona de segunda jugada (30/12/2026): el recorte la deja dentro. */
+      ...(suSegunda ? [suSegunda.punto] : []),
       /* El balón (de dónde sale y adónde va): sin él, su sitio no se entiende. */
       ...(slide.trazos ?? [])
         .filter((t) => t.tipo === "balon")
@@ -732,6 +742,7 @@ function cometidosCrudos(
           .filter((ficha) => ficha.playerId !== playerId && ficha.x >= 0 && ficha.y >= 0)
           .map((ficha) => ({ x: ficha.x, y: ficha.y })),
         base: baseDe(tablero, indice, marcado ? "propuesta" : marcaDorsal ? "dibujo" : ""),
+        ...(suSegunda ? { segunda: `Segunda jugada: ${suSegunda.corto}` } : {}),
         marco,
         flechas: (slide.trazos ?? []).map((t) => {
           const xs = [t.x1, t.x2, ...(t.cx != null ? [t.cx] : [])];
@@ -1724,6 +1735,8 @@ function bloqueNotas(ctx: Ctx, accion: CometidoAccion, y0: number, pinta: boolea
   const notas: { rotulo: string; fondo: string; tinta: string; texto: string; px?: number }[] = [
     ...(orden ? [{ rotulo: "ORDEN", fondo: C.rosa, tinta: C.navy, texto: orden }] : []),
     ...(accion.senal ? [{ rotulo: "SEÑAL", fondo: C.navy, tinta: C.crema, texto: accion.senal }] : []),
+    /* 30/12/2026: su zona de segunda jugada en el córner. */
+    ...(accion.segunda ? [{ rotulo: "RECHACE", fondo: "#8A6A1E", tinta: C.crema, texto: accion.segunda }] : []),
     ...accion.consignas.map((texto) => ({ rotulo: "OJO", fondo: C.rosa, tinta: C.navy, texto })),
     ...(accion.despuesDibujado && accion.despues
       ? [{ rotulo: "DESPUÉS", fondo: C.verde, tinta: C.crema, texto: accion.despues }]

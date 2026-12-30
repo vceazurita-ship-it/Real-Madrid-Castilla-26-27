@@ -56,6 +56,13 @@ function usePartidosRival(partidos: PartidoRival[], rivalId: string) {
   return { lista, cargando };
 }
 
+/** 30/12/2026 (ideas de X del «Cómo juega»): sus partidos leídos, sin huecos, con el rival y la fecha de cada uno. */
+export function usePartidosLado(partidos: PartidoRival[], rivalId: string) {
+  const { lista, cargando } = usePartidosRival(partidos, rivalId);
+  const leidos = useMemo(() => lista.flatMap((x, k) => (x ? [{ p: x.p, lado: x.lado, contra: partidos[k]?.contra ?? "", fecha: partidos[k]?.fecha ?? "" }] : [])), [lista, partidos]);
+  return { leidos, cargando };
+}
+
 export function LaminaLineasSala({ partidos, rivalId, fase, suele, nSuele }: { partidos: PartidoRival[]; rivalId: string; fase: Fase; suele: CifrasLineas | null; nSuele: number }) {
   const { lista, cargando } = usePartidosRival(partidos, rivalId);
   const [sel, setSel] = useState(partidos[0]?.id ?? "");

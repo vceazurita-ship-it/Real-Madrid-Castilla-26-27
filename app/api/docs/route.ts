@@ -88,7 +88,8 @@ const vetada = (key: string) =>
 | la sesión de administrador. Se escriben desde el script, no desde aquí.
 */
 /* 29/11/2026: también opta:elite (Como, PSG y Arsenal), «sólo para mi usuario». */
-const DEL_ADMIN = /^opta:(rm|elite)(:|$)/i;
+/* 30/12/2026: también decisiones-video:* (Decisiones con balón en vídeo, sección sólo admin; lo escribe scripts/decisiones-video.mjs). */
+const DEL_ADMIN = /^(opta:(rm|elite)(:|$)|decisiones-video:)/i;
 
 /* `informes:enviados` (29/11/2026) lo escribe sólo /api/informe/enviado, al salir un informe. */
 const SOLO_LECTURA = new Set(["quiniela", "apuestas-staff", "hudl:clips-rival", "informes:enviados"]);

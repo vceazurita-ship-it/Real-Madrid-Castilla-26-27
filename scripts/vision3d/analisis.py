@@ -956,9 +956,33 @@ def main() -> int:
         estado = "estimada" if ok else "descartada"
         motivo = f"campo reconocido en el {round(con_campo * 100)} % de los fotogramas; cada acción de Opta a {coste_opta:.1f} m (media) del jugador visto más cercano de su equipo, en {ev_usados} acciones"
 
+    # Metros → píxeles por muestra (30/12/2026, Decisiones con balón en vídeo):
+    # la inversa de «campo ← imagen» de ese fotograma, en el marco de salida
+    # (girado si hace falta), normalizada a h33 = 1; None si el plano no es del campo.
+    G = np.array([[-1.0, 0, L], [0, -1.0, W], [0, 0, 1.0]]) if giro else np.eye(3)
+    hv = []
+    for k in range(ns):
+        f = min(n - 1, int(round(k / HZ * fps)))
+        Hf = Hs[f]
+        if Hf is None:
+            hv.append(None)
+            continue
+        try:
+            Hi = np.linalg.inv(G @ Hf)
+        except np.linalg.LinAlgError:
+            hv.append(None)
+            continue
+        if abs(Hi[2, 2]) < 1e-9:
+            hv.append(None)
+            continue
+        Hi = Hi / Hi[2, 2]
+        hv.append([round(float(v), 6) for v in Hi.flatten()[:8]])
+    ancho_img, alto_img = (int(v) for v in cr["tam"])
+
     doc = {
         "v": 1,
         "hz": HZ,
+        "imagen": {"ancho": ancho_img, "alto": alto_img, "hv": hv},
         "n": ns,
         "t0": round(inicio, 2),
         "video0": 0.0,

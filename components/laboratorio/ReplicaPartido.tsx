@@ -1501,9 +1501,69 @@ function Pizarra({
       .then(() => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.("landscape"))
       .catch(() => undefined);
   };
-  /* Acabada la parte, «Ver» vuelve a empezar (la marcha la lleva el padre). */
+  /*
+  | 30/12/2026 (radar semanal): en pausa, una ficha solapada se puede apartar
+  | SÓLO para la imagen que se exporta; el dato no cambia. Los desplazamientos
+  | van atados al momento (parte y paso): al reanudar o al cambiar de momento
+  | dejan de valer solos, sin efectos que los borren.
+  */
+  const claveMomento = `${parte}:${paso}`;
+  const [apartes, setApartes] = useState<{ clave: string; d: Record<string, [number, number]> }>({ clave: "", d: {} });
+  const desplaz = !juega && apartes.clave === claveMomento ? apartes.d : {};
+  const nApartes = Object.keys(desplaz).length;
+  const arrastreFicha = useRef<{ id: string; x0: number; y0: number; d0: [number, number]; movido: boolean; svg: SVGSVGElement } | null>(null);
+  const acabaDeMover = useRef(false);
+  const aSvg = (svg: SVGSVGElement, cx: number, cy: number): [number, number] | null => {
+    const m = svg.getScreenCTM();
+    if (!m) return null;
+    const q = new DOMPoint(cx, cy).matrixTransform(m.inverse());
+    return [q.x, q.y];
+  };
+  const empiezaAparte = (e: React.PointerEvent<SVGGElement>, id: string) => {
+    if (juega) return;
+    const svg = e.currentTarget.ownerSVGElement;
+    if (!svg) return;
+    const q = aSvg(svg, e.clientX, e.clientY);
+    if (!q) return;
+    arrastreFicha.current = { id, x0: q[0], y0: q[1], d0: desplaz[id] ?? [0, 0], movido: false, svg };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const mueveAparte = (e: React.PointerEvent<SVGGElement>) => {
+    const a = arrastreFicha.current;
+    if (!a) return;
+    const q = aSvg(a.svg, e.clientX, e.clientY);
+    if (!q) return;
+    const dx = q[0] - a.x0;
+    const dy = q[1] - a.y0;
+    if (!a.movido && Math.hypot(dx, dy) < 4) return;
+    a.movido = true;
+    const nuevo: [number, number] = [a.d0[0] + dx, a.d0[1] + dy];
+    setApartes((prev) => ({ clave: claveMomento, d: { ...(prev.clave === claveMomento ? prev.d : {}), [a.id]: nuevo } }));
+  };
+  const sueltaAparte = () => {
+    const a = arrastreFicha.current;
+    arrastreFicha.current = null;
+    if (a?.movido) acabaDeMover.current = true;
+  };
+  /** Un toque que no ha sido arrastre: el de siempre (marcar la ficha). */
+  const fueToque = () => {
+    if (!acabaDeMover.current) return true;
+    acabaDeMover.current = false;
+    return false;
+  };
+  const devuelveApartes = () => setApartes({ clave: "", d: {} });
+  const deApartar = (id: string) => ({
+    onPointerDown: (e: React.PointerEvent<SVGGElement>) => empiezaAparte(e, id),
+    onPointerMove: mueveAparte,
+    onPointerUp: sueltaAparte,
+    onPointerCancel: sueltaAparte,
+    style: { cursor: juega ? "pointer" : "grab", touchAction: juega ? undefined : ("none" as const) },
+  });
+
+  /* Acabada la parte, «Ver» vuelve a empezar (la marcha la lleva el padre). Al reanudar, lo apartado se olvida. */
   const alterna = () => {
     if (!juega && rel.acabada) pide(0);
+    if (!juega) devuelveApartes();
     setJuega((v) => !v);
   };
 
@@ -1578,21 +1638,25 @@ function Pizarra({
             {Math.round(lineasTexto)} m entre líneas
           </text>
         )}
-        {estelas.map((e) => (
-          <EstelaVel key={`e${e.k}`} pts={e.pts.map(([x, y]) => [sx(x), sy(y)] as [number, number])} vs={e.vs} ancho={sel === e.k ? 5 : 3} />
-        ))}
+        {estelas.map((e) => {
+          const [ddx, ddy] = desplaz[`n:${e.k}`] ?? [0, 0];
+          return <EstelaVel key={`e${e.k}`} pts={e.pts.map(([x, y]) => [sx(x) + ddx, sy(y) + ddy] as [number, number])} vs={e.vs} ancho={sel === e.k ? 5 : 3} />;
+        })}
         {once.map((j) => {
           const J = doc.jugadores[j.k];
           const portero = J?.puesto === "Goalkeeper";
           const marcado = sel === j.k;
+          const [ddx, ddy] = desplaz[`n:${j.k}`] ?? [0, 0];
+          const cx = sx(j.p[0]) + ddx;
+          const cy = sy(j.p[1]) + ddy;
           return (
-            <g key={j.k} onClick={() => setSel((v) => (v === j.k ? null : j.k))} style={{ cursor: "pointer" }}>
-              <circle cx={sx(j.p[0])} cy={sy(j.p[1])} r={15 * K} fill={portero ? "#2FBF71" : "#F4F1EA"} stroke={marcado ? "#C8A96B" : "#0B0F14"} strokeWidth={marcado ? 4 : 2.5} />
-              <text x={sx(j.p[0])} y={sy(j.p[1]) + 5.5 * K} textAnchor="middle" fontSize={14 * K} fontWeight={800} fill="#0B0F14">
+            <g key={j.k} onClick={() => fueToque() && setSel((v) => (v === j.k ? null : j.k))} {...deApartar(`n:${j.k}`)}>
+              <circle cx={cx} cy={cy} r={15 * K} fill={portero ? "#2FBF71" : "#F4F1EA"} stroke={marcado ? "#C8A96B" : "#0B0F14"} strokeWidth={marcado ? 4 : 2.5} />
+              <text x={cx} y={cy + 5.5 * K} textAnchor="middle" fontSize={14 * K} fontWeight={800} fill="#0B0F14">
                 {J?.dorsal ?? ""}
               </text>
               {marcado && J && (
-                <text x={sx(j.p[0])} y={sy(j.p[1]) - 22 * K} textAnchor="middle" fontSize={17 * K} fontWeight={800} fill="#ffffff" stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
+                <text x={cx} y={cy - 22 * K} textAnchor="middle" fontSize={17 * K} fontWeight={800} fill="#ffffff" stroke="#0B0F14" strokeWidth={4} paintOrder="stroke">
                   {J.nombre.split(" ").slice(-1)[0]}
                   {(() => {
                     const v = velGps[j.k]?.[String(parte)]?.[paso];
@@ -1605,15 +1669,18 @@ function Pizarra({
           );
         })}
         {rivales &&
-          rivalesAhora.map((r) => (
-            <g key={`r${r.id}`} opacity={r.vida}>
-              <circle cx={sx(r.x)} cy={sy(r.y)} r={14 * K} fill="#E5484D" stroke="#FFFFFF" strokeWidth={2} strokeDasharray="5 4" />
-              <text x={sx(r.x)} y={sy(r.y) + 5 * K} textAnchor="middle" fontSize={13 * K} fontWeight={800} fill="#FFFFFF">
-                {rivales.dorsal.get(r.id) ?? ""}
-              </text>
-              <title>{`${rivales.nombre.get(r.id) ?? "Rival"} · dónde tocó el balón (Opta), estimado`}</title>
-            </g>
-          ))}
+          rivalesAhora.map((r) => {
+            const [ddx, ddy] = desplaz[`r:${r.id}`] ?? [0, 0];
+            return (
+              <g key={`r${r.id}`} opacity={r.vida} onClick={() => void fueToque()} {...deApartar(`r:${r.id}`)}>
+                <circle cx={sx(r.x) + ddx} cy={sy(r.y) + ddy} r={14 * K} fill="#E5484D" stroke="#FFFFFF" strokeWidth={2} strokeDasharray="5 4" />
+                <text x={sx(r.x) + ddx} y={sy(r.y) + ddy + 5 * K} textAnchor="middle" fontSize={13 * K} fontWeight={800} fill="#FFFFFF">
+                  {rivales.dorsal.get(r.id) ?? ""}
+                </text>
+                <title>{`${rivales.nombre.get(r.id) ?? "Rival"} · dónde tocó el balón (Opta), estimado`}</title>
+              </g>
+            );
+          })}
         {balon && <circle cx={sx(balon[0])} cy={sy(balon[1])} r={8 * Math.sqrt(K)} fill="#FFD84D" stroke="#0B0F14" strokeWidth={2} />}
       </Cesped>
       {rotaAhora && !verVideo && <AvisoTV key={`a-${rotaAhora.desde}`} texto={`Forma rota · ${nombreRotura(rotaAhora)}`} color="#FF5A5A" />}
@@ -1701,6 +1768,22 @@ function Pizarra({
         ))}
         <rect x={f - 1} y={0} width={Math.max(3, P.pasos / 400)} height={34} fill="#ffffff" />
       </svg>
+      {!juega && (
+        <div className="flex flex-wrap items-center gap-2" data-export-hide="">
+          {nApartes > 0 ? (
+            <>
+              <Pastilla color="#E5B23A" titulo="Sólo cambia la imagen que se exporta; las posiciones del GPS y de Opta no se tocan">
+                {nApartes === 1 ? "1 ficha apartada sólo para la imagen" : `${nApartes} fichas apartadas sólo para la imagen`}
+              </Pastilla>
+              <button type="button" onClick={devuelveApartes} className="rounded-full border border-white/15 px-2.5 py-1 text-xs text-white/80 hover:bg-white/10">
+                Devolver a su sitio
+              </button>
+            </>
+          ) : (
+            <span className="text-xs text-white/50">En pausa: arrastra una ficha solapada para que se lea en la imagen exportada (el dato no cambia; al reanudar o cambiar de momento vuelve a su sitio).</span>
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <VideoOpta evento={{ partido: doc.partido, fecha, parte, segundo: Math.round(t) }} etiqueta="Abrir en Opta" descripcion={`Réplica, ${horaDe(t)}`} />
         <span className="min-w-0 flex-1 basis-56 text-xs text-white/50">Rojo arriba: la forma se rompió; amarillo abajo: el rival la castigó. Pincha la línea para saltar; toca una ficha para ver su nombre y su velocidad.</span>

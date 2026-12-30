@@ -90,6 +90,14 @@ import {
 import { leyendaSiglas } from "@/lib/abp/siglas";
 import { esImplicito, porteroPropioDeLaLamina, rivalesDeLaLamina, saqueDeLaLamina } from "@/lib/abp/rivales-implicitos";
 import { esPortero } from "@/lib/abp/pizarra-jugador";
+import {
+  admiteSegunda,
+  asignadosSegunda,
+  balonesEnZonaPortero,
+  sitioDeZona,
+  type ZonaPortero,
+  type ZonaSegunda,
+} from "@/lib/abp/capas-lamina";
 import { enLaLamina, mencionesDe, type Mencion } from "@/lib/abp/menciones";
 
 /* ------------------------------------------------------------------ */
@@ -1563,6 +1571,172 @@ function fichaDebajo(fichas: FichaPizarra[], id: string, p: { x: number; y: numb
   return mejor;
 }
 
+/** Lo que se arrastra de las capas de ayuda (30/12/2026). */
+export type CapaMovible = "portero" | "tam-portero" | ZonaSegunda;
+
+const LETRA_CAPA = "var(--font-barlow, 'Barlow Condensed'), sans-serif";
+
+/**
+ * La zona del portero (30/12/2026): un rectángulo o una elipse a trazos.
+ * Ayuda visual, no un modelo: en rojo cuando el destino de una flecha del
+ * balón cae dentro. Editando, se arrastra y el tirador de la esquina la estira.
+ */
+function CapaZonaPortero({
+  zona,
+  tocada,
+  editable,
+  onPointerDown,
+  onTirador,
+}: {
+  zona: ZonaPortero;
+  tocada: boolean;
+  editable: boolean;
+  onPointerDown: (event: React.PointerEvent) => void;
+  onTirador: (event: React.PointerEvent) => void;
+}) {
+  const color = tocada ? "#FF4D4D" : "#6FA8FF";
+
+  return (
+    <div
+      data-capa-lamina="zona-portero"
+      className="absolute"
+      style={{
+        left: zona.x - zona.w / 2,
+        top: zona.y - zona.h / 2,
+        width: zona.w,
+        height: zona.h,
+        zIndex: 3,
+        borderRadius: zona.forma === "rect" ? 10 : "50%",
+        border: `4px dashed ${color}`,
+        background: tocada ? "rgba(255,77,77,.2)" : "rgba(111,168,255,.16)",
+        pointerEvents: editable ? "auto" : "none",
+        cursor: editable ? "move" : undefined,
+        touchAction: editable ? "none" : undefined,
+      }}
+      onPointerDown={editable ? onPointerDown : undefined}
+      title={editable ? "Arrastra para mover la zona del portero; la esquina la estira" : undefined}
+    >
+      <span
+        style={{
+          position: "absolute",
+          left: "50%",
+          bottom: "100%",
+          transform: "translate(-50%, -6px)",
+          whiteSpace: "nowrap",
+          background: color,
+          color: tocada ? "#FFFFFF" : "#0B1A2E",
+          borderRadius: 8,
+          padding: "2px 10px",
+          fontSize: 22,
+          fontWeight: 800,
+          fontFamily: LETRA_CAPA,
+          letterSpacing: 0.5,
+        }}
+      >
+        {tocada ? "EL BALÓN CAE EN LA ZONA DEL PORTERO" : "ZONA DEL PORTERO"}
+      </span>
+      {editable && (
+        <span
+          aria-hidden
+          data-export-hide
+          onPointerDown={onTirador}
+          style={{
+            position: "absolute",
+            right: -14,
+            bottom: -14,
+            width: 28,
+            height: 28,
+            borderRadius: 6,
+            background: "#FFFFFF",
+            border: `3px solid ${color}`,
+            cursor: "nwse-resize",
+            touchAction: "none",
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Una zona de segunda jugada (30/12/2026): óvalo a trazos con su rótulo y quién va. */
+function CapaZonaSegunda({
+  x,
+  y,
+  rotulo,
+  nombre,
+  foco,
+  editable,
+  onPointerDown,
+}: {
+  x: number;
+  y: number;
+  rotulo: string;
+  nombre: string;
+  foco: boolean;
+  editable: boolean;
+  onPointerDown: (event: React.PointerEvent) => void;
+}) {
+  const libre = !nombre;
+  const color = libre ? "#FF4D4D" : foco ? "#FF5FA2" : "#F3C14B";
+  const W = 210;
+  const H = 96;
+
+  const editar = {
+    pointerEvents: editable ? ("auto" as const) : ("none" as const),
+    cursor: editable ? "move" : undefined,
+    touchAction: editable ? ("none" as const) : undefined,
+  };
+
+  /* El óvalo va bajo las caras; el rótulo, encima de todo (si no, una cara lo tapa). */
+  return (
+    <>
+      <div
+        data-capa-lamina="segunda-jugada"
+        className="absolute"
+        style={{
+          left: x - W / 2,
+          top: y - H / 2,
+          width: W,
+          height: H,
+          zIndex: 4,
+          borderRadius: "50%",
+          border: `4px dashed ${color}`,
+          background: libre ? "rgba(255,77,77,.16)" : "rgba(243,193,75,.14)",
+          ...editar,
+        }}
+        onPointerDown={editable ? onPointerDown : undefined}
+        title={editable ? "Arrastra para mover la zona de caída" : undefined}
+      />
+      <div
+        data-capa-lamina="segunda-jugada-rotulo"
+        className="absolute"
+        style={{
+          left: x,
+          top: y,
+          transform: "translate(-50%, -50%)",
+          whiteSpace: "nowrap",
+          background: "#0F2036",
+          color: "#FFFFFF",
+          border: `3px solid ${color}`,
+          borderRadius: 10,
+          padding: "2px 12px",
+          fontFamily: LETRA_CAPA,
+          textAlign: "center",
+          lineHeight: 1.05,
+          zIndex: 2_700_000,
+          ...editar,
+        }}
+        onPointerDown={editable ? onPointerDown : undefined}
+      >
+        <span style={{ display: "block", fontSize: 18, fontWeight: 700, color, letterSpacing: 0.6 }}>
+          2.ª JUGADA · {rotulo.toLocaleUpperCase("es-ES")}
+        </span>
+        <span style={{ display: "block", fontSize: 26, fontWeight: 800 }}>{libre ? "SIN NADIE" : nombre}</span>
+      </div>
+    </>
+  );
+}
+
 export function TableroSlide({
   slide,
   players,
@@ -1598,7 +1772,14 @@ export function TableroSlide({
   atacantes,
   dato = "",
   origenConsignas = "",
+  onMoverCapa,
 }: {
+  /**
+   * 30/12/2026: arrastrar las capas de ayuda (zonas de segunda jugada y zona
+   * del portero; `tam-portero` es el tirador de su tamaño). Sin esto no se
+   * mueven: proyector, exportaciones y PDF.
+   */
+  onMoverCapa?: (cual: CapaMovible, x: number, y: number) => void;
   /**
    * 17/11/2026 (jueces, ronda 20): con la pizarra sin empezar, las consignas
    * son las de otra jornada («Consignas de la J12 · Gimnàstic»): se dice
@@ -1992,6 +2173,7 @@ export function TableroSlide({
     | { modo: "tirador"; id: string; cual: TiradorTrazo }
     | { modo: "dibujo"; desde: Punto }
     | { modo: "rival"; id: string; dx: number; dy: number }
+    | { modo: "capa"; cual: CapaMovible; dx: number; dy: number }
     | null
   >(null);
 
@@ -2160,6 +2342,16 @@ export function TableroSlide({
         return;
       }
 
+      if (activo.modo === "capa") {
+        onMoverCapa?.(
+          activo.cual,
+          Math.round(Math.max(0, Math.min(TABLERO_W, p.x - activo.dx))),
+          Math.round(Math.max(CABECERA_H, Math.min(TABLERO_H, p.y - activo.dy))),
+        );
+
+        return;
+      }
+
       if (activo.modo === "rival") {
         onMoverRival?.(
           activo.id,
@@ -2276,7 +2468,25 @@ export function TableroSlide({
       window.removeEventListener("pointerup", suelta);
       window.removeEventListener("pointercancel", suelta);
     };
-  }, [onMover, onCambiarTrazo, onCrearTrazo, onMoverRival, onSoltarSobre, alLienzo, setBorrador]);
+  }, [onMover, onCambiarTrazo, onCrearTrazo, onMoverRival, onMoverCapa, onSoltarSobre, alLienzo, setBorrador]);
+
+  /* Las capas de ayuda (30/12/2026): se arrastran sólo editando, con «Mover». */
+  const capasEditables = Boolean(onMoverCapa) && !soloVer && tiempo == null && hastaFase == null && !destacado && herramienta === "mover";
+  const empiezaCapa = (event: React.PointerEvent, cual: CapaMovible, desde: Punto) => {
+    if (!capasEditables) return;
+
+    const p = alLienzo(event.clientX, event.clientY);
+
+    if (!p) return;
+
+    arrastre.current = { modo: "capa", cual, dx: p.x - desde.x, dy: p.y - desde.y };
+    onPasoNuevo?.();
+    onSeleccionar(null);
+    onElegirTrazo?.(null);
+    onElegirRival?.(null);
+    event.stopPropagation();
+    event.preventDefault();
+  };
 
   const puestos = puestosDe(slide);
 
@@ -2800,6 +3010,42 @@ export function TableroSlide({
           />
           );
         })}
+
+        {/* Zona del portero (30/12/2026): ayuda visual; en rojo si el balón cae dentro. */}
+        {slide.zonaPortero?.activa && !destacado && (
+          <CapaZonaPortero
+            zona={slide.zonaPortero}
+            tocada={balonesEnZonaPortero(slide).length > 0}
+            editable={capasEditables}
+            onPointerDown={(event) => empiezaCapa(event, "portero", { x: slide.zonaPortero!.x, y: slide.zonaPortero!.y })}
+            onTirador={(event) =>
+              empiezaCapa(event, "tam-portero", { x: slide.zonaPortero!.x + slide.zonaPortero!.w / 2, y: slide.zonaPortero!.y + slide.zonaPortero!.h / 2 })
+            }
+          />
+        )}
+
+        {/* Segunda jugada del córner (30/12/2026): las zonas del rechace con su jugador. */}
+        {admiteSegunda(slide.plantilla) &&
+          slide.segunda?.activa &&
+          asignadosSegunda(slide)
+            .filter((zona) => !destacado || zona.playerId === destacado)
+            .map((zona) => {
+              const sitio = sitioDeZona(slide, zona.key);
+              const jugador = zona.playerId ? players.get(zona.playerId) : undefined;
+
+              return (
+                <CapaZonaSegunda
+                  key={`segunda-${zona.key}`}
+                  x={sitio.x}
+                  y={sitio.y}
+                  rotulo={zona.corto}
+                  nombre={jugador ? jugador.apodo || jugador.nombre.split(/\s+/)[0] || "" : ""}
+                  foco={Boolean(destacado)}
+                  editable={capasEditables}
+                  onPointerDown={(event) => empiezaCapa(event, zona.key, sitio)}
+                />
+              );
+            })}
 
         {/* Campograma de caídas del coding del rival (28/10/2026): bolas con su cuenta. */}
         {(slide.caidas ?? []).map((caida, i) => {

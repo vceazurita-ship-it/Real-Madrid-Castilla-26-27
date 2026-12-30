@@ -346,6 +346,17 @@ export const ACTUALIZACIONES: Actualizacion[] = [
     enlace: "/data-analisis",
   },
   {
+    clave: "decisiones-video",
+    nombre: "Decisiones con balón en vídeo",
+    alimenta: "El bloque «En vídeo» de Decisiones con balón (sólo administrador): el pase pintado sobre la tele",
+    fuente: "El vídeo de Opta de cada pase y el motor de visión del ordenador del club (jugadores y campo leídos de la imagen)",
+    cuando: "Cada noche (con la jornada)",
+    grupo: "jornada",
+    cadaHoras: 24,
+    docs: ["decisiones-video:indice"],
+    enlace: "/laboratorio/decisiones",
+  },
+  {
     clave: "radar",
     nombre: "Radar semanal de novedades",
     alimenta: "El Radar semanal (sólo admin): lo nuevo de GitHub, X, Opta/Wyscout/Hudl, Next/React/ONNX y metodología, con «Hazlo»",
