@@ -22,15 +22,15 @@ import { terminado } from "@/lib/opta-archivo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { anclaPedida } from "@/lib/ancla-pedida";
 
-import { COMPARADO, ORO, tinta } from "@/components/data/graficas";
 import { EtiquetaEquipo } from "@/components/data/visual/EtiquetaEquipo";
 import { useAsoma } from "@/hooks/useAsoma";
 import { traeDocOpta, useDocsOpta } from "@/hooks/useDocsOpta";
 import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
 import { NOMBRE_CASTILLA } from "@/lib/opta-analisis";
 import { casaEquipo } from "@/lib/opta-eventos";
-import { LARGO, mediaResumenes, resumenLineas, type CifrasLineas, type Modo, type ResumenLineas } from "@/lib/sala/lineas";
+import { mediaResumenes, resumenLineas, type CifrasLineas, type Modo, type ResumenLineas } from "@/lib/sala/lineas";
 import { partidoDe, type DocPartido } from "@/lib/sala/modelo";
+import { LaminaLineasSala, TramosRival, type PartidoRival } from "@/components/rivals/LineasRivalSala";
 
 type PartidoArchivo = { partido?: string; fecha?: string; equipos?: string[] };
 type Archivo = { partidos?: PartidoArchivo[] };
@@ -102,7 +102,13 @@ function Indice({ equipo }: { equipo: string }) {
       ultimos.forEach((id) => ids.add(id));
     }
     if (!suyos.get(rivalId)?.length) return null;
-    return { rivalId, nombreRival, suyos, ids: [...ids].sort() };
+    /* 30/12/2026: sus partidos con fecha y rival, para la lámina de la sala (partido a partido). */
+    const porId = new Map(partidos.map((p) => [String(p.partido), p]));
+    const partidosRival: PartidoRival[] = (suyos.get(rivalId) ?? []).map((id) => {
+      const p = porId.get(id);
+      return { id, fecha: String(p?.fecha ?? ""), contra: (p?.equipos ?? []).find((e) => e !== nombreRival) ?? "" };
+    });
+    return { rivalId, nombreRival, suyos, ids: [...ids].sort(), partidosRival };
   }, [tEquipos, archivo, equipo]);
   if (!plan) return null;
   return <Bloque {...plan} />;
@@ -180,7 +186,7 @@ const mediana = (xs: number[]) => {
 };
 const CLAVES: (keyof CifrasLineas)[] = ["def", "med", "del", "defMed", "medDel", "bloque", "anchoDef", "anchoMed", "altura", "presion", "largo"];
 
-function Bloque({ rivalId, nombreRival, suyos, ids }: { rivalId: string; nombreRival: string; suyos: Map<string, string[]>; ids: string[] }) {
+function Bloque({ rivalId, nombreRival, suyos, ids, partidosRival }: { rivalId: string; nombreRival: string; suyos: Map<string, string[]>; ids: string[]; partidosRival: PartidoRival[] }) {
   const [modo, setModo] = useState<Modo>("con");
   const { porId, listo } = useResumenes(ids);
 
@@ -276,6 +282,7 @@ function Bloque({ rivalId, nombreRival, suyos, ids }: { rivalId: string; nombreR
   }
 
   return (
+    <>
     <section aria-label="Sus líneas" className="portada-tarjeta portada-entra mt-8 min-w-0 px-4 py-4 sm:px-5">
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">
         Sus líneas · altura y metros entre líneas
@@ -306,21 +313,8 @@ function Bloque({ rivalId, nombreRival, suyos, ids }: { rivalId: string; nombreR
         ))}
       </div>
 
-      <figure className="portada-celda m-0 mt-3 min-w-0 p-3">
-        <Campo
-          modo={modo}
-          filas={[
-            { nombre: nombreRival, c: r, color: ORO },
-            ...(c ? [{ nombre: NOMBRE_CASTILLA, c, color: COMPARADO }] : []),
-            ...(conLiga ? [{ nombre: "Mediana de su liga", c: lg as CifrasLineas, color: tinta(0.55), liga: true }] : []),
-          ]}
-        />
-        <figcaption className="mt-2 text-[12px] text-white/60">
-          {modo === "con"
-            ? "Cada fila, su portería a la izquierda: los tres puntos son centrales, medio y delantera; el número, metros desde su portería."
-            : "Cada fila, su portería a la izquierda: la barra es la franja donde pasan 6 de cada 10 acciones defensivas; la raya, la altura del bloque; el número de la derecha, hasta dónde presiona."}
-        </figcaption>
-      </figure>
+      {/* 30/12/2026 (el analista: «las distancias de bloque me gustan más como en la sala»): la lámina de la sala, partido a partido. */}
+      <LaminaLineasSala partidos={partidosRival} rivalId={rivalId} fase={modo === "sin" ? "sin" : "con"} suele={datos.rival.c[modo]} nSuele={datos.rival.n} />
 
       <div className="mt-3 overflow-x-auto">
         <table className="w-full min-w-[320px] text-left text-[13px]">
@@ -377,84 +371,8 @@ function Bloque({ rivalId, nombreRival, suyos, ids }: { rivalId: string; nombreR
         </div>
       )}
     </section>
-  );
-}
-
-/* Una fila por equipo en un campo de 105 m. Con balón, los tres puntos (centrales, medio, delantera) unidos; sin balón, la franja de sus acciones defensivas. */
-function Campo({ filas, modo }: { filas: { nombre: string; c: CifrasLineas; color: string; liga?: boolean }[]; modo: Modo }) {
-  if (modo === "sin") return <CampoSin filas={filas} />;
-  const alto = 14;
-  const A = filas.length * alto + 6;
-  const linea = { stroke: tinta(0.3), fill: "none", strokeWidth: 0.35 } as const;
-  return (
-    <svg viewBox={`-2 -6 ${LARGO + 4} ${A + 8}`} className="grafico-cabe block h-auto w-full" role="img" aria-label={filas.map((f) => `${f.nombre}: defensa ${f.c.def != null ? dec(f.c.def) : "—"}, bloque ${f.c.bloque != null ? dec(f.c.bloque) : "—"}`).join("; ")}>
-      <rect x={0} y={0} width={LARGO} height={A} style={{ fill: tinta(0.04) }} />
-      <rect x={0} y={0} width={LARGO} height={A} style={linea} />
-      <line x1={LARGO / 2} y1={0} x2={LARGO / 2} y2={A} style={linea} />
-      <text x={1} y={-1.8} style={{ fill: tinta(0.5), fontSize: 2.6, fontWeight: 700 }}>SU PORTERÍA</text>
-      <text x={LARGO - 1} y={-1.8} textAnchor="end" style={{ fill: tinta(0.5), fontSize: 2.6, fontWeight: 700 }}>ATACA →</text>
-      {filas.map((f, i) => {
-        const y = 4 + i * alto + 4;
-        const pts = [f.c.def, f.c.med, f.c.del];
-        const hay = pts.filter((v): v is number => v != null);
-        return (
-          <g key={f.nombre}>
-            <text x={1.2} y={y - 3.2} style={{ fill: tinta(0.75), fontSize: 2.8, fontWeight: 700 }}>
-              {f.nombre}
-            </text>
-            {hay.length >= 2 && <line x1={Math.min(...hay)} y1={y} x2={Math.max(...hay)} y2={y} style={{ stroke: f.color, strokeWidth: 2.2, opacity: 0.45, strokeLinecap: "round" }} />}
-            {pts.map((v, k) =>
-              v == null ? null : (
-                <g key={k}>
-                  <circle cx={v} cy={y} r={1.8} style={{ fill: f.color, stroke: f.liga ? "none" : tinta(0.9), strokeWidth: 0.3 }} />
-                  <text x={v} y={y + 5} textAnchor="middle" style={{ fill: tinta(0.7), fontSize: 2.5, fontWeight: 700 }}>
-                    {Math.round(v)}
-                  </text>
-                </g>
-              ),
-            )}
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
-/* Sin balón: la franja donde pasan 6 de cada 10 acciones defensivas, la altura del bloque (raya) y hasta dónde presiona (número). */
-function CampoSin({ filas }: { filas: { nombre: string; c: CifrasLineas; color: string; liga?: boolean }[] }) {
-  const alto = 14;
-  const A = filas.length * alto + 6;
-  const linea = { stroke: tinta(0.3), fill: "none", strokeWidth: 0.35 } as const;
-  return (
-    <svg viewBox={`-2 -6 ${LARGO + 4} ${A + 8}`} className="grafico-cabe block h-auto w-full" role="img" aria-label={filas.map((f) => `${f.nombre}: bloque a ${f.c.altura != null ? dec(f.c.altura) : "sin dato"}, presiona hasta ${f.c.presion != null ? dec(f.c.presion) : "sin dato"}`).join("; ")}>
-      <rect x={0} y={0} width={LARGO} height={A} style={{ fill: tinta(0.04) }} />
-      <rect x={0} y={0} width={LARGO} height={A} style={linea} />
-      <line x1={LARGO / 2} y1={0} x2={LARGO / 2} y2={A} style={linea} />
-      <text x={1} y={-1.8} style={{ fill: tinta(0.5), fontSize: 2.6, fontWeight: 700 }}>SU PORTERÍA</text>
-      <text x={LARGO - 1} y={-1.8} textAnchor="end" style={{ fill: tinta(0.5), fontSize: 2.6, fontWeight: 700 }}>ATACA →</text>
-      {filas.map((f, i) => {
-        const y = 4 + i * alto + 4;
-        const { altura, presion, largo } = f.c;
-        return (
-          <g key={f.nombre}>
-            <text x={1.2} y={y - 3.2} style={{ fill: tinta(0.75), fontSize: 2.8, fontWeight: 700 }}>
-              {f.nombre}
-            </text>
-            {altura != null && presion != null && largo != null && (
-              <>
-                <rect x={presion - largo} y={y - 1.6} width={largo} height={3.2} rx={1} style={{ fill: f.color, opacity: f.liga ? 0.5 : 0.8 }} />
-                <line x1={altura} y1={y - 2.6} x2={altura} y2={y + 2.6} style={{ stroke: tinta(0.95), strokeWidth: 0.6 }} />
-                <text x={altura} y={y + 5.2} textAnchor="middle" style={{ fill: tinta(0.7), fontSize: 2.5, fontWeight: 700 }}>
-                  {Math.round(altura)}
-                </text>
-                <text x={presion + 1} y={y + 0.9} style={{ fill: tinta(0.75), fontSize: 2.5, fontWeight: 700 }}>
-                  {Math.round(presion)}
-                </text>
-              </>
-            )}
-          </g>
-        );
-      })}
-    </svg>
+    {/* 30/12/2026: dónde roba y cuándo llega por tramos de 15′, como en la sala. */}
+    <TramosRival partidos={partidosRival} rivalId={rivalId} nombre={nombreRival} />
+    </>
   );
 }

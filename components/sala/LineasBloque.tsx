@@ -24,7 +24,7 @@ import { Lineas as LineasCampo, NombreEquipo, Panel, Pastilla, S } from "@/compo
 import { ANCHO, LARGO, UMBRAL_M, anchoComparable, cifras, conclusion, difRedondeada, lineasDe, lineasPorParte, type CifrasLineas, type Lineas, type Modo, type Papel, type Suele } from "@/lib/sala/lineas";
 import { nombreEquipoCorto, rotuloJugador, type Lado, type Partido, type Ventana } from "@/lib/sala/modelo";
 
-type Fase = Exclude<Modo, "todas">;
+export type Fase = Exclude<Modo, "todas">;
 const FASES: { k: Fase; t: string; d: string }[] = [
   { k: "con", t: "Con balón", d: "cómo se coloca cuando tiene el balón: pases, conducciones, regates, remates y toques" },
   { k: "sin", t: "Sin balón", d: "dónde defiende: entradas, intercepciones, recuperaciones, despejes y duelos defensivos" },
@@ -172,7 +172,7 @@ function EstructuraSala({ p, t, v, orden }: { p: Partido; t: number; v: Ventana;
   );
 }
 
-function ComoSeLee({ fase, nSuele }: { fase: Fase; nSuele: number }) {
+export function ComoSeLee({ fase, nSuele }: { fase: Fase; nSuele: number }) {
   return (
     <details className="mt-2 rounded-lg px-3 py-2 text-[13.5px] leading-6" style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${S.borde}`, color: S.suave }}>
       <summary className="cursor-pointer font-semibold" style={{ color: S.texto }}>
@@ -197,7 +197,7 @@ function ComoSeLee({ fase, nSuele }: { fase: Fase; nSuele: number }) {
   );
 }
 
-function Equipo({ p, l, fase, hoy, suele, nSuele = 0 }: { p: Partido; l: Lado; fase: Fase; hoy: Lineas; suele: CifrasLineas | null; nSuele?: number }) {
+export function Equipo({ p, l, fase, hoy, suele, nSuele = 0 }: { p: Partido; l: Lado; fase: Fase; hoy: Lineas; suele: CifrasLineas | null; nSuele?: number }) {
   const color = l === "L" ? p.local.color : p.visitante.color;
   const c = cifras(hoy);
   if (!hoy.jugadores.length) return null;
@@ -338,7 +338,7 @@ function Equipo({ p, l, fase, hoy, suele, nSuele = 0 }: { p: Partido; l: Lado; f
 }
 
 /** 1.ª parte contra 2.ª: con balón, de los centrales a la delantera; sin balón, la franja de sus acciones defensivas. */
-function PorPartes({ p, partes, orden, fase }: { p: Partido; partes: ReturnType<typeof lineasPorParte>; orden: Lado[]; fase: Fase }) {
+export function PorPartes({ p, partes, orden, fase }: { p: Partido; partes: ReturnType<typeof lineasPorParte>; orden: Lado[]; fase: Fase }) {
   /* De cada equipo y parte: dónde empieza y acaba el bloque y la marca del medio (o de la altura). */
   const tramo = (r: Lineas | null) => {
     if (!r) return null;
