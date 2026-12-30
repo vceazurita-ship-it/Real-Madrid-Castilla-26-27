@@ -119,6 +119,40 @@ const norm = (s: string) =>
 
 export type FilaHoja = { ID_JUGADOR: string; JUGADOR: string; "NOMBRE DEPORTIVO"?: string; DORSAL?: unknown; EDAD?: unknown; ALTURA?: unknown; FOTO?: string; ESTADO?: string };
 
+/* ------------------------------------------------------------------ */
+/*  ENTRENADORES (30/12/2026)                                          */
+/* ------------------------------------------------------------------ */
+
+/** El historial de entrenadores de un equipo (su robots.txt lo permite). */
+export const urlEntrenadoresTM = (e: { id: number; slug: string }) => `https://www.transfermarkt.es/${e.slug}/mitarbeiterhistorie/verein/${e.id}`;
+
+export type EntrenadorTM = { nombre: string; nacimiento: string | null; /** AAAA-MM-DD */ desde: string; /** AAAA-MM-DD; null si sigue */ hasta: string | null; partidos: number | null; ppp: number | null };
+
+/**
+ * Lee la tabla «Comienzo / Salida» del historial, de más reciente a más antiguo.
+ * Cada entrenador es un <tr class="odd|even"> con una tabla dentro (foto, nombre, nacimiento).
+ */
+export function leeEntrenadoresTM(html: string): EntrenadorTM[] {
+  const i = html.indexOf('<table class="items"');
+  if (i < 0) return [];
+  const fin = html.indexOf("</tbody>", i);
+  const tabla = html.slice(i, fin > 0 ? fin : undefined);
+  const out: EntrenadorTM[] = [];
+  for (const fila of tabla.split(/<tr class="(?:odd|even)"/).slice(1)) {
+    /* El nombre va en el enlace con title (el primero es la foto, sin texto). */
+    const nombre = limpia(fila.match(/<a title="([^"]+)"[^>]*href="[^"]*\/profil\/trainer\//)?.[1] ?? "");
+    if (!nombre) continue;
+    /* Fechas por orden: nacimiento, comienzo y, si ya se fue, salida. */
+    const todas = [...fila.matchAll(/\d{2}\/\d{2}\/\d{4}/g)].map((m) => fechaIso(m[0])!);
+    if (todas.length < 2) continue;
+    const [nacimiento, desde, hasta] = todas;
+    const partidos = fila.match(/leistungsdatenDetail[^>]*>(\d+)</)?.[1];
+    const ppp = fila.match(/>(\d+,\d+)\s*</)?.[1];
+    out.push({ nombre, nacimiento: nacimiento ?? null, desde, hasta: hasta ?? null, partidos: partidos ? Number(partidos) : null, ppp: ppp ? Number(ppp.replace(",", ".")) : null });
+  }
+  return out.filter((e, k) => out.findIndex((o) => o.nombre === e.nombre && o.desde === e.desde) === k);
+}
+
 export const alturaHoja = (v: unknown) => {
   const n = Number(String(v ?? "").replace(/[^\d]/g, ""));
   return n >= 150 && n <= 215 ? n : null;

@@ -91,6 +91,17 @@ export const ACTUALIZACIONES: Actualizacion[] = [
     enlace: "/rivals",
   },
   {
+    clave: "entrenadores-rivales",
+    nombre: "Entrenador de cada rival y desde cuándo",
+    alimenta: "El filtro «Temporada entera / Desde el cambio del último entrenador» de Cómo juega",
+    fuente: "Historial de entrenadores de Transfermarkt (las actas de la RFEF lo traen, pero su web prohíbe la entrada a programas; Opta y Wyscout no lo dan), con Opta para contar sus partidos desde el cambio",
+    cuando: "Cada lunes a las 6:30 (tarea «RMCF Castilla - Entrenadores rivales»)",
+    grupo: "semanal",
+    cadaHoras: 24 * 8,
+    docs: ["rivals:entrenadores"],
+    enlace: "/scout-rival-collective",
+  },
+  {
     clave: "castilla-besoccer",
     nombre: "Nuestra plantilla en BeSoccer",
     alimenta: "El enlace a su ficha de BeSoccer, la foto y el nombre completo de cada jugador en las fichas individuales",

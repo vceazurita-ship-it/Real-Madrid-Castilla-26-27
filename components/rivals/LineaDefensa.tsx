@@ -13,6 +13,7 @@
  * Nada se pide hasta que asoma; si sólo ha jugado de una manera, no se pinta.
  */
 
+import { recortaFilas, useRecorte } from "@/lib/rivals/recorte-partidos";
 import { useEffect, useMemo, useState } from "react";
 
 import { MEJOR, PEOR } from "@/components/data/graficas";
@@ -76,7 +77,9 @@ function useLiga() {
       vivo = false;
     };
   }, []);
-  return filas;
+  /* Cómo juega «desde el cambio de entrenador» (30/12/2026). */
+  const recorte = useRecorte();
+  return useMemo(() => (filas ? recortaFilas(recorte, filas) : filas), [recorte, filas]);
 }
 
 function Bloque({ equipo }: { equipo: string }) {

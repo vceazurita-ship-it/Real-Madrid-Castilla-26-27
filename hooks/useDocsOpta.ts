@@ -12,6 +12,20 @@
  */
 
 import { useEffect, useState } from "react";
+import { recortaDocOpta, useRecorte, type Recorte } from "@/lib/rivals/recorte-partidos";
+
+/* El documento recortado, recordado por documento y recorte: misma referencia
+   en cada render (los useMemo de los bloques no se recalculan en bucle). */
+const recortes = new WeakMap<object, Map<string, unknown>>();
+function recortaDoc(clave: string, doc: unknown, r: NonNullable<Recorte>): unknown {
+  /* Los de un partido suelto (evento a evento) ya llegan filtrados por qué ids se piden. */
+  if (!doc || typeof doc !== "object" || /^opta:directo:(?!archivo$)/.test(clave)) return doc;
+  const k = `${r.equipo}|${r.desde}|${r.fuera.size}`;
+  let m = recortes.get(doc);
+  if (!m) recortes.set(doc, (m = new Map()));
+  if (!m.has(k)) m.set(k, recortaDocOpta(r, doc));
+  return m.get(k);
+}
 
 import { traeOpta } from "@/lib/opta";
 
@@ -98,5 +112,8 @@ export function useDocsOpta<T extends unknown[]>(...claves: string[]): { docs: {
   const enCache = lista.every((c) => listos.has(c));
   const docs = enCache ? lista.map((c) => listos.get(c) ?? null) : llegados?.firma === firma ? llegados.docs : lista.map(() => null);
   const cargando = !enCache && llegados?.firma !== firma;
-  return { docs: docs as { [K in keyof T]: T[K] | null }, cargando };
+  /* Cómo juega «desde el cambio de entrenador» (30/12/2026): sin contexto, tal cual. */
+  const recorte = useRecorte();
+  const recortados = recorte ? lista.map((c, k) => recortaDoc(c, docs[k], recorte)) : docs;
+  return { docs: recortados as { [K in keyof T]: T[K] | null }, cargando };
 }

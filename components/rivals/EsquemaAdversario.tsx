@@ -14,6 +14,7 @@
  * `lib/rivals/esquema-adversario.ts`. Nada se pide hasta que asoma.
  */
 
+import { recortaFilas, useRecorte } from "@/lib/rivals/recorte-partidos";
 import { useEffect, useMemo, useState } from "react";
 
 import { MEJOR, PEOR } from "@/components/data/graficas";
@@ -72,7 +73,9 @@ function useLiga() {
       vivo = false;
     };
   }, []);
-  return filas;
+  /* Cómo juega «desde el cambio de entrenador» (30/12/2026). */
+  const recorte = useRecorte();
+  return useMemo(() => (filas ? recortaFilas(recorte, filas) : filas), [recorte, filas]);
 }
 
 /** Nuestro dibujo, de las fichas del tablero de los onces; si no se lee, el del nombre del tablero. */

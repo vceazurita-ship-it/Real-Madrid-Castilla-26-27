@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { olvidaDocsOpta } from "@/hooks/useDocsOpta";
+import { recortaTabla, useRecorte } from "@/lib/rivals/recorte-partidos";
 import { aObjetos, DOCS_OPTA, traeOpta, type MetaOpta, type TablaOpta } from "@/lib/opta";
 import { catalogoDe, gruposDe, type Fila } from "@/lib/opta-analisis";
 
@@ -109,19 +110,21 @@ export function useOpta() {
     return () => window.removeEventListener(EVENTO_RECARGA, otraVez);
   }, []);
 
+  const recorte = useRecorte();
   const datos = useMemo<DatosOpta | null>(() => {
     if (!crudo) return null;
+    const partidos = recortaTabla(recorte, crudo.partidos);
     return {
       meta: crudo.meta,
       catalogo: catalogoDe(crudo.meta),
       equipos: aObjetos(crudo.equipos),
-      partidos: aObjetos(crudo.partidos),
+      partidos: aObjetos(partidos),
       jugadores: aObjetos(crudo.jugadores),
       castilla: aObjetos(crudo.castilla),
       castillaPartidos: aObjetos(crudo.castillaPartidos),
       grupos: gruposDe(crudo.partidos),
     };
-  }, [crudo]);
+  }, [crudo, recorte]);
 
   return { datos, cargando: crudo === null, recarga };
 }

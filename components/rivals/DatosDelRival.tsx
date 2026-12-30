@@ -28,6 +28,7 @@
  * los remates (≈3 MB) sólo al abrir su pestaña.
  */
 
+import { recortaFilas, useRecorte } from "@/lib/rivals/recorte-partidos";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Flame, Swords } from "lucide-react";
@@ -124,7 +125,10 @@ function useWyscout() {
       vivo = false;
     };
   }, []);
-  return { wys: datos, cargando: datos === null };
+  /* Cómo juega «desde el cambio de entrenador» (30/12/2026). */
+  const recorte = useRecorte();
+  const wys = useMemo(() => (datos && recorte ? { ...datos, liga: recortaFilas(recorte, datos.liga) } : datos), [datos, recorte]);
+  return { wys, cargando: datos === null };
 }
 
 /*

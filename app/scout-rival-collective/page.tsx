@@ -120,6 +120,7 @@ import { SegunMarcador } from "@/components/rivals/SegunMarcador";
 import { AvisoLento } from "@/components/rivals/AvisoLento";
 import { useRivalRapido } from "@/hooks/useRivalRapido";
 import { TiraJornadas } from "@/components/rivals/TiraJornadas";
+import { FiltroEntrenador, RecorteProveedor } from "@/components/rivals/FiltroEntrenador";
 import { useRivalInforme } from "@/hooks/useRivalInforme";
 import { findInforme } from "@/lib/rivals/informe";
 import { useDuelosClave } from "@/hooks/useDuelosClave";
@@ -456,7 +457,16 @@ function enlacePlanDePartido(rival: Rival | null) {
     : "/match-preparation";
 }
 
+/* 30/12/2026: «temporada entera» o «desde el cambio de entrenador» llega a toda la pantalla por contexto. */
 export default function ScoutRivalCollective() {
+  return (
+    <RecorteProveedor>
+      <ComoJuega />
+    </RecorteProveedor>
+  );
+}
+
+function ComoJuega() {
   /* La fecha del partido, la de BeSoccer (29/10/2026, experto de fútbol): la
      hoja trae «…T23:00:00Z» (el 1/11 en Madrid) y se juega el sábado 31/10.
      Sólo cambia lo que se ve; el campo FECHA de la hoja no se toca. */
@@ -1728,6 +1738,9 @@ export default function ScoutRivalCollective() {
               todoEnMas
             />
           )}
+
+          {/* 30/12/2026: temporada entera o desde el cambio del último entrenador, para todos los bloques. */}
+          {equipoActivo && rivalActivo?.ID && !modoEdicion && <FiltroEntrenador rivalId={String(rivalActivo.ID)} equipo={equipoActivo} />}
 
           {/* 29/10/2026: J1…Jn con el resultado de cada jornada del rival. */}
           {equipoActivo && <TiraJornadas equipo={equipoActivo} />}

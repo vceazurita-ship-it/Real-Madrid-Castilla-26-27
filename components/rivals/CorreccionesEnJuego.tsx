@@ -14,6 +14,7 @@
  * últimos 8) dice cuándo y en qué orden. Cuentas en `lib/rivals/correcciones-juego.ts`.
  */
 
+import { recortaFilas, useRecorte } from "@/lib/rivals/recorte-partidos";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { MEJOR, PEOR } from "@/components/data/graficas";
@@ -100,7 +101,9 @@ function useWyscout(equipo: string) {
       vivo = false;
     };
   }, [equipo]);
-  return filas;
+  /* Cómo juega «desde el cambio de entrenador» (30/12/2026). */
+  const recorte = useRecorte();
+  return useMemo(() => (filas ? recortaFilas(recorte, filas) : filas), [recorte, filas]);
 }
 
 function Indice({ equipo }: { equipo: string }) {
