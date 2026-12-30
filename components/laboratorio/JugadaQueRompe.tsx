@@ -30,6 +30,7 @@ import {
 
 import { useProximoRival } from "@/components/data/ClasificacionJusta";
 import { Cesped, sx, sy } from "@/components/condicional/Secuencias";
+import { useComoTele } from "@/lib/sentido-tele";
 import {
   AMARILLO,
   EstelaVel,
@@ -1676,8 +1677,12 @@ function Campo({
       .map((h) => h.texto),
   );
 
+  /* 30/12/2026: como en la tele (el campo dibuja atacando a la derecha al equipo de la jugada). */
+  const tele = useComoTele(jugada.partido, jugada.parte, jugada.equipo !== NOMBRE_CASTILLA_DIRECTO);
+
   return (
     <Cesped
+      comoTele={tele}
       etiqueta={`La jugada de ${jugada.jugador}, ${minutoTexto(jugada.minuto, jugada.parte)}`}
       compacto={!grande}
     >
@@ -2488,6 +2493,7 @@ function SalaGps({
   /* La estela del que rompe, del color de su velocidad (estimada por la posición). */
   const vRastro = gps.rastroVel(jugada.t0, Math.min(t, jugada.tSuyo));
   const acompanan = new Set(gps.lectura?.acompanan ?? []);
+  const tele = useComoTele(jugada.partido, jugada.parte);
   return (
     <div
       className="siempre-oscuro overflow-hidden rounded-2xl"
@@ -2504,6 +2510,7 @@ function SalaGps({
           title="Volver al inicio de la jugada"
         >
           <Cesped
+            comoTele={tele}
             etiqueta={`Los nuestros por GPS en la jugada de ${jugada.jugador}`}
             compacto
           >

@@ -2875,3 +2875,6 @@ body:has(.sala-raiz) .aviso-tareas { display: none; }
 /* El morado del Castilla como texto en el buscador (ficha de equipo), legible en modo día. */
 :root[data-theme="light"] [class~="text-[#8E7CF0]"] { color: #5B47C9; }
 
+
+/* Campo 2D girado como en la tele (lib/sentido-tele.ts, 30/12/2026): los textos de dentro se quedan derechos. */
+.cesped-espejo text:not([transform]) { transform-box: fill-box; transform-origin: center; transform: rotate(180deg); }

@@ -153,8 +153,56 @@ for (const a of nuestros.slice(0, SOLO ? 1 : N_PARTIDOS)) {
   toma([...suyos.filter((s) => s.traslada && s.trHabitual < 0.2)].sort((x, y) => x.trHabitual - y.trHabitual), "traslada", CUANTOS.traslada * 3);
   toma([...suyos.filter((s) => s.ok && s.progresivo && !s.pr)].sort((x, y) => y.decision - x.decision), "mejor", CUANTOS.mejor * 3);
 }
+
+/*
+| COMO EN LA TELE (30/12/2026). Con la homografía de cada corte publicado se
+| sabe a qué lado ataca el Castilla en la imagen de esa parte; la otra parte, al
+| revés (la cámara no se mueve). Va al doc `sentido-tele`, que leen los campos
+| 2D de la Réplica, Gol explicado y Rompe líneas (lib/sentido-tele.ts).
+*/
+const proyecta = (h, x, y) => {
+  const w = h[6] * x + h[7] * y + 1;
+  return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w];
+};
+function ladoEnTele(doc) {
+  const L = doc?.campo?.largo, W = doc?.campo?.ancho, hv = doc?.imagen?.hv ?? [];
+  if (!L || !W) return null;
+  let votos = 0;
+  for (const h of hv) {
+    if (!h) continue;
+    const a = proyecta(h, L * 0.4, W / 2), b = proyecta(h, L * 0.6, W / 2);
+    if (Number.isFinite(a[0]) && Number.isFinite(b[0])) votos += b[0] > a[0] ? 1 : -1;
+  }
+  return votos > 0 ? "der" : votos < 0 ? "izq" : null;
+}
+async function apuntaSentido() {
+  if (EN_SECO) return;
+  try {
+    const sent = (await leeDoc("sentido-tele")) ?? {};
+    sent.partidos ??= {};
+    let cambia = 0;
+    for (const [clave, c] of Object.entries(indice.clips)) {
+      if (!c.video || c.estado === "descartada" || c.estado === "sin vídeo") continue;
+      const [partido, parte] = clave.split("|");
+      if (sent.partidos[partido]?.[parte]) continue;
+      const lado = ladoEnTele(await leeDoc(claveDoc(clave)));
+      if (!lado) continue;
+      const otro = lado === "der" ? "izq" : "der";
+      sent.partidos[partido] = { ...(sent.partidos[partido] ?? {}), [parte]: lado, ...(parte === "1" && !sent.partidos[partido]?.["2"] ? { 2: otro } : parte === "2" && !sent.partidos[partido]?.["1"] ? { 1: otro } : {}) };
+      cambia++;
+    }
+    if (cambia) {
+      sent.actualizado = new Date().toISOString();
+      await guardaDoc("sentido-tele", "decisiones", sent);
+      console.log(`Como en la tele: ${cambia} partes nuevas (${Object.keys(sent.partidos).length} partidos con lado).`);
+    }
+  } catch (e) {
+    console.log(`Como en la tele: no se ha podido apuntar (${e?.message ?? e}).`);
+  }
+}
 const pendientes = elegidos.filter((e) => !indice.clips[e.clave]);
 console.log(`Partidos: ${nuestros.slice(0, SOLO ? 1 : N_PARTIDOS).map((p) => p.fecha).join(", ")}. Pases elegidos: ${elegidos.length}, por hacer: ${pendientes.length}. Tope ${MINUTOS} min.${EN_SECO ? " EN SECO." : ""}`);
+if (!pendientes.length) await apuntaSentido();
 if (!pendientes.length) await fin(0, `nada nuevo (${Object.keys(indice.clips).length} pases ya en vídeo)`);
 
 const { conectaOpta, abreChromeOpta } = await import("./opta-ssql.mjs");
@@ -291,5 +339,6 @@ for (const s of pendientes) {
   await guardaDoc(INDICE, "decisiones", indice);
 }
 opta.cierra?.();
+await apuntaSentido();
 
 await fin(fallos && !hechos ? 1 : 0, `${hechos} pases en vídeo (${publicados} publicados, ${descartados} descartados por calidad)${fallos ? `, ${fallos} con fallo: ${errores.slice(0, 3).join(" | ")}` : ""}${EN_SECO ? " — en seco" : ""}`);

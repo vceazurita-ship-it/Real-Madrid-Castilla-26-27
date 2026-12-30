@@ -290,6 +290,8 @@ function Escenario({ doc, probabilidad, pos, total, ve }: { doc: DocDecisionVide
   const kp = Math.max(0, Math.min(doc.n - 1, Math.round(tPase * doc.hz)));
   /* La foto del pase (panel y campo 2D): siempre en el instante del pase. */
   const foto = useMemo(() => leeInstante(doc, jugadores, kp, probabilidad), [doc, jugadores, kp, probabilidad]);
+  /* 30/12/2026: el campo 2D, como en la tele: si en la imagen atacamos a la izquierda, gira 180°. */
+  const espejo = useMemo(() => ladoEnTele(doc) === "izq", [doc]);
 
   useEffect(() => {
     if (video.current) video.current.playbackRate = Number(velocidad);
@@ -515,7 +517,7 @@ function Escenario({ doc, probabilidad, pos, total, ve }: { doc: DocDecisionVide
           <Cifra t="Presión" v={foto.presion ? `${fmt(foto.presion.d)} m` : "—"} pie={foto.presion?.llega != null ? `llega en ${fmt(foto.presion.llega)} s` : "nadie se acerca"} />
         </div>
         <p className="text-sm leading-snug text-white/85">{frase(doc, foto)}</p>
-        <Campo2D doc={doc} jugadores={jugadores} k={kp} foto={foto} />
+        <Campo2D doc={doc} jugadores={jugadores} k={kp} foto={foto} espejo={espejo} />
         {foto.opciones.length ? (
           <ol className="grid gap-1">
             {foto.opciones.slice(0, 6).map((o, i) => (
@@ -535,6 +537,22 @@ function Escenario({ doc, probabilidad, pos, total, ve }: { doc: DocDecisionVide
       </div>
     </div>
   );
+}
+
+/** Hacia dónde ataca el Castilla en la imagen de este corte (de la homografía metros → píxeles). */
+export function ladoEnTele(doc: DocDecisionVideo): "der" | "izq" | null {
+  const L = doc.campo.largo, W = doc.campo.ancho;
+  const hv = doc.imagen?.hv ?? [];
+  const k0 = Math.round((doc.pase.segundo - doc.t0) * doc.hz);
+  let votos = 0;
+  for (let k = 0; k < hv.length; k++) {
+    const h = hv[k];
+    if (!h) continue;
+    const a = proyecta(h, L * 0.4, W / 2), b = proyecta(h, L * 0.6, W / 2);
+    if (!Number.isFinite(a[0]) || !Number.isFinite(b[0])) continue;
+    votos += (b[0] > a[0] ? 1 : -1) * (Math.abs(k - k0) < doc.hz ? 3 : 1);
+  }
+  return votos > 0 ? "der" : votos < 0 ? "izq" : null;
 }
 
 function Cifra({ t, v, pie }: { t: string; v: string; pie: string }) {
@@ -560,7 +578,7 @@ function frase(doc: DocDecisionVideo, f: Lectura) {
 }
 
 /* La foto del pase vista desde arriba (el Castilla ataca a la derecha). */
-function Campo2D({ doc, jugadores, k, foto }: { doc: DocDecisionVideo; jugadores: Vivo[]; k: number; foto: Lectura }) {
+function Campo2D({ doc, jugadores, k, foto, espejo }: { doc: DocDecisionVideo; jugadores: Vivo[]; k: number; foto: Lectura; espejo: boolean }) {
   const L = doc.campo.largo, W = doc.campo.ancho, E = 10;
   const X = (x: number) => x * E, Y = (y: number) => (W - y) * E;
   const fin: Pos = foto.receptor ? foto.receptor.q : [(doc.pase.fx * L) / 100, W * (1 - doc.pase.fy / 100)];
@@ -574,6 +592,7 @@ function Campo2D({ doc, jugadores, k, foto }: { doc: DocDecisionVideo; jugadores
         <rect x={0} y={(W * E) / 2 - 201.6} width={165} height={403.2} />
         <rect x={L * E - 165} y={(W * E) / 2 - 201.6} width={165} height={403.2} />
       </g>
+      <g transform={espejo ? `rotate(180 ${(L * E) / 2} ${(W * E) / 2})` : undefined} className={espejo ? "cesped-espejo" : undefined}>
       {foto.pp
         ? foto.opciones.map((o, i) => (
             <line key={i} x1={X(foto.pp![0])} y1={Y(foto.pp![1])} x2={X(o.q[0])} y2={Y(o.q[1])} stroke={o === foto.mejor ? "#22c55e" : colorPct(o.pOk)} strokeOpacity={o === foto.mejor ? 1 : 0.55} strokeWidth={o === foto.mejor ? 7 : 3} />
@@ -596,8 +615,9 @@ function Campo2D({ doc, jugadores, k, foto }: { doc: DocDecisionVideo; jugadores
           </g>
         );
       })}
-      <text x={L * E - 10} y={W * E - 12} textAnchor="end" fontSize={22} fill="#ffffff" fillOpacity={0.55}>
-        ataca →
+      </g>
+      <text x={espejo ? 10 : L * E - 10} y={W * E - 12} textAnchor={espejo ? "start" : "end"} fontSize={22} fill="#ffffff" fillOpacity={0.55}>
+        {espejo ? "← ataca, como en la tele" : "ataca →"}
       </text>
     </svg>
   );

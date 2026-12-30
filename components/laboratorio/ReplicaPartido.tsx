@@ -17,6 +17,7 @@ import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
 import { AccionesPorFase } from "@/components/laboratorio/AccionesPorFase";
 
 import { Cesped, sx, sy } from "@/components/condicional/Secuencias";
+import { useComoTele } from "@/lib/sentido-tele";
 import { VideoOpta } from "@/components/opta/VideoOpta";
 import { AvisoTV, ChuletaTeclas, Destello, EstelaVel, FichaDatoTV, LeyendaVel, enMedio, useRelojSala, useSincronia, useTeclasSala, useVideoDeLaParte, type FuenteVideo } from "@/components/laboratorio/sala-tv";
 import { lecturaReplica, type MomentoTV } from "@/lib/laboratorio/gps-sala";
@@ -1510,6 +1511,8 @@ function Pizarra({
   const claveMomento = `${parte}:${paso}`;
   const [apartes, setApartes] = useState<{ clave: string; d: Record<string, [number, number]> }>({ clave: "", d: {} });
   const desplaz = !juega && apartes.clave === claveMomento ? apartes.d : {};
+  /* 30/12/2026: el campo, como en la tele (girado si en el vídeo atacamos a la izquierda). */
+  const tele = useComoTele(doc.partido, parte);
   const nApartes = Object.keys(desplaz).length;
   const arrastreFicha = useRef<{ id: string; x0: number; y0: number; d0: [number, number]; movido: boolean; svg: SVGSVGElement } | null>(null);
   const acabaDeMover = useRef(false);
@@ -1537,7 +1540,9 @@ function Pizarra({
     const dy = q[1] - a.y0;
     if (!a.movido && Math.hypot(dx, dy) < 4) return;
     a.movido = true;
-    const nuevo: [number, number] = [a.d0[0] + dx, a.d0[1] + dy];
+    /* Con el campo girado, el arrastre va al revés dentro de la lámina. */
+    const g = tele.espejo ? -1 : 1;
+    const nuevo: [number, number] = [a.d0[0] + g * dx, a.d0[1] + g * dy];
     setApartes((prev) => ({ clave: claveMomento, d: { ...(prev.clave === claveMomento ? prev.d : {}), [a.id]: nuevo } }));
   };
   const sueltaAparte = () => {
@@ -1629,7 +1634,7 @@ function Pizarra({
 
   const pizarra = (
     <div id="replica-2d" className="relative overflow-hidden rounded-2xl">
-      <Cesped etiqueta={`Réplica, minuto ${Math.floor(t / 60) + 1}`}>
+      <Cesped etiqueta={`Réplica, minuto ${Math.floor(t / 60) + 1}`} comoTele={tele}>
         {casco.length >= 3 && <polygon points={casco.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" ")} fill={COLOR_FASE[fase] ?? "#ffffff"} fillOpacity={0.12} stroke={COLOR_FASE[fase] ?? "#ffffff"} strokeOpacity={0.6} strokeWidth={2} strokeDasharray="8 6" />}
         {xDef != null && <line x1={sx(xDef)} x2={sx(xDef)} y1={0} y2={680} stroke="#E8A33D" strokeOpacity={0.55} strokeWidth={2} strokeDasharray="4 6" />}
         {xMed != null && <line x1={sx(xMed)} x2={sx(xMed)} y1={0} y2={680} stroke="#4F8FE8" strokeOpacity={0.55} strokeWidth={2} strokeDasharray="4 6" />}

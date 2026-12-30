@@ -17,6 +17,7 @@ import Link from "next/link";
 import { Clapperboard, ClipboardList, Copy, Film, Gauge, ListVideo, Pause, Play, RotateCcw, Target, Users, Volume2, VolumeX } from "lucide-react";
 
 import { Cesped, H, W, aMedioCampo } from "@/components/condicional/Secuencias";
+import { useComoTele } from "@/lib/sentido-tele";
 import { hrefFichaRival, hrefVista, useEstrecho } from "@/components/condicional/utiles";
 import { SelectorJornada, hrefCodingPartido, hrefReplica, leeDireccion, partidoPedido, type PartidoIndice } from "@/components/laboratorio/ReplicaPartido";
 import { AMARILLO, ChuletaTeclas, CurvaTV, Destello, EstelaVel, FichaDatoTV, LeyendaVel, PortadaTV, useRelojSala, useSincronia, useTeclasSala, useVideoDeLaParte } from "@/components/laboratorio/sala-tv";
@@ -294,6 +295,8 @@ function Explicador({ doc, g, fecha, otroGol, pie }: { doc: DocGoles; g: Gol; fe
   | Con vídeo manda el vídeo; sin él, un reloj continuo. 
   */
   const fuente = useVideoDeLaParte(doc.partido, g.parte);
+  /* 30/12/2026: el campo entero, como en la tele (en la vista de medio campo, no). */
+  const tele = useComoTele(doc.partido, g.parte);
   const [vista, setVista] = useState<"ambos" | "video" | "2d">("ambos");
   const [ajuste, cambiaAjuste] = useSincronia();
   const [sonido, setSonido] = useState(false);
@@ -489,7 +492,7 @@ function Explicador({ doc, g, fecha, otroGol, pie }: { doc: DocGoles; g: Gol; fe
 
   const campo2d = (
     <div className="relative overflow-hidden">
-      <Cesped etiqueta={`Gol del ${g.minuto + 1}′ explicado`} mitad={medio ? (g.aFavor ? "derecha" : "izquierda") : undefined} altoMax={medio ? "78vh" : undefined}>
+      <Cesped etiqueta={`Gol del ${g.minuto + 1}′ explicado`} mitad={medio ? (g.aFavor ? "derecha" : "izquierda") : undefined} altoMax={medio ? "78vh" : undefined} comoTele={tele}>
         {/* Lo que ya pasó con el balón: pases con flecha, remates hacia la portería. */}
         {hechos.map((e, k) => {
           const nos = e[4] === 1;

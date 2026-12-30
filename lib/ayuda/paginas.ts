@@ -10818,6 +10818,12 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2026-12-30",
     bloques: [
       {
+        titulo: "Como en la tele (30/12/2026)",
+        filas: [
+          { que: "Qué hace", es: "El campo 2D de al lado del vídeo mira hacia el mismo lado que la imagen de la tele: si en esa parte atacamos a la izquierda en el vídeo, el campo gira 180° (los textos se quedan derechos y «atacamos →» pasa a «← atacamos»). El botón «⇄» de la esquina del campo lo da la vuelta a mano y se recuerda en este aparato por partido y parte; «⇄ tele» indica que el lado sale del vídeo", cuenta: "Opta no da el lado por la consulta, así que sale del motor de visión: en cada pase de Decisiones con balón leído del vídeo, la homografía metros → píxeles dice hacia dónde ataca el Castilla en la imagen; la otra parte, al revés (la cámara no se mueve y en el descanso se cambia de campo). Doc sentido-tele (scripts/decisiones-video.mjs, cada noche, nuestros 3 últimos partidos). Partidos sin pase leído: sin giro salvo a mano" },
+        ],
+      },
+      {
         titulo: "Apartar una ficha para la imagen (30/12/2026)",
         filas: [
           { que: "Qué es", es: "En pausa, una ficha del 2D solapada con otra (nuestra o del rival) se arrastra a un lado para que se lea en la imagen que se exporta. Sólo cambia el dibujo: las posiciones del GPS y de Opta no se tocan ni se guardan" },
@@ -10925,8 +10931,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Gol explicado",
     resumen: "Cada gol de los partidos con GPS, contado en 2D y en vídeo: un titular de una línea, los 20 s previos con las flechas de Opta y las carreras de los nuestros, un relato que se narra solo; a favor, quién la hizo y qué hizo cada uno; en contra, la responsabilidad de cada uno.",
     origen: "condicional:goles:<partido> (scripts/condicional/gps-partido.mjs, apartado 10): para cada gol de Opta, las posiciones a 5 por segundo y la velocidad de los nuestros con GPS fiable desde 20 s antes hasta 2 después, y los eventos de Opta de ese rato (con el final del pase, el xG y el nombre). Inspirado en el gol explicado de Astra (X, 12/12/2026)",
-    revisada: "2026-12-29",
+    revisada: "2026-12-30",
     bloques: [
+      {
+        titulo: "Como en la tele (30/12/2026)",
+        filas: [
+          { que: "Qué hace", es: "El campo 2D de al lado del vídeo mira hacia el mismo lado que la imagen de la tele: si en esa parte atacamos a la izquierda en el vídeo, el campo gira 180° (los textos se quedan derechos y «atacamos →» pasa a «← atacamos»). El botón «⇄» de la esquina del campo lo da la vuelta a mano y se recuerda en este aparato por partido y parte; «⇄ tele» indica que el lado sale del vídeo", cuenta: "Opta no da el lado por la consulta, así que sale del motor de visión: en cada pase de Decisiones con balón leído del vídeo, la homografía metros → píxeles dice hacia dónde ataca el Castilla en la imagen; la otra parte, al revés (la cámara no se mueve y en el descanso se cambia de campo). Doc sentido-tele (scripts/decisiones-video.mjs, cada noche, nuestros 3 últimos partidos). Partidos sin pase leído: sin giro salvo a mano" },
+        ],
+      },
       {
         titulo: "Lo nuevo (27/12/2026, ronda de Navidad de los jueces)",
         filas: [
@@ -11007,8 +11019,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Rompe líneas",
     resumen: "Antes «La jugada que rompe» y luego «Ruptura» (nombre actual desde el 16/12/2026). Quién rompe líneas hacia el área: arriba, la huella del jugador (todas sus jugadas en un campo, por dónde arranca, dónde la deja, cómo le llega y con quién conecta); debajo, la sala con el vídeo de Opta y rótulos de tele (portada de entrada, contadores, aviso y destello en cada hito, campo pequeño con la estela), la curva de amenaza que va sumando con el vídeo y la tarjeta con el percentil de cada cifra. Del próximo rival o de los nuestros en la última jornada. La dirección vieja /laboratorio/jugada-que-rompe lleva aquí.",
     origen: "El evento a evento de Opta: opta:directo:archivo (qué partidos hay, acabados) y opta:directo:<partido> (eventos y jugadores). El próximo rival sale del calendario del Castilla (el mismo corte que la portada). La parte del cuerpo del remate, de opta:remates (se pide sólo al abrir una jugada que acaba en remate). El vídeo, de opta:video-partes: el HLS de cada parte entera que el ordenador del club pide a Opta cada 6 h (scripts/opta-video-partes.mjs), para los partidos del Castilla y los 5 últimos del próximo rival. Se calcula en el navegador (lib/laboratorio/jugada-que-rompe.ts); no se escribe nada",
-    revisada: "2026-12-29",
+    revisada: "2026-12-30",
     bloques: [
+      {
+        titulo: "Como en la tele (30/12/2026)",
+        filas: [
+          { que: "Qué hace", es: "El campo 2D de al lado del vídeo mira hacia el mismo lado que la imagen de la tele: si en esa parte atacamos a la izquierda en el vídeo, el campo gira 180° (los textos se quedan derechos y «atacamos →» pasa a «← atacamos»). El botón «⇄» de la esquina del campo lo da la vuelta a mano y se recuerda en este aparato por partido y parte; «⇄ tele» indica que el lado sale del vídeo", cuenta: "Opta no da el lado por la consulta, así que sale del motor de visión: en cada pase de Decisiones con balón leído del vídeo, la homografía metros → píxeles dice hacia dónde ataca el Castilla en la imagen; la otra parte, al revés (la cámara no se mueve y en el descanso se cambia de campo). Doc sentido-tele (scripts/decisiones-video.mjs, cada noche, nuestros 3 últimos partidos). Partidos sin pase leído: sin giro salvo a mano" },
+        ],
+      },
       {
         titulo: "Lo nuevo (27/12/2026, ronda de Navidad de los jueces)",
         filas: [
@@ -12108,7 +12126,7 @@ export const AYUDAS: AyudaDePagina[] = [
           { que: "Quién acierta y quién elige", es: "Un punto por jugador (con 80 pases o más en la temporada, 40 en 5 partidos, 15 en uno): a la derecha más acierto, arriba elige opciones que valen más que la habitual; rayas en la media del equipo. Abajo a la derecha, el «95 % de acierto» que elige lo fácil. Pinchar un punto abre su ficha" },
           { que: "Ficha del jugador", es: "Decisión, ejecución y resultado contra la media del equipo (barras desde el cero con la raya del equipo) y un campo con sus «acertados pero conservadores»: punto donde sale, flecha adonde va; al pasar el ratón, partido, parte, minuto, segundos con balón y decisión" },
           { que: "Tiempo con balón · qué gana o pierde", es: "Por tramos (menos de 1,5 s, 1,5-3, 3-6, más de 6) el % de pases progresivos y el acierto, del equipo o del jugador elegido: la «ventana de oportunidad» del hilo vista sin tracking" },
-          { que: "En vídeo · la decisión pintada sobre la tele (30/12/2026)", es: "Montado como la réplica del partido (petición del analista: el de botones y ventana era poco funcional). Arriba, las jornadas con pases en vídeo y «Qué pases» (Conservadores, Trasladan el problema, Buenas decisiones); en medio, el corte de Opta con cada jugador y su estela (los nuestros en blanco, el rival en rojo) y, en el pase, el vídeo se para 2,5 s con la línea a cada compañero a la vista y lo que suele salir ese pase (verde ≥ 80 %, ámbar ≥ 60 %, rojo menos), en verde grueso la opción que más suele valer, en blanco discontinuo la que dio y el rival más cercano («a 6,2 m · se acerca a 4,8 m/s · llega en 1,3 s»); barra con la marca amarilla del pase, Repetir, ½×, «Se para/Sigue» y «Uno/Seguido». Al lado, la decisión: cifras (decisión, opciones, presión), una frase, el campo visto desde arriba en el instante del pase y las opciones ordenadas por lo que valen. Abajo, la tira de pases del partido. Teclas: ← → cambia de pase, espacio pausa, R repite. Con un jugador elegido en el mapa, sólo sus pases" },
+          { que: "En vídeo · la decisión pintada sobre la tele (30/12/2026)", es: "Montado como la réplica del partido (petición del analista: el de botones y ventana era poco funcional). Arriba, las jornadas con pases en vídeo y «Qué pases» (Conservadores, Trasladan el problema, Buenas decisiones); en medio, el corte de Opta con cada jugador y su estela (los nuestros en blanco, el rival en rojo) y, en el pase, el vídeo se para 2,5 s con la línea a cada compañero a la vista y lo que suele salir ese pase (verde ≥ 80 %, ámbar ≥ 60 %, rojo menos), en verde grueso la opción que más suele valer, en blanco discontinuo la que dio y el rival más cercano («a 6,2 m · se acerca a 4,8 m/s · llega en 1,3 s»); barra con la marca amarilla del pase, Repetir, ½×, «Se para/Sigue» y «Uno/Seguido». Al lado, la decisión: cifras (decisión, opciones, presión), una frase, el campo visto desde arriba en el instante del pase y las opciones ordenadas por lo que valen. Abajo, la tira de pases del partido. Teclas: ← → cambia de pase, espacio pausa, R repite. Con un jugador elegido en el mapa, sólo sus pases. El campo de al lado mira como la imagen: si en ese corte atacamos a la izquierda en la tele, gira 180° («← ataca, como en la tele»), con el lado sacado de la propia homografía del corte" },
           { que: "Traslada el problema (30/12/2026)", es: "En la ficha, una cuarta barra: el % de sus pases acertados cuyo receptor la pierde, la despeja o falla su siguiente pase en 5 s o menos, con la raya en lo habitual para sus mismas parejas de zonas (no castiga a quien juega en zonas difíciles). En el campo, «Conservadores / Trasladan el problema» y a quién se los da. Es un indicio, no una culpa" },
           { que: "Cuando retiene · qué gana o pierde (30/12/2026)", es: "Tabla por tiempo con balón (< 2 s, 2-4 s, > 4 s): valor de lo que elige, acierto y % de pases perdidos, en total y por tercio del campo, en verde si está por encima del equipo en esa casilla y en ámbar si por debajo; con menos de 8 pases no se enseña. La frase dice en qué tramo decide mejor" },
         ],

@@ -18,6 +18,7 @@
 |   · Cada jugada, su vídeo de Opta (VideoOpta, 2 s antes del arranque).
 */
 
+import type { ComoTele } from "@/lib/sentido-tele";
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Clapperboard, Pause, Play } from "lucide-react";
 
@@ -169,12 +170,13 @@ export function aMedioCampo(mitad: "derecha" | "izquierda" | undefined | null) {
 /** `mitad` (balón parado, 16/12/2026): el último tercio de esa mitad, girado en horizontal con
     la portería arriba, a todo lo ancho y en 16:9 como el vídeo de al lado (mismo alto). Los
     hijos ya llegan en esas coordenadas (aMedioCampo); lo que queda más lejos no se ve. */
-export function Cesped({ children, etiqueta, compacto = false, mitad, altoMax }: { children: ReactNode; etiqueta: string; compacto?: boolean; mitad?: "derecha" | "izquierda"; altoMax?: string }) {
+export function Cesped({ children, etiqueta, compacto = false, mitad, altoMax, comoTele }: { children: ReactNode; etiqueta: string; compacto?: boolean; mitad?: "derecha" | "izquierda"; altoMax?: string; /** 30/12/2026: junto a un vídeo, el campo gira 180° si en la tele atacamos a la izquierda (lib/sentido-tele.ts), con el botón «⇄» para dejarlo a mano. No en `mitad`. */ comoTele?: ComoTele }) {
+  const espejo = Boolean(comoTele?.espejo) && !mitad;
   const linea = { stroke: mitad ? "rgba(255,255,255,0.4)" : "rgba(255,255,255,0.28)", strokeWidth: compacto ? 4 : mitad ? 2.5 : 2, fill: "none" };
   const giro = mitad === "derecha" ? `matrix(0 -1 1 0 0 ${W})` : mitad === "izquierda" ? `matrix(0 1 -1 0 ${H} 0)` : undefined;
   /* Punto de penalti y la media luna (fuera del área), en las dos porterías. */
   const dyArco = Math.sqrt(91.5 * 91.5 - 55 * 55);
-  return (
+  const lamina = (
     <svg
       viewBox={mitad ? `-20 -20 ${H + 40} ${ALTO_TERCIO}` : `-20 -20 ${W + 40} ${H + 40}`}
       className={mitad ? "mx-auto block w-full" : "block w-full"}
@@ -213,8 +215,8 @@ export function Cesped({ children, etiqueta, compacto = false, mitad, altoMax }:
         )}
       </g>
       {!compacto && !mitad && (
-        <text x={W - 10} y={-6} fontSize={14} textAnchor="end" fill="rgba(255,255,255,0.45)">
-          atacamos →
+        <text x={espejo ? 10 : W - 10} y={-6} fontSize={14} textAnchor={espejo ? "start" : "end"} fill="rgba(255,255,255,0.45)">
+          {espejo ? "← atacamos" : "atacamos →"}
         </text>
       )}
       {mitad && (
@@ -233,8 +235,29 @@ export function Cesped({ children, etiqueta, compacto = false, mitad, altoMax }:
           <rect x={-20} y={ALTO_TERCIO - 20 - 46} width={H + 40} height={46} fill="url(#cesped-funde)" pointerEvents="none" />
         </>
       )}
-      {children}
+      {espejo ? (
+        <g transform={`rotate(180 ${W / 2} ${H / 2})`} className="cesped-espejo">
+          {children}
+        </g>
+      ) : (
+        children
+      )}
     </svg>
+  );
+  if (!comoTele || mitad) return lamina;
+  return (
+    <div className="relative">
+      {lamina}
+      <button
+        type="button"
+        onClick={comoTele.conmuta}
+        className="absolute right-1 top-1 rounded-md bg-black/55 px-1.5 py-0.5 text-[11px] font-semibold text-white/80 hover:bg-black/75"
+        title={`Dar la vuelta al campo para que se vea como en la tele (ahora: ${comoTele.origen === "del vídeo" ? "sacado del vídeo" : comoTele.origen === "a mano" ? "puesto a mano" : "sin dato del vídeo, atacamos a la derecha"})`}
+        aria-label="Dar la vuelta al campo, como en la tele"
+      >
+        ⇄{comoTele.origen === "del vídeo" ? " tele" : ""}
+      </button>
+    </div>
   );
 }
 
