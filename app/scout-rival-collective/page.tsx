@@ -120,7 +120,7 @@ import { SegunMarcador } from "@/components/rivals/SegunMarcador";
 import { AvisoLento } from "@/components/rivals/AvisoLento";
 import { useRivalRapido } from "@/hooks/useRivalRapido";
 import { TiraJornadas } from "@/components/rivals/TiraJornadas";
-import { FiltroEntrenador, RecorteProveedor } from "@/components/rivals/FiltroEntrenador";
+import { EntrenadorEnBarra, FiltroEntrenador, RecorteProveedor } from "@/components/rivals/FiltroEntrenador";
 import { useRecorte } from "@/lib/rivals/recorte-partidos";
 import { useRivalInforme } from "@/hooks/useRivalInforme";
 import { findInforme } from "@/lib/rivals/informe";
@@ -1768,8 +1768,12 @@ function ComoJuega() {
           {NAV.filter((item) => seccionVisible(item.id)).length > 1 && (
           <nav
             data-export-hide
-            className="sticky top-0 z-20 -mx-4 mb-6 flex gap-2 overflow-x-auto border-b border-white/10 bg-[#0B0F14] px-4 py-3 scrollbar-none sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10"
+            /* 31/12/2026: pegada bajo la cabecera de la app (con top-0 quedaba escondida detrás). */
+            style={{ top: "var(--alto-cabecera, 0px)" }}
+            className="sticky z-20 -mx-4 mb-6 flex flex-wrap items-center gap-2 border-b border-white/10 bg-[#0B0F14] px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10"
           >
+            {/* 31/12/2026 (el analista): el tramo del entrenador, a mano desde cualquier punto (sale cuando el filtro de arriba ya no se ve). */}
+            {!modoEdicion && <EntrenadorEnBarra />}
             {/* 17/12/2026 (2.ª vuelta, fútbol): con la forma de `Segmentos` del kit (son anclas: el informe se exporta entero). */}
             <div className="inline-flex max-w-full shrink-0 overflow-x-auto rounded-xl border border-white/10 bg-white/[0.03] p-0.5 [scrollbar-width:none]">
               {NAV.filter((item) => seccionVisible(item.id)).map((item) => (

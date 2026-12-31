@@ -11,7 +11,7 @@
  *
  * La elección se recuerda por rival en este aparato.
  */
-import { createContext, Fragment, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { InfoTip, Pastilla, Segmentos } from "@/components/ui/kit";
 import { mismoClub } from "@/lib/rivals/mismoClub";
@@ -32,12 +32,38 @@ type Archivo = { partidos?: { partido?: string; fecha?: string; equipos?: string
 
 const PonRecorte = createContext<(r: Recorte) => void>(() => {});
 
+/*
+ * 31/12/2026 (el analista): cambiar de tramo sin volver arriba. El filtro publica
+ * sus opciones y, cuando queda por encima de la pantalla, `EntrenadorEnBarra`
+ * las pinta en la barra fija de secciones.
+ */
+type Opcion = { k: Eleccion; t: ReactNode; n?: number; off?: boolean };
+type EnBarra = { opciones: Opcion[]; activo: Eleccion; pon: (e: Eleccion) => void; oculto: boolean } | null;
+const BarraContexto = createContext<EnBarra>(null);
+const PonBarra = createContext<(b: EnBarra) => void>(() => {});
+
 export function RecorteProveedor({ children }: { children: ReactNode }) {
   const [recorte, setRecorte] = useState<Recorte>(null);
+  const [barra, setBarra] = useState<EnBarra>(null);
   return (
     <PonRecorte.Provider value={setRecorte}>
-      <RecorteContexto.Provider value={recorte}>{children}</RecorteContexto.Provider>
+      <PonBarra.Provider value={setBarra}>
+        <BarraContexto.Provider value={barra}>
+          <RecorteContexto.Provider value={recorte}>{children}</RecorteContexto.Provider>
+        </BarraContexto.Provider>
+      </PonBarra.Provider>
     </PonRecorte.Provider>
+  );
+}
+
+/** El mismo selector, pequeño, para la barra fija: sólo cuando el de arriba ya no se ve. */
+export function EntrenadorEnBarra() {
+  const b = useContext(BarraContexto);
+  if (!b || !b.oculto) return null;
+  return (
+    <div className="flex w-full min-w-0 shrink-0 items-center gap-2 sm:w-auto" data-entrenador-en-barra>
+      <Segmentos etiqueta="Ver al rival" pequeño valor={b.activo} onCambia={b.pon} opciones={b.opciones} />
+    </div>
   );
 }
 
@@ -115,6 +141,9 @@ function tramo(t: TablaOpta | null, equipo: string, cond: (dia: string) => boole
 
 function Filtro({ rivalId, equipo }: { rivalId: string; equipo: string }) {
   const pon = useContext(PonRecorte);
+  const ponBarra = useContext(PonBarra);
+  const caja = useRef<HTMLDivElement>(null);
+  const [oculto, setOculto] = useState(false);
   const { docs } = useDocsOpta<[DocEntrenadores, Archivo, TablaOpta]>("rivals:entrenadores", "opta:directo:archivo", "opta:partidos");
   const [doc, archivo, tabla] = docs;
   /* Por club y no por id (31/12/2026): la vuelta tiene otra fila en la hoja (el Huesca de la J33 es RIV-33, el de la ida RIV-17). */
@@ -185,6 +214,30 @@ function Filtro({ rivalId, equipo }: { rivalId: string; equipo: string }) {
   /* Al salir de la pantalla o cambiar de rival, sin recorte. */
   useEffect(() => () => pon(null), [pon, rivalId]);
 
+  const puedeBarra = !!ficha?.cambioEnTemporada;
+  /* ¿El filtro de arriba ya quedó por encima de la pantalla? */
+  useEffect(() => {
+    const el = caja.current;
+    if (!el || !puedeBarra) return;
+    const io = new IntersectionObserver(([e]) => setOculto(!e.isIntersecting && e.boundingClientRect.top < 0));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [puedeBarra]);
+  const opciones = useMemo<Opcion[]>(
+    () => [
+      { k: "temporada", t: "Temporada", n: cuentas?.total },
+      { k: "antes", t: botonAntes, n: cuentas?.antes, off: !puedeAntes },
+      { k: "cambio", t: `Con ${apellido(ficha?.actual.nombre ?? "")}`, n: cuentas?.conEl, off: !puede },
+    ],
+    [cuentas, botonAntes, puedeAntes, puede, ficha],
+  );
+  useEffect(() => {
+    ponBarra(puedeBarra ? { opciones, activo, pon: setEleccion, oculto } : null);
+    // setEleccion cambia en cada render pero escribe lo mismo: no hace falta volver a publicar por él.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ponBarra, puedeBarra, opciones, activo, oculto, claveFicha, desde]);
+  useEffect(() => () => ponBarra(null), [ponBarra, rivalId]);
+
   if (!ficha) return null;
   const a = ficha.actual;
   const ant = ficha.anterior;
@@ -208,18 +261,9 @@ function Filtro({ rivalId, equipo }: { rivalId: string; equipo: string }) {
   const reparto = cuentas && n > 0 ? (casa === n ? "todos en casa" : casa === 0 ? "todos fuera" : `${casa} en casa / ${n - casa} fuera`) : "";
 
   return (
-    <div className="mb-4 grid min-w-0 gap-2" data-filtro-entrenador>
+    <div ref={caja} className="mb-4 grid min-w-0 gap-2" data-filtro-entrenador>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <Segmentos
-          etiqueta="Ver al rival"
-          valor={activo}
-          onCambia={setEleccion}
-          opciones={[
-            { k: "temporada", t: "Temporada", n: cuentas?.total },
-            { k: "antes", t: botonAntes, n: cuentas?.antes, off: !puedeAntes },
-            { k: "cambio", t: <>Con {apellido(a.nombre)}</>, n: cuentas?.conEl, off: !puede },
-          ]}
-        />
+        <Segmentos etiqueta="Ver al rival" valor={activo} onCambia={setEleccion} opciones={opciones} />
         {nuevo && <Pastilla color="#F59E0B" fuerte>nuevo entrenador</Pastilla>}
         {muestra && <Pastilla color="#F59E0B">{`${muestra} · ${reparto}`}</Pastilla>}
         <InfoTip etiqueta="Ver al rival">
