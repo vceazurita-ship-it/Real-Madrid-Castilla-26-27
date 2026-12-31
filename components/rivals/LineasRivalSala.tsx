@@ -88,10 +88,13 @@ export function LaminaLineasSala({ partidos, rivalId, fase, suele, nSuele }: { p
         </div>
       </div>
       {elegido && hoy && hoy.jugadores.length ? (
-        <div className="mt-2 grid min-w-0 gap-3">
+        /* 31/12/2026 (el analista: «se ve demasiado grande en el PC»): en pantalla ancha, el campo a la izquierda y las partes y la lectura a la derecha. */
+        <div className="mt-2 grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
           <Equipo p={elegido.p} l={elegido.lado} fase={fase} hoy={hoy} suele={suele} nSuele={nSuele} />
-          {partes && <PorPartes p={elegido.p} partes={partes} orden={[elegido.lado]} fase={fase} />}
-          <ComoSeLee fase={fase} nSuele={nSuele} />
+          <div className="grid min-w-0 gap-3">
+            {partes && <PorPartes p={elegido.p} partes={partes} orden={[elegido.lado]} fase={fase} />}
+            <ComoSeLee fase={fase} nSuele={nSuele} />
+          </div>
         </div>
       ) : (
         <p className="mt-2 text-[13px]" style={{ color: S.tenue }}>

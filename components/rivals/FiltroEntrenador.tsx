@@ -115,9 +115,15 @@ function Filtro({ rivalId, equipo }: { rivalId: string; equipo: string }) {
   const pon = useContext(PonRecorte);
   const { docs } = useDocsOpta<[DocEntrenadores, Archivo, TablaOpta]>("rivals:entrenadores", "opta:directo:archivo", "opta:partidos");
   const [doc, archivo, tabla] = docs;
-  const ficha = doc?.equipos?.[rivalId] ?? null;
+  /* Por club y no por id (31/12/2026): la vuelta tiene otra fila en la hoja (el Huesca de la J33 es RIV-33, el de la ida RIV-17). */
+  const [claveFicha, ficha] = useMemo<[string, FichaEntrenador | null]>(() => {
+    const todas = Object.entries(doc?.equipos ?? {});
+    const hallada = todas.find(([, f]) => f?.equipo && mismoClub(f.equipo, equipo)) ?? (doc?.equipos?.[rivalId] ? [rivalId, doc.equipos[rivalId]] : null);
+    return hallada ? [hallada[0], hallada[1]] : [rivalId, null];
+  }, [doc, equipo, rivalId]);
   const desde = ficha?.actual.desde ?? "";
-  const [guardada, setEleccion] = useEleccion(rivalId, desde);
+  /* La elección, por club: la misma en la ida y en la vuelta. */
+  const [guardada, setEleccion] = useEleccion(claveFicha, desde);
 
   const cuentas = useMemo(() => {
     if (!ficha || !archivo) return null;
@@ -139,7 +145,7 @@ function Filtro({ rivalId, equipo }: { rivalId: string; equipo: string }) {
   /* Sin elección guardada para este entrenador, manda el dato: con 5 partidos o más, «con él». */
   const eleccion: Eleccion = guardada ?? (cuentas && cuentas.conEl >= 5 ? "cambio" : "temporada");
   const activo = puede && eleccion === "cambio";
-  const recorte = useMemo<Recorte>(() => (activo && ficha && cuentas ? { equipo, desde: ficha.actual.desde, fuera: cuentas.fuera } : null), [activo, ficha, cuentas, equipo]);
+  const recorte = useMemo<Recorte>(() => (activo && ficha && cuentas ? { equipo, desde: ficha.actual.desde, fuera: cuentas.fuera, nombre: ficha.actual.nombre, partidos: cuentas.conEl } : null), [activo, ficha, cuentas, equipo]);
   useEffect(() => {
     pon(recorte);
   }, [recorte, pon]);

@@ -29,11 +29,25 @@ export type Recorte = {
   desde: string;
   /** Ids de Opta de sus partidos anteriores (para las tablas que no traen fecha: jugadores, remates…). */
   fuera: ReadonlySet<string>;
+  /** El entrenador y sus partidos, para que cada bloque diga de qué tramo habla (31/12/2026). */
+  nombre?: string;
+  partidos?: number;
 } | null;
 
 export const RecorteContexto = createContext<Recorte>(null);
 
 export const useRecorte = () => useContext(RecorteContexto);
+
+/**
+ * De qué tramo habla un bloque (31/12/2026, el analista leyó «13 remates en la
+ * temporada» con el filtro puesto): «en la temporada» sin recorte y «con Luis
+ * Blanco» con él. `deLa` para «de la temporada».
+ */
+export function useTramo() {
+  const r = useRecorte();
+  const con = r ? `con ${r.nombre || "su entrenador"}` : "";
+  return { recorte: r, en: r ? con : "en la temporada", deLa: r ? con : "de la temporada", esta: r ? con : "esta temporada", toda: r ? con : "en toda la temporada" };
+}
 
 /** «2026-11-03 19:30:00» o «2026-11-03» → «2026-11-03». */
 const dia = (f: unknown) => String(f ?? "").slice(0, 10);

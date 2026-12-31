@@ -305,7 +305,7 @@ function ConBalon({ e, c, ref_, nombreRef, nombre, nosotros, nombreDe, nombres, 
       </p>
       </div>
       <div className="min-w-0 space-y-2">
-      <div className={`mx-auto overflow-hidden rounded-2xl ${grande ? "max-w-[calc((100vh-150px)*1.45)]" : "max-w-[calc((100vh-260px)*1.45)]"}`}>
+      <div className={`mx-auto overflow-hidden rounded-2xl ${grande ? "max-w-[calc((100vh-150px)*1.45)]" : "max-w-[min(760px,calc((100vh-260px)*1.45))]"}`}>
         <Campo etiqueta="Estructura con balón: primera línea, segunda (base), tercera altura y última altura">
           <defs>
             <marker id="est-punta" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto">

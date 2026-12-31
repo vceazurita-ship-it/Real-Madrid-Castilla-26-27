@@ -23,6 +23,7 @@ import { fechaCorta } from "@/lib/opta-analisis";
 import { partidosPorEquipo } from "@/lib/opta-evolucion";
 import { chipInk } from "@/lib/theme";
 import { UMBRAL_PASES, UMBRAL_PPDA, VENTANA, cambioDeModelo, type Bloque, type PartidoModelo } from "@/lib/rivals/cambio-modelo";
+import { useTramo } from "@/lib/rivals/recorte-partidos";
 
 const dec = (v: number, d = 1) => v.toFixed(d).replace(".", ",");
 const signo = (v: number, d = 1) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${dec(Math.abs(v), d)}`;
@@ -37,6 +38,7 @@ export function CambioModelo({ equipo }: { equipo: string }) {
 }
 
 function Contenido({ equipo }: { equipo: string }) {
+  const tramo = useTramo();
   const { opta } = useOptaLigero();
 
   const datos = useMemo(() => {
@@ -56,10 +58,10 @@ function Contenido({ equipo }: { equipo: string }) {
   const titular = !resto
     ? `Con ${serie.length} ${serie.length === 1 ? "partido" : "partidos"} todavía no hay un «antes» con el que comparar los últimos ${VENTANA}.`
     : etiqueta === "más reactivo"
-      ? `${nombre} se ha vuelto más reactivo: en los últimos ${ultimos.partidos} presiona menos y tiene menos el balón que en el resto de la temporada. Preparar al de ahora, no al de su media.`
+      ? `${nombre} se ha vuelto más reactivo: en los últimos ${ultimos.partidos} presiona menos y tiene menos el balón que en el resto ${tramo.deLa}. Preparar al de ahora, no al de su media.`
       : etiqueta === "más protagonista"
-        ? `${nombre} se ha vuelto más protagonista: en los últimos ${ultimos.partidos} aprieta más arriba y tiene más el balón que en el resto de la temporada. Preparar al de ahora, no al de su media.`
-        : `${nombre} juega igual que en el resto de la temporada: ni el PPDA ni los pases se mueven a la vez lo bastante como para hablar de otro modelo.`;
+        ? `${nombre} se ha vuelto más protagonista: en los últimos ${ultimos.partidos} aprieta más arriba y tiene más el balón que en el resto ${tramo.deLa}. Preparar al de ahora, no al de su media.`
+        : `${nombre} juega igual que en el resto ${tramo.deLa}: ni el PPDA ni los pases se mueven a la vez lo bastante como para hablar de otro modelo.`;
 
   const color = etiqueta === "más reactivo" ? REACTIVO : PROTAGONISTA;
   /*
@@ -111,7 +113,7 @@ function Contenido({ equipo }: { equipo: string }) {
       }
     >
       {resto && (
-        <ul className="flex flex-wrap gap-2" aria-label={`Últimos ${ultimos.partidos} frente al resto de la temporada`}>
+        <ul className="flex flex-wrap gap-2" aria-label={`Últimos ${ultimos.partidos} frente al resto ${tramo.deLa}`}>
           <Ficha
             nombre="PPDA (presión)"
             antes={resto.ppda}

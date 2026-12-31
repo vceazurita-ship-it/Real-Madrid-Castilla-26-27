@@ -13,7 +13,7 @@
  * Nada se pide hasta que asoma; si sólo ha jugado de una manera, no se pinta.
  */
 
-import { recortaFilas, useRecorte } from "@/lib/rivals/recorte-partidos";
+import { recortaFilas, useRecorte, useTramo } from "@/lib/rivals/recorte-partidos";
 import { useEffect, useMemo, useState } from "react";
 
 import { MEJOR, PEOR } from "@/components/data/graficas";
@@ -83,6 +83,7 @@ function useLiga() {
 }
 
 function Bloque({ equipo }: { equipo: string }) {
+  const tramo = useTramo();
   const filas = useLiga();
 
   const datos = useMemo(() => {
@@ -158,7 +159,7 @@ function Bloque({ equipo }: { equipo: string }) {
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">
         Línea de 5 o línea de 4 · qué cambia
         <span className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-white/60">
-          dato · Wyscout, {partidos.length} partidos de liga esta temporada
+          dato · Wyscout, {partidos.length} partidos de liga {tramo.esta}
         </span>
         {pocos && (
           <span className="rounded-full border border-amber-400/40 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-amber-300">tendencia</span>
@@ -263,7 +264,7 @@ function Bloque({ equipo }: { equipo: string }) {
         Cómo se cuenta
         <InfoTip etiqueta="Cómo se cuenta: línea de 5 o de 4">
           El sistema de cada partido es el de más tiempo según Wyscout («Seleccionar esquema»): si empieza por 3 o por 5, con 3 centrales; si empieza por 4, con 4 defensas.
-          Medias por partido de su liga esta temporada. Centros que le hacen: los centros del otro equipo en ese partido. ▲/▼: mejor o peor para él entre las dos columnas.
+          Medias por partido de su liga {tramo.esta}. Centros que le hacen: los centros del otro equipo en ese partido. ▲/▼: mejor o peor para él entre las dos columnas.
           Por defecto se resalta el sistema de más partidos de sus últimos {ULTIMOS}; pinchar una columna la resalta. «Desde su n.º partido» sólo con una racha de {ULTIMOS} o más; si no, «Alterna». Con menos de 3 partidos en una de las dos, «tendencia».
         </InfoTip>
       </p>

@@ -28,7 +28,7 @@
  * los remates (≈3 MB) sólo al abrir su pestaña.
  */
 
-import { recortaFilas, useRecorte } from "@/lib/rivals/recorte-partidos";
+import { recortaFilas, useRecorte, useTramo } from "@/lib/rivals/recorte-partidos";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Flame, Swords } from "lucide-react";
@@ -470,6 +470,7 @@ function EvolucionRival({ opta, teamId, sello }: { opta: DatosOpta; teamId: stri
 const deDentro = (rs: { x: number; y: number }[]) => (rs.length ? rs.filter((r) => enArea(r.x, r.y)).length / rs.length : null);
 
 function RematesRival({ opta, teamId, sello }: { opta: DatosOpta; teamId: string; sello: DatosSello | null }) {
+  const tramo = useTramo();
   /* Los remates (≈3 MB), sólo aquí. */
   const { remates, cargando, hay } = useRemates(opta);
   const g = opta.grupos.get(teamId);
@@ -495,7 +496,7 @@ function RematesRival({ opta, teamId, sello }: { opta: DatosOpta; teamId: string
   return (
     <Panel
       titulo="Dónde rematan y desde dónde les rematan"
-      subtitulo={`Cada remate de la temporada en su sitio; el tamaño, su xG. Pincha un punto para ver el remate.`}
+      subtitulo={`Cada remate ${tramo.deLa} en su sitio; el tamaño, su xG. Pincha un punto para ver el remate.`}
       derecha={<Sello de={sello} />}
     >
       {frase && (

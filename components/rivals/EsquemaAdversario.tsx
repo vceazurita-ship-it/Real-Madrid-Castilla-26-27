@@ -14,7 +14,7 @@
  * `lib/rivals/esquema-adversario.ts`. Nada se pide hasta que asoma.
  */
 
-import { recortaFilas, useRecorte } from "@/lib/rivals/recorte-partidos";
+import { recortaFilas, useRecorte, useTramo } from "@/lib/rivals/recorte-partidos";
 import { useEffect, useMemo, useState } from "react";
 
 import { MEJOR, PEOR } from "@/components/data/graficas";
@@ -101,6 +101,7 @@ function useNuestroDibujo() {
 }
 
 function Bloque({ equipo }: { equipo: string }) {
+  const tramo = useTramo();
   const filas = useLiga();
   const nuestro = useNuestroDibujo();
 
@@ -149,7 +150,7 @@ function Bloque({ equipo }: { equipo: string }) {
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[12px] font-semibold uppercase tracking-[0.16em] text-[#C8A96B]">
         ¿Cambia su sistema según el rival?
         <span className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-white/60">
-          dato · Wyscout, {partidos.length} partidos de liga esta temporada
+          dato · Wyscout, {partidos.length} partidos de liga {tramo.esta}
         </span>
       </p>
       <h3 className="fuente-club mt-1.5 text-[24px] font-bold uppercase leading-[1.05] text-white sm:text-[30px]">{titular}</h3>

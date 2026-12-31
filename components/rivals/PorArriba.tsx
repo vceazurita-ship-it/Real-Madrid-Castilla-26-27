@@ -27,6 +27,7 @@ import { leeEventos, leeJugadores } from "@/lib/opta-directo-mapas";
 import { nombreDeRival, type FichaNombre } from "@/lib/rivals/nombre-jugador";
 import { nombrePropio } from "@/lib/rivals/dano";
 import { conTildes } from "@/lib/rivals/tildes";
+import { useTramo } from "@/lib/rivals/recorte-partidos";
 import {
   cabezazosConOrigen,
   cuerpoDe,
@@ -70,6 +71,7 @@ export function PorArriba({ equipo, nombres = [] }: { equipo: string; nombres?: 
 }
 
 function Bloque({ equipo, nombres }: { equipo: string; nombres: FichaNombre[] }) {
+  const tramo = useTramo();
   const { docs, cargando } = useDocsOpta<[TablaOpta, TablaOpta, TablaOpta, Archivo]>(
     DOCS_OPTA.equipos,
     DOCS_OPTA.jugadoresPartidos,
@@ -215,7 +217,7 @@ function Bloque({ equipo, nombres }: { equipo: string; nombres: FichaNombre[] })
       </div>
 
       <p className="mt-2 text-[11px] leading-5 text-white/55">
-        Remates que le hacen en toda la temporada (Opta), sin penaltis, por la parte del cuerpo con la que se remata. La media de la liga, la de cada equipo de su liga con{" "}
+        Remates que le hacen {tramo.toda} (Opta), sin penaltis, por la parte del cuerpo con la que se remata. La media de la liga, la de cada equipo de su liga con{" "}
         {MIN_PARTIDOS} partidos o más, sin él. Verde/naranja: por encima o por debajo de la liga para quien le ataca. «Sufre por arriba»: su xG de cabeza por partido o la parte de su xG
         en contra que es de cabeza, un 20 % o más sobre la liga; «encaja, pero no de cabeza»: encaja un 15 % más de xG que la liga sin que la cabeza pese más. El mapa: cada cabezazo de
         sus últimos partidos con evento a evento, con una flecha desde el último pase de quien remata en los 10 s de antes (córner; banda, fuera del ancho del área; frontal, por dentro

@@ -121,6 +121,7 @@ import { AvisoLento } from "@/components/rivals/AvisoLento";
 import { useRivalRapido } from "@/hooks/useRivalRapido";
 import { TiraJornadas } from "@/components/rivals/TiraJornadas";
 import { FiltroEntrenador, RecorteProveedor } from "@/components/rivals/FiltroEntrenador";
+import { useRecorte } from "@/lib/rivals/recorte-partidos";
 import { useRivalInforme } from "@/hooks/useRivalInforme";
 import { findInforme } from "@/lib/rivals/informe";
 import { useDuelosClave } from "@/hooks/useDuelosClave";
@@ -210,12 +211,19 @@ const NAV = [
  * devuelven null), el cuerpo queda vacío y el capítulo entero no se pinta.
  */
 function Capitulo({ id, numero, titulo, pregunta, children }: { id: string; numero: string; titulo: string; pregunta: string; children: React.ReactNode }) {
+  /* 31/12/2026: con el filtro de entrenador puesto, cada capítulo dice de qué tramo habla. */
+  const recorte = useRecorte();
   return (
     <section id={id} className="mt-10 scroll-mt-20 has-[>.capitulo-cuerpo:empty]:hidden">
       <header className="mb-4 flex items-start gap-3 border-b border-white/10 pb-3">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#C8A96B]/15 font-mono text-sm font-bold text-[#C8A96B]">{numero}</span>
         <span className="min-w-0">
-          <h2 className="text-xl font-bold leading-tight tracking-tight text-white sm:text-2xl">{titulo}</h2>
+          <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xl font-bold leading-tight tracking-tight text-white sm:text-2xl">
+            {titulo}
+            {recorte && (
+              <Pastilla color="#F59E0B">{`con ${recorte.nombre || "su entrenador"}${recorte.partidos ? ` · ${recorte.partidos} ${recorte.partidos === 1 ? "partido" : "partidos"}` : ""}`}</Pastilla>
+            )}
+          </h2>
           <p className="mt-0.5 text-[13px] text-white/60">{pregunta}</p>
         </span>
       </header>

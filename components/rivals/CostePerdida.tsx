@@ -26,6 +26,7 @@ import { aObjetos, CASTILLA_OPTA, DOCS_OPTA, type TablaOpta } from "@/lib/opta";
 import { terminado } from "@/lib/opta-archivo";
 import { leeEventos } from "@/lib/opta-directo-mapas";
 import { casaEquipo } from "@/lib/opta-eventos";
+import { useTramo } from "@/lib/rivals/recorte-partidos";
 import {
   filaCoste,
   lecturaCoste,
@@ -346,6 +347,7 @@ function SerieAdelante({ filas, compara, ult, resto }: { filas: FilaCoste[]; com
 /* ------------------------------ el campo ------------------------------ */
 
 function CampoZonasCaras({ zonas, zona, total }: { zonas: ZonaCoste[]; zona: ZonaCoste | null; total: number }) {
+  const tramo = useTramo();
   const max = Math.max(1, ...zonas.map((z) => z.caras));
   return (
     <figure
@@ -357,7 +359,7 @@ function CampoZonasCaras({ zonas, zona, total }: { zonas: ZonaCoste[]; zona: Zon
       })}
     >
       <figcaption className="text-xs text-white/70">
-        <span className="font-semibold text-white">Dónde la pierde cuando se la rematan</span> · {remates(total)} en la temporada · él ataca hacia arriba
+        <span className="font-semibold text-white">Dónde la pierde cuando se la rematan</span> · {remates(total)} {tramo.en} · él ataca hacia arriba
       </figcaption>
       <div className="mt-2">
         <CampoOpta
