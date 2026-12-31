@@ -221,7 +221,7 @@ function Capitulo({ id, numero, titulo, pregunta, children }: { id: string; nume
           <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xl font-bold leading-tight tracking-tight text-white sm:text-2xl">
             {titulo}
             {recorte && (
-              <Pastilla color="#F59E0B">{`con ${recorte.nombre || "su entrenador"}${recorte.partidos ? ` · ${recorte.partidos} ${recorte.partidos === 1 ? "partido" : "partidos"}` : ""}`}</Pastilla>
+              <Pastilla color="#F59E0B">{`${recorte.etiqueta || `con ${recorte.nombre || "su entrenador"}`}${recorte.partidos ? ` · ${recorte.partidos} ${recorte.partidos === 1 ? "partido" : "partidos"}` : ""}`}</Pastilla>
             )}
           </h2>
           <p className="mt-0.5 text-[13px] text-white/60">{pregunta}</p>

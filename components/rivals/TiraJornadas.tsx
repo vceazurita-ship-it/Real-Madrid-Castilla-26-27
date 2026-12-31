@@ -20,7 +20,7 @@
  */
 
 import { mismoClub } from "@/lib/rivals/mismoClub";
-import { useRecorte } from "@/lib/rivals/recorte-partidos";
+import { fueraDelTramo, useRecorte } from "@/lib/rivals/recorte-partidos";
 import { useEffect, useMemo, useState } from "react";
 import { Play } from "lucide-react";
 import { cargaResumenesRfef, resumenDelPartido, urlResumen } from "@/lib/rivals/resumen-de-partido";
@@ -112,7 +112,7 @@ export function TiraJornadas({ equipo }: { equipo: string }) {
       })
       .filter((j): j is NonNullable<typeof j> => j !== null)
       /* Cómo juega «con el entrenador de ahora» (30/12/2026): sólo sus partidos desde que llegó. */
-      .filter((j) => !recorte || !mismoClub(equipo, recorte.equipo) || j.iso >= recorte.desde);
+      .filter((j) => !recorte || !mismoClub(equipo, recorte.equipo) || !fueraDelTramo(recorte, j.iso));
 
     /* La referencia de la liga: la clasificación de BeSoccer, equipo a equipo. */
     const total = informe.clasificacion?.total ?? [];

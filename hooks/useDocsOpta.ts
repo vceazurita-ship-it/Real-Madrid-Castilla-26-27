@@ -21,7 +21,7 @@ function recortaDoc(clave: string, doc: unknown, r: NonNullable<Recorte>): unkno
   /* Los de un partido suelto (evento a evento) ya llegan filtrados por qué ids se piden. */
   /* Lo nuestro (opta:castilla*) no se toca: el recorte es del rival. */
   if (!doc || typeof doc !== "object" || /^opta:directo:(?!archivo$)/.test(clave) || clave.startsWith("opta:castilla")) return doc;
-  const k = `${r.equipo}|${r.desde}|${r.fuera.size}`;
+  const k = `${r.equipo}|${r.desde}|${r.hasta ?? ""}|${r.fuera.size}`;
   let m = recortes.get(doc);
   if (!m) recortes.set(doc, (m = new Map()));
   if (!m.has(k)) m.set(k, recortaDocOpta(r, doc));

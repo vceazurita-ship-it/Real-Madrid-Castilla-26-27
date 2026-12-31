@@ -25,7 +25,7 @@ import { Segmentos } from "@/components/ui/kit";
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { DOCS_OPTA } from "@/lib/opta";
 import { entradasPorTramo } from "@/lib/sala/esteril";
-import { lineasDe, lineasPorParte, type CifrasLineas } from "@/lib/sala/lineas";
+import { cifras, lineasDe, lineasPorParte, type CifrasLineas, type DatoLinea, type JugadorLinea, type Lineas } from "@/lib/sala/lineas";
 import { partidoDe, type DocPartido, type Lado, type Partido } from "@/lib/sala/modelo";
 import { BLOQUES } from "@/lib/sala/pases";
 import { METROS_X, robosPorTramo } from "@/lib/sala/robos";
@@ -63,35 +63,184 @@ export function usePartidosLado(partidos: PartidoRival[], rivalId: string) {
   return { leidos, cargando };
 }
 
+const MEDIA = "media";
+
+/**
+ * El promedio de sus partidos (31/12/2026, el analista: «aparecen de cada partido
+ * pero también debería aparecer la opción de promedio»). Cada jugador en la media
+ * de sus sitios (pesada por sus acciones) si jugó al menos 2 de cada 5 partidos;
+ * las líneas, los metros entre ellas y la franja sin balón, la media de cada partido.
+ */
+function lineasMedias(buenos: { p: Partido; lado: Lado }[], fase: Fase): { p: Partido; lado: Lado; hoy: Lineas } | null {
+  if (!buenos.length) return null;
+  const todas = buenos.map(({ p, lado }) => lineasDe(p, lado, { desde: 0, hasta: Infinity }, fase));
+  const k = todas.length;
+  const media = (xs: (number | null | undefined)[]) => {
+    const v = xs.filter((x): x is number => typeof x === "number" && Number.isFinite(x));
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  };
+  const moda = <T extends string>(xs: T[]) => {
+    const c = new Map<T, number>();
+    xs.forEach((x) => c.set(x, (c.get(x) ?? 0) + 1));
+    return [...c].sort((a, b) => b[1] - a[1])[0][0];
+  };
+  const porJugador = new Map<string, { x: number; y: number; n: number; veces: number; lineas: JugadorLinea["linea"][]; papeles: JugadorLinea["papel"][] }>();
+  for (const l of todas)
+    for (const j of l.jugadores) {
+      const a = porJugador.get(j.id) ?? { x: 0, y: 0, n: 0, veces: 0, lineas: [], papeles: [] };
+      const w = Math.max(1, j.n);
+      a.x += j.x * w;
+      a.y += j.y * w;
+      a.n += w;
+      a.veces++;
+      a.lineas.push(j.linea);
+      a.papeles.push(j.papel);
+      porJugador.set(j.id, a);
+    }
+  const minimo = Math.max(1, Math.ceil(k * 0.4));
+  const jugadores: JugadorLinea[] = [...porJugador]
+    .filter(([, a]) => a.veces >= minimo)
+    .sort((a, b) => b[1].veces - a[1].veces || b[1].n - a[1].n)
+    .slice(0, 10)
+    .map(([id, a]) => ({ id, linea: moda(a.lineas), papel: moda(a.papeles), x: a.x / a.n, y: a.y / a.n, n: Math.round(a.n / a.veces) }));
+  const linea = (key: "def" | "med" | "del"): DatoLinea | null => {
+    const ds = todas.map((l) => l.lineas[key]).filter((d): d is DatoLinea => !!d);
+    if (!ds.length) return null;
+    return { x: media(ds.map((d) => d.x))!, ancho: media(ds.map((d) => d.ancho)), desde: media(ds.map((d) => d.desde))!, hasta: media(ds.map((d) => d.hasta))!, jugadores: Math.round(media(ds.map((d) => d.jugadores))!) };
+  };
+  const eqs = todas.map((l) => l.equipo).filter((e): e is NonNullable<Lineas["equipo"]> => !!e);
+  const hoy: Lineas = {
+    ...todas[0],
+    jugadores,
+    lineas: { def: linea("def"), med: linea("med"), del: linea("del") },
+    defMed: media(todas.map((l) => l.defMed)),
+    medDel: media(todas.map((l) => l.medDel)),
+    bloque: media(todas.map((l) => l.bloque)),
+    acciones: Math.round(todas.reduce((a, l) => a + l.acciones, 0) / k),
+    equipo: eqs.length ? { p20: media(eqs.map((e) => e.p20))!, p50: media(eqs.map((e) => e.p50))!, p80: media(eqs.map((e) => e.p80))!, n: Math.round(eqs.reduce((a, e) => a + e.n, 0) / eqs.length) } : null,
+  };
+  /* Los dorsales de todos sus partidos (alguno no jugó el último). */
+  const ultimo = buenos[0];
+  const fichas = new Map(ultimo.p.jugadores);
+  for (const { p } of buenos) for (const [id, j] of p.jugadores) if (!fichas.has(id)) fichas.set(id, j);
+  return { p: { ...ultimo.p, jugadores: fichas }, lado: ultimo.lado, hoy };
+}
+
+/** En el promedio, cada partido en una fila frente a la media: se ve cuál se sale (y se abre pinchándolo). */
+function CadaPartido({ lista, partidos, fase, media, onElige }: { lista: ({ p: Partido; lado: Lado } | null)[]; partidos: PartidoRival[]; fase: Fase; media: CifrasLineas; onElige: (id: string) => void }) {
+  const cols: { k: keyof CifrasLineas; t: string }[] =
+    fase === "sin"
+      ? [
+          { k: "altura", t: "Bloque" },
+          { k: "presion", t: "Presión" },
+          { k: "largo", t: "Largo" },
+          { k: "def", t: "Centr." },
+        ]
+      : [
+          { k: "def", t: "Centr." },
+          { k: "defMed", t: "Cen–med" },
+          { k: "medDel", t: "Med–del" },
+          { k: "bloque", t: "Largo" },
+        ];
+  const filas = lista.flatMap((x, k) => (x ? [{ id: partidos[k].id, rotulo: `${corto(partidos[k].contra)} ${fechaCorta(partidos[k].fecha)}`, c: cifras(lineasDe(x.p, x.lado, { desde: 0, hasta: Infinity }, fase)) }] : []));
+  if (!filas.length) return null;
+  const m0 = (v: unknown) => (typeof v === "number" ? `${Math.round(v)}` : "–");
+  return (
+    <div className="min-w-0 rounded-xl p-3" style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${S.borde}` }}>
+      <p className="text-[12px] font-semibold uppercase tracking-[0.12em]" style={{ color: S.oro }}>
+        Cada partido frente al promedio · metros
+      </p>
+      <div className="mt-2 overflow-x-auto">
+      <table className="w-full text-left text-[12px] tabular-nums sm:text-[13px]" style={{ color: S.texto }}>
+        <thead>
+          <tr className="text-[11px] uppercase tracking-[0.04em] sm:tracking-[0.08em]" style={{ color: S.tenue }}>
+            <th className="py-1 pr-1.5 sm:pr-2 font-semibold">Partido</th>
+            {cols.map((c) => (
+              <th key={c.k} className="py-1 pr-1.5 sm:pr-2 text-right font-semibold">
+                {c.t}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr style={{ borderTop: `1px solid ${S.borde}` }}>
+            <th scope="row" className="py-1.5 pr-1.5 sm:pr-2 font-semibold" style={{ color: S.oro }}>
+              Promedio
+            </th>
+            {cols.map((c) => (
+              <td key={c.k} className="py-1.5 pr-1.5 sm:pr-2 text-right font-bold">
+                {m0(media[c.k])}
+              </td>
+            ))}
+          </tr>
+          {filas.map((f) => (
+            <tr key={f.id} style={{ borderTop: `1px solid ${S.borde}` }}>
+              <th scope="row" className="py-1.5 pr-1.5 sm:pr-2 font-normal">
+                <button type="button" onClick={() => onElige(f.id)} className="text-left underline decoration-dotted underline-offset-2" title="Ver este partido en el campo">
+                  {f.rotulo}
+                </button>
+              </th>
+              {cols.map((c) => {
+                const v = f.c[c.k] as number | null;
+                const mm = media[c.k] as number | null;
+                /* En dorado lo que se aparta 3 m o más del promedio, como «suele» en la sala. */
+                const sale = v != null && mm != null && Math.abs(v - mm) >= 3;
+                return (
+                  <td key={c.k} className={`py-1.5 pr-1.5 sm:pr-2 text-right ${sale ? "font-bold" : ""}`} style={{ color: sale ? S.oro : S.suave }}>
+                    {m0(v)}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  );
+}
+
 export function LaminaLineasSala({ partidos, rivalId, fase, suele, nSuele }: { partidos: PartidoRival[]; rivalId: string; fase: Fase; suele: CifrasLineas | null; nSuele: number }) {
   const { lista, cargando } = usePartidosRival(partidos, rivalId);
-  const [sel, setSel] = useState(partidos[0]?.id ?? "");
-  const i = Math.max(0, partidos.findIndex((x) => x.id === sel));
-  const elegido = lista[i] ?? null;
-  const hoy = useMemo(() => (elegido ? lineasDe(elegido.p, elegido.lado, { desde: 0, hasta: Infinity }, fase) : null), [elegido, fase]);
-  const partes = useMemo(() => (elegido ? lineasPorParte(elegido.p, Infinity, fase) : null), [elegido, fase]);
+  /* Por defecto, el promedio: es lo que cuenta el titular del bloque. */
+  const [sel, setSel] = useState<string>(MEDIA);
+  const enMedia = sel === MEDIA || !partidos.some((x) => x.id === sel);
+  const i = enMedia ? -1 : partidos.findIndex((x) => x.id === sel);
+  const buenos = useMemo(() => lista.filter((x): x is { p: Partido; lado: Lado } => !!x), [lista]);
+  const promedio = useMemo(() => (enMedia ? lineasMedias(buenos, fase) : null), [enMedia, buenos, fase]);
+  const suelto = i >= 0 ? (lista[i] ?? null) : null;
+  const elegido = enMedia ? (promedio ? { p: promedio.p, lado: promedio.lado } : null) : suelto;
+  const hoyPartido = useMemo(() => (suelto ? lineasDe(suelto.p, suelto.lado, { desde: 0, hasta: Infinity }, fase) : null), [suelto, fase]);
+  const hoy = enMedia ? (promedio?.hoy ?? null) : hoyPartido;
+  /* 1.ª contra 2.ª parte: sólo de un partido. */
+  const partes = useMemo(() => (suelto ? lineasPorParte(suelto.p, Infinity, fase) : null), [suelto, fase]);
   if (!partidos.length) return null;
   return (
     <div className="siempre-oscuro mt-3 min-w-0 rounded-xl p-3" style={{ background: S.fondo, border: `1px solid ${S.borde}` }}>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <p className="text-[12px] font-semibold uppercase tracking-[0.14em]" style={{ color: S.oro }}>
-          Partido a partido · como en la sala
+          {enMedia ? `Promedio de sus ${buenos.length || ""} partidos · como en la sala` : "Partido a partido · como en la sala"}
         </p>
         <div className="ml-auto min-w-0 max-w-full">
           <Segmentos
             etiqueta="Partido"
             pequeño
-            valor={partidos[i].id}
+            valor={enMedia ? MEDIA : partidos[i].id}
             onCambia={setSel}
-            opciones={partidos.map((x, k) => ({ k: x.id, t: `${k === 0 ? "Último · " : ""}${corto(x.contra)} ${fechaCorta(x.fecha)}`, off: !cargando && !lista[k] }))}
+            opciones={[
+              { k: MEDIA, t: `Promedio`, n: buenos.length || undefined, off: !cargando && !buenos.length },
+              ...partidos.map((x, k) => ({ k: x.id, t: `${k === 0 ? "Último · " : ""}${corto(x.contra)} ${fechaCorta(x.fecha)}`, off: !cargando && !lista[k] })),
+            ]}
           />
         </div>
       </div>
       {elegido && hoy && hoy.jugadores.length ? (
         /* 31/12/2026 (el analista: «se ve demasiado grande en el PC»): en pantalla ancha, el campo a la izquierda y las partes y la lectura a la derecha. */
         <div className="mt-2 grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
-          <Equipo p={elegido.p} l={elegido.lado} fase={fase} hoy={hoy} suele={suele} nSuele={nSuele} />
+          {/* En el promedio, «suele» sería él mismo: no se compara. */}
+          <Equipo p={elegido.p} l={elegido.lado} fase={fase} hoy={hoy} suele={enMedia ? null : suele} nSuele={enMedia ? 0 : nSuele} />
           <div className="grid min-w-0 gap-3">
+            {enMedia && promedio && <CadaPartido lista={lista} partidos={partidos} fase={fase} media={cifras(promedio.hoy)} onElige={setSel} />}
             {partes && <PorPartes p={elegido.p} partes={partes} orden={[elegido.lado]} fase={fase} />}
             <ComoSeLee fase={fase} nSuele={nSuele} />
           </div>

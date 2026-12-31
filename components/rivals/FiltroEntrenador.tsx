@@ -48,7 +48,7 @@ export function RecorteProveedor({ children }: { children: ReactNode }) {
  */
 const EVENTO = "rmcf:recorte-entrenador";
 const clave = (riv: string) => `comojuega-recorte:${riv}`;
-type Eleccion = "temporada" | "cambio";
+type Eleccion = "temporada" | "cambio" | "antes";
 function suscribe(avisa: () => void) {
   window.addEventListener(EVENTO, avisa);
   window.addEventListener("storage", avisa);
@@ -68,7 +68,7 @@ function lee(k: string) {
 function useEleccion(riv: string, desde: string) {
   const guardado = useSyncExternalStore(suscribe, () => lee(clave(riv)), () => "");
   const [v, d] = guardado.split("@");
-  const valor: Eleccion | null = d === desde && (v === "cambio" || v === "temporada") ? v : null;
+  const valor: Eleccion | null = d === desde && (v === "cambio" || v === "temporada" || v === "antes") ? v : null;
   const pon = (nuevo: Eleccion) => {
     try {
       localStorage.setItem(clave(riv), `${nuevo}@${desde}`);
@@ -80,6 +80,8 @@ function useEleccion(riv: string, desde: string) {
   return [valor, pon] as const;
 }
 
+/* En los botones, sólo el apellido (31/12/2026: a 390 px no cabían tres nombres enteros); el nombre completo va en la frase de debajo. */
+const apellido = (n: string) => n.trim().split(/\s+/).slice(-1)[0] ?? n;
 const fecha = (iso: string) => iso.split("-").reverse().join("/");
 const dec = (n: number, k = 1) => n.toLocaleString("es-ES", { minimumFractionDigits: k, maximumFractionDigits: k });
 
@@ -131,7 +133,20 @@ function Filtro({ rivalId, equipo }: { rivalId: string; equipo: string }) {
     const conEl = suyos.filter((p) => String(p.fecha ?? "").slice(0, 10) >= ficha.actual.desde);
     /* El archivo pone primero al local. */
     const enCasa = conEl.filter((p) => mismoClub(String(p.equipos?.[0] ?? ""), equipo)).length;
-    return { total: suyos.length, conEl: conEl.length, antes: suyos.length - conEl.length, enCasa, fuera: idsFuera(archivo, equipo, ficha.actual.desde) };
+    const enCasaAntes = suyos.filter((p) => String(p.fecha ?? "").slice(0, 10) < ficha.actual.desde && mismoClub(String(p.equipos?.[0] ?? ""), equipo)).length;
+    /* ¿Hubo uno solo antes esta temporada? (el anterior ya estaba en su primer partido) → «Con Gené»; si no, «Antes de Blanco». */
+    const primero = suyos.map((p) => String(p.fecha ?? "").slice(0, 10)).sort()[0] ?? "";
+    const unoSoloAntes = !!ficha.anterior?.desde && !!primero && ficha.anterior.desde <= primero;
+    return {
+      total: suyos.length,
+      conEl: conEl.length,
+      antes: suyos.length - conEl.length,
+      enCasa,
+      enCasaAntes,
+      unoSoloAntes,
+      fuera: idsFuera(archivo, equipo, ficha.actual.desde),
+      fueraAntes: idsFuera(archivo, equipo, "", ficha.actual.desde),
+    };
   }, [ficha, archivo, equipo]);
 
   const comparado = useMemo(() => {
@@ -144,8 +159,26 @@ function Filtro({ rivalId, equipo }: { rivalId: string; equipo: string }) {
   const puede = !!ficha?.cambioEnTemporada && !!cuentas && cuentas.conEl > 0;
   /* Sin elección guardada para este entrenador, manda el dato: con 5 partidos o más, «con él». */
   const eleccion: Eleccion = guardada ?? (cuentas && cuentas.conEl >= 5 ? "cambio" : "temporada");
-  const activo = puede && eleccion === "cambio";
-  const recorte = useMemo<Recorte>(() => (activo && ficha && cuentas ? { equipo, desde: ficha.actual.desde, fuera: cuentas.fuera, nombre: ficha.actual.nombre, partidos: cuentas.conEl } : null), [activo, ficha, cuentas, equipo]);
+  /* 31/12/2026 (el analista): también el tramo de los anteriores, sin el último. */
+  const puedeAntes = !!ficha?.cambioEnTemporada && !!cuentas && cuentas.antes > 0;
+  const nombreAntes = ficha && cuentas?.unoSoloAntes && ficha.anterior ? `Con ${ficha.anterior.nombre}` : `Antes de ${ficha?.actual.nombre ?? ""}`;
+  const botonAntes = ficha && cuentas?.unoSoloAntes && ficha.anterior ? `Con ${apellido(ficha.anterior.nombre)}` : `Antes de ${apellido(ficha?.actual.nombre ?? "")}`;
+  const activo: Eleccion = eleccion === "cambio" && puede ? "cambio" : eleccion === "antes" && puedeAntes ? "antes" : "temporada";
+  const recorte = useMemo<Recorte>(() => {
+    if (!ficha || !cuentas) return null;
+    if (activo === "cambio") return { equipo, desde: ficha.actual.desde, fuera: cuentas.fuera, nombre: ficha.actual.nombre, etiqueta: `con ${ficha.actual.nombre}`, partidos: cuentas.conEl };
+    if (activo === "antes")
+      return {
+        equipo,
+        desde: "",
+        hasta: ficha.actual.desde,
+        fuera: cuentas.fueraAntes,
+        nombre: cuentas.unoSoloAntes && ficha.anterior ? ficha.anterior.nombre : "",
+        etiqueta: nombreAntes.charAt(0).toLowerCase() + nombreAntes.slice(1),
+        partidos: cuentas.antes,
+      };
+    return null;
+  }, [activo, ficha, cuentas, equipo, nombreAntes]);
   useEffect(() => {
     pon(recorte);
   }, [recorte, pon]);
@@ -167,26 +200,30 @@ function Filtro({ rivalId, equipo }: { rivalId: string; equipo: string }) {
     );
   }
 
-  const n = cuentas?.conEl ?? 0;
+  /* La muestra y el reparto casa/fuera, del tramo que se ve (con el actual por defecto). */
+  const verAntes = activo === "antes";
+  const n = (verAntes ? cuentas?.antes : cuentas?.conEl) ?? 0;
+  const casa = (verAntes ? cuentas?.enCasaAntes : cuentas?.enCasa) ?? 0;
   const muestra = n === 0 ? null : n <= 2 ? "solo pista" : n <= 4 ? "tendencia" : null;
-  const reparto = cuentas && n > 0 ? (cuentas.enCasa === n ? "todos en casa" : cuentas.enCasa === 0 ? "todos fuera" : `${cuentas.enCasa} en casa / ${n - cuentas.enCasa} fuera`) : "";
+  const reparto = cuentas && n > 0 ? (casa === n ? "todos en casa" : casa === 0 ? "todos fuera" : `${casa} en casa / ${n - casa} fuera`) : "";
 
   return (
     <div className="mb-4 grid min-w-0 gap-2" data-filtro-entrenador>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Segmentos
           etiqueta="Ver al rival"
-          valor={activo ? "cambio" : "temporada"}
+          valor={activo}
           onCambia={setEleccion}
           opciones={[
-            { k: "temporada", t: "Toda la temporada", n: cuentas?.total },
-            { k: "cambio", t: <>Con {a.nombre}</>, n: cuentas?.conEl, off: !puede },
+            { k: "temporada", t: "Temporada", n: cuentas?.total },
+            { k: "antes", t: botonAntes, n: cuentas?.antes, off: !puedeAntes },
+            { k: "cambio", t: <>Con {apellido(a.nombre)}</>, n: cuentas?.conEl, off: !puede },
           ]}
         />
         {nuevo && <Pastilla color="#F59E0B" fuerte>nuevo entrenador</Pastilla>}
         {muestra && <Pastilla color="#F59E0B">{`${muestra} · ${reparto}`}</Pastilla>}
         <InfoTip etiqueta="Ver al rival">
-          Con «Con {a.nombre}», los bloques de Opta y de Wyscout de esta pantalla dejan fuera sus partidos anteriores a su llegada (los de los demás equipos siguen,
+          «{nombreAntes}» deja sólo sus partidos anteriores a la llegada de {a.nombre}{cuentas?.unoSoloAntes ? "" : " (los de todos los entrenadores que tuvo antes esta temporada)"}. Con «Con {a.nombre}», los bloques de Opta y de Wyscout de esta pantalla dejan fuera sus partidos anteriores a su llegada (los de los demás equipos siguen,
           salvo el que jugaron contra él antes, para que la comparación con la liga no se mueva). Siguen siendo de toda la temporada: los totales de los jugadores, la
           plantilla, el once probable y lo que calcula el servidor (bandas y balón parado). Con 1–2 partidos es sólo una pista; con 3–4, tendencia.
           Sin elección guardada, arranca en «Con {a.nombre}» si lleva 5 partidos o más. Fuente: historial de entrenadores de Transfermarkt, revisado cada lunes (último:{" "}
@@ -197,9 +234,9 @@ function Filtro({ rivalId, equipo }: { rivalId: string; equipo: string }) {
         {a.nombre} llegó el {fecha(a.desde)}
         {a.interinoAntes ? " (primero como interino; cuentan también esos partidos)" : ""}
         {ant ? `; antes, ${ant.nombre}${cuentas ? ` (${cuentas.antes} ${cuentas.antes === 1 ? "partido" : "partidos"} esta temporada)` : ""}` : ""}.
-        {n > 0 && !muestra && reparto ? ` Con él: ${reparto}.` : ""}
+        {n > 0 && !muestra && reparto ? ` ${verAntes ? "En ese tramo" : "Con él"}: ${reparto}.` : ""}
       </p>
-      {cuentas && n === 0 && (
+      {cuentas && cuentas.conEl === 0 && !verAntes && (
         <p className="rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3 py-2 text-xs text-white/80">
           Aún no ha jugado con él: todo lo que ves es del entrenador anterior. Valen el balón parado y los jugadores; la organización colectiva, con reservas. Para la
           semana: la presión preparada contra su dibujo de ahora y contra otro alternativo, y los primeros 15′ para leer cómo sale.
