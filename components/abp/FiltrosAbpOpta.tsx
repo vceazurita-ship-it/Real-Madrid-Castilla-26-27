@@ -301,7 +301,7 @@ export function BarraFiltrosAbp({
   return (
     <>
       <div
-        className="relative z-30 -mx-1 sm:sticky sm:top-0 min-w-0 rounded-2xl border border-white/10 px-3 py-3 shadow-[0_12px_30px_-18px_rgba(0,0,0,0.7)] backdrop-blur-md sm:px-4"
+        className="relative z-30 -mx-1 sm:sticky sm:top-[var(--alto-cabecera,0px)] min-w-0 rounded-2xl border border-white/10 px-3 py-3 shadow-[0_12px_30px_-18px_rgba(0,0,0,0.7)] backdrop-blur-md sm:px-4"
         style={{
           background:
             "color-mix(in srgb, var(--rmcf-surface, #0F151C) 88%, transparent)",

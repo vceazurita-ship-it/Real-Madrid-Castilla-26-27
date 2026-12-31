@@ -211,6 +211,12 @@ export const AYUDAS: AyudaDePagina[] = [
     origen:
       "public/data — wys/ son los informes de Wyscout (un .xlsx por equipo) y opta/ sus descargas («Clasificación justa» y «Nuestra salida contra la presión», de opta:partidos; el próximo rival, del calendario de BeSoccer). El balón parado sale de nuestras cuatro hojas y los entrenamientos, de la hoja de microciclos.",
     bloques: [
+      {
+        titulo: "Barra fija (31/12/2026)",
+        filas: [
+          { que: "La barra fija, a la vista (31/12/2026)", es: "Al bajar por la página, la tira de bloques de métricas (y en el directo y los partidos jugados de Opta, la de «Qué mirar» y «Qué ver»; en ABP, la barra de filtros) se queda pegada justo debajo de la cabecera de la app; antes se metía detrás de ella y no se veía" },
+        ],
+      },
       RELACIONISTA,
       {
         titulo: "Mejoras de los expertos (27/12/2026)",
@@ -709,7 +715,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Si una pantalla enseña la jornada pasada, lo que falta es publicar: bajar los datos no los sube.",
       "Si los datos se quedan atrás varias semanas, mira .cache/wyscout: casi siempre es que hay que volver a entrar en Wyscout una vez.",
     ],
-    revisada: "2026-12-27",
+    revisada: "2026-12-31",
   },
 
   /* ==================== MICROCICLOS ==================== */
@@ -893,8 +899,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "ABP a favor",
     resumen: "Córners y faltas a favor, acción por acción: qué se lanza, dónde cae, quién remata y cuánto peligro deja.",
     origen: "Nuestra hoja de ABP ofensivo, una fila por acción, registrada a mano. El corte de cada acción, de Hudl (doc «abp:cortes»); la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + opta:remates + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, tipo, dónde cae (primer palo, penalti, segundo palo, 6 m, fuera), remate, rematador, xG y desenlace (gol, ocasión, ABP, transición); no salen altura del envío, calidad, defensa, rutina ni segundo balón. «▶ Vídeo»: el corte de Opta (opta:acciones-video) o, si aún no está bajado, «Vídeo en Opta» abre ProVision en ese segundo; las acciones de la hoja sin corte propio lo ganan si casan por minuto (±1) con un saque de Opta del mismo partido, parte y tipo.",
-    revisada: "2026-12-27",
+    revisada: "2026-12-31",
     bloques: [
+      {
+        titulo: "Barra fija (31/12/2026)",
+        filas: [
+          { que: "La barra fija, a la vista (31/12/2026)", es: "Al bajar por la página, la barra de filtros se queda pegada justo debajo de la cabecera de la app; antes se metía detrás de ella y no se veía" },
+        ],
+      },
       {
         titulo: "Mejoras de los expertos (27/12/2026)",
         filas: [
@@ -1287,8 +1299,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "ABP en contra",
     resumen: "Córners y faltas en contra, acción por acción: dónde nos atacan, quién nos hace daño y cuánto conceden.",
     origen: "Nuestra hoja de ABP defensivo, una fila por acción del rival. El corte de cada acción, de Hudl (doc «abp:cortes»); la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + opta:remates + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, tipo, dónde cae (primer palo, penalti, segundo palo, 6 m, fuera), remate, rematador, xG y desenlace (gol, ocasión, ABP, transición); no salen altura del envío, calidad, defensa, rutina ni segundo balón. «▶ Vídeo»: el corte de Opta (opta:acciones-video) o, si aún no está bajado, «Vídeo en Opta» abre ProVision en ese segundo; las acciones de la hoja sin corte propio lo ganan si casan por minuto (±1) con un saque de Opta del mismo partido, parte y tipo.",
-    revisada: "2026-12-27",
+    revisada: "2026-12-31",
     bloques: [
+      {
+        titulo: "Barra fija (31/12/2026)",
+        filas: [
+          { que: "La barra fija, a la vista (31/12/2026)", es: "Al bajar por la página, la barra de filtros se queda pegada justo debajo de la cabecera de la app; antes se metía detrás de ella y no se veía" },
+        ],
+      },
       {
         titulo: "Mejoras de los expertos (27/12/2026)",
         filas: [
@@ -1497,8 +1515,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Banda a favor",
     resumen: "Cada saque de banda a favor: dónde se saca, adónde va y en qué acaba.",
     origen: "Nuestra hoja de saque de banda ofensivo, una fila por saque. El corte y el segundo de Hudl, del doc «banda:cortes»; la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, banda, zona de saque (tercio del sacador), envío (corto < 15 m, largo), dónde cae (progresión o retroceso, carril exterior o interior, área) y el resultado de los 15 s siguientes (remate, balón parado ganado, conquista del último tercio o posesional, con «Rival» si el balón acaba suyo). «▶ Vídeo»: el corte de Opta (opta:acciones-video) o «Vídeo en Opta» (ProVision en ese segundo); los saques de la hoja sin corte propio lo ganan si casan por minuto (±1).",
-    revisada: "2026-12-27",
+    revisada: "2026-12-31",
     bloques: [
+      {
+        titulo: "Barra fija (31/12/2026)",
+        filas: [
+          { que: "La barra fija, a la vista (31/12/2026)", es: "Al bajar por la página, la barra de filtros se queda pegada justo debajo de la cabecera de la app; antes se metía detrás de ella y no se veía" },
+        ],
+      },
       {
         titulo: "Mejoras de los expertos (27/12/2026)",
         filas: [
@@ -1680,8 +1704,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Banda en contra",
     resumen: "Cada saque de banda del rival: dónde saca, adónde va y en qué acaba.",
     origen: "Nuestra hoja de saque de banda defensivo, una fila por saque del rival. El corte y el segundo de Hudl, del doc «banda:cortes»; la categoría, de Opta. Respaldo de Opta (17/11/2026): la jornada que la hoja aún no tiene sale de Opta (opta:abp-eventos + el evento a evento opta:directo, por /api/opta/respaldo) con el sello «Desde Opta · aún sin etiquetar en Hudl»; en cuanto la hoja tiene una fila de esa jornada, manda la hoja. De Opta salen sacador, banda, zona de saque (tercio del sacador), envío (corto < 15 m, largo), dónde cae (progresión o retroceso, carril exterior o interior, área) y el resultado de los 15 s siguientes (remate, balón parado ganado, conquista del último tercio o posesional, con «Rival» si el balón acaba suyo). «▶ Vídeo»: el corte de Opta (opta:acciones-video) o «Vídeo en Opta» (ProVision en ese segundo); los saques de la hoja sin corte propio lo ganan si casan por minuto (±1).",
-    revisada: "2026-12-27",
+    revisada: "2026-12-31",
     bloques: [
+      {
+        titulo: "Barra fija (31/12/2026)",
+        filas: [
+          { que: "La barra fija, a la vista (31/12/2026)", es: "Al bajar por la página, la barra de filtros se queda pegada justo debajo de la cabecera de la app; antes se metía detrás de ella y no se veía" },
+        ],
+      },
       {
         titulo: "Mejoras de los expertos (27/12/2026)",
         filas: [
@@ -2702,8 +2732,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Rendimiento",
     resumen: "Quién juega, cuánto y cómo rinde: minutos por jugador, avisos de la semana, jornada a jornada, la ficha de cada uno y quién rinde más.",
     origen: "Wyscout (minutos, edad, contrato, amarillas, goles, asistencias y percentiles por puesto), Opta (opta:jugadores: percentiles por puesto en «¿Quién rinde más?», desde el 29/11), Valoraciones (quién jugó cada jornada, titular o suplente, minutos y nota), hoja JUGADORES (plantilla, licencia y ficha de competencias) y Jugadores sesión (documento «jugadores-sesion», desde el 21/10).",
-    revisada: "2026-12-27",
+    revisada: "2026-12-31",
     bloques: [
+      {
+        titulo: "Barra fija (31/12/2026)",
+        filas: [
+          { que: "La barra fija, a la vista (31/12/2026)", es: "Al bajar por la página, la tira de vistas se queda pegada justo debajo de la cabecera de la app; antes se metía detrás de ella y no se veía" },
+        ],
+      },
       {
         titulo: "Lo nuevo (27/12/2026): repaso de los jueces",
         filas: [
@@ -2861,8 +2897,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Valoraciones",
     resumen: "La nota que el cuerpo técnico pone a cada jugador en cada partido y lo que sale de ella: ranking, campograma, comparativa e histórico.",
     origen: "Supabase (tabla match_ratings, temporada 2026-2027); los partidos, de la hoja del calendario (la misma que Planes de partido). Minutos, titularidad, goles, asistencias y tarjetas los rellena cada noche Opta (scripts/valoraciones-opta.mjs, con el directo de cada partido; BeSoccer sólo de reserva); la nota, las áreas y el comentario, sólo el cuerpo técnico.",
-    revisada: "2026-12-27",
+    revisada: "2026-12-31",
     bloques: [
+      {
+        titulo: "Barra fija (31/12/2026)",
+        filas: [
+          { que: "La barra fija, a la vista (31/12/2026)", es: "Al bajar por la página, la barra de filtros de «Registrar» se queda pegada justo debajo de la cabecera de la app; antes se metía detrás de ella y no se veía" },
+        ],
+      },
       {
         titulo: "Lo nuevo (27/12/2026): hasta dónde llegan las notas",
         filas: [
@@ -5676,8 +5718,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Ficha del rival",
     resumen: "El rival en una frase, su once probable en el campo (con el sistema que más usa según Wyscout), la plantilla por puesto y la ficha de cada jugador.",
     origen: "Hoja RIVALES (plantillas, fichas y análisis); BeSoccer (tabla, resultados, alineaciones, minutos y tarjetas, en Supabase; desde la J15, que BeSoccer no deja leer, resultados, goles, alineaciones y tabla de Opta); Wyscout de toda la categoría; Opta (quién crea la amenaza, contra nosotros, revulsivos y goles en vídeo, con los cortes de opta:goles-video); resúmenes del canal de la RFEF. El once probable y los recursos, en Supabase.",
-    revisada: "2026-12-30",
+    revisada: "2026-12-31",
     bloques: [
+      {
+        titulo: "Barra fija (31/12/2026)",
+        filas: [
+          { que: "Barra fija de secciones (31/12/2026)", es: "Al bajar, una barra pegada bajo la cabecera salta a cada bloque: Plantilla y once, Cómo llega, Su hueco, Quién crea, Caras nuevas, Laterales, ¿Relacionista?, Vídeo y Revulsivos. Sólo salen los bloques que tienen dato para ese rival y se marca en cuál estás. El campograma, que se queda fijo al bajar, ya no se mete detrás de la cabecera" },
+        ],
+      },
       {
         titulo: "Lo nuevo (30/12/2026): hueco de la plantilla, fondo de armario y con quién delante",
         filas: [
@@ -6921,8 +6969,14 @@ export const AYUDAS: AyudaDePagina[] = [
       "Sus centros laterales: cuánto centran y con qué acierto, cuántos reciben, qué hacemos en cada caso y las láminas de la jornada.",
     origen:
       "Wyscout (sus centros frente a los equipos de la liga y los delanteros de la categoría), Opta (los remates de su 9 y los balones que recibe en el área), el texto del Scout Colectivo para contrastar y la carpeta de centros de cada jornada, con las láminas que se dibujan aquí (Supabase).",
-    revisada: "2026-12-28",
+    revisada: "2026-12-31",
     bloques: [
+      {
+        titulo: "Barra fija (31/12/2026)",
+        filas: [
+          { que: "Barra fija de secciones (31/12/2026)", es: "Al bajar, una barra pegada bajo la cabecera salta a cada bloque: Por dónde ataca, Sus centros, Su 9 y Láminas y clips. Sólo salen los que tienen dato y se marca en cuál estás" },
+        ],
+      },
       {
         titulo: "Mejoras con los expertos (28/12/2026)",
         filas: [
@@ -10582,8 +10636,14 @@ export const AYUDAS: AyudaDePagina[] = [
       "Los escudos de la categoría en un .pptx, por orden alfabético, cada uno como objeto suelto con su PNG transparente para copiar y pegar.",
     origen:
       "BeSoccer, a través de Supabase: el documento del informe del rival (rivals:informe, cada equipo y su clasificación) y el de los dos grupos de la categoría (escudos:categoria).",
-    revisada: "2026-12-17",
+    revisada: "2026-12-31",
     bloques: [
+      {
+        titulo: "Barra fija (31/12/2026)",
+        filas: [
+          { que: "La barra fija, a la vista (31/12/2026)", es: "Al bajar por la página, la barra de búsqueda y filtros se queda pegada justo debajo de la cabecera de la app; antes se metía detrás de ella y no se veía" },
+        ],
+      },
       {
         titulo: "Estilo visual común (17/12/2026)",
         filas: [
@@ -11999,8 +12059,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Perfil por puesto",
     resumen: "Los contenidos individuales de cada puesto, con balón y sin balón, cómo están nuestros jugadores en lo que se mide y quién de toda la plantilla lo ejecuta mejor.",
     origen: "La hoja de identidad posicional (una fila por contenido); la escribe el cuerpo técnico, aquí o en la hoja. Los jugadores del puesto, de la plantilla; las cifras, de Wyscout (liga).",
-    revisada: "2026-12-27",
+    revisada: "2026-12-31",
     bloques: [
+      {
+        titulo: "Barra fija (31/12/2026)",
+        filas: [
+          { que: "La barra fija, a la vista (31/12/2026)", es: "Al bajar por la página, en el móvil, el buscador y los puestos se queda pegada justo debajo de la cabecera de la app; antes se metía detrás de ella y no se veía" },
+        ],
+      },
       {
         titulo: "Mejoras de los expertos (27/12/2026)",
         filas: [

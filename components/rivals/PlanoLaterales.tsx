@@ -97,7 +97,7 @@ export function PlanoLaterales({
   const ambito = plano.ambito === "grupo" ? "su grupo de Primera RFEF" : "la categoría (no está en el grupo de los Team Stats de Wyscout)";
 
   return (
-    <div ref={caja} id={id} className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+    <div ref={caja} id={id} className="min-w-0 scroll-mt-52 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
       <p className="text-[11px] uppercase tracking-wider text-white/40">{carrileros ? "Sus carrileros" : "Sus laterales"} · ¿sube y defiende, o deja la espalda?</p>
       <p className="mt-1 text-base font-semibold">
         <span style={{ color: chipInk(ORO) }}>{nombreDe(foco.jugador)}</span> {CUADRANTES[cuadrante].titulo.toLowerCase()}

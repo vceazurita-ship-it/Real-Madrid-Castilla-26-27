@@ -1167,7 +1167,7 @@ export default function IdentidadPosicionalPage() {
           <aside
             aria-label="Posiciones"
             /* 30/10/2026: en el móvil, buscador y puestos fijos arriba al bajar. */
-            className="w-full border-white/10 p-4 max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:border-b max-lg:bg-[var(--background)] max-lg:py-3 lg:w-[280px] lg:shrink-0 lg:border-r lg:p-6 xl:w-[320px]"
+            className="w-full border-white/10 p-4 max-lg:sticky max-lg:top-[var(--alto-cabecera,0px)] max-lg:z-20 max-lg:border-b max-lg:bg-[var(--background)] max-lg:py-3 lg:w-[280px] lg:shrink-0 lg:border-r lg:p-6 xl:w-[320px]"
           >
             <SectionLabel className="text-[#C8A96B] max-lg:hidden">Posiciones</SectionLabel>
 

@@ -523,7 +523,7 @@ export function Directo({ datos, archivo: soloArchivo = false }: { datos: DatosO
               </div>
             </div>
 
-            <div className="sticky top-0 z-30 mb-4 flex gap-1 rounded-2xl p-1 backdrop-blur" style={{ background: "rgba(13,17,16,0.95)" }} role="tablist" aria-label="Qué mirar del partido">
+            <div className="sticky top-[var(--alto-cabecera,0px)] z-30 mb-4 flex gap-1 rounded-2xl p-1 backdrop-blur" style={{ background: "rgba(13,17,16,0.95)" }} role="tablist" aria-label="Qué mirar del partido">
               {([
                 ["colectivo", "Colectivo"],
                 ["individual", "Individual"],

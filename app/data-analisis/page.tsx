@@ -2712,7 +2712,7 @@ export default function DataAnalisisPage() {
                           return (
                             <nav
                               aria-label="Bloques de métricas"
-                              className="sticky top-0 z-20 -mx-1 mt-5 flex min-w-0 gap-1.5 overflow-x-auto max-sm:pr-6 max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)] rounded-xl border border-white/10 bg-[#11161C] px-1.5 py-1.5"
+                              className="sticky top-[var(--alto-cabecera,0px)] z-20 -mx-1 mt-5 flex min-w-0 gap-1.5 overflow-x-auto max-sm:pr-6 max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)] rounded-xl border border-white/10 bg-[#11161C] px-1.5 py-1.5"
                             >
                               {conFilas.map((grupo) => (
                                 <a

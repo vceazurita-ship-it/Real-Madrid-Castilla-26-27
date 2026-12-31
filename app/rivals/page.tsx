@@ -279,6 +279,20 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { guardaDocumentoRival, type TipoDocumentoRival } from "@/lib/rivals/documentos";
 import { confirmar } from "@/lib/avisos";
+import { BarraSecciones, type Seccion } from "@/components/ui/BarraSecciones";
+
+/* Los bloques de la ficha, en el orden de la página (barra fija de secciones, 31/12/2026). */
+const SECCIONES_FICHA: Seccion[] = [
+  { id: "ficha-plantilla", t: "Plantilla y once" },
+  { id: "como-llega", t: "Cómo llega" },
+  { id: "ficha-hueco", t: "Su hueco" },
+  { id: "ficha-amenaza", t: "Quién crea" },
+  { id: "ficha-caras", t: "Caras nuevas" },
+  { id: "x-idea-2128519588073591012-1", t: "Laterales" },
+  { id: "ficha-relacionista", t: "¿Relacionista?" },
+  { id: "ficha-video", t: "Vídeo" },
+  { id: "ficha-revulsivos", t: "Revulsivos" },
+];
 
 /** ¿Hay en marcha una descarga con este título? Se repinta al cambiar el gestor. */
 function useDescargaEnMarcha(titulo: string) {
@@ -5078,6 +5092,12 @@ export default function RivalPlayersPage() {
 
             {view === "plantilla" && (
               <>
+              {/* 31/12/2026 (el analista): la barra fija de secciones de Cómo juega, también aquí; sólo salen los bloques que tienen dato. */}
+              {selectedTeam && !loading && (
+                <div data-export-hide className="sticky top-[var(--alto-cabecera,0px)] z-20 -mx-4 mt-4 border-b border-white/10 bg-[#0B0F14] px-4 py-2 sm:-mx-6 sm:px-6 md:-mx-8 md:px-8">
+                  <BarraSecciones etiqueta="Secciones de la ficha del rival" secciones={SECCIONES_FICHA} />
+                </div>
+              )}
               {/* EL RIVAL EN UNA LÍNEA — cómo llega, su arma y dónde hacerle daño, con sus enlaces (16/12/2026, jueces). */}
               {selectedTeam && !loading && (
                 <ConclusionDelRival
@@ -5121,7 +5141,7 @@ export default function RivalPlayersPage() {
                    campo se dibuja con las proporciones de la foto de fondo
                    (3:2), así que cada píxel de ancho que gana son dos tercios
                    de alto, y con ellos fichas más grandes. */
-                <div className="mt-6 grid min-w-0 items-stretch gap-5 lg:grid-cols-[minmax(230px,1fr)_minmax(0,3fr)] xl:gap-4 xl:grid-cols-[236px_minmax(0,1fr)]">
+                <div id="ficha-plantilla" className="mt-6 grid min-w-0 scroll-mt-52 items-stretch gap-5 lg:grid-cols-[minmax(230px,1fr)_minmax(0,3fr)] xl:gap-4 xl:grid-cols-[236px_minmax(0,1fr)]">
                   {/* ============================================ */}
                   {/* COLUMNA IZQUIERDA — LISTADO DE JUGADORES */}
                   {/* ============================================ */}
@@ -5486,7 +5506,7 @@ export default function RivalPlayersPage() {
                       </div>
                     )}
 
-                    <div id="campograma-rival" className="campograma-capa sticky top-6 flex h-fit w-full scroll-mt-24 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#11161D]">
+                    <div id="campograma-rival" className="campograma-capa sticky top-[calc(var(--alto-cabecera,0px)+1.5rem)] flex h-fit w-full scroll-mt-24 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#11161D]">
                       {/*
                         La cabecera se **parte en dos renglones** cuando no
                         caben los botones.
@@ -6235,7 +6255,7 @@ export default function RivalPlayersPage() {
               {/* CÓMO LLEGA — lo que se pregunta antes de mirar a nadie */}
 
               {selectedTeam && !loading && (
-                <div id="como-llega" className="min-w-0 scroll-mt-24">
+                <div id="como-llega" className="min-w-0 scroll-mt-52">
                 <VistazoRival
                   equipo={selectedTeam}
                   titularesSuyos={titularesSuyosDuelos}
@@ -6278,6 +6298,7 @@ export default function RivalPlayersPage() {
 
               {/* EL HUECO DE SU PLANTILLA — el puesto más flojo frente a la categoría (Wyscout, 30/12/2026, idea de X). */}
 
+              <div id="ficha-hueco" className="min-w-0 scroll-mt-52">
               {selectedTeam && !loading && (
                 <HuecoPlantilla
                   equipo={selectedTeam}
@@ -6288,19 +6309,23 @@ export default function RivalPlayersPage() {
                   }}
                 />
               )}
+              </div>
 
               {/* QUIÉN CREA LA AMENAZA — xT/90 de pases y conducciones, npxG/90 y xA/90 (Opta, 26/11/2026). */}
               {/* 15/12/2026 (jueces): tras «Cómo llega» y antes de «Caras nuevas»: lee el evento a evento de 12 partidos y tarda unos segundos; justo bajo el campograma, lo primero era un esqueleto. */}
 
+              <div id="ficha-amenaza" className="min-w-0 scroll-mt-52">
               {selectedTeam && !loading && (
                 <AmenazaXT
                   equipo={selectedTeam}
                   nombres={fichasNombreRival}
                 />
               )}
+              </div>
 
               {/* CARAS NUEVAS — quién debutó o vuelve en sus 2 últimos y qué aportó, encima del once probable (Opta, 07/12/2026). */}
 
+              <div id="ficha-caras" className="min-w-0 scroll-mt-52">
               {selectedTeam && !loading && (
                 <CarasNuevas
                   datos={carasNuevasDatos}
@@ -6316,6 +6341,7 @@ export default function RivalPlayersPage() {
                   }}
                 />
               )}
+              </div>
 
 
               {/* SUS LATERALES — ¿suben y defienden, o dejan la espalda? Plano ataque-defensa de su grupo (04/12/2026, idea de X). */}
@@ -6323,6 +6349,7 @@ export default function RivalPlayersPage() {
               {selectedTeam && !loading && perfilesListos && perfilesRival?.laterales && (
                 <PlanoLaterales
                   id="x-idea-2128519588073591012-1"
+                  /* (la barra de secciones salta aquí por este id) */
                   plano={perfilesRival.laterales}
                   equipo={selectedTeam}
                   nombreDe={nombreDeLateral}
@@ -6337,7 +6364,7 @@ export default function RivalPlayersPage() {
 
               {/* ¿RELACIONISTA? — tres filtros de pase con umbral frente a su liga y al Castilla (24/12/2026, idea de X). */}
 
-              {selectedTeam && !loading && <Relacionista foco={selectedTeam} compacto id="x-idea-relacionista" />}
+              <div id="ficha-relacionista" className="min-w-0 scroll-mt-52">{selectedTeam && !loading && <Relacionista foco={selectedTeam} compacto id="x-idea-relacionista" />}</div>
 
               {/* RESÚMENES — el vídeo oficial de cada partido suyo (canal de la RFEF). */}
 
@@ -6347,7 +6374,7 @@ export default function RivalPlayersPage() {
                 partido»), y abiertos empujaban la plantilla seis capas abajo.
               */}
               {selectedTeam && !loading && (
-                <details className="group mt-6 min-w-0 rounded-2xl border border-white/10 bg-white/[0.02] px-3 py-2 sm:px-4" data-export-hide>
+                <details id="ficha-video" className="group mt-6 min-w-0 scroll-mt-52 rounded-2xl border border-white/10 bg-white/[0.02] px-3 py-2 sm:px-4" data-export-hide>
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-1 text-sm font-semibold text-white/80 hover:text-white">
                     <span>▶ Vídeo de {selectedTeam}: resúmenes de sus partidos y sus goles, uno a uno</span>
                     <span className="shrink-0 text-[12px] font-medium text-white/55 group-open:hidden">Abrir</span>
@@ -6364,7 +6391,7 @@ export default function RivalPlayersPage() {
 
               {/* REVULSIVOS — quién le cambia el partido desde el banquillo (Opta). */}
 
-              {selectedTeam && !loading && <Revulsivos equipo={selectedTeam} />}
+              <div id="ficha-revulsivos" className="min-w-0 scroll-mt-52">{selectedTeam && !loading && <Revulsivos equipo={selectedTeam} />}</div>
 
               </>
             )}

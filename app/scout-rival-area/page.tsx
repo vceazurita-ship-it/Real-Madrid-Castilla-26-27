@@ -33,6 +33,15 @@ import { useOrdenRivales } from "@/hooks/useOrdenRivales";
 import { useRivalRapido } from "@/hooks/useRivalRapido";
 import { traeJson } from "@/lib/hojaCsv";
 import { ChevronDown } from "lucide-react";
+import { BarraSecciones, type Seccion } from "@/components/ui/BarraSecciones";
+
+/* Los bloques de Sus centros, en el orden de la página (barra fija de secciones, 31/12/2026). */
+const SECCIONES_AREA: Seccion[] = [
+  { id: "area-por-donde", t: "Por dónde ataca" },
+  { id: "area-centros", t: "Sus centros" },
+  { id: "area-nueve", t: "Su 9" },
+  { id: "area-analisis", t: "Láminas y clips" },
+];
 
 export default function AreaRivalPage() {
   const [plantilla, setPlantilla] = useState<unknown>([]);
@@ -206,21 +215,29 @@ export default function AreaRivalPage() {
                 de Cómo juega, con quién carga cada banda y su ficha y su vídeo a un toque.
                 27/12/2026 (marketing): arriba, antes de las barras de Wyscout.
               */}
-              {equipo && <PorDondeAtaca equipo={equipo} plantilla={plantillaDelEquipo} />}
+              {/* 31/12/2026 (el analista): la barra fija de secciones de Cómo juega, también aquí. */}
+              {equipo && (
+                <div data-export-hide className="sticky top-[var(--alto-cabecera,0px)] z-20 -mx-4 border-b border-white/10 bg-[#0B0F14] px-4 py-2 md:-mx-8 md:px-8">
+                  <BarraSecciones etiqueta="Secciones de sus centros" secciones={SECCIONES_AREA} />
+                </div>
+              )}
+              <div id="area-por-donde" className="min-w-0 scroll-mt-52">{equipo && <PorDondeAtaca equipo={equipo} plantilla={plantillaDelEquipo} />}</div>
 
               {/* Lo que Wyscout dice de sus centros, con la mediana de la liga. Si no hay dato, no sale. */}
-              {equipo && <AbpWyscoutRival ambito="area" equipo={equipo} plantilla={[]} />}
+              <div id="area-centros" className="min-w-0 scroll-mt-52">{equipo && <AbpWyscoutRival ambito="area" equipo={equipo} plantilla={[]} />}</div>
 
               {/* Su 9 (03/12/2026, idea de X): rematador de área o referencia aérea, de dónde le llegan los balones y quién le marca. */}
-              {equipo && <SuNueve equipo={equipo} plantilla={plantillaDelEquipo} />}
+              <div id="area-nueve" className="min-w-0 scroll-mt-52">{equipo && <SuNueve equipo={equipo} plantilla={plantillaDelEquipo} />}</div>
 
               {equipo && (
+                <div id="area-analisis" className="min-w-0 scroll-mt-52">
                 <AnalisisRival
                   ambito="area"
                   equipo={equipo}
                   plantilla={plantilla}
                   escudo={escudoDe(equipo) ?? undefined}
                 />
+                </div>
               )}
             </div>
           )}

@@ -710,7 +710,7 @@ export default function EscudosPage() {
                 {estado === "listo" ? (
                   <div className="space-y-5">
                     {/* 20/11/2026 (ronda 5, marketing): buscador y filtros en una barra que se queda arriba al bajar por las diapositivas. */}
-                    <div className="sticky top-0 z-20 -mx-3 flex flex-wrap items-center gap-2 border-b border-white/10 bg-[#0B0F14] px-3 py-2 sm:-mx-5 sm:px-5">
+                    <div className="sticky top-[var(--alto-cabecera,0px)] z-20 -mx-3 flex flex-wrap items-center gap-2 border-b border-white/10 bg-[#0B0F14] px-3 py-2 sm:-mx-5 sm:px-5">
                     <div className="relative w-full max-w-sm">
                       <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/70" />
                       <input

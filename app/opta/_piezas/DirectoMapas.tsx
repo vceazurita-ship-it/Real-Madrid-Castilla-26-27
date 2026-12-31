@@ -791,7 +791,7 @@ export function DirectoMapas({
       </p>}
 
       {parte === "colectivo" && (
-        <div className="sticky top-0 z-20 -mx-1 flex gap-1 overflow-x-auto rounded-xl p-1 backdrop-blur" style={{ background: "rgba(16,22,19,0.95)" }} role="tablist" aria-label="Qué ver">
+        <div className="sticky top-[calc(var(--alto-cabecera,0px)+3.5rem)] z-10 -mx-1 flex gap-1 overflow-x-auto rounded-xl p-1 backdrop-blur" style={{ background: "rgba(16,22,19,0.95)" }} role="tablist" aria-label="Qué ver">
           {SECCIONES.map((x) => (
             <button
               key={x.clave}

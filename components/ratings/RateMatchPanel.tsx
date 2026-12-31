@@ -762,7 +762,7 @@ export function RateMatchPanel({
         <>
           {/* FILTROS */}
 
-          <div className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center gap-2 rounded-2xl bg-[#0B0F14]/90 px-1 py-2 backdrop-blur">
+          <div className="sticky top-[var(--alto-cabecera,0px)] z-20 -mx-1 flex flex-wrap items-center gap-2 rounded-2xl bg-[#0B0F14]/90 px-1 py-2 backdrop-blur">
             <div className="relative min-w-[180px] flex-1">
               <Search
                 size={14}

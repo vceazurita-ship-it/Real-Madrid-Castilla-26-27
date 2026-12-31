@@ -691,7 +691,7 @@ export default function DashboardPlantilla() {
                 </div>
               </details>
 
-              <div className="sticky top-0 z-20 -mx-4 bg-[#0B0F14] px-4 py-2 sm:-mx-6 sm:px-6 md:-mx-8 md:px-8">
+              <div className="sticky top-[var(--alto-cabecera,0px)] z-20 -mx-4 bg-[#0B0F14] px-4 py-2 sm:-mx-6 sm:px-6 md:-mx-8 md:px-8">
                 {/* 17/12/2026 (fútbol): el mismo nombre en escritorio y en móvil (sin «corto»). */}
                 <Pestanas
                   pegada={false}
