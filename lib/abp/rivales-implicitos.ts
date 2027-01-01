@@ -30,7 +30,7 @@ export function esImplicito(rival: RivalPizarra) {
 }
 
 /** Las plantillas sin portería que enseñar (la pizarra libre). */
-const SIN_PORTERIA = new Set(["libre"]);
+const SIN_PORTERIA = new Set(["libre", "principios-of", "principios-def"]);
 
 export function rivalesDeLaLamina(slide: SlidePizarra): RivalPizarra[] {
   const propios = slide.rivales ?? [];

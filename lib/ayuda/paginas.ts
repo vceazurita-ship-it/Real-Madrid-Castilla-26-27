@@ -2066,8 +2066,14 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "Las láminas de ABP del partido: quién va en cada puesto, sus carreras por fases y lo que se exporta a la sala y a cada jugador.",
     origen:
       "El documento «abp-pizarra» de la app (Supabase), el calendario (partidos jugados + hoja RIVALES) y el once de la pizarra táctica. Las fotos, de la plantilla.",
-    revisada: "2026-12-30",
+    revisada: "2027-01-01",
     bloques: [
+      {
+        titulo: "Láminas de principios (01/01/2027)",
+        filas: [
+          { que: "Principios · ABP ofensivo y Principios · ABP defensivo", es: "Dos diapositivas con el mismo diseño que las demás (cabecera, azul noche, oro) pero sin campo ni puestos: donde iría la jugada salen los principios en tarjetas numeradas (hasta 4 en una columna; más, en dos). Se añaden desde «+ Añadir diapositiva…» y entran delante de su bloque (la ofensiva antes de la primera acción a favor, la defensiva antes de la primera en contra); las jornadas nuevas ya las traen", cuenta: "Los principios son las consignas de la diapositiva, uno por línea; «Rótulo: explicación» pone el rótulo en oro y la explicación debajo. Se reescriben con doble clic en la tarjeta o en «Textos», y «para las siguientes» los deja para las próximas jornadas. Arrancan con lo que ya decían las consignas del cuerpo técnico (voz de mando, marca según la zona, cambio de marca en bloqueos, seguir la marca, dos líneas de 4 tras el despeje; remate detrás de la corta, 2x1 rápido en corto…). No cuentan como cometido de ningún jugador ni llevan el aviso de «consignas de más»" },
+        ],
+      },
       {
         titulo: "Capas de ayuda (30/12/2026)",
         filas: [

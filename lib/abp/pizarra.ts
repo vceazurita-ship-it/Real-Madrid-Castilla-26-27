@@ -361,6 +361,12 @@ export type PlantillaSlide = {
    * M1 de hoy pasaría a ser la Z2 y los jugadores se cruzarían de puesto.
    */
   renombraAntesDe?: number;
+  /**
+   * Lámina de principios (01/01/2027, el analista): el mismo diseño que las
+   * demás pero sin campo ni puestos; las consignas son los principios
+   * («Rótulo: explicación»), en tarjetas numeradas donde iría el campo.
+   */
+  principios?: boolean;
 };
 
 /* Atajo para no repetir el prefijo de la clave en cada puesto. */
@@ -761,6 +767,52 @@ export const PLANTILLAS: PlantillaSlide[] = [
       "Despeje expeditivo con la pierna corta.",
     ],
   },
+  /*
+  | Los principios (01/01/2027, el analista): «una slide de principios de ABP
+  | defensivo, mismo diseño que el resto, sin posiciones de jugadores; ídem
+  | ofensivo». Arrancan con lo que ya dicen las consignas de las láminas del
+  | cuerpo técnico, ordenado como principio; se reescriben en la diapositiva.
+  */
+  {
+    key: "principios-of",
+    rev: 1,
+    titulo: "PRINCIPIOS · ABP OFENSIVO",
+    vista: "ancho",
+    lado: "ofensivo",
+    principios: true,
+    grupos: [],
+    puestos: [],
+    notas: [
+      "Todo decidido antes: quién lanza, el orden y cada cometido, cerrados antes del partido.",
+      "Señal clara: el lanzador la da y nadie arranca antes de tiempo.",
+      "Cada balón tiene destino: remate detrás de la corta, prolongación en el primero, pisada para el segundo.",
+      "Atacar el balón: llegar en carrera, nunca esperarlo parado.",
+      "Bloquear para liberar: el bloqueo es para que remate otro, sin falta.",
+      "Ventaja, rápido: si hay 2x1 o el exterior libre, sacar en corto y terminar la acción.",
+      "Segunda jugada: siempre alguien en la frontal para el rechace y para finalizar.",
+      "Equilibrio: los de atrás vigilan su contra; perder el balón no puede costar un gol.",
+    ],
+  },
+  {
+    key: "principios-def",
+    rev: 1,
+    titulo: "PRINCIPIOS · ABP DEFENSIVO",
+    vista: "ancho",
+    lado: "defensivo",
+    principios: true,
+    grupos: [],
+    puestos: [],
+    notas: [
+      "Voz de mando: uno ordena la línea, las marcas y la salida.",
+      "Marca según la zona: área pequeña por delante, hasta el penalti marca pegada, amenaza lejana a distancia de brazo.",
+      "Bloqueos: cambio de marca, dicho en voz alta.",
+      "Seguir la marca hasta el final de la acción.",
+      "Ante amagos: si nos movemos, nos mantenemos.",
+      "Atacar el balón: el zonal sale a por él; despeje expeditivo, fuera y alto.",
+      "Segunda acción: tras el despeje, a dos líneas de 4 y atentos al rechace.",
+      "Si ganamos el duelo, volamos todos a la contra.",
+    ],
+  },
   {
     key: "libre",
     rev: 2,
@@ -777,11 +829,13 @@ export const PLANTILLA_BY_KEY = new Map(
   PLANTILLAS.map((plantilla) => [plantilla.key, plantilla]),
 );
 
-/** Las siete de la plantilla de partido, en el orden en que se presentan. */
+/** Las de la plantilla de partido (siete acciones y, desde el 01/01/2027, los dos principios), en el orden en que se presentan. */
 export const ORDEN_POR_DEFECTO = [
+  "principios-of",
   "corner-of",
   "falta-lat-of",
   "directas",
+  "principios-def",
   "corner-def",
   "falta-lat-def",
   "falta-dir-def",
@@ -1654,7 +1708,13 @@ export function huellaVersion(version: VersionPizarra) {
  * un rival, ni el campograma de caídas. Al exportar no sale (12/11/2026,
  * jueces: «falta directa ofensiva» salía en el PDF con el césped vacío).
  */
+/** ¿Es una lámina de principios (sin campo ni puestos)? */
+export function esPrincipios(slide: Pick<SlidePizarra, "plantilla">) {
+  return Boolean(PLANTILLA_BY_KEY.get(slide.plantilla)?.principios);
+}
+
 export function laminaVacia(slide: SlidePizarra) {
+  if (esPrincipios(slide)) return !slide.notas.some((nota) => nota.trim());
   return (
     !slide.fichas.some(enElCampo) &&
     !slide.trazos?.length &&

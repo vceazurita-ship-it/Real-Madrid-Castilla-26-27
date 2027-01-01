@@ -560,6 +560,8 @@ function cometidosCrudos(
   players: Map<string, Player>,
 ): CometidoAccion[] {
   return tablero.slides.flatMap((slide, indice) => {
+    /* Los principios no son cometidos de nadie (ni del portero). */
+    if (PLANTILLA_BY_KEY.get(slide.plantilla)?.principios) return [];
     const suyas = slide.fichas.filter((ficha) => ficha.playerId === playerId);
 
     if (suyas.length === 0) return esPortero(players.get(playerId)) ? accionDelPortero(tablero, indice) : [];

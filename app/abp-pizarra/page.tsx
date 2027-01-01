@@ -133,6 +133,7 @@ import {
   TABLERO_W,
   MOTIVO_LABEL,
   PLANTILLAS,
+  esPrincipios,
   PLANTILLA_BY_KEY,
   admiteRepetidos,
   aplicaVersion,
@@ -2213,7 +2214,7 @@ export default function PizarraAbpPage() {
     setPedida(0);
 
     /* Si alguna consigna heredada no cabe en la sala, se avisa ya. */
-    const conAviso = origen.slides.filter((s) => avisosConsignas(s.notas).length > 0).length;
+    const conAviso = origen.slides.filter((s) => !esPrincipios(s) && avisosConsignas(s.notas).length > 0).length;
 
     toast.success(`Copiado de ${matchLabel(anterior)}${conOnce && cambios > 0 ? ` y puesto el once (${cambios} ${cambios === 1 ? "cambio" : "cambios"})` : ""}`, {
       description: conAviso
@@ -2539,15 +2540,25 @@ export default function PizarraAbpPage() {
 
   const anadeSlide = useCallback(
     (plantilla: string) => {
-      mutaTablero((actual) => ({
-        ...actual,
-        slides: [
-          ...actual.slides,
-          slideDePlantilla(plantilla, store.textos?.[plantilla]),
-        ],
-      }));
+      /*
+      | Los principios (01/01/2027) entran delante de su bloque: el ofensivo antes
+      | de la primera acción a favor y el defensivo antes de la primera en
+      | contra. Lo demás, al final, como siempre.
+      */
+      const base = tablero?.slides ?? [];
+      const lado = PLANTILLA_BY_KEY.get(plantilla)?.lado;
+      const delante = PLANTILLA_BY_KEY.get(plantilla)?.principios
+        ? base.findIndex((otra) => !esPrincipios(otra) && PLANTILLA_BY_KEY.get(otra.plantilla)?.lado === lado && otra.plantilla !== "libre")
+        : -1;
+      const donde = delante >= 0 ? delante : base.length;
 
-      setPedida(tablero ? tablero.slides.length : 0);
+      mutaTablero((actual) => {
+        const nueva = slideDePlantilla(plantilla, store.textos?.[plantilla]);
+        const en = Math.min(donde, actual.slides.length);
+        return { ...actual, slides: [...actual.slides.slice(0, en), nueva, ...actual.slides.slice(en)] };
+      });
+
+      setPedida(donde);
     },
     [mutaTablero, tablero, store.textos],
   );
@@ -5174,12 +5185,13 @@ function TextosDeLaSlide({
               )
             }
             rows={5}
-            placeholder="Remate detrás de corta…"
+            placeholder={esPrincipios(slide) ? "Un principio por línea: «Voz de mando: uno ordena la línea»" : "Remate detrás de corta…"}
             className={`${campo} leading-relaxed`}
           />
 
           {/* En la sala se leen tres consignas cortas, no un párrafo. */}
-          {avisosConsignas(slide.notas).map((aviso) => (
+          {/* Los principios son más y más largos a propósito: sin el aviso de la sala. */}
+          {(esPrincipios(slide) ? [] : avisosConsignas(slide.notas)).map((aviso) => (
             <p key={aviso} className="mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed text-amber-300/80">
               <AlertTriangle size={13} className="mt-0.5 shrink-0" />
               {aviso}

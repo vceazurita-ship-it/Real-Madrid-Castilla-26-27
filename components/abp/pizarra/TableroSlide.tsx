@@ -76,6 +76,7 @@ import {
   limpiaSigla,
   type CambioTexto,
   enElCampo,
+  esPrincipios,
   gruposDe,
   lineasDeSlide,
   normalizaConsigna,
@@ -1737,6 +1738,20 @@ function CapaZonaSegunda({
   );
 }
 
+/** Un principio: el rótulo en mayúsculas de oro tinta y la explicación debajo. */
+function PrincipioTexto({ rotulo, texto, letra }: { rotulo: string; texto: string; letra: number }) {
+  return (
+    <>
+      {rotulo && (
+        <span className="block font-bold uppercase tracking-[0.06em]" style={{ color: COLORES.oroTinta, fontSize: letra * 0.92, fontFamily: "var(--fuente-pizarra, inherit)", lineHeight: 1.1, marginBottom: 4 }}>
+          {rotulo}
+        </span>
+      )}
+      <span className="block">{texto}</span>
+    </>
+  );
+}
+
 export function TableroSlide({
   slide,
   players,
@@ -2005,7 +2020,9 @@ export function TableroSlide({
   | nadie es una caja vacía con un contador a cero. Sin fichas, no sale y el
   | campo crece.
   */
-  const conPanel = panel && grupos.length > 0 && !(soloVer && slide.fichas.length === 0);
+  /* Lámina de principios (01/01/2027): sin campo, panel ni franja; los principios van en tarjetas donde iría el campo. */
+  const principios = esPrincipios(slide);
+  const conPanel = !principios && panel && grupos.length > 0 && !(soloVer && slide.fichas.length === 0);
   const datoPie = soloVer ? dato.trim() : "";
   const conNotas = lineas.length > 0 || Boolean(datoPie);
   /* La línea de dato cuenta como una más; sola, una franja baja. */
@@ -2812,11 +2829,95 @@ export function TableroSlide({
           onElegirRival?.(null);
         }}
       >
+        {/* ----------------------- PRINCIPIOS ---------------------- */}
+
+        {principios && (() => {
+          /* «Rótulo: explicación» → rótulo en negrita; sin «:», todo es el principio. */
+          const lista = slide.notas
+            .map((nota, indice) => ({ nota: nota.trim(), indice }))
+            .filter(({ nota }) => nota)
+            .map(({ nota, indice }) => {
+              const dos = nota.indexOf(":");
+              const conRotulo = dos > 0 && dos <= 48;
+              const texto = conRotulo ? nota.slice(dos + 1).trim() : nota;
+              return { indice, rotulo: conRotulo ? nota.slice(0, dos).trim() : "", texto: texto.charAt(0).toLocaleUpperCase("es-ES") + texto.slice(1) };
+            });
+          const arriba = CABECERA_H + 5 + 28;
+          const alto = TABLERO_H - arriba - 28;
+          const columnas = lista.length <= 4 ? 1 : 2;
+          const filas = Math.max(1, Math.ceil(lista.length / columnas));
+          const hueco = 18;
+          const altoTarjeta = (alto - hueco * (filas - 1)) / filas;
+          const letra = Math.max(18, Math.min(columnas === 1 ? 38 : 32, altoTarjeta * 0.19));
+          return (
+            <>
+              {/* El campo, apagado detrás: es la misma lámina, sin jugada. */}
+              {VISTAS.ancho.capas.map((capa) => (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img key={capa.src} src={capa.src} alt="" draggable={false} className="pointer-events-none absolute object-fill" style={{ left: capa.x, top: capa.y, width: capa.w, height: capa.h, opacity: 0.22 }} />
+              ))}
+              <div className="pointer-events-none absolute inset-0" style={{ background: `linear-gradient(180deg, ${COLORES.tinta}CC 0%, ${COLORES.tinta}99 50%, ${COLORES.tinta}E6 100%)` }} />
+              <div
+                data-principios
+                className="absolute grid"
+                style={{
+                  left: 48,
+                  top: arriba,
+                  width: TABLERO_W - 96,
+                  height: alto,
+                  gap: hueco,
+                  gridTemplateColumns: `repeat(${columnas}, minmax(0, 1fr))`,
+                  gridTemplateRows: `repeat(${filas}, minmax(0, 1fr))`,
+                  gridAutoFlow: "column",
+                }}
+              >
+                {lista.length === 0 && (
+                  <p className="self-center text-center text-[28px] font-semibold text-white/60" style={{ gridColumn: "1 / -1" }}>
+                    Escribe los principios en «Consignas» (uno por línea; «Rótulo: explicación»).
+                  </p>
+                )}
+                {lista.map((item, n) => (
+                  <div
+                    key={item.indice}
+                    className="flex min-h-0 items-center gap-5 overflow-hidden rounded-2xl px-6"
+                    style={{
+                      backgroundColor: COLORES.papel,
+                      borderLeft: `8px solid ${COLORES.oro}`,
+                      boxShadow: "0 0 0 1px rgba(200,169,107,.45), 0 18px 44px rgba(0,0,0,.45)",
+                    }}
+                  >
+                    <span
+                      className="flex shrink-0 items-center justify-center rounded-xl font-bold tabular-nums"
+                      style={{ width: letra * 2, height: letra * 2, fontSize: letra * 1.15, backgroundColor: COLORES.navy, color: COLORES.oroClaro, fontFamily: "var(--fuente-pizarra, inherit)" }}
+                    >
+                      {n + 1}
+                    </span>
+                    <div className="min-w-0 flex-1 font-semibold leading-[1.22]" style={{ color: COLORES.navy, fontSize: letra }}>
+                      {editaTextos ? (
+                        <TextoEnSitio
+                          {...enSitio(`nota:${item.indice}`, slide.notas[item.indice] ?? "", (texto) => ({ tipo: "nota", indice: item.indice, texto }), "Doble clic para reescribirlo («Rótulo: explicación»). Vacío, se quita")}
+                          multilinea
+                          bloque
+                        >
+                          <PrincipioTexto rotulo={item.rotulo} texto={item.texto} letra={letra} />
+                        </TextoEnSitio>
+                      ) : (
+                        <PrincipioTexto rotulo={item.rotulo} texto={item.texto} letra={letra} />
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          );
+        })()}
+
         {/* ------------------------- CAMPO ------------------------- */}
 
         <div
           className="absolute overflow-hidden"
           style={{
+            display: principios ? "none" : undefined,
             left: maqueta.left,
             top: maqueta.top,
             width: maqueta.w,
@@ -3665,7 +3766,7 @@ export function TableroSlide({
         | sostenidas y en una caja de la esquina se leían como un párrafo. Una
         | línea que acaba en «:» es el rótulo de las que van detrás.
         */}
-        {conNotas && (
+        {conNotas && !principios && (
           <div
             className="absolute overflow-hidden rounded-2xl"
             style={{
