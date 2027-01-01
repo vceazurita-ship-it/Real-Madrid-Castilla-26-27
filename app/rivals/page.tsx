@@ -154,6 +154,8 @@ import PerfilWyscoutCard from "@/components/rivals/PerfilWyscoutCard";
 import DefinicionDelantero from "@/components/rivals/DefinicionDelantero";
 import CambioDePapel from "@/components/rivals/CambioDePapel";
 import LoQueHaCambiado from "@/components/rivals/LoQueHaCambiado";
+import RelevoFichaje, { SinRelevo } from "@/components/rivals/RelevoFichaje";
+import { ligaEmpezadaDesde, llegaConLaLigaEmpezada } from "@/lib/rivals/relevo-fichaje";
 import PorteroTirosEvitados from "@/components/rivals/PorteroTirosEvitados";
 import { pieDominante } from "@/lib/rivals/pie";
 import { lineasDelDibujo, puestoDelBloque, puestoDelRival } from "@/lib/rivals/colocacion-once";
@@ -500,6 +502,11 @@ function dibujoAlDefender(dibujo: string): string | null {
 */
 function sigueEnPlantilla(player: { ESTADO?: unknown }) {
   return String(player.ESTADO ?? "").trim().toUpperCase() !== "NO EN PLANTILLA";
+}
+
+/** ¿Se incorporó con la liga empezada? Lo dice la fecha de su ficha; sin fecha, no se sabe (01/01/2027). */
+function esFichajeTardio(player: RivalPlayer) {
+  return llegaConLaLigaEmpezada(formatDateForInput(player["FECHA INCORPORACIÓN"]), ligaEmpezadaDesde(new Date()));
 }
 
 function normalize(value: unknown) {
@@ -3138,7 +3145,7 @@ export default function RivalPlayersPage() {
     | 04/12/2026 (el analista: «los enlaces de las ideas de X no me llevan a lo
     | nuevo»): lo nuevo de varias ideas vive DENTRO de la ficha de un jugador
     | (portero, cambio de papel, quién nos ganó). `jugador=@portero`,
-    | `@delantero` o `@primero` abre ese jugador del rival pedido o, sin
+    | `@delantero`, `@fichaje` o `@primero` abre ese jugador del rival pedido o, sin
     | `equipo`, del que está elegido (el próximo).
     */
     if (clave.startsWith("@")) {
@@ -3149,7 +3156,12 @@ export default function RivalPlayersPage() {
           ? suyos.find((player) => getSlot(player["POSICIÓN"])?.line.key === "portero")
           : clave === "@delantero"
             ? suyos.find((player) => getSlot(player["POSICIÓN"])?.slot.key === "dc") ?? suyos.find((player) => getSlot(player["POSICIÓN"])?.line.key === "ataque")
-            : suyos[0];
+            : clave === "@fichaje"
+              ? /* El último en llegar con la liga empezada (01/01/2027); si este rival no tiene, el primero, que dice por qué. */
+                suyos
+                  .filter((player) => sigueEnPlantilla(player) && esFichajeTardio(player))
+                  .sort((a, b) => formatDateForInput(b["FECHA INCORPORACIÓN"]).localeCompare(formatDateForInput(a["FECHA INCORPORACIÓN"])))[0] ?? suyos[0]
+              : suyos[0];
       if (encontrado) openPlayer(encontrado);
     } else if (clave) {
       const encontrado =
@@ -7089,6 +7101,27 @@ export default function RivalPlayersPage() {
                     <PerfilWyscoutCard perfil={perfilDelEditado} besoccer={besoccerDelEditado} />
                   </div>
                 )}
+
+                {/* Si ha llegado con la liga empezada: contra el compañero al que sustituye (Wyscout, 01/01/2027, idea de X). */}
+
+                {!isCreating &&
+                  (esFichajeTardio(editForm) ? (
+                    <RelevoFichaje
+                      key={idDeJugador(editForm)}
+                      equipo={String(equipoDelEditado || "")}
+                      clave={idDeJugador(editForm)}
+                      plantilla={plantillaDelEditado}
+                      claveDe={idDeJugador}
+                      sigue={sigueEnPlantilla}
+                    />
+                  ) : (
+                    <SinRelevo
+                      otros={players
+                        .filter((p) => sigueEnPlantilla(p) && esFichajeTardio(p))
+                        .slice(0, 4)
+                        .map((p) => `${p["NOMBRE DEPORTIVO"] || p.JUGADOR} (${p.NOMBRE_EQUIPO})`)}
+                    />
+                  ))}
 
                 {/* Lo que hace más y menos que la temporada pasada, aunque fuera en otro equipo (Wyscout, 01/01/2027, idea de X). */}
 

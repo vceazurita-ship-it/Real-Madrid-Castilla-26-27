@@ -17,6 +17,7 @@ import { alertasDeData, seleccionaAlertas, soloDelGrupo } from "@/lib/data-anali
 import { equiposConMuestra, golesAbpDeEquipo } from "@/lib/data-analisis/goles-abp";
 import { proponeTipologia } from "@/lib/rivals/tipologia-wyscout";
 import { perfilesDeEquipo } from "@/lib/rivals/perfil-wyscout";
+import { pistasDeUrl, relevoDelFichaje } from "@/lib/rivals/relevo-fichaje";
 import { planoLaterales } from "@/lib/rivals/laterales-plano";
 import { porDondeAtaca } from "@/lib/rivals/por-donde-ataca";
 import { puestoEnPalabras } from "@/lib/informe-partido/rival-datos";
@@ -481,6 +482,13 @@ function perfilesDe(datos: Dataset, equipo: string) {
     /* Sus laterales en el plano ataque-defensa de su grupo (04/12/2026, idea de X). */
     laterales: planoLaterales(datos.jugadores, equipo, partidosDeLaTemporada(datos.partidos)),
   };
+}
+
+/** El fichaje contra el que sustituye, para la ficha de /rivals (01/01/2027, idea de X). */
+function relevoDe(datos: Dataset, equipo: string, parametros: URLSearchParams) {
+  const ultima = datos.partidos.reduce((m, p) => (p.fecha > m ? p.fecha : m), "");
+
+  return relevoDelFichaje(datos.jugadores, equipo, pistasDeUrl(parametros), temporadaDe(ultima));
 }
 
 /**
@@ -1420,6 +1428,9 @@ async function contesta(peticion: Request) {
   /* La plantilla rival (21/10/2026): cada suyo contra su puesto, y el equipo. */
   const equipoPerfiles = parametros.get("perfiles");
 
+  /* El que llega contra el que sustituye (01/01/2027): un fichaje, con las pistas de su fila de la hoja. */
+  const equipoRelevo = parametros.get("relevo");
+
   /* Por dónde ataca (13/11/2026): sus acciones por banda, para el Scout Colectivo. */
   const equipoBandas = parametros.get("bandas");
 
@@ -1445,6 +1456,10 @@ async function contesta(peticion: Request) {
 
     if (equipoBandas) {
       return NextResponse.json({ ok: true, ...porDondeAtaca(guardado.datos.jugadores, equipoBandas) });
+    }
+
+    if (equipoRelevo) {
+      return NextResponse.json({ ok: true, ...relevoDe(guardado.datos, equipoRelevo, parametros) });
     }
 
     if (equipoPerfiles) {
@@ -1517,6 +1532,10 @@ async function contesta(peticion: Request) {
 
     if (equipoBandas) {
       return NextResponse.json({ ok: true, origen, ...porDondeAtaca(datos.jugadores, equipoBandas) });
+    }
+
+    if (equipoRelevo) {
+      return NextResponse.json({ ok: true, origen, ...relevoDe(datos, equipoRelevo, parametros) });
     }
 
     if (equipoPerfiles) {
