@@ -100,6 +100,7 @@ import { AmplitudBanda } from "@/components/rivals/AmplitudBanda";
 import { ProgresionRival } from "@/components/rivals/ProgresionRival";
 import { BalonEspalda } from "@/components/rivals/BalonEspalda";
 import { TrasDespeje } from "@/components/rivals/TrasDespeje";
+import { BalonYXg } from "@/components/rivals/BalonYXg";
 import { PasePrevio } from "@/components/rivals/PasePrevio";
 import { PorArriba } from "@/components/rivals/PorArriba";
 import { PorteroConBalon } from "@/components/rivals/PorteroConBalon";
@@ -2426,7 +2427,7 @@ function ComoJuega() {
           )}
 
           {!modoEdicion && rivalActivo?.EQUIPO && (
-            <Capitulo id="rival-finalizacion" numero="4" titulo="Con balón · el ataque final" pregunta="Cuánto llega al área y al remate, qué cambia con el marcador, de qué pase nacen las ocasiones y de quién depende su gol">
+            <Capitulo id="rival-finalizacion" numero="4" titulo="Con balón · el ataque final" pregunta="Cuánto llega al área y al remate, qué cambia con el marcador y con el balón que tiene, de qué pase nacen las ocasiones y de quién depende su gol">
                 <details className="group mb-6 rounded-2xl border border-white/10 bg-white/[0.02]">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 [&::-webkit-details-marker]:hidden">
                     <span className="min-w-0">
@@ -2443,6 +2444,8 @@ function ComoJuega() {
                     <SegunMarcador equipo={rivalActivo.EQUIPO} />
                   </div>
                 </details>
+                {/* 01/01/2027, idea de X: ¿le hace daño tener el balón o vive de él? */}
+                <BalonYXg equipo={rivalActivo.EQUIPO} />
                 <PasePrevio equipo={rivalActivo.EQUIPO} nombres={nombresRival} />
                 <RepartoXg equipo={rivalActivo.EQUIPO} nombres={nombresRival} />
             </Capitulo>
