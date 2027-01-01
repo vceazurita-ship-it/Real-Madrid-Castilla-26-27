@@ -151,7 +151,7 @@ export function useDuelosClaveConEstado(equipo: string) {
           leeDoc<unknown>(rivalOnceKey(equipoHoja)),
           leeDoc<unknown>(`duelos:${slugClave(equipoHoja)}`),
           traeJson<{ ok?: boolean; sistemas?: { partidos: number; lista: { sistema: string }[] } }>(
-            `/api/data-analisis?perfiles=${encodeURIComponent(equipoHoja)}&v=5`,
+            `/api/data-analisis?perfiles=${encodeURIComponent(equipoHoja)}&v=6`,
           ).catch(() => null),
         ]);
 

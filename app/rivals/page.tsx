@@ -153,6 +153,7 @@ import { useOptaLigero } from "@/hooks/useOptaLigero";
 import PerfilWyscoutCard from "@/components/rivals/PerfilWyscoutCard";
 import DefinicionDelantero from "@/components/rivals/DefinicionDelantero";
 import CambioDePapel from "@/components/rivals/CambioDePapel";
+import LoQueHaCambiado from "@/components/rivals/LoQueHaCambiado";
 import PorteroTirosEvitados from "@/components/rivals/PorteroTirosEvitados";
 import { pieDominante } from "@/lib/rivals/pie";
 import { lineasDelDibujo, puestoDelBloque, puestoDelRival } from "@/lib/rivals/colocacion-once";
@@ -7087,6 +7088,15 @@ export default function RivalPlayersPage() {
                   <div className="mt-5">
                     <PerfilWyscoutCard perfil={perfilDelEditado} besoccer={besoccerDelEditado} />
                   </div>
+                )}
+
+                {/* Lo que hace más y menos que la temporada pasada, aunque fuera en otro equipo (Wyscout, 01/01/2027, idea de X). */}
+
+                {!isCreating && perfilesListos && (
+                  <LoQueHaCambiado
+                    cambio={perfilDelEditado?.cambio}
+                    companeros={(perfilesRival?.perfiles ?? []).filter((p) => p.cambio?.suben.length || p.cambio?.bajan.length).map((p) => p.jugador).slice(0, 4)}
+                  />
                 )}
 
                 {/* Si es lateral o carrilero: dónde cae en el plano ataque-defensa de su grupo (04/12/2026, idea de X). */}

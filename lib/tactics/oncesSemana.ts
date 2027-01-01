@@ -334,7 +334,7 @@ export async function oncesDeLaSemana(plantilla: Player[]): Promise<OncesSemana 
     leeDoc<unknown>(rivalOnceKey(equipo)),
     leeDoc<unknown>(`duelos:${slugClave(equipo)}`),
     /* Su sistema más usado en Wyscout, como en /rivals y /duelos (27/11/2026). */
-    traeJson<{ ok?: boolean; sistemas?: { partidos: number; lista: { sistema: string }[] } }>(`/api/data-analisis?perfiles=${encodeURIComponent(equipo)}&v=5`).catch(() => null),
+    traeJson<{ ok?: boolean; sistemas?: { partidos: number; lista: { sistema: string }[] } }>(`/api/data-analisis?perfiles=${encodeURIComponent(equipo)}&v=6`).catch(() => null),
   ]);
   const aMano = normalizaDuelos(duelosDoc);
 

@@ -649,7 +649,7 @@ export async function cargaExtrasPdf<T extends FichaHoja>(
 
   const perfiles = conPlazo(
     traeJson<{ ok?: boolean; perfiles?: PerfilWyscout[] }>(
-      `/api/data-analisis?perfiles=${encodeURIComponent(equipo)}&v=5`,
+      `/api/data-analisis?perfiles=${encodeURIComponent(equipo)}&v=6`,
     )
       .then((r) => (r?.ok && Array.isArray(r.perfiles) ? r.perfiles : null))
       .catch(() => null),

@@ -59,7 +59,7 @@ export function useRivalPerfilesEstado(equipo: string): { datos: PerfilesRival |
     }, PLAZO_PERFILES_MS);
 
     traeJson<{ ok?: boolean } & Partial<PerfilesRival>>(
-      `/api/data-analisis?perfiles=${encodeURIComponent(equipo)}&v=5`,
+      `/api/data-analisis?perfiles=${encodeURIComponent(equipo)}&v=6`,
     )
       .then((r) => {
         if (cancelado) return;

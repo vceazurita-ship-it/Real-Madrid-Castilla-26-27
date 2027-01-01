@@ -22,6 +22,7 @@
 import type { FilaJugador } from "@/lib/data-analisis/leer";
 import {
   MINUTOS_MINIMOS,
+  MINUTOS_MINIMOS_ANTERIOR,
   PUESTOS,
   fuertesYFlojos,
   puestoDe,
@@ -30,6 +31,7 @@ import {
 } from "@/lib/data-analisis/individual";
 import type { Unidad } from "@/lib/data-analisis/metricas";
 import { casaNombre } from "@/lib/data-analisis/once";
+import { frenteASuPasado, type FrenteASuPasado } from "@/lib/rivals/frente-a-su-pasado";
 import { mismoClub } from "@/lib/rivals/mismoClub";
 import { METRICAS_DEL_PUESTO } from "@/lib/rivals/metricas-del-puesto";
 import { normalizePlayerName } from "@/lib/playerImages";
@@ -127,6 +129,8 @@ export type PerfilWyscout = {
    * Falta en respuestas viejas de la copia del aparato.
    */
   delPuesto?: RasgoWyscout[];
+  /** Lo que hace más y menos que la temporada pasada (01/01/2027); null sin temporada anterior comparable. */
+  cambio?: FrenteASuPasado | null;
 };
 
 export type PerfilesDeEquipo = {
@@ -200,6 +204,17 @@ export function perfilesDeEquipo(
     igualesDe.set(p, [...(igualesDe.get(p) ?? []), j]);
   }
 
+  /* Los de cada puesto con 450′ o más, temporada a temporada: la vara de «Lo que ha cambiado». */
+  const conMinutos = new Map<string, FilaJugador[]>();
+
+  for (const j of jugadores) {
+    if (j.minutos < MINUTOS_MINIMOS_ANTERIOR) continue;
+    const clave = `${j.temporada}|${puestoDe(j.posicion)}`;
+    const lista = conMinutos.get(clave);
+    if (lista) lista.push(j);
+    else conMinutos.set(clave, [j]);
+  }
+
   const perfiles = suyos.map((fila): PerfilWyscout => {
     const puesto = puestoDe(fila.posicion);
     const iguales = igualesDe.get(puesto) ?? [];
@@ -232,6 +247,7 @@ export function perfilesDeEquipo(
     return {
       ...base,
       muestraCorta: false,
+      cambio: frenteASuPasado(fila, jugadores, (temporada, p) => conMinutos.get(`${temporada}|${p}`) ?? []),
       fuertes: [...validas]
         .sort((a, b) => b.percentil - a.percentil)
         .filter((f) => f.percentil >= PERCENTIL_FUERTE && !NO_ES_FORTALEZA.has(f.metrica.columna))
