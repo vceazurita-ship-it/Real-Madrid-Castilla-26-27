@@ -43,10 +43,10 @@ export type ConSin = {
 const vacio = (): Tramo => ({ minutos: 0, goles: 0, xg: 0, xgContra: 0, golesContra: 0 });
 
 /** El reloj continuo (en segundos) de un partido. */
-function relojDe(ev: EventoDirecto[]) {
+export function relojDe(ev: EventoDirecto[]) {
   const fin1 = Math.max(45 * 60, ...ev.filter((e) => e.parte === 1).map((e) => e.segundo));
   const tras = fin1 - 45 * 60;
-  const t = (e: EventoDirecto) => (e.parte >= 2 ? e.segundo + tras : e.segundo);
+  const t = (e: Pick<EventoDirecto, "parte" | "segundo">) => (e.parte >= 2 ? e.segundo + tras : e.segundo);
   const total = Math.max(fin1, ...ev.filter((e) => e.parte === 2).map(t));
   return { t, total };
 }

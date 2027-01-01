@@ -5718,12 +5718,20 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Ficha del rival",
     resumen: "El rival en una frase, su once probable en el campo (con el sistema que más usa según Wyscout), la plantilla por puesto y la ficha de cada jugador.",
     origen: "Hoja RIVALES (plantillas, fichas y análisis); BeSoccer (tabla, resultados, alineaciones, minutos y tarjetas, en Supabase; desde la J15, que BeSoccer no deja leer, resultados, goles, alineaciones y tabla de Opta); Wyscout de toda la categoría; Opta (quién crea la amenaza, contra nosotros, revulsivos y goles en vídeo, con los cortes de opta:goles-video); resúmenes del canal de la RFEF. El once probable y los recursos, en Supabase.",
-    revisada: "2026-12-31",
+    revisada: "2027-01-01",
     bloques: [
+      {
+        titulo: "Sus centrales (01/01/2027)",
+        filas: [
+          { que: "Qué pareja pone y cuánto le llegan", es: "Bajo el once probable: una fila por pareja de centrales (o trío, con línea de 5) con los partidos y minutos que ha coincidido, cuántos de los últimos 5 partidos empieza, y el xG y los remates en contra por 90′ con ella en el campo, frente a la media del equipo (la raya). «Probable» es la del once probable de la ficha; si no han coincidido nunca, el titular dice que es nueva. «La de ahora» empieza más de la mitad de los últimos 5. Con menos de 270′ juntos, «tendencia»; con menos de 90′ no se da el por 90.", cuenta: "lib/rivals/parejas-centrales.ts con el evento a evento de Opta de sus 12 últimos partidos (opta:directo:<partido>). Cada partido se corta en cada entrada o salida de un central (cambios y rojas) y los remates del contrario, penaltis incluidos, van a los que están en el campo. Central = su puesto de temporada en Opta (opta:jugadores), salvo el día que juega de medio o pegado a la banda; si faltan, el defensa titular que más por dentro toca. Las combinaciones de menos de 45′ sólo se cuentan" },
+          { que: "Ha perdido el sitio", es: "Aviso encima de la tabla: un central que era habitual y no ha sido titular en los 3 últimos partidos. Si la hoja le da de baja, lo dice en su lugar.", cuenta: "Titular en el 60 % o más de los partidos anteriores a esos 3 (5 como mínimo) y en ninguno de los 3; la baja, de bajaDe (estado o etiqueta de su ficha)" },
+          { que: "Al tocar una pareja", es: "Se abren sus centrales, cada uno con el % de duelos ganados por arriba y por el suelo, cuántos disputa por 90′ y «Abrir su ficha».", cuenta: "Wyscout de la temporada: duelos aéreos y duelos defensivos, los mismos de su ficha" },
+        ],
+      },
       {
         titulo: "Barra fija (31/12/2026)",
         filas: [
-          { que: "Barra fija de secciones (31/12/2026)", es: "Al bajar, una barra pegada bajo la cabecera salta a cada bloque: Plantilla y once, Cómo llega, Su hueco, Quién crea, Caras nuevas, Laterales, ¿Relacionista?, Vídeo y Revulsivos. Sólo salen los bloques que tienen dato para ese rival y se marca en cuál estás. El campograma, que se queda fijo al bajar, ya no se mete detrás de la cabecera" },
+          { que: "Barra fija de secciones (31/12/2026)", es: "Al bajar, una barra pegada bajo la cabecera salta a cada bloque: Plantilla y once, Sus centrales, Cómo llega, Su hueco, Quién crea, Caras nuevas, Laterales, ¿Relacionista?, Vídeo y Revulsivos. Sólo salen los bloques que tienen dato para ese rival y se marca en cuál estás. El campograma, que se queda fijo al bajar, ya no se mete detrás de la cabecera" },
         ],
       },
       {

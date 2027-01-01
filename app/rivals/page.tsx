@@ -145,6 +145,7 @@ import { PlanoLaterales } from "@/components/rivals/PlanoLaterales";
 import { Relacionista } from "@/components/data/Relacionista";
 import { HuecoPlantilla } from "@/components/rivals/HuecoPlantilla";
 import { FondoDeArmario } from "@/components/rivals/FondoDeArmario";
+import { ParejasCentrales } from "@/components/rivals/ParejasCentrales";
 import { ConQuienDelante } from "@/components/rivals/ConQuienDelante";
 import { cuadranteDe, CUADRANTES } from "@/lib/rivals/laterales-plano";
 import { AvisoContraNosotros, FranjaContraNosotros } from "@/components/rivals/ContraNosotros";
@@ -284,6 +285,7 @@ import { BarraSecciones, type Seccion } from "@/components/ui/BarraSecciones";
 /* Los bloques de la ficha, en el orden de la página (barra fija de secciones, 31/12/2026). */
 const SECCIONES_FICHA: Seccion[] = [
   { id: "ficha-plantilla", t: "Plantilla y once" },
+  { id: "ficha-centrales", t: "Sus centrales" },
   { id: "como-llega", t: "Cómo llega" },
   { id: "ficha-hueco", t: "Su hueco" },
   { id: "ficha-amenaza", t: "Quién crea" },
@@ -4052,6 +4054,18 @@ export default function RivalPlayersPage() {
     [plantillaDelRival, perfilesPorFicha],
   );
 
+  /* SUS CENTRALES (01/01/2027, idea de X): los del once probable que ocupan un hueco de central, por clave de ficha. */
+  const centralesProbables = useMemo(() => {
+    if (pitchTeam !== selectedTeam) return [];
+    const bloques = dibujoDeCampo(dibujoDelEquipo);
+    return plantillaDelRival
+      .filter((p) => {
+        const bloque = bloques.find((b) => b.key === titularesEnSuHueco.asignados[playerKey(p)]);
+        return bloque ? puestoDelBloque(bloque) === "central" : false;
+      })
+      .map((p) => idDeJugador(p));
+  }, [pitchTeam, selectedTeam, plantillaDelRival, dibujoDelEquipo, titularesEnSuHueco]);
+
   const lateralesQueSuben = useMemo(() => {
     const plano = pitchTeam === selectedTeam ? perfilesRival?.laterales : null;
     if (!plano) return [];
@@ -6250,6 +6264,22 @@ export default function RivalPlayersPage() {
                   </div>
                 </div>
               )}
+
+              {/* SUS CENTRALES — qué pareja pone y cuánto le llegan con cada una, justo bajo el once probable (Opta, 01/01/2027, idea de X). */}
+
+              <div id="ficha-centrales" className="min-w-0 scroll-mt-52">
+              {selectedTeam && !loading && (
+                <ParejasCentrales
+                  equipo={selectedTeam}
+                  plantilla={plantillaDelRival}
+                  claveDe={idDeJugador}
+                  probables={centralesProbables}
+                  perfilDe={(clave) => perfilesPorFicha.get(clave)}
+                  bajaDe={(ficha) => bajaDe(ficha)}
+                  abrir={openPlayer}
+                />
+              )}
+              </div>
 
               {/* 17/11/2026 (jueces): el campograma y el once, primero; cómo llega y el vídeo, debajo. */}
               {/* CÓMO LLEGA — lo que se pregunta antes de mirar a nadie */}
