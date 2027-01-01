@@ -55,6 +55,8 @@ import { PaseProfundidad } from "@/components/duelos/pase-profundidad";
 import { SegundaJugada } from "@/components/duelos/segunda-jugada";
 import { ConSinSociedad } from "@/components/duelos/con-sin-sociedad";
 import { PlanoCentrales } from "@/components/duelos/plano-centrales";
+import { AreaAArea } from "@/components/duelos/area-a-area";
+import { areaAAreaDelDuelo } from "@/lib/duelos-area-a-area";
 import { FacetasDelExtremo } from "@/components/duelos/facetas-extremo";
 import { SeParece } from "@/components/duelos/se-parece-a";
 import { centralesDelDuelo, type PlanoCentrales as PlanoDeCentrales } from "@/lib/duelos-centrales";
@@ -2480,6 +2482,12 @@ function Tarjeta({
       {(d.def.tipo === "lateral-extremo" || d.def.tipo === "extremo-lateral") && todos.length > 0 && (
         <FacetasDelExtremo jugadores={d.def.tipo === "lateral-extremo" ? d.suyos : d.nuestros} todos={todos} />
       )}
+
+      {/* ¿De área a área? (01/01/2027, idea de X): los mediocentros del duelo de la medular frente a los de la categoría. */}
+      {(() => {
+        const plano = todos.length ? areaAAreaDelDuelo(d.def.tipo, modo === "suyo" ? [] : d.nuestros, modo === "nuestro" ? [] : d.suyos, todos) : null;
+        return plano ? <AreaAArea p={plano} equipo={equipo} id="x-idea-2138327159127122164-1" /> : null;
+      })()}
 
       {/* Se parece a… (30/12/2026, idea de X): sus jugadores frente a los rivales que ya nos hemos encontrado. */}
       {modo !== "nuestro" && todos.length > 0 && <SeParece jugadores={d.suyos} todos={todos} />}

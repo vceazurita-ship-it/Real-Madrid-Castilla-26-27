@@ -3270,8 +3270,16 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Duelos",
     resumen: "Nuestro once contra el once probable del rival, duelo a duelo y en los dos sentidos: dónde les podemos hacer daño con nuestro balón y dónde nos lo pueden hacer con el suyo.",
     origen: "Nuestro once: el de la pizarra táctica (tablero «Once 4-2-3-1», si es de este rival y tiene siete casados); si no, nuestro último once de Valoraciones; si no, el propuesto con los minutos de Wyscout. Su once: el marcado en Plantillas rivales; si no, su último once (BeSoccer; desde la J15, de Opta); si no, los de más minutos, siempre sin sus bajas. Métricas: descarga de jugadores de Wyscout de toda la categoría. Posesión de cada equipo: media de sus partidos de liga de esta temporada en Wyscout. Zona de robo: «opta:jugadores» (Opta). Carril de su extremo: evento a evento de Opta de sus últimos partidos («opta:directo:<partido>»). Nombres: los nuestros con el nombre corto de la plantilla (el mismo de la pizarra); los suyos, con nombre y apellido si dos comparten apellido. Lo cambiado a mano se guarda por rival (documento «duelos:<rival>»). Segunda jugada: evento a evento de Opta de los últimos partidos del rival y del Castilla («opta:directo:<partido>»). Con su trío y sin él: evento a evento, alineaciones y cambios de Opta de los últimos 8 partidos del rival («opta:directo:<partido>»). A qué central atacar: descarga de jugadores de Wyscout (duelos defensivos y aéreos de los centrales). ¿Su 9 baja a recibir?: evento a evento de Opta de los últimos 8 partidos del rival («opta:directo:<partido>»). Su pase en profundidad: el mismo evento a evento de sus últimos 8 partidos, cruzado con los dos onces de esta pantalla.",
-    revisada: "2026-12-30",
+    revisada: "2027-01-01",
     bloques: [
+      {
+        titulo: "Lo nuevo (01/01/2027): ¿de área a área?",
+        filas: [
+          { que: "El plano", es: "En el duelo de la medular (nuestro doble pivote contra el suyo): todos los mediocentros de la categoría con 600′ o más, acciones defensivas por 90 (X) contra toques en el área rival por 90 (Y). Las rayas son la mediana y parten el plano en cuatro: área a área (defiende y llega), llegador (llega y defiende poco: deja hueco al subir), de contención (se queda) y de enlace (juega en medio). Los nuestros en oro, los suyos en naranja, el resto en gris; a rayas y con ⚠ los de menos de 600′.", cuenta: "lib/duelos-area-a-area.ts con Wyscout de esta temporada: «Acciones defensivas realizadas/90» y «Toques en el área de penalti/90»; vara = primera posición DMF o CMF con 600′. Wyscout da las acciones defensivas de todo el campo, no sólo del tercio propio" },
+          { que: "Con balón", es: "Debajo, una barra por mediocentro en pases progresivos y al último tercio por 90 y acierto en el pase y en el progresivo, con la mediana de la categoría como raya: dos con el mismo recorrido pueden ser muy distintos con el pase." },
+          { que: "Con «Nuestro» o «Suyo»", es: "Sólo se marcan los de ese lado; con «Ambos», los cuatro." },
+        ],
+      },
       {
         titulo: "Lo nuevo (30/12/2026): se parece a… y las facetas del extremo",
         filas: [
