@@ -6845,7 +6845,7 @@ export default function RivalPlayersPage() {
                       <div
                         role="group"
                         aria-label="Estado en el once probable"
-                        className="grid grid-cols-3 gap-1"
+                        className="grid grid-cols-3 gap-1 md:grid-cols-2"
                       >
                         {ESTADOS_ONCE.map((opcion) => {
                           const activo = onceDelJugador.estado === opcion.valor;

@@ -54,8 +54,9 @@ export function sancionesDelUltimo(informe: InformeEquipo | null | undefined): S
     const tarjetas = onceDe.get(p.id)?.tarjetas ?? [];
     const porJugador = new Map<string, number>();
     for (const t of tarjetas) if (t.tipo === "amarilla") porJugador.set(t.jugador, (porJugador.get(t.jugador) ?? 0) + 1);
-    /* Dos amarillas en un partido son expulsión: no suman al ciclo. */
-    for (const [j, n] of porJugador) if (n === 1) amarillas.set(j, (amarillas.get(j) ?? 0) + 1);
+    const expulsados = new Set(tarjetas.filter((t) => t.tipo === "roja").map((t) => t.jugador));
+    /* Dos amarillas en un partido, o amarilla y roja (la segunda amarilla a veces llega como roja), son expulsión: no suman al ciclo. */
+    for (const [j, n] of porJugador) if (n === 1 && !expulsados.has(j)) amarillas.set(j, (amarillas.get(j) ?? 0) + 1);
   }
 
   const fecha = ultimo.fecha.slice(0, 10);
