@@ -7727,8 +7727,14 @@ export const AYUDAS: AyudaDePagina[] = [
       "Los nueve partidos de la jornada —la liga sin el Castilla—, el 1-X-2 de cada uno y el ranking de acierto del cuerpo técnico.",
     origen:
       "El calendario de Primera RFEF grupo 2 viaja con la aplicación —38 jornadas que no cambian—. Los pronósticos los escribe cada uno aquí y viven en el documento «quiniela» de Supabase. Los resultados salen de Opta (los partidos que el directo o el repaso de la mañana ya guardaron); BeSoccer sólo de reserva para los que Opta no tenga; o los pone alguien a mano. No salen de ninguna hoja.",
-    revisada: "2026-12-27",
+    revisada: "2027-01-02",
     bloques: [
+      {
+        titulo: "Horas de cada partido (02/01/2027)",
+        filas: [
+          { que: "De dónde sale la hora", es: "De @Primera_RFEF en X, que publica los horarios y televisiones de cada jornada (imagen por grupo) y sus cambios. El ordenador del club la lee cada mañana y deja todo el grupo guardado; cada partido de la quiniela enseña su día y hora, y el primer partido de la jornada sale con la suya. Ya jugado, manda la hora de Opta.", cuenta: "scripts/rfef-horarios.mjs → documento rfef:horarios; lib/quiniela/horarios.ts casa por jornada, local y visitante (sin tildes ni comillas). La fecha del calendario no cambia: el cierre sigue siendo el viernes a las 12:00 de la semana del primer partido" },
+        ],
+      },
       {
         titulo: "Repaso de los expertos (27/12/2026)",
         filas: [

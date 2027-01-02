@@ -266,6 +266,22 @@ if (!SECO) {
   fs.writeFileSync(SALIDA, JSON.stringify({ hechoEn: new Date().toISOString(), partidos: todos.filter((x) => x.conHora).map(({ conHora, ...x }) => (void conHora, x)) }, null, 1));
 }
 
+/*
+| Todas las horas del grupo en `rfef:horarios` (02/01/2027, analista: «los
+| horarios de los partidos de la jornada para la quiniela o para cualquier otra
+| cosa que se use … de X de la RFEF»). La quiniela los pinta en cada partido
+| (lib/quiniela/horarios.ts). Sólo se escribe si cambian: unos 10 KB.
+*/
+try {
+  const partidos = todos.filter((x) => x.conHora).map((x) => ({ jornada: x.jornada, local: x.local, visitante: x.visitante, cuando: x.cuando, fuente: x.fuente }));
+  const previo = (await leeDocs(["rfef:horarios"]))["rfef:horarios"];
+  const igual = JSON.stringify(previo?.partidos ?? []) === JSON.stringify(partidos);
+  if (!igual && partidos.length && !SECO) await guardaDoc("rfef:horarios", "castilla", { actualizadoEn: new Date().toISOString(), fuente: `@${CUENTA}`, partidos });
+  console.log(`rfef:horarios: ${igual ? "sin cambios" : SECO ? `escribiría ${partidos.length} partidos` : `${partidos.length} partidos guardados`}`);
+} catch (e) {
+  fallos.push(`rfef:horarios: ${claro(e)}`);
+}
+
 /* Nuestro calendario: la hora de cada partido del Castilla que la RFEF ya ha dado. */
 const cambios = [];
 try {

@@ -100,6 +100,8 @@ import { Avatar } from "@/components/quiniela/Avatar";
 import { EstadoJornada } from "@/components/quiniela/EstadoJornada";
 import { ChipVivo, useMarcadoresOpta, useVivoOpta } from "@/components/quiniela/VivoOpta";
 import { Historico } from "@/components/quiniela/Historico";
+import { CLAVE_HORARIOS, conHorasRfef, type DocHorarios } from "@/lib/quiniela/horarios";
+import { traeOpta } from "@/lib/opta";
 import { Parrilla } from "@/components/quiniela/Parrilla";
 import {
   INICIALES_SIN_DUENO,
@@ -439,7 +441,19 @@ function Quiniela() {
 
   const cerrado = useMemo(() => bloqueCerrado(doc, bloque), [doc, bloque]);
 
-  const partidos = useMemo(() => partidosDe(jornada), [jornada]);
+  /* Horas de @Primera_RFEF (02/01/2027): las del grupo entero, un documento pequeño que se lee una vez. */
+  const [horasRfef, setHorasRfef] = useState<DocHorarios | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void traeOpta<DocHorarios>(CLAVE_HORARIOS).then((d) => {
+      if (vivo) setHorasRfef(d);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  const partidos = useMemo(() => conHorasRfef(partidosDe(jornada), horasRfef), [jornada, horasRfef]);
 
   const laJornada: JornadaQuiniela =
     doc.jornadas[String(jornada)] ?? jornadaVacia(jornada);
