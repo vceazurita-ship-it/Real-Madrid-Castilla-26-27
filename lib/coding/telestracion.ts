@@ -116,6 +116,23 @@ export const ESTILOS_FLECHA: { estilo: EstiloFlecha; nombre: string; ayuda: stri
   },
 ];
 
+/**
+ * Cómo se rellena una zona (02/01/2027).
+ *
+ * - `sombra`: el color translúcido de siempre.
+ * - `rayado`: rayas diagonales, que se leen mejor sobre césped claro.
+ * - `borde`: sólo el contorno.
+ * - `foco`: oscurece todo lo de fuera y deja la zona a plena luz.
+ */
+export type ModoRelleno = "sombra" | "rayado" | "borde" | "foco";
+
+export const MODOS_RELLENO: { modo: ModoRelleno; nombre: string; ayuda: string }[] = [
+  { modo: "sombra", nombre: "Sombra", ayuda: "El color, translúcido, por encima del césped." },
+  { modo: "rayado", nombre: "Rayado", ayuda: "Rayas diagonales del color: se leen mejor sobre césped claro." },
+  { modo: "borde", nombre: "Borde", ayuda: "Sólo el contorno, sin nada dentro." },
+  { modo: "foco", nombre: "Foco", ayuda: "Oscurece todo lo de fuera y deja la zona a plena luz." },
+];
+
 /** Una casilla rellena de la cuadrícula: su fila, su columna y su color. */
 export type CasillaTel = { f: number; c: number; color: string };
 
@@ -179,6 +196,12 @@ export type DibujoTel = {
    */
   cortesFilas?: number[];
   cortesColumnas?: number[];
+  /** Cómo se rellena la zona. Sin él, lo de antes: ver `modoRellenoDe`. */
+  modoRelleno?: ModoRelleno;
+  /** Cuánto tapa el relleno (0..1); en el foco, cuánto oscurece lo de fuera. */
+  opacidadRelleno?: number;
+  /** La zona o el aro, sin su contorno. */
+  sinBorde?: boolean;
   /** El segundo color: el del rival en el recuento. */
   colorB?: string;
 };
@@ -619,6 +642,10 @@ export function creaDibujo(
     puntos,
   };
 
+  /* Unir jugadores nace como siempre, sólo con los enlaces: el área se pide
+     con la cadena elegida, aunque la última zona fuera rayada. */
+  if (tipo === "cadena") return { ...dibujo, modoRelleno: "borde", opacidadRelleno: undefined };
+
   /* La cuadrícula nace vacía y con las líneas del color elegido: al cambiar
      luego el color para el otro equipo, las líneas se quedan como están. */
   return tipo === "rejilla"
@@ -696,6 +723,24 @@ function normalizaCuadricula(dato: Partial<DibujoTel>, base: Partial<DibujoTel>)
   };
 }
 
+/** El relleno, el borde y su opacidad. Vale también para lo recordado en el navegador. */
+export function normalizaRelleno(
+  dato: Partial<DibujoTel>,
+): Pick<DibujoTel, "modoRelleno" | "opacidadRelleno" | "sinBorde"> {
+  const { opacidadRelleno } = dato;
+
+  return {
+    modoRelleno: MODOS_RELLENO.some((uno) => uno.modo === dato.modoRelleno)
+      ? dato.modoRelleno
+      : undefined,
+    opacidadRelleno:
+      typeof opacidadRelleno === "number" && Number.isFinite(opacidadRelleno)
+        ? Math.min(1, Math.max(0, opacidadRelleno))
+        : undefined,
+    sinBorde: dato.sinBorde === true,
+  };
+}
+
 function normalizaDibujo(crudo: unknown, indice: number): DibujoTel | null {
   if (!crudo || typeof crudo !== "object") return null;
 
@@ -742,6 +787,7 @@ function normalizaDibujo(crudo: unknown, indice: number): DibujoTel | null {
     carriles: Math.round(numero(dato.carriles, base.carriles ?? 3)),
     alturas: Math.round(numero(dato.alturas, base.alturas ?? 5)),
     colorB: texto(dato.colorB, base.colorB ?? "#EF4444"),
+    ...normalizaRelleno(dato),
     ...normalizaCuadricula(dato, base),
   };
 }
@@ -1416,6 +1462,15 @@ export function tocaDibujo(
 
       if (puntos.some((uno) => distancia(p, uno) <= aro)) return true;
 
+      /* Con el área rellena, también se coge por dentro. */
+      if (
+        puntos.length >= 3 &&
+        modoRellenoDe(dibujo) !== "borde" &&
+        dentroDelPoligono(p, envolvente(puntos))
+      ) {
+        return true;
+      }
+
       return puntos.some(
         (uno, indice) =>
           indice > 0 && distanciaASegmento(p, puntos[indice - 1], uno) <= cerca,
@@ -1753,6 +1808,223 @@ function pintaChapa(
   return { ancho, alto, x0, y0 };
 }
 
+/* ------------------------------------- el relleno de las zonas ---- */
+
+/** Las formas que encierran un área y comparten el «Relleno de zonas». */
+export function esZona(tipo: TipoDibujo) {
+  return (
+    tipo === "zona" ||
+    tipo === "rect" ||
+    tipo === "elipse" ||
+    tipo === "rejilla" ||
+    tipo === "seleccion" ||
+    tipo === "triangulo" ||
+    tipo === "cadena"
+  );
+}
+
+/**
+ * Cómo se rellena un dibujo. Los de antes del 02/01/2027 no lo traen y se
+ * quedan como estaban: sombra, o sólo el borde si tenían el relleno apagado.
+ */
+export function modoRellenoDe(dibujo: DibujoTel): ModoRelleno {
+  if (dibujo.modoRelleno) return dibujo.modoRelleno;
+  if (dibujo.tipo === "cadena") return "borde";
+  if (dibujo.tipo === "rejilla") return "sombra";
+
+  return dibujo.relleno ? "sombra" : "borde";
+}
+
+/** Cuánto tapa; sin elegir, lo propio de cada relleno y de cada forma. */
+export function opacidadRellenoDe(dibujo: DibujoTel): number {
+  if (dibujo.opacidadRelleno !== undefined) return dibujo.opacidadRelleno;
+
+  const modo = modoRellenoDe(dibujo);
+
+  if (modo === "foco") return 0.66;
+  if (modo === "rayado") return 0.65;
+
+  switch (dibujo.tipo) {
+    case "rejilla":
+      return dibujo.casillas ? (dibujo.rellenoCasillas ?? RELLENO_CASILLAS) : 0.16;
+    case "zona":
+      return 0.22;
+    case "rect":
+      return 0.2;
+    case "elipse":
+      return 0.18;
+    default:
+      return 0.16;
+  }
+}
+
+/** Con «Borde» el contorno es lo único que hay: no se puede quitar. */
+function conBorde(dibujo: DibujoTel) {
+  return !dibujo.sinBorde || modoRellenoDe(dibujo) === "borde";
+}
+
+/** Un trozo que se rellena: su camino, lo que ocupa y su color. */
+type Area = {
+  traza: (ctx: CanvasRenderingContext2D) => void;
+  caja: { x0: number; y0: number; x1: number; y1: number };
+  color: string;
+};
+
+function areaDePuntos(puntos: Px[], color: string): Area {
+  const xs = puntos.map((punto) => punto.x);
+  const ys = puntos.map((punto) => punto.y);
+
+  return {
+    traza: (ctx) => {
+      ctx.beginPath();
+      ctx.moveTo(puntos[0].x, puntos[0].y);
+      puntos.slice(1).forEach((punto) => ctx.lineTo(punto.x, punto.y));
+      ctx.closePath();
+    },
+    caja: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) },
+    color,
+  };
+}
+
+/** Lo que encierra un dibujo: una forma, o una por casilla en la cuadrícula. */
+function areasDe(entorno: Contexto, dibujo: DibujoTel): Area[] {
+  const { medidas, escala, progreso } = entorno;
+  const { color } = dibujo;
+  const puntos = dibujo.puntos.map((punto) => aPx(punto, medidas));
+
+  switch (dibujo.tipo) {
+    case "zona":
+      return puntos.length >= 3 ? [areaDePuntos(puntos, color)] : [];
+
+    case "triangulo":
+      return puntos.length >= 3 ? [areaDePuntos(puntos.slice(0, 3), color)] : [];
+
+    case "seleccion":
+      return puntos.length >= 3 ? [areaDePuntos(envolvente(puntos), color)] : [];
+
+    case "cadena": {
+      const unidos = recorridoCadena(dibujo, puntos, progreso);
+
+      return unidos.length >= 3 ? [areaDePuntos(envolvente(unidos), color)] : [];
+    }
+
+    case "rect":
+    case "elipse": {
+      const [a, b] = puntos;
+
+      if (!b) return [];
+
+      const caja = {
+        x0: Math.min(a.x, b.x),
+        y0: Math.min(a.y, b.y),
+        x1: Math.max(a.x, b.x),
+        y1: Math.max(a.y, b.y),
+      };
+      const ancho = caja.x1 - caja.x0;
+      const alto = caja.y1 - caja.y0;
+
+      const traza = (ctx: CanvasRenderingContext2D) => {
+        ctx.beginPath();
+
+        if (dibujo.tipo === "rect") {
+          ctx.roundRect(caja.x0, caja.y0, ancho, alto, Math.min(10 * escala, ancho / 2, alto / 2));
+        } else {
+          ctx.ellipse(
+            caja.x0 + ancho / 2,
+            caja.y0 + alto / 2,
+            Math.max(2, ancho / 2),
+            Math.max(2, alto / 2),
+            0,
+            0,
+            Math.PI * 2,
+          );
+        }
+      };
+
+      return [{ traza, caja, color }];
+    }
+
+    case "rejilla": {
+      if (puntos.length < 4) return [];
+
+      const lleva = homografia(puntos.slice(0, 4));
+      const filas = bordesDe(dibujo, "filas");
+      const columnas = bordesDe(dibujo, "columnas");
+
+      return casillasDe(dibujo)
+        .filter(({ f, c }) => f + 1 < filas.length && c + 1 < columnas.length)
+        .map((una) =>
+          areaDePuntos(
+            [
+              lleva(columnas[una.c], filas[una.f]),
+              lleva(columnas[una.c + 1], filas[una.f]),
+              lleva(columnas[una.c + 1], filas[una.f + 1]),
+              lleva(columnas[una.c], filas[una.f + 1]),
+            ],
+            una.color,
+          ),
+        );
+    }
+
+    default:
+      return [];
+  }
+}
+
+/**
+ * La sombra o el rayado de un dibujo.
+ *
+ * El borde lo pinta cada forma con su trazo, y el foco va antes que todas las
+ * formas, en la misma capa que los focos de jugador (`pintaFocos`).
+ */
+function pintaRelleno(entorno: Contexto, dibujo: DibujoTel) {
+  const modo = modoRellenoDe(dibujo);
+
+  if (modo === "borde" || modo === "foco") return;
+
+  const { ctx, medidas, escala } = entorno;
+  const alfa = opacidadRellenoDe(dibujo);
+
+  for (const { traza, caja, color } of areasDe(entorno, dibujo)) {
+    ctx.save();
+    traza(ctx);
+
+    if (modo === "sombra") {
+      ctx.fillStyle = conAlfa(color, alfa);
+      ctx.fill();
+      ctx.restore();
+      continue;
+    }
+
+    /* Un velo muy suave debajo une las rayas en una sola zona. */
+    ctx.fillStyle = conAlfa(color, alfa * 0.18);
+    ctx.fill();
+    ctx.clip();
+
+    /* Ancladas a la imagen y no a la zona: entre dos casillas pegadas las
+       rayas siguen sin escalón. */
+    const paso = Math.max(7, 15 * escala);
+    const x0 = Math.max(0, caja.x0);
+    const y0 = Math.max(0, caja.y0);
+    const x1 = Math.min(medidas.ancho, caja.x1);
+    const y1 = Math.min(medidas.alto, caja.y1);
+
+    ctx.beginPath();
+
+    for (let suma = Math.floor((x0 + y0) / paso) * paso; suma <= x1 + y1 + paso; suma += paso) {
+      ctx.moveTo(suma - y0, y0);
+      ctx.lineTo(suma - y1, y1);
+    }
+
+    ctx.setLineDash([]);
+    ctx.lineCap = "butt";
+    ctx.strokeStyle = conAlfa(color, alfa);
+    ctx.lineWidth = paso * 0.36;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 /* ------------------------------------------------------ el foco ---- */
 
 /**
@@ -1760,16 +2032,25 @@ function pintaChapa(
  *
  * Todos los focos de la escena se resuelven en **una sola capa**: dos focos
  * pintados uno detrás de otro dejarían el segundo velo encima del primer
- * agujero y el primer jugador se vería a media luz.
+ * agujero y el primer jugador se vería a media luz. Por lo mismo entran aquí
+ * las zonas con relleno «Foco».
  */
-function pintaFocos(entorno: Contexto, focos: DibujoTel[]) {
-  if (focos.length === 0) return;
+function pintaFocos(entorno: Contexto, focos: DibujoTel[], zonas: DibujoTel[]) {
+  /* Una cuadrícula sin casillas rellenas no ilumina nada: no apaga el resto. */
+  const iluminadas = zonas
+    .map((zona) => ({ zona, areas: areasDe(entorno, zona) }))
+    .filter(({ areas }) => areas.length > 0);
+
+  if (focos.length === 0 && iluminadas.length === 0) return;
 
   const { ctx, medidas } = entorno;
 
   const intensidad = Math.min(
     0.9,
-    Math.max(...focos.map((foco) => foco.intensidad)),
+    Math.max(
+      ...focos.map((foco) => foco.intensidad),
+      ...iluminadas.map(({ zona }) => opacidadRellenoDe(zona)),
+    ),
   );
 
   const { lienzo, ctx: capa } = lienzoAuxiliar("foco", medidas.ancho, medidas.alto);
@@ -1804,6 +2085,15 @@ function pintaFocos(entorno: Contexto, focos: DibujoTel[]) {
     capa.arc(0, 0, 1, 0, Math.PI * 2);
     capa.fill();
     capa.restore();
+  }
+
+  capa.fillStyle = "#000000";
+
+  for (const { areas } of iluminadas) {
+    for (const { traza } of areas) {
+      traza(capa);
+      capa.fill();
+    }
   }
 
   capa.globalCompositeOperation = "source-over";
@@ -1847,7 +2137,8 @@ function pintaAnillo(entorno: Contexto, dibujo: DibujoTel) {
   /* La sombra en el suelo: lo que hace que el aro parezca apoyado. */
   const suelo = ctx.createRadialGradient(centro.x, centro.y, 0, centro.x, centro.y, rx);
 
-  suelo.addColorStop(0, conAlfa(dibujo.color, 0.28));
+  /* Sin borde la mancha es lo único que marca al jugador: más cargada. */
+  suelo.addColorStop(0, conAlfa(dibujo.color, dibujo.sinBorde ? 0.7 : 0.28));
   suelo.addColorStop(1, conAlfa(dibujo.color, 0));
 
   ctx.save();
@@ -1860,29 +2151,31 @@ function pintaAnillo(entorno: Contexto, dibujo: DibujoTel) {
   ctx.fill();
   ctx.restore();
 
-  const arco = ctx.createLinearGradient(0, centro.y - ry, 0, centro.y + ry);
+  if (!dibujo.sinBorde) {
+    const arco = ctx.createLinearGradient(0, centro.y - ry, 0, centro.y + ry);
 
-  arco.addColorStop(0, conAlfa(dibujo.color, 0.35));
-  arco.addColorStop(1, dibujo.color);
+    arco.addColorStop(0, conAlfa(dibujo.color, 0.35));
+    arco.addColorStop(1, dibujo.color);
 
-  ctx.beginPath();
-  ctx.ellipse(centro.x, centro.y, rx, ry, 0, 0, Math.PI * 2);
-  ctx.strokeStyle = "rgba(0, 0, 0, 0.4)";
-  ctx.lineWidth = grosor + 3;
-  ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(centro.x, centro.y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.4)";
+    ctx.lineWidth = grosor + 3;
+    ctx.stroke();
 
-  ctx.strokeStyle = arco;
-  ctx.lineWidth = grosor;
-  ctx.shadowColor = conAlfa(dibujo.color, 0.7);
-  ctx.shadowBlur = grosor * 3;
-  ctx.stroke();
-  ctx.shadowBlur = 0;
+    ctx.strokeStyle = arco;
+    ctx.lineWidth = grosor;
+    ctx.shadowColor = conAlfa(dibujo.color, 0.7);
+    ctx.shadowBlur = grosor * 3;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
 
-  ctx.beginPath();
-  ctx.ellipse(centro.x, centro.y, rx * 1.16, ry * 1.16, 0, 0, Math.PI * 2);
-  ctx.strokeStyle = conAlfa(dibujo.color, 0.3);
-  ctx.lineWidth = Math.max(1, grosor * 0.4);
-  ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(centro.x, centro.y, rx * 1.16, ry * 1.16, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = conAlfa(dibujo.color, 0.3);
+    ctx.lineWidth = Math.max(1, grosor * 0.4);
+    ctx.stroke();
+  }
 
   ctx.restore();
 
@@ -2400,34 +2693,19 @@ function pintaSeleccion(entorno: Contexto, dibujo: DibujoTel) {
   const radio = Math.max(10, medidas.ancho * 0.018);
 
   if (puntos.length >= 3) {
-    const forma = envolvente(puntos);
+    const [area] = areasDe(entorno, dibujo);
 
-    ctx.save();
-    ctx.globalAlpha = dibujo.opacidad;
-    ctx.beginPath();
-    ctx.moveTo(forma[0].x, forma[0].y);
-    forma.slice(1).forEach((punto) => ctx.lineTo(punto.x, punto.y));
-    ctx.closePath();
+    pintaRelleno(entorno, dibujo);
 
-    if (dibujo.relleno) {
-      ctx.fillStyle = conAlfa(dibujo.color, 0.16);
-      ctx.fill();
+    if (conBorde(dibujo)) {
+      trazaConContorno(
+        entorno,
+        () => area.traza(ctx),
+        dibujo.color,
+        grosor,
+        dibujo.discontinua,
+      );
     }
-
-    ctx.restore();
-
-    trazaConContorno(
-      entorno,
-      () => {
-        ctx.beginPath();
-        ctx.moveTo(forma[0].x, forma[0].y);
-        forma.slice(1).forEach((punto) => ctx.lineTo(punto.x, punto.y));
-        ctx.closePath();
-      },
-      dibujo.color,
-      grosor,
-      dibujo.discontinua,
-    );
   } else if (puntos.length === 2) {
     trazaConContorno(
       entorno,
@@ -2448,6 +2726,15 @@ function pintaSeleccion(entorno: Contexto, dibujo: DibujoTel) {
     ctx.globalAlpha = dibujo.opacidad;
     ctx.beginPath();
     ctx.ellipse(punto.x, punto.y, radio, radio * 0.45, 0, 0, Math.PI * 2);
+
+    /* Sin borde, el jugador sigue marcado con la mancha en el suelo. */
+    if (!conBorde(dibujo)) {
+      ctx.fillStyle = conAlfa(dibujo.color, 0.55);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
     ctx.strokeStyle = "rgba(0, 0, 0, 0.45)";
     ctx.lineWidth = grosor + 2.5;
     ctx.stroke();
@@ -3122,19 +3409,7 @@ function pintaRejilla(entorno: Contexto, dibujo: DibujoTel) {
     ctx.closePath();
   };
 
-  const alfa = dibujo.casillas ? (dibujo.rellenoCasillas ?? RELLENO_CASILLAS) : 0.16;
-
-  ctx.save();
-
-  for (const { f, c, color } of casillasDe(dibujo)) {
-    if (f + 1 >= filas.length || c + 1 >= columnas.length) continue;
-
-    cuadro(columnas[c], columnas[c + 1], filas[f], filas[f + 1]);
-    ctx.fillStyle = conAlfa(color, alfa);
-    ctx.fill();
-  }
-
-  ctx.restore();
+  pintaRelleno(entorno, dibujo);
 
   if (!dibujo.sinLineas) {
     /* Las líneas de dentro, discontinuas si así va: son referencias, no rayas
@@ -3148,6 +3423,13 @@ function pintaRejilla(entorno: Contexto, dibujo: DibujoTel) {
     );
 
     trazaConContorno(entorno, () => cuadro(0, 1, 0, 1), colorLineas, grosor * 1.2, false);
+  }
+
+  /* Con «Borde», el contorno de cada casilla marcada, encima de las líneas. */
+  if (modoRellenoDe(dibujo) === "borde") {
+    for (const { traza, color } of areasDe(entorno, dibujo)) {
+      trazaConContorno(entorno, () => traza(ctx), color, grosor * 1.6, false);
+    }
   }
 
   if (dibujo.texto.trim()) {
@@ -3186,14 +3468,27 @@ function trazaInteriores(
 /* ------------------------------------------ unir a los jugadores ---- */
 
 /** Un aro plano en el césped, con su contorno, para marcar a un jugador. */
-function pintaAroSuelo(entorno: Contexto, centro: Px, radio: number, color: string, grosor: number) {
+function pintaAroSuelo(
+  entorno: Contexto,
+  centro: Px,
+  radio: number,
+  color: string,
+  grosor: number,
+  borde = true,
+) {
   const { ctx } = entorno;
 
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(centro.x, centro.y, radio, radio * 0.45, 0, 0, Math.PI * 2);
-  ctx.fillStyle = conAlfa(color, 0.18);
+  ctx.fillStyle = conAlfa(color, borde ? 0.18 : 0.55);
   ctx.fill();
+
+  if (!borde) {
+    ctx.restore();
+    return;
+  }
+
   ctx.strokeStyle = "rgba(0, 0, 0, 0.45)";
   ctx.lineWidth = grosor + 2.5;
   ctx.stroke();
@@ -3203,6 +3498,29 @@ function pintaAroSuelo(entorno: Contexto, centro: Px, radio: number, color: stri
   ctx.shadowBlur = grosor * 2;
   ctx.stroke();
   ctx.restore();
+}
+
+/** Lo ya unido de la cadena: entera, o hasta donde va si se anima. */
+function recorridoCadena(dibujo: DibujoTel, puntos: Px[], progreso: number): Px[] {
+  if (puntos.length === 0) return [];
+
+  const tramos = puntos.length - 1;
+  const hechos = dibujo.animado ? Math.max(0, progreso) * tramos : tramos;
+
+  const recorrido: Px[] = [puntos[0]];
+
+  for (let i = 1; i < puntos.length; i += 1) {
+    const parte = Math.min(1, Math.max(0, hechos - (i - 1)));
+
+    if (parte <= 0) break;
+
+    const a = puntos[i - 1];
+    const b = puntos[i];
+
+    recorrido.push({ x: a.x + (b.x - a.x) * parte, y: a.y + (b.y - a.y) * parte });
+  }
+
+  return recorrido;
 }
 
 /**
@@ -3226,20 +3544,15 @@ function pintaCadena(entorno: Contexto, dibujo: DibujoTel) {
   const tramos = puntos.length - 1;
   const hechos = dibujo.animado ? Math.max(0, progreso) * tramos : tramos;
 
-  const recorrido: Px[] = [puntos[0]];
+  const recorrido = recorridoCadena(dibujo, puntos, progreso);
 
-  for (let i = 1; i < puntos.length; i += 1) {
-    const parte = Math.min(1, Math.max(0, hechos - (i - 1)));
+  pintaRelleno(entorno, dibujo);
 
-    if (parte <= 0) break;
+  /* Sin borde queda el área sola; con menos de tres no hay área y los enlaces
+     se pintan siempre. */
+  const borde = conBorde(dibujo) || puntos.length < 3;
 
-    const a = puntos[i - 1];
-    const b = puntos[i];
-
-    recorrido.push({ x: a.x + (b.x - a.x) * parte, y: a.y + (b.y - a.y) * parte });
-  }
-
-  if (recorrido.length >= 2) {
+  if (recorrido.length >= 2 && borde) {
     trazaConContorno(
       entorno,
       () => {
@@ -3253,7 +3566,7 @@ function pintaCadena(entorno: Contexto, dibujo: DibujoTel) {
     );
   }
 
-  puntos.forEach((punto) => pintaAroSuelo(entorno, punto, radio, dibujo.color, grosor * 0.9));
+  puntos.forEach((punto) => pintaAroSuelo(entorno, punto, radio, dibujo.color, grosor * 0.9, borde));
 
   const cotas = dibujo.texto
     .split(/[/,;]/)
@@ -3648,15 +3961,11 @@ function pintaTriangulo(entorno: Contexto, dibujo: DibujoTel) {
     if (cerrado) ctx.closePath();
   };
 
-  if (cerrado && dibujo.relleno) {
-    ctx.save();
-    traza();
-    ctx.fillStyle = conAlfa(dibujo.color, 0.16);
-    ctx.fill();
-    ctx.restore();
-  }
+  pintaRelleno(entorno, dibujo);
 
-  trazaConContorno(entorno, traza, dibujo.color, grosor, dibujo.discontinua);
+  if (!cerrado || conBorde(dibujo)) {
+    trazaConContorno(entorno, traza, dibujo.color, grosor, dibujo.discontinua);
+  }
 
   /* Un punto en cada vértice: son jugadores, no esquinas. */
   puntos.slice(0, 3).forEach((punto) => {
@@ -3831,15 +4140,12 @@ function pintaDibujo(entorno: Contexto, dibujo: DibujoTel) {
         ctx.closePath();
       };
 
-      if (dibujo.relleno) {
-        ctx.save();
-        traza();
-        ctx.fillStyle = conAlfa(dibujo.color, 0.22);
-        ctx.fill();
-        ctx.restore();
-      }
+      pintaRelleno(entorno, dibujo);
 
-      trazaConContorno(entorno, traza, dibujo.color, grosor, dibujo.discontinua);
+      /* Con dos vértices aún no hay zona: la línea se ve siempre. */
+      if (puntos.length < 3 || conBorde(dibujo)) {
+        trazaConContorno(entorno, traza, dibujo.color, grosor, dibujo.discontinua);
+      }
 
       if (dibujo.texto.trim()) {
         const centro = centroide(puntos);
@@ -3858,58 +4164,23 @@ function pintaDibujo(entorno: Contexto, dibujo: DibujoTel) {
       break;
     }
 
-    case "rect": {
-      const [a, b] = puntos;
-
-      if (!b) break;
-
-      const x = Math.min(a.x, b.x);
-      const y = Math.min(a.y, b.y);
-      const ancho = Math.abs(b.x - a.x);
-      const alto = Math.abs(b.y - a.y);
-
-      const traza = () => {
-        ctx.beginPath();
-        ctx.roundRect(x, y, ancho, alto, Math.min(10 * escala, ancho / 2, alto / 2));
-      };
-
-      if (dibujo.relleno) {
-        ctx.save();
-        traza();
-        ctx.fillStyle = conAlfa(dibujo.color, 0.2);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      trazaConContorno(entorno, traza, dibujo.color, grosor, dibujo.discontinua);
-
-      break;
-    }
-
+    case "rect":
     case "elipse": {
-      const [a, b] = puntos;
+      const [area] = areasDe(entorno, dibujo);
 
-      if (!b) break;
+      if (!area) break;
 
-      const cx = (a.x + b.x) / 2;
-      const cy = (a.y + b.y) / 2;
-      const rx = Math.abs(b.x - a.x) / 2;
-      const ry = Math.abs(b.y - a.y) / 2;
+      pintaRelleno(entorno, dibujo);
 
-      const traza = () => {
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, Math.max(2, rx), Math.max(2, ry), 0, 0, Math.PI * 2);
-      };
-
-      if (dibujo.relleno) {
-        ctx.save();
-        traza();
-        ctx.fillStyle = conAlfa(dibujo.color, 0.18);
-        ctx.fill();
-        ctx.restore();
+      if (conBorde(dibujo)) {
+        trazaConContorno(
+          entorno,
+          () => area.traza(ctx),
+          dibujo.color,
+          grosor,
+          dibujo.discontinua,
+        );
       }
-
-      trazaConContorno(entorno, traza, dibujo.color, grosor, dibujo.discontinua);
 
       break;
     }
@@ -4017,6 +4288,9 @@ export function pintaEscena(
   pintaFocos(
     entorno,
     escena.dibujos.filter((dibujo) => dibujo.tipo === "foco"),
+    escena.dibujos.filter(
+      (dibujo) => esZona(dibujo.tipo) && modoRellenoDe(dibujo) === "foco",
+    ),
   );
 
   for (const dibujo of escena.dibujos) {

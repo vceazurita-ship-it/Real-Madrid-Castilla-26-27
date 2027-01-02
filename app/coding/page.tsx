@@ -114,6 +114,7 @@ import {
 } from "@/components/coding/piezas";
 import {
   ANCLA_CUADRICULA,
+  ANCLA_RELLENO,
   FilaPizarra,
   PizarraVideo,
   ReutilizaPizarra,
@@ -1790,11 +1791,11 @@ function Coding() {
   */
   const [pizarraEditando, setPizarraEditando] = useState<string | null>(null);
 
-  /* Si se llega desde «Ver lo nuevo» de la cuadrícula (en el servidor, no). */
-  const vieneACuadricula = useSyncExternalStore(
+  /* Si se llega desde «Ver lo nuevo» de la pizarra (en el servidor, no). */
+  const novedadPizarra = useSyncExternalStore(
     escuchaAncla,
-    () => anclaPedida(ANCLA_CUADRICULA),
-    () => false,
+    () => [ANCLA_CUADRICULA, ANCLA_RELLENO].find(anclaPedida) ?? null,
+    () => null,
   );
 
   /*
@@ -5443,17 +5444,28 @@ function Coding() {
                 antes del vídeo y de la tabla: cortes por categoría y por jugador. */}
             <ResumenCortes clips={sesion.sesion.clips} categorias={config.categorias} hayVideo={Boolean(src)} primerVideo={videosSesion[0]?.nombre} />
 
-            {/* 02/01/2027: desde «Ver lo nuevo», dónde está la cuadrícula. Con la pizarra abierta, el ancla la lleva su barra. */}
-            {vieneACuadricula && pizarraEditando === null ? (
+            {/* 02/01/2027: desde «Ver lo nuevo», dónde está lo nuevo de la pizarra. Con la pizarra abierta, el ancla la lleva su barra. */}
+            {novedadPizarra && pizarraEditando === null ? (
               <div
-                id={ANCLA_CUADRICULA}
+                id={novedadPizarra}
                 className="mt-4 flex min-w-0 scroll-mt-24 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.08] px-3.5 py-2"
               >
                 <p className="min-w-0 flex-1 text-[13px] leading-snug text-white/75">
-                  <b className="text-white">Cuadrícula en el césped.</b>{" "}
-                  {src && !videoRoto
-                    ? "Abre la pizarra y pincha las cuatro esquinas de un trozo de campo."
-                    : "Se pinta sobre el vídeo: abre uno aquí debajo y pulsa «Pizarra» (tecla G, grupo de zonas)."}
+                  {novedadPizarra === ANCLA_RELLENO ? (
+                    <>
+                      <b className="text-white">Relleno de zonas: sombra, rayado, borde o foco.</b>{" "}
+                      {src && !videoRoto
+                        ? "Abre la pizarra y marca una zona: se elige en la barra de abajo (en el móvil, en «Más ajustes»)."
+                        : "Se pinta sobre el vídeo: abre uno aquí debajo, pulsa «Pizarra» y marca una zona (tecla Z)."}
+                    </>
+                  ) : (
+                    <>
+                      <b className="text-white">Cuadrícula en el césped.</b>{" "}
+                      {src && !videoRoto
+                        ? "Abre la pizarra y pincha las cuatro esquinas de un trozo de campo."
+                        : "Se pinta sobre el vídeo: abre uno aquí debajo y pulsa «Pizarra» (tecla G, grupo de zonas)."}
+                    </>
+                  )}
                 </p>
                 {src && !videoRoto ? (
                   <Button icon={Grid3x3} onClick={abrePizarra}>

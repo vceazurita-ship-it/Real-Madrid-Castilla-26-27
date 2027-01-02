@@ -107,24 +107,27 @@ import {
   HERRAMIENTAS,
   MAX_COLUMNAS,
   MAX_FILAS,
+  MODOS_RELLENO,
   PALETA_TEL,
-  RELLENO_CASILLAS,
   alternaCasilla,
   cambiaDivisiones,
   casillasDe,
   componeEscena,
-  conCasillas,
   creaDibujo,
   dibujoEn,
   divisionesDe,
   escenaEn,
   esEscribible,
   esTrazoLibre,
+  esZona,
   formaDe,
   igualaDivisiones,
   minimoPuntos,
+  modoRellenoDe,
   mueveDibujo,
   mueveLinea,
+  normalizaRelleno,
+  opacidadRellenoDe,
   pintaEscena,
   progresoEscena,
   sitioCuadricula,
@@ -786,6 +789,30 @@ type Arrastre =
 
 /** El ancla de «Ver lo nuevo» de la cuadrícula (02/01/2027). */
 export const ANCLA_CUADRICULA = "x-idea-2138574091452133562-1";
+
+/** El ancla de «Ver lo nuevo» del relleno de zonas (02/01/2027). */
+export const ANCLA_RELLENO = "x-idea-2138574091452133562-2";
+
+/* El último relleno elegido se recuerda en este navegador. */
+const CLAVE_RELLENO = "coding-pizarra-relleno";
+
+function rellenoRecordado(): Partial<DibujoTel> {
+  try {
+    const crudo = JSON.parse(window.localStorage.getItem(CLAVE_RELLENO) ?? "null");
+
+    return crudo && typeof crudo === "object" ? normalizaRelleno(crudo) : {};
+  } catch {
+    return {};
+  }
+}
+
+function recuerdaRelleno(ajustes: Partial<DibujoTel>) {
+  try {
+    window.localStorage.setItem(CLAVE_RELLENO, JSON.stringify(normalizaRelleno(ajustes)));
+  } catch {
+    /* Sin almacenamiento (ventana privada) sólo dura lo que la pantalla. */
+  }
+}
 
 type PropsEditor = {
   escena: EscenaTel;
@@ -1532,6 +1559,27 @@ function EditorPizarra({
 
     cambiaCuadricula((dibujo) => cambiaDivisiones(dibujo, eje, cuantas));
   };
+
+  /*
+  | El relleno de las zonas, lo mismo para todas las formas que encierran un
+  | área. Lo que enseña la barra sale del dibujo elegido o, sin ninguno, del
+  | que se pintaría ahora. Unir jugadores sólo tiene área con tres o más.
+  */
+  const muestra =
+    elegido ?? (tipoActivo === "mano" ? null : creaDibujo(tipoActivo, [], ajustes, ""));
+
+  const zonaActiva =
+    muestra &&
+    esZona(muestra.tipo) &&
+    (muestra.tipo !== "cadena" || (elegido !== null && elegido.puntos.length >= 3))
+      ? muestra
+      : null;
+
+  const modoRelleno = zonaActiva ? modoRellenoDe(zonaActiva) : null;
+
+  /* El borde de la cuadrícula son sus líneas, que ya tienen su botón. */
+  const llevaBorde =
+    tipoActivo === "anillo" || (zonaActiva !== null && zonaActiva.tipo !== "rejilla");
 
   const borraElegido = useCallback(() => {
     if (!seleccionRef.current) return;
@@ -2536,20 +2584,6 @@ function EditorPizarra({
                   onChange={(valor) => ponDivisiones("columnas", valor)}
                 />
 
-                <Deslizador
-                  etiqueta="Relleno"
-                  valor={
-                    (elegido ? conCasillas(elegido) : ajustes).rellenoCasillas ?? RELLENO_CASILLAS
-                  }
-                  min={0.1}
-                  max={0.85}
-                  paso={0.05}
-                  onChange={(valor) => {
-                    alAjustes({ ...ajustes, rellenoCasillas: valor });
-                    cambiaCuadricula((uno) => ({ ...conCasillas(uno), rellenoCasillas: valor }));
-                  }}
-                />
-
                 {elegido && (
                   <>
                     <Interruptor
@@ -2597,6 +2631,89 @@ function EditorPizarra({
                       Igualar divisiones
                     </button>
                   </>
+                )}
+              </span>
+            )}
+
+            {(zonaActiva || llevaBorde) && (
+              <span
+                id={ANCLA_RELLENO}
+                role="group"
+                aria-label="Relleno de zonas"
+                className={`inline-flex items-center gap-x-2.5 gap-y-2 ${movil ? "flex-wrap" : ""}`}
+              >
+                {zonaActiva && (
+                  <span
+                    role="group"
+                    aria-label="Cómo se rellena"
+                    className={`inline-flex items-center gap-x-1.5 gap-y-1 ${movil ? "flex-wrap" : ""}`}
+                  >
+                    <span className="text-[10px] uppercase tracking-[0.12em] text-white/40">
+                      Relleno de zonas
+                    </span>
+
+                    <span className="flex items-center gap-0.5 rounded-lg border border-white/10 p-0.5">
+                      {MODOS_RELLENO.map((uno) => (
+                        <button
+                          key={uno.modo}
+                          type="button"
+                          title={uno.ayuda}
+                          aria-pressed={modoRelleno === uno.modo}
+                          onClick={() => {
+                            /* Cada relleno arranca con su opacidad: la de una
+                               sombra dejaría el foco casi sin oscurecer. */
+                            if (modoRelleno !== uno.modo) {
+                              ponAjuste({ modoRelleno: uno.modo, opacidadRelleno: undefined });
+                            }
+                          }}
+                          className={`rounded-md px-1.5 py-0.5 text-[10px] uppercase tracking-[0.1em] transition pointer-coarse:min-h-10 pointer-coarse:px-2.5 ${
+                            modoRelleno === uno.modo
+                              ? "bg-[#C8A96B]/20 text-[#C8A96B]"
+                              : "text-white/45 hover:text-white"
+                          }`}
+                        >
+                          {uno.nombre}
+                        </button>
+                      ))}
+                    </span>
+                  </span>
+                )}
+
+                {zonaActiva && modoRelleno && modoRelleno !== "borde" && (
+                  <Deslizador
+                    etiqueta="Opacidad del relleno"
+                    valor={opacidadRellenoDe(zonaActiva)}
+                    min={0.05}
+                    max={0.9}
+                    paso={0.01}
+                    onChange={(valor) => ponAjuste({ modoRelleno, opacidadRelleno: valor })}
+                  />
+                )}
+
+                {/* Con «Borde» no hay nada más que el contorno: no se quita. */}
+                {llevaBorde && modoRelleno !== "borde" && (
+                  <span
+                    role="group"
+                    aria-label="Borde de zonas y aros"
+                    title="Borde de zonas y aros"
+                    className="flex items-center gap-0.5 rounded-lg border border-white/10 p-0.5"
+                  >
+                    {[false, true].map((sinBorde) => (
+                      <button
+                        key={String(sinBorde)}
+                        type="button"
+                        aria-pressed={Boolean(muestra?.sinBorde) === sinBorde}
+                        onClick={() => ponAjuste({ sinBorde })}
+                        className={`rounded-md px-1.5 py-0.5 text-[10px] uppercase tracking-[0.1em] transition pointer-coarse:min-h-10 pointer-coarse:px-2.5 ${
+                          Boolean(muestra?.sinBorde) === sinBorde
+                            ? "bg-[#C8A96B]/20 text-[#C8A96B]"
+                            : "text-white/45 hover:text-white"
+                        }`}
+                      >
+                        {sinBorde ? "Sin borde" : "Con borde"}
+                      </button>
+                    ))}
+                  </span>
                 )}
               </span>
             )}
@@ -2726,8 +2843,8 @@ function EditorPizarra({
               onChange={(valor) => ponAjuste({ tamano: valor })}
             />
 
-            {/* En la cuadrícula el relleno es el de sus casillas (arriba). */}
-            {tipoActivo !== "rejilla" && (
+            {/* Las zonas eligen su relleno arriba; esto es lo de las demás. */}
+            {(tipoActivo === "mano" || !esZona(tipoActivo)) && (
               <Interruptor
                 etiqueta="Relleno"
                 activo={elegido?.relleno ?? ajustes.relleno ?? true}
@@ -3178,15 +3295,21 @@ export function PizarraVideo({
   */
   const [herramienta, setHerramienta] = useState<TipoDibujo | "mano">(() =>
     /* Desde «Ver lo nuevo», la pizarra se abre con la cuadrícula en la mano. */
-    anclaPedida(ANCLA_CUADRICULA) ? "rejilla" : "foco",
+    anclaPedida(ANCLA_CUADRICULA) ? "rejilla" : anclaPedida(ANCLA_RELLENO) ? "zona" : "foco",
   );
   const [barra, setBarra] = useState(true);
 
-  const [ajustes, setAjustes] = useState<Partial<DibujoTel>>({
+  const [ajustes, setAjustes] = useState<Partial<DibujoTel>>(() => ({
     color: "#C8A96B",
     grosor: 5,
     opacidad: 1,
-  });
+    ...rellenoRecordado(),
+  }));
+
+  const cambiaAjustes = useCallback((valor: Partial<DibujoTel>) => {
+    setAjustes(valor);
+    recuerdaRelleno(valor);
+  }, []);
 
   const salir = useCallback(() => alEditar(null), [alEditar]);
 
@@ -3236,7 +3359,7 @@ export function PizarraVideo({
           herramienta={herramienta}
           alHerramienta={setHerramienta}
           ajustes={ajustes}
-          alAjustes={setAjustes}
+          alAjustes={cambiaAjustes}
           barra={barra}
           alBarra={setBarra}
           alCambiar={alCambiar}

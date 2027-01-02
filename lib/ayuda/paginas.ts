@@ -5484,10 +5484,19 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2027-01-02",
     bloques: [
       {
+        titulo: "Lo nuevo (02/01/2027): relleno de zonas en la pizarra de vídeo",
+        filas: [
+          { que: "Relleno de zonas", es: "En la barra de abajo de la pizarra (en el móvil, en «Más ajustes»), el mismo selector para zona, caja, elipse, selección, triángulo, las casillas de la cuadrícula y el área entre jugadores unidos: Sombra (el color translúcido de siempre), Rayado (rayas diagonales del color, para césped claro), Borde (sólo el contorno) y Foco (oscurece todo lo de fuera). En «Unir jugadores» sale con la cadena ya elegida y tres jugadores o más; nace sólo con los enlaces", cuenta: "lib/coding/telestracion.ts (modoRellenoDe, areasDe, pintaRelleno). El área de selección y de jugadores unidos es la envolvente de los puntos marcados. Varios focos, de zona o de jugador, comparten una sola capa oscura: manda el más oscuro" },
+          { que: "Opacidad del relleno", es: "Cuánto tapa la sombra o el rayado; en el foco, cuánto oscurece lo de fuera. Al cambiar de relleno vuelve a la de partida del nuevo", cuenta: "De partida: sombra 0,16 a 0,35 según la forma, rayado 0,65 y foco 0,66. «Opacidad», a secas, es la de todo el dibujo y no cambia lo que oscurece el foco" },
+          { que: "Con borde / sin borde", es: "Quita el contorno de las zonas y de los aros (también el anillo); los jugadores quedan marcados con una mancha en el suelo. En la cuadrícula lo hace «Líneas sí / no», y con «Borde» no se puede quitar porque es lo único que hay" },
+          { que: "Se guarda y se recuerda", es: "Cada dibujo guarda lo suyo con la pizarra y sale igual en el PNG y en el vídeo. Lo último elegido vale para el dibujo siguiente y se recuerda en este navegador. Las pizarras de antes se ven como estaban", cuenta: "Recordado: localStorage «coding-pizarra-relleno»" },
+        ],
+      },
+      {
         titulo: "Lo nuevo (02/01/2027): cuadrícula en el césped",
         filas: [
           { que: "Cuadrícula (pizarra, tecla G)", es: "Antes «Carriles», en el grupo de zonas de la pizarra de vídeo. Se pinchan en orden las cuatro esquinas de un trozo de campo y sale la cuadrícula en perspectiva: 3 filas × 5 columnas, con − y + para cada una (hasta 8 × 10). Las filas van paralelas al lado de las dos primeras esquinas; los tiradores de las esquinas la casan con las líneas del campo", cuenta: "lib/coding/telestracion.ts: homografía de las cuatro esquinas, así que las divisiones son iguales sobre el césped y encogen con la distancia en la imagen. No mide metros: reparte el trozo pinchado" },
-          { que: "Casillas", es: "Con la cuadrícula elegida, un clic en una casilla la rellena con el color de la paleta y otro clic la vacía; cada casilla guarda su color, así que caben los dos equipos en la misma. «Relleno» dice cuánto tapan todas y «Vaciar casillas» las quita. Si no está elegida, el primer clic la elige" },
+          { que: "Casillas", es: "Con la cuadrícula elegida, un clic en una casilla la rellena con el color de la paleta y otro clic la vacía; cada casilla guarda su color, así que caben los dos equipos en la misma. «Opacidad del relleno» dice cuánto tapan todas y «Vaciar casillas» las quita. Si no está elegida, el primer clic la elige" },
           { que: "Líneas", es: "Cada línea de dentro se arrastra para ajustar un pasillo o una altura, sin cruzar a la de al lado; «Igualar divisiones» las reparte otra vez a partes iguales. «Líneas sí / no» deja sólo las casillas rellenas (al editar queda una guía tenue que no sale en el vídeo ni en el PNG) y «Color de líneas» las separa del color de las casillas" },
           { que: "Lo pintado antes", es: "Los «Carriles» de pizarras anteriores se ven igual, con sus filas alternas, y se pueden rellenar y ajustar como los nuevos. Todo se guarda con la pizarra, en la sesión del coding, y se deshace con Ctrl+Z" },
         ],
