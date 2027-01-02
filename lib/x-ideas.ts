@@ -68,6 +68,18 @@ export const CUENTAS_X: readonly CuentaX[] = [
     foco:
       "Es un desarrollador que construye con Claude una herramienta de análisis táctico por vídeo (reconstruir la jugada en 2D/3D, línea de fuera de juego, pases, lupa, vista del jugador, pizarra animada). Ignora todo lo que no sea esa herramienta (boxeo, fichajes, opiniones). Interesa CÓMO resuelve la telestración y la reconstrucción para mejorar la pizarra de vídeo del coding, la pizarra táctica y los clips; ojo: el analista quitó el 3D de la sala por calidad, así que sólo propón 3D si se ve claramente mejor que lo que hubo.",
   },
+  /*
+   * 02/01/2027 (el analista: «creo que tiene el coding con muchas más opciones
+   * que nosotros para pintar y mejores, y algunas otras cosas que seguro
+   * podemos añadir a la plataforma»). @RobertTejero enseña su herramienta de
+   * coding y telestración de vídeo.
+   */
+  {
+    cuenta: "RobertTejero",
+    imagenes: true,
+    foco:
+      "Es un analista que enseña su herramienta de CODING y TELESTRACIÓN de vídeo (pintar sobre el vídeo: flechas, zonas, focos, líneas, conexiones entre jugadores, seguimiento, congelar, lupa, rótulos, plantillas de dibujo, atajos). Mira las imágenes y, si hay vídeo, la miniatura. Compara con nuestro coding (/coding: cuatro tiempos por clip, pizarra de vídeo por escenas con flechas, zonas y textos) y propone sobre todo las herramientas de pintar que nos faltan o que él resuelve mejor, descritas con precisión para programarlas; después, otras funciones de su plataforma que sirvan a la nuestra. Ignora lo que no sea análisis.",
+  },
 ];
 
 export const claveLecturaX = (cuenta: string) => `x:${cuenta}`;
