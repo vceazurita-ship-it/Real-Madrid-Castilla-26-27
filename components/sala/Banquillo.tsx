@@ -577,7 +577,8 @@ function HoyCastilla({ hoy }: { hoy: HoyBanquillo }) {
   ].filter((x): x is { href: string; texto: string } => x !== null);
   const toque = (activo: boolean, color: string) => ({ border: `2px solid ${activo ? color : S.borde}`, background: activo ? `${color}2E` : "transparent", color: activo ? S.texto : S.suave });
   return (
-    <div className="grid min-h-0 min-w-0 gap-[1.4vh] md:flex-1 md:grid-rows-[minmax(0,1fr)_auto]">
+    /* 02/01/2027 (el analista: en el iPad los enlaces salían como píldoras gigantes): sin claves del plan, la fila que estira no existe; y los enlaces nunca se estiran. */
+    <div className={`grid min-h-0 min-w-0 content-start gap-[1.4vh] md:flex-1 ${hoy.claves.length > 0 ? "md:grid-rows-[minmax(0,1fr)_auto]" : ""}`}>
       {hoy.claves.length > 0 && (
         <section className="flex min-h-0 min-w-0 flex-col rounded-2xl p-3 sm:p-4" style={{ background: S.panel, border: `1px solid ${S.borde}` }} aria-label="Las claves del plan">
           <h2 className="flex items-center gap-1.5 text-[clamp(13px,0.85vw+0.35vh,20px)] font-bold uppercase tracking-[0.12em]" style={{ color: S.suave }}>
@@ -609,7 +610,7 @@ function HoyCastilla({ hoy }: { hoy: HoyBanquillo }) {
           </ol>
         </section>
       )}
-      <nav aria-label="Para el partido de hoy" className="flex min-w-0 flex-wrap gap-2">
+      <nav aria-label="Para el partido de hoy" className="flex h-fit min-w-0 flex-wrap content-start items-start gap-2 self-start">
         {enlaces.map((x) => (
           <Link key={x.href} href={x.href} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-[clamp(14px,0.8vw+0.4vh,20px)] font-semibold" style={{ border: "1px solid rgba(233,196,106,0.55)", color: S.texto, background: "rgba(233,196,106,0.1)" }}>
             <ArrowUpRight size={16} aria-hidden style={{ color: S.oro }} /> {x.texto}

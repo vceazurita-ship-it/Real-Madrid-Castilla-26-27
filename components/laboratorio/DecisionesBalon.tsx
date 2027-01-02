@@ -11,7 +11,8 @@ import { Bloque, Heroe, ORO_CP, Pastilla, Segmentos } from "@/components/ui/kit"
 import { useDocsOpta } from "@/hooks/useDocsOpta";
 import { DOCS_OPTA } from "@/lib/opta";
 import { terminado } from "@/lib/opta-archivo";
-import { COLS, FILAS, MIN_PASES_JUGADOR, TERCIOS, UMBRAL_CONSERVADOR, leePartidos, modeloDe, opcionVista, partidoD, porJugador, porTiempo, retiene, type FilaJugador, type Modelo, type PaseLeido, type PartidoD, type Vista } from "@/lib/laboratorio/decisiones";
+import { COLS, FILAS, MIN_PASES_JUGADOR, TERCIOS, TRAMOS_MINUTOS, UMBRAL_CONSERVADOR, enTramoMin, leePartidos, modeloDe, opcionVista, partidoD, porJugador, porTiempo, retiene, type ClaveTramoMin, type FilaJugador, type Modelo, type PaseLeido, type PartidoD, type Vista } from "@/lib/laboratorio/decisiones";
+import { MinutosDecision } from "@/components/laboratorio/MinutosDecision";
 import { SalaDecisiones, type LineaIndice } from "@/components/laboratorio/VideoDecision";
 import { NOMBRE_CASTILLA_DIRECTO } from "@/lib/laboratorio/jugada-que-rompe";
 import { partidoDe, type DocPartido } from "@/lib/sala/modelo";
@@ -56,6 +57,8 @@ function Pantalla({ nuestros }: { nuestros: PartidoArchivo[] }) {
   }, [docs, nuestros]);
   const [rango, setRango] = useState<Rango>("temporada");
   const [elegido, setElegido] = useState<string | null>(null);
+  /* Tramo de minutos jugados tocado en «Con el paso de los minutos»: filtra los pases de los bloques de debajo. */
+  const [tramoMin, setTramoMin] = useState<ClaveTramoMin | null>(null);
 
   /* El modelo, con todos los partidos leídos (más muestra por zona); la lectura, con los del rango. */
   const calculo = useMemo(() => {
@@ -82,6 +85,8 @@ function Pantalla({ nuestros }: { nuestros: PartidoArchivo[] }) {
   const pctCons = base.length ? conservadores.length / base.length : 0;
   const jugador = jugadores.find((j) => j.id === elegido) ?? jugadores[0] ?? null;
   const equipo = { decision: avg(leidos.map((s) => s.decision)), ejecucion: avg(leidos.map((s) => s.ejecucion)), resultado: avg(leidos.map((s) => s.resultado)) };
+  const enTramo = (s: PaseLeido) => !tramoMin || enTramoMin(s, tramoMin);
+  const rotuloTramo = tramoMin ? TRAMOS_MINUTOS.find((r) => r.k === tramoMin)?.t ?? null : null;
   const rotuloRango = rango === "ultimo" ? `el ${fechaCorta(sel[0].fecha)} ante ${sel[0].rival}` : `${sel.length} partidos`;
 
   return (
@@ -131,11 +136,20 @@ function Pantalla({ nuestros }: { nuestros: PartidoArchivo[] }) {
 
       <EnVideo modelo={modelo} partidos={partidos} jugador={jugador && elegido ? jugador : null} />
 
-      {jugador && <FichaJugador j={jugador} equipo={equipo} leidos={leidos.filter((s) => s.j === jugador.id)} nombres={nombres} />}
+      {jugador && <FichaJugador j={jugador} equipo={equipo} leidos={leidos.filter((s) => s.j === jugador.id && enTramo(s))} nombres={nombres} filtro={rotuloTramo} />}
 
-      <TiempoConBalon leidos={jugador && elegido ? leidos.filter((s) => s.j === jugador.id) : leidos} quien={jugador && elegido ? jugador.nombre : "el equipo"} />
+      <MinutosDecision
+        leidos={jugador && elegido ? leidos.filter((s) => s.j === jugador.id) : leidos}
+        equipo={leidos}
+        quien={jugador && elegido ? jugador.nombre : "el equipo"}
+        esJugador={Boolean(jugador && elegido)}
+        tramo={tramoMin}
+        onTramo={setTramoMin}
+      />
 
-      <Retiene leidos={jugador && elegido ? leidos.filter((s) => s.j === jugador.id) : leidos} equipo={leidos} quien={jugador && elegido ? jugador.nombre : "el equipo"} />
+      <TiempoConBalon leidos={(jugador && elegido ? leidos.filter((s) => s.j === jugador.id) : leidos).filter(enTramo)} quien={`${jugador && elegido ? jugador.nombre : "el equipo"}${rotuloTramo ? ` (${rotuloTramo} jugados)` : ""}`} />
+
+      <Retiene leidos={(jugador && elegido ? leidos.filter((s) => s.j === jugador.id) : leidos).filter(enTramo)} equipo={tramoMin ? leidos.filter(enTramo) : leidos} quien={`${jugador && elegido ? jugador.nombre : "el equipo"}${rotuloTramo ? ` (${rotuloTramo} jugados)` : ""}`} />
     </div>
   );
 }
@@ -196,7 +210,7 @@ function Dispersion({ jugadores, elegido, onElige }: { jugadores: FilaJugador[];
 }
 
 /* La ficha: las tres dimensiones contra el equipo y dónde elige lo fácil. */
-function FichaJugador({ j, equipo, leidos, nombres }: { j: FilaJugador; equipo: { decision: number; ejecucion: number; resultado: number }; leidos: PaseLeido[]; nombres: Map<string, string> }) {
+function FichaJugador({ j, equipo, leidos, nombres, filtro }: { j: FilaJugador; equipo: { decision: number; ejecucion: number; resultado: number }; leidos: PaseLeido[]; nombres: Map<string, string>; filtro?: string | null }) {
   const [verCampo, setVerCampo] = useState<"conservadores" | "traslada">("conservadores");
   const cons = leidos.filter((s) => s.conservador);
   const tras = leidos.filter((s) => s.traslada);
@@ -265,6 +279,7 @@ function FichaJugador({ j, equipo, leidos, nombres }: { j: FilaJugador; equipo: 
               { k: "traslada", t: "Trasladan el problema", n: tras.length },
             ]}
           />
+          {filtro && <Pastilla color={ORO_CP}>sólo sus minutos {filtro}</Pastilla>}
           <Campo pases={verCampo === "traslada" ? tras : cons} que={verCampo} nombres={nombres} />
           {verCampo === "traslada" && aQuien.length ? <p className="text-[11px] text-white/60">Se los da sobre todo a {aQuien.join(", ")}.</p> : null}
         </div>

@@ -64,6 +64,7 @@ import {
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
+import { RepartoRecuperacion } from "@/components/sesion-equipos/RepartoRecuperacion";
 import { AbpHeader, Button, Dialog, Notice, Panel, SaveState, Segmented, sePuedeDescartar } from "@/components/abp/ui";
 import { Pestanas, usePestanaUrl } from "@/components/analisis/Pestanas";
 import { Sidebar } from "@/components/ui/sidebar";
@@ -3955,6 +3956,21 @@ export default function JugadoresSesionPage() {
                   <SaveState status={status} localOnly={localOnly} savedAt={lastSavedAt} sinGuardar={sinGuardar} onGuardar={() => void guardaYa()} />
                 </div>
               }
+            />
+
+            {/* 02/01/2027 (idea de X 2126262767661289537-1): el reparto MD+1 / MD+2 que llega de /training. */}
+            <RepartoRecuperacion
+              fecha={fechaPedida}
+              sesion={sesion && sesion.fecha === fechaPedida ? sesion : null}
+              onCrear={({ tarea: nueva, sinCasar, colocados }) => {
+                if (!sesion) return;
+                cambiaSesion(sesion.id, (s) => ({ ...s, tareas: [...s.tareas, nueva] }));
+                irATarea(sesion.tareas.length);
+                toast.success(`«${nueva.nombre}» creada con ${colocados} colocados`, {
+                  description: sinCasar.length ? `Sin casar con la lista del día: ${sinCasar.join(", ")}` : undefined,
+                  action: { label: "Deshacer", onClick: deshaz },
+                });
+              }}
             />
 
             {/* ---------------- BARRA DE SESIÓN ---------------- */}

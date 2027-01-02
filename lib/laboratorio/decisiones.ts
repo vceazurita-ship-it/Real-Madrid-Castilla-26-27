@@ -76,6 +76,14 @@ export type PaseD = {
   /** Receptor (pase acertado) y si el receptor la pierde en ≤ 5 s («traslada el problema»). */
   r?: string;
   tr?: boolean;
+  /**
+   * Minutos que llevaba jugados ÉL al dar el pase (tiempo de juego continuo,
+   * 02/01/2027, idea «¿decide peor o ejecuta peor al cansarse?»): desde su
+   * entrada si es suplente (la marca de cambio de Opta) o desde el 0 si es
+   * titular. `me` = 1 si no hay ni titularidad ni cambio y se usa el minuto del partido.
+   */
+  mj?: number;
+  me?: 1;
 };
 
 export type PartidoD = { id: string; fecha: string; rival: string; jugadores: Record<string, { nombre: string; dorsal: string }>; pases: PaseD[] };
@@ -86,6 +94,10 @@ const metros = (ax: number, ay: number, bx: number, by: number) => Math.hypot((a
 export function pasesDe(p: Partido, nuestro: Lado): PaseD[] {
   const ev = p.eventos;
   const out: PaseD[] = [];
+  /* Cuándo empezó a jugar cada uno: titular = 0; suplente = su marca de cambio. */
+  const entra = new Map<string, number>();
+  for (const [id, j] of p.jugadores) if (j.titular) entra.set(id, 0);
+  for (const mc of p.marcas) if (mc.tipo === "cambio" && mc.entra && !entra.has(mc.entra)) entra.set(mc.entra, mc.min);
   /* Cuándo recibió cada jugador por última vez (tiempo de juego, min). */
   const recibe = new Map<string, number>();
   for (let i = 0; i < ev.length; i++) {
@@ -119,7 +131,7 @@ export function pasesDe(p: Partido, nuestro: Lado): PaseD[] {
           break;
         }
       }
-      out.push({ n: e.lado === nuestro, j: e.jugador, m: Math.round(e.reloj * 10) / 10, p: e.parte, s: Math.round(e.reloj * 60), x: e.x, y: e.y, fx: e.fx, fy: e.fy, ok: e.ok, v: e.xPV ?? 0, t: t == null ? null : Math.round(t * 10) / 10, pr, ...(e.ok && e.receptor ? { r: e.receptor, tr } : {}) });
+      out.push({ n: e.lado === nuestro, j: e.jugador, m: Math.round(e.reloj * 10) / 10, p: e.parte, s: Math.round(e.reloj * 60), x: e.x, y: e.y, fx: e.fx, fy: e.fy, ok: e.ok, v: e.xPV ?? 0, t: t == null ? null : Math.round(t * 10) / 10, pr, ...(e.ok && e.receptor ? { r: e.receptor, tr } : {}), ...minutoJugado(entra.get(e.jugador), e.min) });
     }
     /* Quién tiene el balón ahora: el receptor de un pase bueno, o quien recupera. */
     if (e.tipo === "Pass" && e.ok && e.receptor) recibe.set(`${e.parte}|${e.receptor}`, e.min);
@@ -127,6 +139,9 @@ export function pasesDe(p: Partido, nuestro: Lado): PaseD[] {
   }
   return out;
 }
+
+const minutoJugado = (desde: number | undefined, min: number): { mj: number; me?: 1 } =>
+  desde == null ? { mj: Math.round(min * 10) / 10, me: 1 } : { mj: Math.round(Math.max(0, min - desde) * 10) / 10 };
 
 export function partidoD(p: Partido, nuestro: Lado, rival: string): PartidoD {
   const jugadores: PartidoD["jugadores"] = {};
@@ -362,4 +377,63 @@ export function retiene(leidos: PaseLeido[]): { tramo: string; total: CeldaRetie
     const ss = leidos.filter((s) => s.t != null && s.t >= r.desde && s.t < r.hasta);
     return { tramo: r.t, total: celda(ss), tercios: TERCIOS.map((_, k) => celda(ss.filter((s) => tercioDe(s.x) === k))) };
   });
+}
+
+/* ------------------------------------------------------------------ */
+/*  ¿DECIDE PEOR O EJECUTA PEOR AL CANSARSE? (cola de ideas de X, 02/01/2027) */
+/* ------------------------------------------------------------------ */
+
+/** Tramos de minutos jugados POR ÉL (no del reloj). */
+export const TRAMOS_MINUTOS = [
+  { k: "m0", t: "0-30′", desde: 0, hasta: 30 },
+  { k: "m30", t: "31-60′", desde: 30, hasta: 60 },
+  { k: "m60", t: "61′ o más", desde: 60, hasta: 999 },
+] as const;
+export type ClaveTramoMin = (typeof TRAMOS_MINUTOS)[number]["k"];
+/** Pases mínimos en un tramo para leer su caída. */
+export const MIN_PASES_TRAMO = 20;
+/** Puntos de caída por encima de la del equipo para ponerle etiqueta. */
+export const UMBRAL_CAIDA = 5;
+
+export const enTramoMin = (s: PaseD, k: ClaveTramoMin) => {
+  const r = TRAMOS_MINUTOS.find((x) => x.k === k)!;
+  return s.mj != null && s.mj >= r.desde && s.mj < r.hasta;
+};
+
+/** Buena decisión = elige un pase que vale al menos lo habitual desde su zona; buena ejecución = el pase sale. */
+export type FilaMinutos = { k: ClaveTramoMin; t: string; pases: number; decide: number; ejecuta: number; esperado: number; estimados: number };
+
+export function porMinutos(leidos: PaseLeido[]): FilaMinutos[] {
+  return TRAMOS_MINUTOS.map((r) => {
+    const ss = leidos.filter((s) => enTramoMin(s, r.k));
+    const n = ss.length;
+    return {
+      k: r.k,
+      t: r.t,
+      pases: n,
+      decide: n ? ss.filter((s) => s.decision >= 0).length / n : 0,
+      ejecuta: n ? ss.filter((s) => s.ok).length / n : 0,
+      esperado: n ? ss.reduce((a, s) => a + (1 - s.dificultad), 0) / n : 0,
+      estimados: ss.filter((s) => s.me).length,
+    };
+  });
+}
+
+export type Caida = { etiqueta: "decide peor" | "ejecuta peor" | "las dos" | "se mantiene" | "poca muestra"; contra: FilaMinutos | null; decide: number; ejecuta: number; decideEq: number; ejecutaEq: number };
+
+/**
+ * Su caída frente a su primer tramo (puntos), contra la del equipo en los mismos
+ * tramos. Se compara con el último tramo con muestra (61′+ o, si no, 31-60′).
+ */
+export function caidaMinutos(suyo: FilaMinutos[], equipo: FilaMinutos[]): Caida {
+  const vacia: Caida = { etiqueta: "poca muestra", contra: null, decide: 0, ejecuta: 0, decideEq: 0, ejecutaEq: 0 };
+  const ini = suyo[0];
+  if (!ini || ini.pases < MIN_PASES_TRAMO) return vacia;
+  const contra = [...suyo.slice(1)].reverse().find((f) => f.pases >= MIN_PASES_TRAMO) ?? null;
+  if (!contra) return vacia;
+  const eqIni = equipo[0], eqFin = equipo.find((f) => f.k === contra.k)!;
+  const decide = (ini.decide - contra.decide) * 100, ejecuta = (ini.ejecuta - contra.ejecuta) * 100;
+  const decideEq = (eqIni.decide - eqFin.decide) * 100, ejecutaEq = (eqIni.ejecuta - eqFin.ejecuta) * 100;
+  const d = decide - decideEq >= UMBRAL_CAIDA, e = ejecuta - ejecutaEq >= UMBRAL_CAIDA;
+  return { etiqueta: d && e ? "las dos" : d ? "decide peor" : e ? "ejecuta peor" : "se mantiene", contra, decide, ejecuta, decideEq, ejecutaEq };
 }

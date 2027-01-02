@@ -56,6 +56,8 @@ import { SegundaJugada } from "@/components/duelos/segunda-jugada";
 import { ConSinSociedad } from "@/components/duelos/con-sin-sociedad";
 import { PlanoCentrales } from "@/components/duelos/plano-centrales";
 import { AreaAArea } from "@/components/duelos/area-a-area";
+import { COLOR_PIE, ChapaPierna, PiernaRemates, useRematesPie } from "@/components/duelos/su-pierna";
+import { encajeEnBanda, ladoDelHueco, pieDe } from "@/lib/duelos-pierna";
 import { areaAAreaDelDuelo } from "@/lib/duelos-area-a-area";
 import { FacetasDelExtremo } from "@/components/duelos/facetas-extremo";
 import { SeParece } from "@/components/duelos/se-parece-a";
@@ -577,6 +579,10 @@ export default function DuelosPage() {
     [onceSuyo, jugadores, posesiones, optaJugadores, equipoVisto],
   );
   const roboDe = useMemo(() => new Map(robadores.map((r) => [r.jugador.clave, r])), [robadores]);
+  /* Su pierna mala (02/01/2027, idea de X): el hueco de cada uno de los suyos y sus remates con cada pierna (Opta). */
+  const huecoSuyo = useMemo(() => new Map(Object.entries(onceSuyo).filter((e): e is [string, JugadorDuelo] => Boolean(e[1])).map(([h, j]) => [j.clave, h])), [onceSuyo]);
+  const rematesPie = useRematesPie(equipoVisto, Object.values(onceSuyo));
+  const [vistaCampo, setVistaCampo] = useState<"duelos" | "pierna">("duelos");
 
   /* El falso extremo (18/11/2026): si su extremo se va dentro, se lo encuentra nuestro pivote de ese lado. */
   const pivoteDelLado = useCallback(
@@ -1015,7 +1021,25 @@ export default function DuelosPage() {
                         Pincha en un duelo para verlo abajo
                       </p>
                     </div>
+                    <div id="x-idea-2131412002589282592-1" className="mt-2 flex min-w-0 flex-wrap items-center gap-2 scroll-mt-28">
+                      <Segmentos
+                        etiqueta="Qué se pinta en el campo"
+                        pequeño
+                        valor={vistaCampo}
+                        onCambia={setVistaCampo}
+                        opciones={[
+                          { k: "duelos", t: "Duelos" },
+                          { k: "pierna", t: "Pierna" },
+                        ]}
+                      />
+                      {vistaCampo === "pierna" && (
+                        <InfoTip etiqueta="Cómo se lee: la pierna en el campo">
+                          Cada ficha, del color de su pie dominante según Wyscout (columna «pie»; los suyos sin fila, con la de su hoja de Plantillas rivales): azul zurdo, naranja diestro, morado las dos, gris sin dato. Los nuestros conservan el borde oro. El anillo discontinuo marca a los centrales y laterales a pie cambiado (zurdo en la derecha o diestro en la izquierda del hueco que ocupan). Los extremos a pie cambiado se dicen en su tarjeta.
+                        </InfoTip>
+                      )}
+                    </div>
                     <Campo
+                      pierna={vistaCampo === "pierna"}
                       once={onceNuestro}
                       suyo={onceSuyo}
                       sitiosSuyos={sitiosSuyos}
@@ -1027,6 +1051,26 @@ export default function DuelosPage() {
                       onElige={eligeYMuestra}
                       enRojo={modo === "nuestro" ? undefined : enRojo}
                     />
+                    {vistaCampo === "pierna" && (
+                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/65">
+                        {(
+                          [
+                            ["Z", "Zurdo"],
+                            ["D", "Diestro"],
+                            ["ambas", "Las dos"],
+                            ["nada", "Sin dato"],
+                          ] as const
+                        ).map(([k, t]) => (
+                          <span key={k} className="inline-flex items-center gap-1.5">
+                            <span className="h-2.5 w-2.5 rounded-full" style={{ background: COLOR_PIE[k] }} /> {t}
+                          </span>
+                        ))}
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-3 w-3 rounded-full border-2 border-dashed border-white/80" /> Central o lateral a pie cambiado
+                        </span>
+                        <span className="basis-full text-white/55">{frasePierna(onceNuestro, onceSuyo, equipoVisto)}</span>
+                      </div>
+                    )}
                     <div className="mt-2 flex flex-wrap gap-4 text-xs text-white/45">
                       <span className="inline-flex items-center gap-1.5">
                         <span className="h-2.5 w-2.5 rounded-full" style={{ background: ORO_CAMPO }} /> Castilla
@@ -1147,7 +1191,7 @@ export default function DuelosPage() {
                       {duelosVistos
                         .filter((d) => d.def.zona === z.key && d.veredicto !== "sin-datos" && !tendencias.has(d.def.clave))
                         .map((d) => (
-                          <Tarjeta key={`${d.def.clave}|${d.nuestros.map((j) => j.clave).join(",")}|${d.suyos.map((j) => j.clave).join(",")}`} d={d} activo={elegido === d.def.clave} onElige={() => setElegido(d.def.clave)} equipo={equipoVisto} modo={modo} roboDe={roboDe} huecoDe={huecoDe} regate={regateDelDuelo(d, planoRegate, jugadores ?? [])} delLado={pivoteDelLado(d)} centrales={centralesDelDuelo(d, equipoVisto, jugadores ?? [])} todos={jugadores ?? []} {...anclasDe(d)} />
+                          <Tarjeta key={`${d.def.clave}|${d.nuestros.map((j) => j.clave).join(",")}|${d.suyos.map((j) => j.clave).join(",")}`} d={d} activo={elegido === d.def.clave} onElige={() => setElegido(d.def.clave)} equipo={equipoVisto} modo={modo} roboDe={roboDe} huecoDe={huecoDe} regate={regateDelDuelo(d, planoRegate, jugadores ?? [])} delLado={pivoteDelLado(d)} centrales={centralesDelDuelo(d, equipoVisto, jugadores ?? [])} todos={jugadores ?? []} huecoSuyo={huecoSuyo} rematesPie={rematesPie} {...anclasDe(d)} />
                         ))}
                     </div>
                   </div>
@@ -1165,7 +1209,7 @@ export default function DuelosPage() {
                       </summary>
                       <div className="mt-4 grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
                         {pocos.map((d) => (
-                          <Tarjeta key={`poco-${d.def.clave}`} d={d} activo={elegido === d.def.clave} onElige={() => setElegido(d.def.clave)} equipo={equipoVisto} modo={modo} roboDe={roboDe} huecoDe={huecoDe} regate={regateDelDuelo(d, planoRegate, jugadores ?? [])} delLado={pivoteDelLado(d)} centrales={centralesDelDuelo(d, equipoVisto, jugadores ?? [])} todos={jugadores ?? []} {...anclasDe(d)} />
+                          <Tarjeta key={`poco-${d.def.clave}`} d={d} activo={elegido === d.def.clave} onElige={() => setElegido(d.def.clave)} equipo={equipoVisto} modo={modo} roboDe={roboDe} huecoDe={huecoDe} regate={regateDelDuelo(d, planoRegate, jugadores ?? [])} delLado={pivoteDelLado(d)} centrales={centralesDelDuelo(d, equipoVisto, jugadores ?? [])} todos={jugadores ?? []} huecoSuyo={huecoSuyo} rematesPie={rematesPie} {...anclasDe(d)} />
                         ))}
                       </div>
                     </details>
@@ -1234,6 +1278,18 @@ const espejo = (p: { x: number; y: number }) => ({ x: 100 - p.x, y: 64 - p.y });
 | (14/12/2026, 3.ª vuelta). Calibrado con el 4-2-3-1: el portero cae en x 5,
 | los centrales en 17, los pivotes en 35 y el delantero en 71, como SITIO.
 */
+/** La línea del filtro «Pierna»: cuántos zurdos tiene cada once y quién va a pie cambiado atrás. */
+function frasePierna(nuestro: Record<string, JugadorDuelo | undefined>, suyo: Record<string, JugadorDuelo | undefined>, equipo: string) {
+  const cuenta = (o: Record<string, JugadorDuelo | undefined>) => Object.values(o).filter((j) => j && pieDe(j.pie) === "Z").length;
+  const cambiados = (o: Record<string, JugadorDuelo | undefined>) =>
+    Object.entries(o)
+      .filter(([h, j]) => j && /^(lat|cen)-/.test(h) && encajeEnBanda(pieDe(j.pie), h) === "cambiado")
+      .map(([, j]) => apellidoDe(j!));
+  const cn = cambiados(nuestro), cs = cambiados(suyo);
+  const sinDato = [...Object.values(nuestro), ...Object.values(suyo)].filter((j) => j && !pieDe(j.pie)).length;
+  return `Zurdos: ${cuenta(nuestro)} nuestros y ${cuenta(suyo)} de ${equipo}. A pie cambiado atrás: ${cn.length ? cn.join(", ") : "ninguno nuestro"}; ${cs.length ? `${cs.join(", ")} de ${equipo}` : `ninguno de ${equipo}`}.${sinDato ? ` ${sinDato} sin pie en los datos.` : ""}`;
+}
+
 function sitioDelBloque(b: BloqueOnce) {
   return espejo({ x: 5 + ((0.93 - b.anchorY) / 0.83) * 66, y: 4 + b.anchorX * 56 });
 }
@@ -1243,6 +1299,7 @@ const SITIO_EXTRA: Record<string, { x: number; y: number }> = { "cen-c": { x: 14
 const sitioDelHueco = (hueco: string) => SITIO[hueco] ?? SITIO_EXTRA[hueco] ?? { x: 50, y: 32 };
 
 function Campo({
+  pierna = false,
   once,
   suyo,
   sitiosSuyos = {},
@@ -1254,6 +1311,8 @@ function Campo({
   onElige,
   enRojo,
 }: {
+  /** Filtro «Pierna» (02/01/2027): fichas del color de su pie y anillo en centrales y laterales a pie cambiado. */
+  pierna?: boolean;
   once: Record<string, JugadorDuelo | undefined>;
   suyo: Record<string, JugadorDuelo | undefined>;
   /** El sitio de cada hueco suyo en SU dibujo (100 × 64, ya en espejo); sin él, el espejo de nuestro hueco. */
@@ -1375,7 +1434,22 @@ function Campo({
     return (
       <g key={key} onClick={estrecho && j ? () => setTocada((t) => (t === key ? null : key)) : undefined} className={estrecho && j ? "cursor-pointer" : undefined}>
         {/* 07/11/2026: letra más grande (en el móvil el campo se desliza y no baja de 680 px de ancho: ≥12 px reales). */}
-        <circle cx={x} cy={y} r={19} fill={nuestro ? ORO_CAMPO : "rgba(255,255,255,0.88)"} stroke="rgba(0,0,0,0.4)" strokeWidth={1} />
+        {pierna && j ? (
+          (() => {
+            const pie = pieDe(j.pie);
+            const cambiado = /^(lat|cen)-/.test(hueco) && encajeEnBanda(pie, hueco) === "cambiado";
+            return (
+              <>
+                <circle cx={x} cy={y} r={19} fill={COLOR_PIE[pie ?? "nada"]} stroke={nuestro ? ORO_CAMPO : "rgba(0,0,0,0.4)"} strokeWidth={nuestro ? 4 : 1}>
+                  <title>{`${j.nombre}: ${pie === "Z" ? "zurdo" : pie === "D" ? "diestro" : pie === "ambas" ? "las dos piernas" : "pie sin dato"}${cambiado ? ` · a pie cambiado (${ladoDelHueco(hueco) === "D" ? "en la derecha" : "en la izquierda"})` : ""}`}</title>
+                </circle>
+                {cambiado && <circle cx={x} cy={y} r={26} fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth={3} strokeDasharray="5 4" pointerEvents="none" />}
+              </>
+            );
+          })()
+        ) : (
+          <circle cx={x} cy={y} r={19} fill={nuestro ? ORO_CAMPO : "rgba(255,255,255,0.88)"} stroke="rgba(0,0,0,0.4)" strokeWidth={1} />
+        )}
         <text x={x} y={y + 7} textAnchor="middle" className="text-[27px] sm:text-[17px]" fontWeight={700} fill="#0B0F14">
           {enCirculo}
         </text>
@@ -1429,7 +1503,7 @@ function Campo({
               stroke={enRojo?.has(d.def.clave) ? ROJO_ALERTA : COLOR[d.veredicto]}
               strokeWidth={es ? 6 : 4}
               strokeLinecap="round"
-              opacity={elegido && !es ? 0.35 : 0.95}
+              opacity={pierna ? 0.25 : elegido && !es ? 0.35 : 0.95}
             >
               <title>{`${d.def.titulo}: ${ROTULO[d.veredicto]}${d.balance !== null ? ` (${firmaN(d.balance)})` : ""}${enRojo?.has(d.def.clave) ? " · doblar la vigilancia: su extremo desborda y nuestro lateral gana menos duelos que la media" : ""}`}</title>
             </line>
@@ -2278,6 +2352,8 @@ function Tarjeta({
   anclaNueve,
   centrales,
   todos = [],
+  huecoSuyo,
+  rematesPie,
 }: {
   d: ResultadoDuelo;
   activo: boolean;
@@ -2298,6 +2374,9 @@ function Tarjeta({
   centrales?: PlanoDeCentrales | null;
   /** Los jugadores de Wyscout de la categoría: «Se parece a…» y las facetas del extremo (30/12/2026). */
   todos?: FilaJugador[];
+  /** Su pierna mala (02/01/2027): el hueco de cada uno de los suyos y sus remates con cada pierna. */
+  huecoSuyo?: Map<string, string>;
+  rematesPie?: ReturnType<typeof useRematesPie>;
 }) {
   const [verParejas, setVerParejas] = useState(false);
   /* Lo que dice la franja del carril de su extremo: null hasta que hay dato. */
@@ -2365,6 +2444,11 @@ function Tarjeta({
                 {j.nombre}
               </Link>
             </p>
+            {!nuestro && (
+              <div className="mt-0.5 flex sm:justify-end">
+                <ChapaPierna j={j} hueco={huecoSuyo?.get(j.clave)} />
+              </div>
+            )}
             <p className="text-xs text-white/45">
               {[
                 puestoVisible(j, huecoDe),
@@ -2379,6 +2463,7 @@ function Tarjeta({
                 .filter(Boolean)
                 .join(" · ")}
             </p>
+            {!nuestro && rematesPie && <PiernaRemates j={j} remates={rematesPie.porClave.get(j.clave)} cargando={rematesPie.cargando} enOpta={rematesPie.enOpta} />}
           </div>
         </div>
       ))}

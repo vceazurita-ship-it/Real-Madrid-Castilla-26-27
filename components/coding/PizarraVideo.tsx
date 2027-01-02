@@ -84,6 +84,11 @@ import {
   Minus,
   MousePointer2,
   Move,
+  Palette,
+  Play,
+  Plus,
+  Sparkles,
+  X,
   PenTool,
   Pencil,
   Pentagon,
@@ -103,48 +108,43 @@ import { toast } from "sonner";
 
 import {
   ESTILOS_FLECHA,
+  ESTILOS_RELLENO,
   GRUPOS_HERRAMIENTAS,
   HERRAMIENTAS,
-  MAX_COLUMNAS,
-  MAX_FILAS,
-  MODOS_RELLENO,
-  PALETA_TEL,
   alternaCasilla,
-  cambiaDivisiones,
-  casillasDe,
+  casillaEn,
+  columnasDe,
   componeEscena,
+  corteEn,
+  duracionEntradaMs,
+  esCuadricula,
+  filasDe,
+  mueveCorte,
+  opacidadDeRelleno,
+  precargaEscudo,
+  usaRelleno,
   creaDibujo,
   dibujoEn,
-  divisionesDe,
   escenaEn,
   esEscribible,
   esTrazoLibre,
-  esZona,
   formaDe,
-  igualaDivisiones,
   minimoPuntos,
-  modoRellenoDe,
   mueveDibujo,
-  mueveLinea,
-  normalizaRelleno,
-  opacidadRellenoDe,
   pintaEscena,
   progresoEscena,
-  sitioCuadricula,
   tiradorEn,
   usaRadio,
-  vaciaCasillas,
   verticesFijos,
   type DibujoTel,
   type EscenaTel,
   type EstiloFlecha,
+  type EstiloRelleno,
   type GrupoHerramienta,
-  type EjeCuadricula,
+  type PreferenciasTel,
   type PuntoTel,
-  type SitioCuadricula,
   type TipoDibujo,
 } from "@/lib/coding/telestracion";
-import { anclaPedida } from "@/lib/ancla-pedida";
 import { PAUSA_CANAL_MS } from "@/lib/efectos-video";
 import {
   duracionClip,
@@ -156,6 +156,16 @@ import {
 import { Button, Dialog } from "@/components/abp/ui";
 import { FAMILIA_PORTADA, esperaFuentePortada } from "@/lib/rivals/portada-font";
 import { encargaDescarga } from "@/lib/trabajos/descargas";
+import {
+  anadeColorPropio,
+  cambiaPreferenciasPizarra,
+  familiaDeLetra,
+  paletaActiva,
+  paletasDe,
+  usePreferenciasPizarra,
+  vaciaPaletaPropia,
+} from "@/lib/coding/pizarra-preferencias";
+import { Segmentos } from "@/components/ui/kit";
 
 /* ================================================================== */
 /*  DÓNDE ESTÁ LA IMAGEN                                               */
@@ -578,50 +588,6 @@ function Deslizador({
   );
 }
 
-/** Un número con sus dos botones, para lo que se cuenta de uno en uno. */
-function Contador({
-  etiqueta,
-  valor,
-  max,
-  onChange,
-}: {
-  etiqueta: string;
-  valor: number;
-  max: number;
-  onChange: (valor: number) => void;
-}) {
-  const boton =
-    "flex h-6 w-6 items-center justify-center rounded-md border border-white/15 text-[14px] leading-none text-white/75 transition hover:border-[#C8A96B]/60 hover:text-white disabled:opacity-30 pointer-coarse:h-10 pointer-coarse:w-10";
-
-  return (
-    <span role="group" aria-label={etiqueta} className="inline-flex items-center gap-1">
-      <span className="text-[10px] uppercase tracking-[0.12em] text-white/40">{etiqueta}</span>
-
-      <button
-        type="button"
-        aria-label={`Quitar una: ${etiqueta}`}
-        disabled={valor <= 1}
-        onClick={() => onChange(valor - 1)}
-        className={boton}
-      >
-        −
-      </button>
-
-      <span className="w-5 text-center font-mono text-[11px] tabular-nums text-white/80">{valor}</span>
-
-      <button
-        type="button"
-        aria-label={`Añadir una: ${etiqueta}`}
-        disabled={valor >= max}
-        onClick={() => onChange(valor + 1)}
-        className={boton}
-      >
-        +
-      </button>
-    </span>
-  );
-}
-
 function Interruptor({
   etiqueta,
   activo,
@@ -647,6 +613,244 @@ function Interruptor({
   );
 }
 
+/** Un número con − y + (filas y columnas de la cuadrícula). */
+function Contador({
+  etiqueta,
+  valor,
+  min,
+  max,
+  onChange,
+}: {
+  etiqueta: string;
+  valor: number;
+  min: number;
+  max: number;
+  onChange: (valor: number) => void;
+}) {
+  const boton =
+    "flex h-6 w-6 items-center justify-center rounded-md text-white/60 transition hover:bg-white/10 hover:text-white disabled:opacity-30 pointer-coarse:h-9 pointer-coarse:w-9";
+
+  return (
+    <span role="group" aria-label={etiqueta} className="flex items-center gap-1">
+      <span className="text-[10px] uppercase tracking-[0.12em] text-white/40">{etiqueta}</span>
+      <span className="flex items-center rounded-lg border border-white/10">
+        <button
+          type="button"
+          aria-label={`Menos ${etiqueta.toLowerCase()}`}
+          disabled={valor <= min}
+          onClick={() => onChange(Math.max(min, valor - 1))}
+          className={boton}
+        >
+          <Minus size={12} />
+        </button>
+        <span className="w-5 text-center font-mono text-[11px] tabular-nums text-white/80">
+          {valor}
+        </span>
+        <button
+          type="button"
+          aria-label={`Más ${etiqueta.toLowerCase()}`}
+          disabled={valor >= max}
+          onClick={() => onChange(Math.min(max, valor + 1))}
+          className={boton}
+        >
+          <Plus size={12} />
+        </button>
+      </span>
+    </span>
+  );
+}
+
+/** Un apartado del panel «Personalizar». */
+function Apartado({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-1.5 border-t border-white/10 pt-2.5 first:border-t-0 first:pt-0">
+      <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">{titulo}</h3>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * «Personalizar» (02/01/2027): lo que es del analista y no de un dibujo.
+ *
+ * Todo se guarda en este navegador y vale para todas las pizarras, en la
+ * pantalla, en el PNG y en el vídeo montado.
+ */
+function PanelPersonalizar({
+  prefs,
+  movil,
+  alCerrar,
+}: {
+  prefs: PreferenciasTel;
+  movil: boolean;
+  alCerrar: () => void;
+}) {
+  const paletas = paletasDe(prefs);
+  const propia = prefs.paletasPropias.find((una) => una.id === "propia");
+
+  return (
+    <div
+      role="dialog"
+      aria-label="Personalizar la pizarra"
+      className={`pointer-events-auto absolute z-30 flex flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-[#0B0F14]/[0.97] p-3 text-[11px] text-white/80 shadow-2xl backdrop-blur ${
+        movil
+          ? "inset-x-2 bottom-2 top-2"
+          : "bottom-14 right-2 top-2 w-[min(23rem,calc(100%-1rem))]"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[12px] font-semibold text-white">Personalizar</span>
+        <button
+          type="button"
+          onClick={alCerrar}
+          aria-label="Cerrar Personalizar"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-white/55 transition hover:bg-white/10 hover:text-white"
+        >
+          <X size={15} />
+        </button>
+      </div>
+
+      <Apartado titulo="Paleta de colores">
+        <div className="flex flex-col gap-1">
+          {paletas.map((una) => (
+            <button
+              key={una.id}
+              type="button"
+              aria-pressed={prefs.paleta === una.id}
+              onClick={() => cambiaPreferenciasPizarra({ paleta: una.id })}
+              className={`flex min-h-9 items-center gap-2 rounded-lg border px-2 py-1 text-left transition ${
+                prefs.paleta === una.id
+                  ? "border-[#C8A96B]/60 bg-[#C8A96B]/10"
+                  : "border-white/10 hover:border-white/30"
+              }`}
+            >
+              <span className="w-24 shrink-0 truncate text-white/80">{una.nombre}</span>
+              <span className="flex min-w-0 flex-wrap gap-0.5">
+                {una.colores.length === 0 && (
+                  <span className="text-white/35">Vacía: usa la «+» junto a los colores</span>
+                )}
+                {una.colores.map((color, indice) => (
+                  <span
+                    key={`${una.id}-${indice}`}
+                    aria-hidden
+                    className="h-3.5 w-3.5 rounded-sm border border-white/20"
+                    style={{ background: color }}
+                  />
+                ))}
+              </span>
+            </button>
+          ))}
+        </div>
+        <p className="text-[10px] leading-snug text-white/40">
+          La «+» junto a los colores de la barra añade el color elegido a «Mi paleta» (hasta 10).
+        </p>
+        {propia && (
+          <button
+            type="button"
+            onClick={vaciaPaletaPropia}
+            className="self-start rounded-lg border border-white/10 px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-white/50 transition hover:text-red-300"
+          >
+            Vaciar «Mi paleta»
+          </button>
+        )}
+      </Apartado>
+
+      <Apartado titulo="Rótulos">
+        <Segmentos<PreferenciasTel["letra"]>
+          pequeño
+          etiqueta="Letra de los rótulos"
+          valor={prefs.letra}
+          onCambia={(valor) => cambiaPreferenciasPizarra({ letra: valor })}
+          opciones={[
+            { k: "club", t: "Barlow Condensed" },
+            { k: "app", t: "Geist" },
+            { k: "sistema", t: "Sistema" },
+            { k: "serif", t: "Serif" },
+          ]}
+        />
+        <Segmentos<PreferenciasTel["rotuloFondo"]>
+          pequeño
+          etiqueta="Fondo de los rótulos"
+          valor={prefs.rotuloFondo}
+          onCambia={(valor) => cambiaPreferenciasPizarra({ rotuloFondo: valor })}
+          opciones={[
+            { k: "ninguno", t: "Sin fondo" },
+            { k: "oscuro", t: "Fondo oscuro" },
+            { k: "color", t: "Fondo de color" },
+          ]}
+        />
+        <div>
+          <Interruptor
+            etiqueta={prefs.rotuloBorde ? "Línea alrededor: sí" : "Línea alrededor: no"}
+            activo={prefs.rotuloBorde}
+            onClick={() => cambiaPreferenciasPizarra({ rotuloBorde: !prefs.rotuloBorde })}
+          />
+        </div>
+      </Apartado>
+
+      <Apartado titulo="Cronómetro y marca de agua">
+        <div>
+          <Interruptor
+            etiqueta={prefs.marca ? "Marca de agua: sí" : "Marca de agua: no"}
+            activo={prefs.marca}
+            onClick={() => cambiaPreferenciasPizarra({ marca: !prefs.marca })}
+          />
+        </div>
+        {prefs.marca && (
+          <Segmentos<PreferenciasTel["marcaEsquina"]>
+            pequeño
+            etiqueta="Esquina de la marca de agua"
+            valor={prefs.marcaEsquina}
+            onCambia={(valor) => cambiaPreferenciasPizarra({ marcaEsquina: valor })}
+            opciones={[
+              { k: "si", t: <span title="Arriba a la izquierda">↖ Arriba</span> },
+              { k: "sd", t: <span title="Arriba a la derecha">Arriba ↗</span> },
+              { k: "ii", t: <span title="Abajo a la izquierda">↙ Abajo</span> },
+              { k: "id", t: <span title="Abajo a la derecha">Abajo ↘</span> },
+            ]}
+          />
+        )}
+        <p className="text-[10px] leading-snug text-white/40">
+          El escudo del club y el minuto que escribas en cada pizarra («Minuto», abajo). Sin minuto sólo
+          sale el escudo. Se quema en el PNG y en el vídeo montado.
+        </p>
+      </Apartado>
+
+      <Apartado titulo="Aros de «Unir jugadores»">
+        <Segmentos<PreferenciasTel["aros"]>
+          pequeño
+          etiqueta="Estilo de los aros"
+          valor={prefs.aros}
+          onCambia={(valor) => cambiaPreferenciasPizarra({ aros: valor })}
+          opciones={[
+            { k: "tv", t: "Aros TV" },
+            { k: "foco", t: "Aros con foco" },
+          ]}
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Interruptor
+            etiqueta="Como la línea"
+            activo={!prefs.aroColor}
+            onClick={() =>
+              cambiaPreferenciasPizarra({ aroColor: prefs.aroColor ? "" : "#FFFFFF" })
+            }
+          />
+          <label className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-white/40">
+            Color propio
+            <input
+              type="color"
+              aria-label="Color propio de los aros"
+              value={hex6(prefs.aroColor || undefined, "#ffffff")}
+              onChange={(evento) => cambiaPreferenciasPizarra({ aroColor: evento.target.value })}
+              className="h-6 w-8 cursor-pointer rounded border border-white/20 bg-transparent p-0"
+            />
+          </label>
+        </div>
+      </Apartado>
+    </div>
+  );
+}
+
 /* ================================================================== */
 /*  LA CAPA QUE SÓLO ENSEÑA                                            */
 /* ================================================================== */
@@ -662,18 +866,20 @@ function CapaVista({
   escenas,
   encaje,
   visible,
+  prefs,
 }: {
   video: HTMLVideoElement;
   escenas: EscenaTel[];
   encaje: Encaje;
   visible: boolean;
+  prefs: PreferenciasTel;
 }) {
   const lienzoRef = useRef<HTMLCanvasElement>(null);
 
-  const datos = useRef({ escenas, visible, video });
+  const datos = useRef({ escenas, visible, video, prefs });
 
   useEffect(() => {
-    datos.current = { escenas, visible, video };
+    datos.current = { escenas, visible, video, prefs };
   });
 
   useEffect(() => {
@@ -698,6 +904,8 @@ function CapaVista({
     let dibujado = 0;
     let paradoDesde: number | null = null;
     let dibujadoAlParar = 0;
+    /* Cuándo entró la pizarra que está en pantalla: el reloj de «Animar dibujos». */
+    let entroEn = 0;
 
     const pinta = () => {
       mano = requestAnimationFrame(pinta);
@@ -708,7 +916,12 @@ function CapaVista({
 
       const medidas = ajustaLienzo(lienzo);
 
-      const { escenas: lista, visible: encendida, video: elemento } = datos.current;
+      const {
+        escenas: lista,
+        visible: encendida,
+        video: elemento,
+        prefs: preferencias,
+      } = datos.current;
 
       const escena = encendida
         ? escenaEn(lista, elemento.currentTime * 1000)
@@ -727,6 +940,7 @@ function CapaVista({
         enPantalla = escena.id;
         dibujado = 0;
         paradoDesde = null;
+        entroEn = performance.now();
       }
 
       const porVideo = progresoEscena(escena, elemento.currentTime * 1000);
@@ -756,7 +970,9 @@ function CapaVista({
         imagen: elemento.readyState >= 2 ? elemento : null,
         imagenAncho: elemento.videoWidth,
         imagenAlto: elemento.videoHeight,
-        familia: FAMILIA_PORTADA,
+        familia: familiaDeLetra(preferencias.letra, FAMILIA_PORTADA),
+        preferencias,
+        tiempoMs: performance.now() - entroEn,
       });
     };
 
@@ -780,39 +996,12 @@ function CapaVista({
 
 type Arrastre =
   | { modo: "crear" }
-  | { modo: "mueve"; id: string; ultimo: PuntoTel }
+  /* `casilla`: se pinchó una casilla de la cuadrícula elegida. Si se suelta
+     sin mover, se rellena o se vacía; si se arrastra, se mueve la cuadrícula. */
+  | { modo: "mueve"; id: string; ultimo: PuntoTel; casilla?: { f: number; c: number } }
   | { modo: "tirador"; id: string; indice: number }
-  /* En la cuadrícula elegida: hasta que el puntero no se mueve no se sabe si
-     es un clic (rellena la casilla) o un arrastre (la línea o el dibujo). */
-  | { modo: "casilla"; id: string; inicio: PuntoTel; sitio: SitioCuadricula }
-  | { modo: "linea"; id: string; eje: EjeCuadricula; indice: number };
-
-/** El ancla de «Ver lo nuevo» de la cuadrícula (02/01/2027). */
-export const ANCLA_CUADRICULA = "x-idea-2138574091452133562-1";
-
-/** El ancla de «Ver lo nuevo» del relleno de zonas (02/01/2027). */
-export const ANCLA_RELLENO = "x-idea-2138574091452133562-2";
-
-/* El último relleno elegido se recuerda en este navegador. */
-const CLAVE_RELLENO = "coding-pizarra-relleno";
-
-function rellenoRecordado(): Partial<DibujoTel> {
-  try {
-    const crudo = JSON.parse(window.localStorage.getItem(CLAVE_RELLENO) ?? "null");
-
-    return crudo && typeof crudo === "object" ? normalizaRelleno(crudo) : {};
-  } catch {
-    return {};
-  }
-}
-
-function recuerdaRelleno(ajustes: Partial<DibujoTel>) {
-  try {
-    window.localStorage.setItem(CLAVE_RELLENO, JSON.stringify(normalizaRelleno(ajustes)));
-  } catch {
-    /* Sin almacenamiento (ventana privada) sólo dura lo que la pantalla. */
-  }
-}
+  /* Una línea interior de la cuadrícula (02/01/2027). */
+  | { modo: "corte"; id: string; eje: "f" | "c"; indice: number };
 
 type PropsEditor = {
   escena: EscenaTel;
@@ -831,6 +1020,8 @@ type PropsEditor = {
   movil: boolean;
   /** Pasar a la pizarra de antes o de después sin salir. */
   navegacion: NavegacionEscenas;
+  /** Las preferencias de este navegador (02/01/2027). */
+  prefs: PreferenciasTel;
 };
 
 type NavegacionEscenas = {
@@ -856,6 +1047,7 @@ function EditorPizarra({
   alSalir,
   movil,
   navegacion,
+  prefs,
 }: PropsEditor) {
   /*
   | La copia de trabajo.
@@ -928,11 +1120,23 @@ function EditorPizarra({
   const seleccionRef = useRef<string | null>(null);
   const herramientaRef = useRef<TipoDibujo | "mano">(herramienta);
   const grupoAbiertoRef = useRef<GrupoHerramienta | null>(null);
+  const prefsRef = useRef<PreferenciasTel>(prefs);
+
+  /*
+  | «Ver animación» (02/01/2027): cuándo empezó la vista previa, o `null`.
+  | Va en un `ref` porque la lee el bucle de pintado; se apaga sola al
+  | terminar y al tocar el lienzo.
+  */
+  const previaDesde = useRef<number | null>(null);
+
+  /* El panel «Personalizar». */
+  const [personaliza, setPersonaliza] = useState(false);
 
   useEffect(() => {
     seleccionRef.current = seleccion;
     herramientaRef.current = herramienta;
     grupoAbiertoRef.current = grupoAbierto;
+    prefsRef.current = prefs;
   });
 
   /* --------------------------------------------------------- pintado */
@@ -954,6 +1158,20 @@ function EditorPizarra({
       const medidas = ajustaLienzo(lienzo);
 
       const actual = localRef.current;
+      const preferencias = prefsRef.current;
+
+      /* La vista previa de «Animar dibujos»: la escena entra como al
+         reproducir, con su destello en bucle unos segundos, y se apaga. */
+      let tiempoMs: number | undefined;
+
+      if (previaDesde.current !== null) {
+        const pasado = performance.now() - previaDesde.current;
+
+        if (pasado > duracionEntradaMs(actual) + 3500) previaDesde.current = null;
+        else tiempoMs = pasado;
+      }
+
+      const enPrevia = tiempoMs !== undefined;
 
       pintaEscena(ctx, {
         escena: borrador.current
@@ -966,9 +1184,11 @@ function EditorPizarra({
         imagen: video.readyState >= 2 ? video : null,
         imagenAncho: video.videoWidth,
         imagenAlto: video.videoHeight,
-        seleccion: seleccionRef.current,
-        edicion: true,
-        familia: FAMILIA_PORTADA,
+        seleccion: enPrevia ? null : seleccionRef.current,
+        edicion: !enPrevia,
+        familia: familiaDeLetra(preferencias.letra, FAMILIA_PORTADA),
+        preferencias: enPrevia ? { ...preferencias, animar: true } : preferencias,
+        tiempoMs,
       });
     };
 
@@ -1066,6 +1286,20 @@ function EditorPizarra({
       ? `dib-${crypto.randomUUID().slice(0, 8)}`
       : `dib-${Math.random().toString(36).slice(2, 10)}`;
 
+  /*
+  | Los ajustes del dibujo nuevo: los de la barra y, en las formas con
+  | relleno, el último relleno elegido (se recuerda en el navegador). Lo de
+  | partida no se escribe, para que lo guardado siga igual que siempre.
+  */
+  const ajustesDe = (tipo: TipoDibujo): Partial<DibujoTel> =>
+    usaRelleno(tipo)
+      ? {
+          ...(prefs.rellenoEstilo !== "sombra" ? { rellenoEstilo: prefs.rellenoEstilo } : {}),
+          ...(prefs.borde === false ? { borde: false } : {}),
+          ...ajustes,
+        }
+      : ajustes;
+
   const alBajar = (evento: EventoPuntero<HTMLCanvasElement>) => {
     /* Un segundo dedo (o la palma en la tablet) no dibuja: sólo manda el
        primero que toca. */
@@ -1084,8 +1318,35 @@ function EditorPizarra({
 
     /* ------------------------------------------------ la mano */
 
+    /* Tocar el lienzo apaga la vista previa de la animación. */
+    previaDesde.current = null;
+
     if (herramienta === "mano") {
       const medidas = medidasAhora();
+
+      /*
+      | La cuadrícula ya elegida (02/01/2027): sus esquinas siguen siendo
+      | tiradores, sus líneas de dentro se arrastran y un clic en una casilla
+      | la rellena o la vacía. Arrastrar desde una casilla mueve la cuadrícula.
+      */
+      const cuadricula = localRef.current.dibujos.find(
+        (uno) => uno.id === seleccionRef.current,
+      );
+
+      if (cuadricula && esCuadricula(cuadricula) && tiradorEn(cuadricula, punto, medidas) < 0) {
+        const corte = corteEn(cuadricula, punto, medidas);
+        const casilla = corte ? null : casillaEn(cuadricula, punto, medidas);
+
+        if (corte || casilla) {
+          arrastre.current = corte
+            ? { modo: "corte", id: cuadricula.id, eje: corte.eje, indice: corte.indice }
+            : { modo: "mueve", id: cuadricula.id, ultimo: punto, casilla: casilla ?? undefined };
+
+          historial.current = [...historial.current.slice(-39), localRef.current];
+
+          return;
+        }
+      }
 
       const elegido = dibujoEn(localRef.current, punto, medidas);
 
@@ -1098,24 +1359,10 @@ function EditorPizarra({
 
       const tirador = tiradorEn(elegido, punto, medidas);
 
-      /* Sólo con la cuadrícula YA elegida: el primer clic la elige, como a
-         cualquier dibujo, y no rellena nada sin querer. */
-      const sitio =
-        tirador < 0 && elegido.tipo === "rejilla" && elegido.id === seleccion
-          ? sitioCuadricula(
-              elegido,
-              punto,
-              medidas,
-              (evento.pointerType === "mouse" ? 8 : 14) * (window.devicePixelRatio || 1),
-            )
-          : null;
-
       arrastre.current =
         tirador >= 0
           ? { modo: "tirador", id: elegido.id, indice: tirador }
-          : sitio
-            ? { modo: "casilla", id: elegido.id, inicio: punto, sitio }
-            : { modo: "mueve", id: elegido.id, ultimo: punto };
+          : { modo: "mueve", id: elegido.id, ultimo: punto };
 
       historial.current = [...historial.current.slice(-39), localRef.current];
 
@@ -1227,7 +1474,7 @@ function EditorPizarra({
       borrador.current =
         actual && actual.tipo === herramienta
           ? { ...actual, puntos: [...actual.puntos.slice(0, -1), punto, punto] }
-          : creaDibujo(herramienta, [punto, punto], ajustes, nuevoId());
+          : creaDibujo(herramienta, [punto, punto], ajustesDe(herramienta), nuevoId());
 
       /* El triángulo y la rejilla se cierran solos al llegar a su número de
          vértices (el último punto es siempre el que sigue al ratón). */
@@ -1242,7 +1489,7 @@ function EditorPizarra({
 
     const puntos = usaRadio(herramienta) ? [punto] : [punto, punto];
 
-    borrador.current = creaDibujo(herramienta, puntos, ajustes, nuevoId());
+    borrador.current = creaDibujo(herramienta, puntos, ajustesDe(herramienta), nuevoId());
 
     arrastre.current = { modo: "crear" };
   };
@@ -1251,27 +1498,8 @@ function EditorPizarra({
     if (!evento.isPrimary) return;
 
     const punto = puntoDe(evento);
+    const accion = arrastre.current;
     const enCurso = borrador.current;
-
-    let accion = arrastre.current;
-
-    /* De clic a arrastre en la cuadrícula, pasados unos píxeles. */
-    if (accion?.modo === "casilla") {
-      const { id, inicio, sitio } = accion;
-
-      const recorrido = Math.hypot(
-        (punto.x - inicio.x) * encaje.ancho,
-        (punto.y - inicio.y) * encaje.alto,
-      );
-
-      if (recorrido < (evento.pointerType === "mouse" ? 4 : 9)) return;
-
-      accion = sitio.linea
-        ? { modo: "linea", id, ...sitio.linea }
-        : { modo: "mueve", id, ultimo: inicio };
-
-      arrastre.current = accion;
-    }
 
     /* La punta viva del polígono que se está cerrando. */
     if (!accion && enCurso && formaDe(enCurso.tipo) === "muchos") {
@@ -1315,17 +1543,16 @@ function EditorPizarra({
       return;
     }
 
-    if (accion.modo === "mueve") {
-      const dx = punto.x - accion.ultimo.x;
-      const dy = punto.y - accion.ultimo.y;
-
-      arrastre.current = { ...accion, ultimo: punto };
+    if (accion.modo === "corte") {
+      const medidas = medidasAhora();
 
       cambia(
         (una) => ({
           ...una,
           dibujos: una.dibujos.map((dibujo) =>
-            dibujo.id === accion.id ? mueveDibujo(dibujo, dx, dy) : dibujo,
+            dibujo.id === accion.id
+              ? mueveCorte(dibujo, accion.eje, accion.indice, punto, medidas)
+              : dibujo,
           ),
         }),
         { guarda: false },
@@ -1334,15 +1561,25 @@ function EditorPizarra({
       return;
     }
 
-    if (accion.modo === "linea") {
-      const { id, eje, indice } = accion;
-      const medidas = medidasAhora();
+    if (accion.modo === "mueve") {
+      /* Desde una casilla, un temblor no mueve la cuadrícula: es un clic. */
+      if (
+        accion.casilla &&
+        Math.hypot(punto.x - accion.ultimo.x, punto.y - accion.ultimo.y) < 0.008
+      ) {
+        return;
+      }
+
+      const dx = punto.x - accion.ultimo.x;
+      const dy = punto.y - accion.ultimo.y;
+
+      arrastre.current = { modo: "mueve", id: accion.id, ultimo: punto };
 
       cambia(
         (una) => ({
           ...una,
           dibujos: una.dibujos.map((dibujo) =>
-            dibujo.id === id ? mueveLinea(dibujo, eje, indice, punto, medidas) : dibujo,
+            dibujo.id === accion.id ? mueveDibujo(dibujo, dx, dy) : dibujo,
           ),
         }),
         { guarda: false },
@@ -1369,31 +1606,27 @@ function EditorPizarra({
     );
   };
 
-  const alSoltar = (cancelado = false) => {
+  const alSoltar = () => {
     const accion = arrastre.current;
 
     arrastre.current = null;
 
     if (!accion) return;
 
-    /* Un clic en la cuadrícula: la casilla se rellena con el color elegido o
-       se vacía. La foto del `pointerdown` sobra: `cambia` guarda la suya. */
-    if (accion.modo === "casilla") {
-      historial.current = historial.current.slice(0, -1);
+    /* Un clic en una casilla de la cuadrícula: se rellena con el color elegido, o se vacía. */
+    if (accion.modo === "mueve" && accion.casilla) {
+      const { f, c } = accion.casilla;
 
-      if (cancelado) return;
+      rehacer.current = [];
 
-      const { f, c } = accion.sitio.casilla;
-
-      cambia(
-        (una) => ({
-          ...una,
-          dibujos: una.dibujos.map((dibujo) =>
-            dibujo.id === accion.id ? alternaCasilla(dibujo, f, c, dibujo.color) : dibujo,
-          ),
-        }),
-        { deshacer: true },
-      );
+      cambia((una) => ({
+        ...una,
+        dibujos: una.dibujos.map((dibujo) =>
+          dibujo.id === accion.id
+            ? alternaCasilla(dibujo, f, c, ajustes.color ?? dibujo.color)
+            : dibujo,
+        ),
+      }));
 
       return;
     }
@@ -1477,11 +1710,7 @@ function EditorPizarra({
     });
 
     setSeleccion(listo.id);
-
-    /* La cuadrícula pasa a la mano: lo siguiente es rellenar casillas, y un
-       clic fuera no debe empezar otra. Para otra, «G» de nuevo. */
-    if (listo.tipo === "rejilla") alHerramienta("mano");
-  }, [alHerramienta, cambia]);
+  }, [cambia]);
 
   /**
    * El doble clic: cierra el polígono a medias o reabre un rótulo.
@@ -1521,6 +1750,14 @@ function EditorPizarra({
     (cambios: Partial<DibujoTel>) => {
       alAjustes({ ...ajustes, ...cambios });
 
+      /* El relleno elegido se recuerda para los siguientes (también al volver otro día). */
+      if (cambios.rellenoEstilo !== undefined || cambios.borde !== undefined) {
+        cambiaPreferenciasPizarra({
+          ...(cambios.rellenoEstilo !== undefined ? { rellenoEstilo: cambios.rellenoEstilo } : {}),
+          ...(cambios.borde !== undefined ? { borde: cambios.borde } : {}),
+        });
+      }
+
       if (!seleccion) return;
 
       cambia(
@@ -1535,51 +1772,6 @@ function EditorPizarra({
     },
     [ajustes, alAjustes, cambia, seleccion],
   );
-
-  /**
-   * Cambia la cuadrícula elegida sin tocar el estilo de la siguiente: sus
-   * casillas y sus líneas son suyas. Filas y columnas sí se recuerdan.
-   */
-  const cambiaCuadricula = (transforma: (dibujo: DibujoTel) => DibujoTel) => {
-    if (elegido?.tipo !== "rejilla") return;
-
-    cambia(
-      (una) => ({
-        ...una,
-        dibujos: una.dibujos.map((dibujo) =>
-          dibujo.id === elegido.id ? transforma(dibujo) : dibujo,
-        ),
-      }),
-      { deshacer: true },
-    );
-  };
-
-  const ponDivisiones = (eje: EjeCuadricula, cuantas: number) => {
-    alAjustes({ ...ajustes, [eje === "filas" ? "carriles" : "alturas"]: cuantas });
-
-    cambiaCuadricula((dibujo) => cambiaDivisiones(dibujo, eje, cuantas));
-  };
-
-  /*
-  | El relleno de las zonas, lo mismo para todas las formas que encierran un
-  | área. Lo que enseña la barra sale del dibujo elegido o, sin ninguno, del
-  | que se pintaría ahora. Unir jugadores sólo tiene área con tres o más.
-  */
-  const muestra =
-    elegido ?? (tipoActivo === "mano" ? null : creaDibujo(tipoActivo, [], ajustes, ""));
-
-  const zonaActiva =
-    muestra &&
-    esZona(muestra.tipo) &&
-    (muestra.tipo !== "cadena" || (elegido !== null && elegido.puntos.length >= 3))
-      ? muestra
-      : null;
-
-  const modoRelleno = zonaActiva ? modoRellenoDe(zonaActiva) : null;
-
-  /* El borde de la cuadrícula son sus líneas, que ya tienen su botón. */
-  const llevaBorde =
-    tipoActivo === "anillo" || (zonaActiva !== null && zonaActiva.tipo !== "rejilla");
 
   const borraElegido = useCallback(() => {
     if (!seleccionRef.current) return;
@@ -1839,8 +2031,19 @@ function EditorPizarra({
 
   /* ------------------------------------------------------- exportar */
 
-  const exportaPng = useCallback(() => {
-    const png = componeEscena(video, localRef.current, FAMILIA_PORTADA);
+  const exportaPng = useCallback(async () => {
+    const preferencias = prefsRef.current;
+
+    /* Con marca de agua, el escudo tiene que haber llegado antes de componer. */
+    if (preferencias.marca) await precargaEscudo();
+
+    const png = componeEscena(
+      video,
+      localRef.current,
+      familiaDeLetra(preferencias.letra, FAMILIA_PORTADA),
+      "png",
+      preferencias,
+    );
 
     if (!png) {
       toast.error("El navegador no deja exportar este vídeo (viene de otro dominio).");
@@ -1894,7 +2097,7 @@ function EditorPizarra({
           if (evento.isPrimary) alSoltar();
         }}
         onPointerCancel={(evento) => {
-          if (evento.isPrimary) alSoltar(true);
+          if (evento.isPrimary) alSoltar();
         }}
         onDoubleClick={alDobleClic}
         style={{ width: encaje.ancho, height: encaje.alto }}
@@ -2111,7 +2314,7 @@ function EditorPizarra({
           <button
             type="button"
             onClick={() => {
-              exportaPng();
+              void exportaPng();
               setMasMovil(false);
             }}
             className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left"
@@ -2200,7 +2403,7 @@ function EditorPizarra({
           type="button"
           title="Guardar la pizarra como imagen"
           aria-label="Guardar la pizarra como imagen"
-          onClick={exportaPng}
+          onClick={() => void exportaPng()}
           className="rounded-lg p-1 text-white/50 transition hover:bg-white/10 hover:text-white"
         >
           <Camera size={14} />
@@ -2290,6 +2493,38 @@ function EditorPizarra({
 
   const colorActual = elegido?.color ?? ajustes.color;
 
+  /* El relleno del elegido, o el que llevará el siguiente (02/01/2027). */
+  const estiloRellenoActual: EstiloRelleno = elegido
+    ? (elegido.rellenoEstilo ?? "sombra")
+    : (ajustes.rellenoEstilo ?? prefs.rellenoEstilo);
+  const bordeActual = elegido ? elegido.borde !== false : (ajustes.borde ?? prefs.borde);
+
+  /* La paleta con nombre elegida en «Personalizar» (02/01/2027). */
+  const paleta = paletaActiva(prefs);
+  const coloresPaleta = paleta.colores.map((color, indice) => ({
+    nombre: `${paleta.nombre} · ${indice + 1}`,
+    color,
+  }));
+
+  /* La «+»: el color de ahora a «Mi paleta». */
+  const botonAnadeColor = (grande: boolean) => (
+    <button
+      type="button"
+      title="Añadir el color elegido a «Mi paleta»"
+      aria-label="Añadir el color elegido a Mi paleta"
+      onClick={() => {
+        if (!colorActual) return;
+        anadeColorPropio(hex6(colorActual));
+        toast.success("Color añadido a «Mi paleta»");
+      }}
+      className={`flex items-center justify-center rounded-md border border-dashed border-white/30 text-white/60 transition hover:border-white/70 hover:text-white ${
+        grande ? "h-11 w-11 rounded-lg" : "h-5 w-5 pointer-coarse:h-10 pointer-coarse:w-10"
+      }`}
+    >
+      <Plus size={grande ? 16 : 11} />
+    </button>
+  );
+
   /* Los nueve colores y el «otro», en una rejilla de dedo para el teléfono. */
   const paletaMovilCaja = paletaMovil && (
     <div
@@ -2297,9 +2532,9 @@ function EditorPizarra({
       aria-label="Color"
       className="pz-emergente grid grid-cols-5 gap-1.5 rounded-xl border border-white/10 bg-[#0B0F14]/[0.96] p-2 shadow-xl backdrop-blur"
     >
-      {PALETA_TEL.map((una) => (
+      {coloresPaleta.map((una) => (
         <button
-          key={una.color}
+          key={una.nombre}
           type="button"
           title={una.nombre}
           aria-label={una.nombre}
@@ -2331,6 +2566,8 @@ function EditorPizarra({
           className="absolute inset-0 h-full w-full opacity-0"
         />
       </label>
+
+      {botonAnadeColor(true)}
     </div>
   );
 
@@ -2375,9 +2612,9 @@ function EditorPizarra({
             </button>
           ) : (
           <div className="flex gap-1">
-            {PALETA_TEL.map((una) => (
+            {coloresPaleta.map((una) => (
               <button
-                key={una.color}
+                key={una.nombre}
                 type="button"
                 title={una.nombre}
                 aria-label={una.nombre}
@@ -2409,6 +2646,8 @@ function EditorPizarra({
                 className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
               />
             </label>
+
+            {botonAnadeColor(false)}
           </div>
           )}
 
@@ -2465,14 +2704,6 @@ function EditorPizarra({
               </span>
               {" · "}
               {HERRAMIENTAS.find((una) => una.tipo === herramienta)?.ayuda}
-            </span>
-          )}
-
-          {/* Con la cuadrícula elegida, lo que hace cada clic. */}
-          {!movil && elegido?.tipo === "rejilla" && (
-            <span className="ml-auto hidden min-w-0 max-w-[45%] truncate text-[10px] text-white/40 md:block">
-              <span className="text-[#C8A96B]/80">Cuadrícula</span>
-              {" · "}clic en una casilla: rellena o vacía · arrastra líneas y esquinas
             </span>
           )}
 
@@ -2563,158 +2794,157 @@ function EditorPizarra({
               />
             )}
 
-            {tipoActivo === "rejilla" && (
+            {tipoActivo === "rejilla" && elegido && !esCuadricula(elegido) && (
+              /* Una rejilla de antes del 02/01/2027: sus carriles de siempre. */
+              <>
+                <Deslizador
+                  etiqueta="Carriles"
+                  valor={elegido.carriles ?? 5}
+                  min={1}
+                  max={8}
+                  onChange={(valor) => ponAjuste({ carriles: valor })}
+                />
+
+                <Deslizador
+                  etiqueta="Alturas"
+                  valor={elegido.alturas ?? 0}
+                  min={0}
+                  max={6}
+                  onChange={(valor) => ponAjuste({ alturas: valor })}
+                />
+              </>
+            )}
+
+            {tipoActivo === "rejilla" && (!elegido || esCuadricula(elegido)) && (
               <span
-                id={ANCLA_CUADRICULA}
+                id="x-idea-2138574091452133562-1"
                 role="group"
                 aria-label="Cuadrícula"
-                className={`inline-flex items-center gap-x-2.5 gap-y-2 ${movil ? "flex-wrap" : ""}`}
+                className="flex flex-wrap items-center gap-1.5"
               >
                 <Contador
                   etiqueta="Filas"
-                  valor={divisionesDe(elegido ?? ajustes).filas}
-                  max={MAX_FILAS}
-                  onChange={(valor) => ponDivisiones("filas", valor)}
+                  valor={elegido ? filasDe(elegido) : (ajustes.carriles ?? 3)}
+                  min={1}
+                  max={8}
+                  onChange={(valor) => ponAjuste({ carriles: valor })}
                 />
 
                 <Contador
                   etiqueta="Columnas"
-                  valor={divisionesDe(elegido ?? ajustes).columnas}
-                  max={MAX_COLUMNAS}
-                  onChange={(valor) => ponDivisiones("columnas", valor)}
+                  valor={elegido ? columnasDe(elegido) : Math.max(1, ajustes.alturas ?? 5)}
+                  min={1}
+                  max={8}
+                  onChange={(valor) => ponAjuste({ alturas: valor })}
                 />
 
-                {elegido && (
-                  <>
-                    <Interruptor
-                      etiqueta={elegido.sinLineas ? "Líneas no" : "Líneas sí"}
-                      activo={!elegido.sinLineas}
-                      onClick={() =>
-                        cambiaCuadricula((uno) => ({ ...uno, sinLineas: !uno.sinLineas }))
-                      }
-                    />
+                <Interruptor
+                  etiqueta={(elegido?.lineas ?? ajustes.lineas ?? true) ? "Líneas sí" : "Líneas no"}
+                  activo={elegido?.lineas ?? ajustes.lineas ?? true}
+                  onClick={() =>
+                    ponAjuste({ lineas: !(elegido?.lineas ?? ajustes.lineas ?? true) })
+                  }
+                />
 
-                    <label
-                      title="El color de las líneas. El de la paleta es el de las casillas que rellenes"
-                      className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-white/40"
-                    >
-                      Color de líneas
-                      <input
-                        type="color"
-                        aria-label="Color de las líneas de la cuadrícula"
-                        value={hex6(elegido.colorLineas ?? elegido.color)}
-                        onChange={(evento) => {
-                          const color = evento.target.value;
+                <button
+                  type="button"
+                  disabled={!elegido || !(elegido.casillas ?? []).length}
+                  title="Vacía todas las casillas rellenas de esta cuadrícula"
+                  onClick={() =>
+                    cambia(
+                      (una) => ({
+                        ...una,
+                        dibujos: una.dibujos.map((dibujo) =>
+                          dibujo.id === elegido?.id ? { ...dibujo, casillas: [] } : dibujo,
+                        ),
+                      }),
+                      { deshacer: true },
+                    )
+                  }
+                  className="rounded-lg border border-white/10 px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-white/55 transition hover:text-white disabled:opacity-30"
+                >
+                  Vaciar casillas
+                </button>
 
-                          cambiaCuadricula((uno) => ({ ...uno, colorLineas: color }));
-                        }}
-                        className="h-5 w-6 cursor-pointer rounded border border-white/20 bg-transparent p-0 pointer-coarse:h-10 pointer-coarse:w-10"
-                      />
-                    </label>
+                <button
+                  type="button"
+                  disabled={!elegido || (!elegido.cortesF && !elegido.cortesC)}
+                  title="Vuelve a repartir filas y columnas a partes iguales"
+                  onClick={() =>
+                    cambia(
+                      (una) => ({
+                        ...una,
+                        dibujos: una.dibujos.map((dibujo) => {
+                          if (dibujo.id !== elegido?.id) return dibujo;
 
-                    <button
-                      type="button"
-                      disabled={casillasDe(elegido).length === 0}
-                      onClick={() => cambiaCuadricula(vaciaCasillas)}
-                      className="rounded-lg border border-white/10 px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-white/60 transition hover:text-white disabled:opacity-30 pointer-coarse:min-h-10"
-                    >
-                      Vaciar casillas
-                    </button>
+                          const limpio = { ...dibujo };
 
-                    <button
-                      type="button"
-                      disabled={!elegido.cortesFilas && !elegido.cortesColumnas}
-                      onClick={() => cambiaCuadricula(igualaDivisiones)}
-                      title="Reparte las líneas a partes iguales sobre el césped"
-                      className="rounded-lg border border-white/10 px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-white/60 transition hover:text-white disabled:opacity-30 pointer-coarse:min-h-10"
-                    >
-                      Igualar divisiones
-                    </button>
-                  </>
+                          delete limpio.cortesF;
+                          delete limpio.cortesC;
+
+                          return limpio;
+                        }),
+                      }),
+                      { deshacer: true },
+                    )
+                  }
+                  className="rounded-lg border border-white/10 px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-white/55 transition hover:text-white disabled:opacity-30"
+                >
+                  Igualar divisiones
+                </button>
+
+                {!elegido && (
+                  <span className="text-[10px] text-white/40">
+                    Pinta las 4 esquinas; luego, con la mano, clic en las casillas
+                  </span>
                 )}
               </span>
             )}
 
-            {(zonaActiva || llevaBorde) && (
+            {tipoActivo !== "mano" && usaRelleno(tipoActivo) && (
               <span
-                id={ANCLA_RELLENO}
                 role="group"
-                aria-label="Relleno de zonas"
-                className={`inline-flex items-center gap-x-2.5 gap-y-2 ${movil ? "flex-wrap" : ""}`}
+                aria-label="Relleno de la zona"
+                className="flex flex-wrap items-center gap-1.5"
               >
-                {zonaActiva && (
-                  <span
-                    role="group"
-                    aria-label="Cómo se rellena"
-                    className={`inline-flex items-center gap-x-1.5 gap-y-1 ${movil ? "flex-wrap" : ""}`}
-                  >
-                    <span className="text-[10px] uppercase tracking-[0.12em] text-white/40">
-                      Relleno de zonas
-                    </span>
-
-                    <span className="flex items-center gap-0.5 rounded-lg border border-white/10 p-0.5">
-                      {MODOS_RELLENO.map((uno) => (
-                        <button
-                          key={uno.modo}
-                          type="button"
-                          title={uno.ayuda}
-                          aria-pressed={modoRelleno === uno.modo}
-                          onClick={() => {
-                            /* Cada relleno arranca con su opacidad: la de una
-                               sombra dejaría el foco casi sin oscurecer. */
-                            if (modoRelleno !== uno.modo) {
-                              ponAjuste({ modoRelleno: uno.modo, opacidadRelleno: undefined });
-                            }
-                          }}
-                          className={`rounded-md px-1.5 py-0.5 text-[10px] uppercase tracking-[0.1em] transition pointer-coarse:min-h-10 pointer-coarse:px-2.5 ${
-                            modoRelleno === uno.modo
-                              ? "bg-[#C8A96B]/20 text-[#C8A96B]"
-                              : "text-white/45 hover:text-white"
-                          }`}
-                        >
-                          {uno.nombre}
-                        </button>
-                      ))}
-                    </span>
-                  </span>
-                )}
-
-                {zonaActiva && modoRelleno && modoRelleno !== "borde" && (
-                  <Deslizador
-                    etiqueta="Opacidad del relleno"
-                    valor={opacidadRellenoDe(zonaActiva)}
-                    min={0.05}
-                    max={0.9}
-                    paso={0.01}
-                    onChange={(valor) => ponAjuste({ modoRelleno, opacidadRelleno: valor })}
+                <span id="x-idea-2138574091452133562-2">
+                  <Segmentos<EstiloRelleno>
+                    pequeño
+                    etiqueta="Relleno de la zona"
+                    valor={estiloRellenoActual}
+                    onCambia={(valor) =>
+                      ponAjuste({
+                        rellenoEstilo: valor,
+                        ...(valor !== "borde" ? { relleno: true } : {}),
+                      })
+                    }
+                    opciones={ESTILOS_RELLENO.map((uno) => ({
+                      k: uno.estilo,
+                      t: <span title={uno.ayuda}>{uno.nombre}</span>,
+                    }))}
                   />
-                )}
+                </span>
 
-                {/* Con «Borde» no hay nada más que el contorno: no se quita. */}
-                {llevaBorde && modoRelleno !== "borde" && (
-                  <span
-                    role="group"
-                    aria-label="Borde de zonas y aros"
-                    title="Borde de zonas y aros"
-                    className="flex items-center gap-0.5 rounded-lg border border-white/10 p-0.5"
-                  >
-                    {[false, true].map((sinBorde) => (
-                      <button
-                        key={String(sinBorde)}
-                        type="button"
-                        aria-pressed={Boolean(muestra?.sinBorde) === sinBorde}
-                        onClick={() => ponAjuste({ sinBorde })}
-                        className={`rounded-md px-1.5 py-0.5 text-[10px] uppercase tracking-[0.1em] transition pointer-coarse:min-h-10 pointer-coarse:px-2.5 ${
-                          Boolean(muestra?.sinBorde) === sinBorde
-                            ? "bg-[#C8A96B]/20 text-[#C8A96B]"
-                            : "text-white/45 hover:text-white"
-                        }`}
-                      >
-                        {sinBorde ? "Sin borde" : "Con borde"}
-                      </button>
-                    ))}
-                  </span>
-                )}
+                <Interruptor
+                  etiqueta={bordeActual ? "Borde: con" : "Borde: sin"}
+                  activo={bordeActual}
+                  onClick={() => ponAjuste({ borde: !bordeActual })}
+                />
+
+                <Deslizador
+                  etiqueta="Opacidad del relleno"
+                  valor={opacidadDeRelleno(
+                    elegido ?? {
+                      tipo: tipoActivo,
+                      rellenoEstilo: estiloRellenoActual,
+                      opacidadRelleno: ajustes.opacidadRelleno,
+                    },
+                  )}
+                  min={0.05}
+                  max={1}
+                  paso={0.05}
+                  onChange={(valor) => ponAjuste({ opacidadRelleno: valor })}
+                />
               </span>
             )}
 
@@ -2843,16 +3073,13 @@ function EditorPizarra({
               onChange={(valor) => ponAjuste({ tamano: valor })}
             />
 
-            {/* Las zonas eligen su relleno arriba; esto es lo de las demás. */}
-            {(tipoActivo === "mano" || !esZona(tipoActivo)) && (
-              <Interruptor
-                etiqueta="Relleno"
-                activo={elegido?.relleno ?? ajustes.relleno ?? true}
-                onClick={() =>
-                  ponAjuste({ relleno: !(elegido?.relleno ?? ajustes.relleno ?? true) })
-                }
-              />
-            )}
+            <Interruptor
+              etiqueta="Relleno"
+              activo={elegido?.relleno ?? ajustes.relleno ?? true}
+              onClick={() =>
+                ponAjuste({ relleno: !(elegido?.relleno ?? ajustes.relleno ?? true) })
+              }
+            />
 
             <Interruptor
               etiqueta="Discontinua"
@@ -2875,6 +3102,87 @@ function EditorPizarra({
                 ponAjuste({ animado: !(elegido?.animado ?? ajustes.animado ?? false) })
               }
             />
+
+            {/* «Animar dibujos» (02/01/2027): para todas las pizarras, en pantalla y en el MP4. */}
+            <span className="flex items-center gap-1">
+              <button
+                id="x-idea-2138574091452133562-3"
+                type="button"
+                aria-pressed={prefs.animar}
+                title="Al entrar cada pizarra, sus dibujos aparecen en orden; las discontinuas avanzan y las flechas de pase llevan un destello. Vale para todas las pizarras y sale igual en el vídeo montado."
+                onClick={() => {
+                  const enciende = !prefs.animar;
+
+                  cambiaPreferenciasPizarra({ animar: enciende });
+
+                  if (enciende) previaDesde.current = performance.now();
+                }}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] uppercase tracking-[0.12em] transition ${
+                  prefs.animar
+                    ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-[#C8A96B]"
+                    : "border-white/10 text-white/40 hover:text-white"
+                }`}
+              >
+                <Sparkles size={11} />
+                Animar dibujos
+              </button>
+
+              {prefs.animar && (
+                <button
+                  type="button"
+                  title="Ver cómo entra esta pizarra"
+                  aria-label="Ver la animación de esta pizarra"
+                  onClick={() => {
+                    previaDesde.current = performance.now();
+                  }}
+                  className="rounded-lg border border-white/10 p-1 text-white/55 transition hover:text-white"
+                >
+                  <Play size={12} />
+                </button>
+              )}
+            </span>
+
+            {tipoActivo === "cono" && (
+              <>
+                <Segmentos<"animado" | "fijo">
+                  pequeño
+                  etiqueta="Cómo entra el cono"
+                  valor={prefs.conoAnimado ? "animado" : "fijo"}
+                  onCambia={(valor) => cambiaPreferenciasPizarra({ conoAnimado: valor === "animado" })}
+                  opciones={[
+                    { k: "animado", t: <span title="Con «Animar dibujos», se abre desde los pies">Se abre animado</span> },
+                    { k: "fijo", t: <span title="Aparece ya abierto, en fundido">Fijo</span> },
+                  ]}
+                />
+
+                <Segmentos<"lineas" | "sombra">
+                  pequeño
+                  etiqueta="Contorno del cono"
+                  valor={prefs.conoLineas ? "lineas" : "sombra"}
+                  onCambia={(valor) => cambiaPreferenciasPizarra({ conoLineas: valor === "lineas" })}
+                  opciones={[
+                    { k: "lineas", t: "Con líneas" },
+                    { k: "sombra", t: "Sólo sombra" },
+                  ]}
+                />
+              </>
+            )}
+
+            <button
+              id="x-idea-2138574091452133562-4"
+              type="button"
+              aria-expanded={personaliza}
+              title="Paletas, letra y fondo de los rótulos, cronómetro y marca de agua, aros de «Unir jugadores»"
+              onClick={() => setPersonaliza((antes) => !antes)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] uppercase tracking-[0.12em] transition ${
+                personaliza
+                  ? "border-[#C8A96B]/60 bg-[#C8A96B]/15 text-[#C8A96B]"
+                  : "border-white/10 text-white/40 hover:text-white"
+              }`}
+            >
+              <Palette size={11} />
+              Personalizar
+            </button>
 
             {(tipoActivo === "anillo" ||
               tipoActivo === "mover" ||
@@ -2974,6 +3282,30 @@ function EditorPizarra({
             )}
 
             <span className="h-4 w-px bg-white/10" />
+
+            {/* El minuto del cronómetro de la marca de agua: sin él, no se pinta. */}
+            {prefs.marca && (
+              <label className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-white/40">
+                Minuto
+                <input
+                  value={local.minuto ?? ""}
+                  onChange={(evento) => {
+                    const valor = evento.target.value.slice(0, 8);
+
+                    cambia((una) => {
+                      const siguiente: EscenaTel = { ...una, minuto: valor };
+
+                      if (!valor.trim()) delete siguiente.minuto;
+
+                      return siguiente;
+                    });
+                  }}
+                  placeholder="34"
+                  aria-label="Minuto del partido para el cronómetro"
+                  className="w-14 rounded-lg border border-white/10 bg-white/[0.05] px-2 py-1 text-[11px] normal-case tracking-normal text-white outline-none placeholder:text-white/25 focus:border-[#C8A96B]/50"
+                />
+              </label>
+            )}
 
             <Deslizador
               etiqueta="Dura"
@@ -3098,6 +3430,9 @@ function EditorPizarra({
       {barraHerramientas}
       {cabecera}
       {ajustesBarra}
+      {personaliza && (
+        <PanelPersonalizar prefs={prefs} movil={movil} alCerrar={() => setPersonaliza(false)} />
+      )}
     </>
   );
 
@@ -3279,6 +3614,7 @@ export function PizarraVideo({
 }: PizarraVideoProps) {
   const encaje = useEncaje(video);
   const movil = usePizarraMovil();
+  const prefs = usePreferenciasPizarra();
 
   /* La condensada del club, pedida antes de que haga falta: en un `<canvas>`
      no hay `font-display` que valga y la primera chapa saldría con Arial. */
@@ -3293,23 +3629,14 @@ export function PizarraVideo({
   | fueran suyos, cada pizarra empezaría en oro del cinco: quien está marcando
   | a los centrales en rojo tendría que volver a elegirlo cada vez.
   */
-  const [herramienta, setHerramienta] = useState<TipoDibujo | "mano">(() =>
-    /* Desde «Ver lo nuevo», la pizarra se abre con la cuadrícula en la mano. */
-    anclaPedida(ANCLA_CUADRICULA) ? "rejilla" : anclaPedida(ANCLA_RELLENO) ? "zona" : "foco",
-  );
+  const [herramienta, setHerramienta] = useState<TipoDibujo | "mano">("foco");
   const [barra, setBarra] = useState(true);
 
-  const [ajustes, setAjustes] = useState<Partial<DibujoTel>>(() => ({
+  const [ajustes, setAjustes] = useState<Partial<DibujoTel>>({
     color: "#C8A96B",
     grosor: 5,
     opacidad: 1,
-    ...rellenoRecordado(),
-  }));
-
-  const cambiaAjustes = useCallback((valor: Partial<DibujoTel>) => {
-    setAjustes(valor);
-    recuerdaRelleno(valor);
-  }, []);
+  });
 
   const salir = useCallback(() => alEditar(null), [alEditar]);
 
@@ -3359,7 +3686,7 @@ export function PizarraVideo({
           herramienta={herramienta}
           alHerramienta={setHerramienta}
           ajustes={ajustes}
-          alAjustes={cambiaAjustes}
+          alAjustes={setAjustes}
           barra={barra}
           alBarra={setBarra}
           alCambiar={alCambiar}
@@ -3367,6 +3694,7 @@ export function PizarraVideo({
           alSalir={salir}
           movil={movil}
           navegacion={navegacion}
+          prefs={prefs}
         />
       ) : (
         <>
@@ -3375,6 +3703,7 @@ export function PizarraVideo({
             escenas={escenas}
             encaje={encaje}
             visible={visible}
+            prefs={prefs}
           />
 
           <button

@@ -73,6 +73,7 @@ import { useBodyScrollLock } from "@/components/season/useBodyScrollLock";
 import { PlayerRatingsTab } from "@/components/ratings/PlayerRatingsTab";
 import { useRatingsSeason } from "@/hooks/useRatings";
 import { ClipsOptaJugador, DeUnVistazo, EnviarInforme, LaminaInforme, ResumenSeguimiento, borradorInforme, hayFiltroSeguimiento, isoDe, pasaFiltroSeguimiento, type FiltroSeguimiento } from "@/components/individual/FichaPiezas";
+import { VitaminaFicha, VitaminasPlantilla, useVitaminas } from "@/components/individual/VitaminaSemana";
 import { AreaMejora, useResumenMejora } from "@/components/individual/AreaMejora";
 import { Tendencia } from "@/components/individual/Tendencia";
 import { GolesEnVideo, OptaFicha } from "@/components/individual/OptaFicha";
@@ -3147,6 +3148,16 @@ export default function IndividualPage() {
      en los últimos 14 días, hoy incluido. */
   const [hoy] = useState(() => new Date());
 
+  /* Vitamina de la semana (02/01/2027, idea de X 2120497146818384039-1): un solo documento para la ficha y la plantilla, que están a la vez en pantalla. */
+  const vitaminas = useVitaminas();
+  const jugadoresVitamina = useMemo(
+    () =>
+      mergedPlayers
+        .filter((p) => !p.externo)
+        .map((p) => ({ nombre: p.name, apodo: sheetData.find((r) => idVigente(r.ID_JUGADOR) === p.idJugador)?.APODO || undefined, jugador: p })),
+    [mergedPlayers, sheetData],
+  );
+
   /* 20/11/2026 (ronda 5, marketing): la banda «A quién toca seguir» enseña
      los seis que más tiempo llevan; el resto, tras «Ver los N». */
   const [verTodosSeguir] = useState(false);
@@ -4682,6 +4693,20 @@ export default function IndividualPage() {
               )}
 
 
+              {/* Vitamina de la semana (02/01/2027): quién tiene vitamina, de qué, qué día y cómo va. */}
+              {jugadoresVitamina.length > 0 && (
+                <div className="mt-6 min-w-0 lg:pr-12">
+                  <VitaminasPlantilla
+                    jugadores={jugadoresVitamina}
+                    vitaminas={vitaminas}
+                    onAbrir={(p: MergedPlayer) => {
+                      goToPlayer(p);
+                      setActiveTab("mejora");
+                    }}
+                  />
+                </div>
+              )}
+
               {/* INDICADORES */}
 
               {/* 10/12/2026 (marketing): cada tarjeta a su altura (items-start); en 390 px «Jugadores» quedaba estirada y vacía junto a «Seguimientos». */}
@@ -5804,6 +5829,11 @@ export default function IndividualPage() {
 
                     {ver("mejora") && (
                       <div data-ficha-seccion="mejora" className="min-w-0">
+                        {!selected.externo && !exportando && (
+                          <div className="mb-5 min-w-0">
+                            <VitaminaFicha nombre={selected.name} apodo={nombresSeleccionado.slice(1).find((n) => n !== selected.name)} vitaminas={vitaminas} hoy={hoy} />
+                          </div>
+                        )}
                         <AreaMejora nombre={selected.name} idJugador={selected.idJugador} ratings={ratingsSeason ?? null} />
                       </div>
                     )}

@@ -2331,6 +2331,13 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "Hoja JUGADORES, y las fotos desde Supabase.",
     bloques: [
       {
+        titulo: "Lo nuevo (02/01/2027): vitamina de la semana",
+        filas: [
+          { que: "Vitamina de la semana (ficha, Área de mejora)", es: "UNA necesidad propuesta (★) con su cifra frente a la media de su puesto y la línea partido a partido con raya en esa media. Se acepta o se elige otra del desplegable, con dosis (5, 10 o 15′) y día (MD-4 o MD-3 campo, MD-2 vídeo), y «Empezar hoy». Con vitamina: cuántos de 5 partidos van, si mejora, sigue igual o empeora, y el tramo desde el inicio en oro; a los 5 partidos, Mantener (cuenta otros 5), Cambiar o Cerrar. Idea de X (@RobertTejero).", cuenta: "Opta: sus 5 últimos partidos con minutos (180′ como mínimo; por 90′ = suma ÷ minutos × 90; porcentajes ponderados por intentos, 15 como mínimo) frente a la media de su puesto en Primera RFEF (270′ o más, temporada por 90′). Elige la de más desviaciones típicas a peor (en pérdidas, por encima). Métricas de los grupos de su puesto; fuera goles, asistencias, tarjetas, faltas, despejes, volumen de toques o pases, portería y recuentos muy raros en el puesto. «Cómo va» = partidos desde el inicio frente a los 5 de antes (10 %, o 3 puntos en un porcentaje). Se guarda por nombre (individual:vitaminas)." },
+          { que: "Vitaminas de la semana (plantilla)", es: "Cuántos jugadores del Castilla llevan vitamina y cuántos esperan decisión, con una barra, y la tabla: métrica, dosis y vía, día y cómo va (o «Decidir» a los 5 partidos). «Con vitamina / Todos». Tocar una fila abre su ficha en Área de mejora.", cuenta: "El mismo documento y las mismas cuentas que en la ficha." },
+        ],
+      },
+      {
         titulo: "Lo nuevo (27/12/2026): buscar y a quién atender, arriba",
         filas: [
           { que: "Buscador", es: "Bajo el título (antes, tras la lista, el mapa y las tarjetas). Con texto, hasta 6 jugadores que casan, a un toque para abrir su ficha, y «Ver los N ↓» baja a la rejilla, filtrada igual" },
@@ -2597,7 +2604,7 @@ export const AYUDAS: AyudaDePagina[] = [
       },
     ],
     ojo: ["Cada evento de Opta (saque, remate, penalti, acción, gol) lleva su vídeo (18/11/2026): si el ordenador del club ya bajó su corte a B2 (opta:goles-video, los goles; opta:acciones-video, las acciones del Castilla; 10 s antes y 6 s después), se ve aquí mismo, en un pop-up y sin sesión de Opta; si no, abre el Event Log de ProVision filtrado a esa parte y ese segundo, con el vídeo abierto (8 s antes y después), y hace falta la sesión de Opta (lib/opta-cortes.ts, lib/opta-video.ts). Sin reloj no hay enlace: el segundo no se inventa. Se comprueba con node scripts/opta-clips-comprueba.mjs (sólo lectura)."],
-    revisada: "2026-12-27",
+    revisada: "2027-01-02",
   },
   {
     ruta: "/individual_proc",
@@ -3270,8 +3277,16 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Duelos",
     resumen: "Nuestro once contra el once probable del rival, duelo a duelo y en los dos sentidos: dónde les podemos hacer daño con nuestro balón y dónde nos lo pueden hacer con el suyo.",
     origen: "Nuestro once: el de la pizarra táctica (tablero «Once 4-2-3-1», si es de este rival y tiene siete casados); si no, nuestro último once de Valoraciones; si no, el propuesto con los minutos de Wyscout. Su once: el marcado en Plantillas rivales; si no, su último once (BeSoccer; desde la J15, de Opta); si no, los de más minutos, siempre sin sus bajas. Métricas: descarga de jugadores de Wyscout de toda la categoría. Posesión de cada equipo: media de sus partidos de liga de esta temporada en Wyscout. Zona de robo: «opta:jugadores» (Opta). Carril de su extremo: evento a evento de Opta de sus últimos partidos («opta:directo:<partido>»). Nombres: los nuestros con el nombre corto de la plantilla (el mismo de la pizarra); los suyos, con nombre y apellido si dos comparten apellido. Lo cambiado a mano se guarda por rival (documento «duelos:<rival>»). Segunda jugada: evento a evento de Opta de los últimos partidos del rival y del Castilla («opta:directo:<partido>»). Con su trío y sin él: evento a evento, alineaciones y cambios de Opta de los últimos 8 partidos del rival («opta:directo:<partido>»). A qué central atacar: descarga de jugadores de Wyscout (duelos defensivos y aéreos de los centrales). ¿Su 9 baja a recibir?: evento a evento de Opta de los últimos 8 partidos del rival («opta:directo:<partido>»). Su pase en profundidad: el mismo evento a evento de sus últimos 8 partidos, cruzado con los dos onces de esta pantalla.",
-    revisada: "2027-01-01",
+    revisada: "2027-01-02",
     bloques: [
+      {
+        titulo: "Lo nuevo (02/01/2027): su pierna mala",
+        filas: [
+          { que: "Chapa de pie", es: "Junto al nombre de cada rival, su pie dominante según Wyscout (columna «pie»; si no tiene fila, la de su hoja de Plantillas rivales): Z zurdo, D diestro, Z/D las dos, y si juega a pie natural o cambiado en el hueco que ocupa en su once." },
+          { que: "Remates y consigna", es: "Debajo, sus remates de la temporada en Opta con la izquierda y con la derecha (sin cabeza ni penaltis) y la consigna «llévalo a su derecha/izquierda», que sale del pie de Wyscout («tendencia» con menos de 6 remates con el pie). Si tiene 6 remates o más y el 60 % o más son con la otra pierna, no hay consigna: sale el aviso «Wyscout y Opta no casan»." },
+          { que: "Filtro «Pierna»", es: "Sobre el campo: cada ficha del color de su pie (azul zurdo, naranja diestro, morado las dos, gris sin dato; los nuestros con borde oro) y anillo discontinuo en los centrales y laterales a pie cambiado; debajo, cuántos zurdos tiene cada once y quién va a pie cambiado atrás. Idea de X (@RobertTejero)." },
+        ],
+      },
       {
         titulo: "Lo nuevo (01/01/2027): ¿de área a área?",
         filas: [
@@ -3519,8 +3534,14 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Sala de partido",
     resumen: "El directo de Opta como sala de control, siempre en oscuro (a propósito: es una pantalla para la TV del vestuario o del palco, también con la app en modo día) y a pantalla completa si se quiere: marcador con la probabilidad en vivo, el campo (remates, por dónde llega, mapa de calor o red de pases), los pases (mapa, matriz de quién pasa a quién, reproductor pase a pase con vídeo de Opta y secuencias que llegan al último cuarto, por tramos), y en los partidos del Castilla, todo cruzado con el plan de partido, los duelos y sus partidos previos (En una mirada, Duelos en vivo, Tendencia), lo que está pasando contra lo que suele hacer cada equipo, la probabilidad minuto a minuto, el pulso del partido con la carrera de xG, el cara a cara contra su media y quién está marcando el partido. Con repetición de cualquier partido ya jugado. Castilla y primer equipo.",
     origen: "El documento de cada partido que escribe scripts/opta-directo.mjs desde Opta ProVision: opta:directo:<partido> (el Castilla y su categoría; el directo del día y el archivo) y opta:rm:<partido> (el primer equipo, con scripts/opta-directo-rm.cmd). Todo se cuenta desde el evento a evento hasta el minuto que se ve (lib/sala/modelo.ts); la previa de cada equipo es su media por partido en la competición, sin ese partido, que el script guarda en el documento. Juvenil A y RM C no están en Opta ProVision.",
-    revisada: "2026-12-30",
+    revisada: "2027-01-02",
     bloques: [
+      {
+        titulo: "Lo nuevo (02/01/2027): banquillo en iPad",
+        filas: [
+          { que: "Vista de banquillo en iPad y móvil", es: "Los enlaces del día de partido («Plan de partido», «Goles de…») ya no se estiran en píldoras gigantes cuando no hay claves del plan: quedan en una fila, del tamaño del toque, en iPad, móvil y PC." },
+        ],
+      },
       {
         titulo: "Banquillo: lo que se sale de lo normal (30/12/2026)",
         filas: [
@@ -5484,21 +5505,12 @@ export const AYUDAS: AyudaDePagina[] = [
     revisada: "2027-01-02",
     bloques: [
       {
-        titulo: "Lo nuevo (02/01/2027): relleno de zonas en la pizarra de vídeo",
+        titulo: "Lo nuevo (02/01/2027): pizarra de vídeo con cuadrícula, rellenos, animación y estilo propio",
         filas: [
-          { que: "Relleno de zonas", es: "En la barra de abajo de la pizarra (en el móvil, en «Más ajustes»), el mismo selector para zona, caja, elipse, selección, triángulo, las casillas de la cuadrícula y el área entre jugadores unidos: Sombra (el color translúcido de siempre), Rayado (rayas diagonales del color, para césped claro), Borde (sólo el contorno) y Foco (oscurece todo lo de fuera). En «Unir jugadores» sale con la cadena ya elegida y tres jugadores o más; nace sólo con los enlaces", cuenta: "lib/coding/telestracion.ts (modoRellenoDe, areasDe, pintaRelleno). El área de selección y de jugadores unidos es la envolvente de los puntos marcados. Varios focos, de zona o de jugador, comparten una sola capa oscura: manda el más oscuro" },
-          { que: "Opacidad del relleno", es: "Cuánto tapa la sombra o el rayado; en el foco, cuánto oscurece lo de fuera. Al cambiar de relleno vuelve a la de partida del nuevo", cuenta: "De partida: sombra 0,16 a 0,35 según la forma, rayado 0,65 y foco 0,66. «Opacidad», a secas, es la de todo el dibujo y no cambia lo que oscurece el foco" },
-          { que: "Con borde / sin borde", es: "Quita el contorno de las zonas y de los aros (también el anillo); los jugadores quedan marcados con una mancha en el suelo. En la cuadrícula lo hace «Líneas sí / no», y con «Borde» no se puede quitar porque es lo único que hay" },
-          { que: "Se guarda y se recuerda", es: "Cada dibujo guarda lo suyo con la pizarra y sale igual en el PNG y en el vídeo. Lo último elegido vale para el dibujo siguiente y se recuerda en este navegador. Las pizarras de antes se ven como estaban", cuenta: "Recordado: localStorage «coding-pizarra-relleno»" },
-        ],
-      },
-      {
-        titulo: "Lo nuevo (02/01/2027): cuadrícula en el césped",
-        filas: [
-          { que: "Cuadrícula (pizarra, tecla G)", es: "Antes «Carriles», en el grupo de zonas de la pizarra de vídeo. Se pinchan en orden las cuatro esquinas de un trozo de campo y sale la cuadrícula en perspectiva: 3 filas × 5 columnas, con − y + para cada una (hasta 8 × 10). Las filas van paralelas al lado de las dos primeras esquinas; los tiradores de las esquinas la casan con las líneas del campo", cuenta: "lib/coding/telestracion.ts: homografía de las cuatro esquinas, así que las divisiones son iguales sobre el césped y encogen con la distancia en la imagen. No mide metros: reparte el trozo pinchado" },
-          { que: "Casillas", es: "Con la cuadrícula elegida, un clic en una casilla la rellena con el color de la paleta y otro clic la vacía; cada casilla guarda su color, así que caben los dos equipos en la misma. «Opacidad del relleno» dice cuánto tapan todas y «Vaciar casillas» las quita. Si no está elegida, el primer clic la elige" },
-          { que: "Líneas", es: "Cada línea de dentro se arrastra para ajustar un pasillo o una altura, sin cruzar a la de al lado; «Igualar divisiones» las reparte otra vez a partes iguales. «Líneas sí / no» deja sólo las casillas rellenas (al editar queda una guía tenue que no sale en el vídeo ni en el PNG) y «Color de líneas» las separa del color de las casillas" },
-          { que: "Lo pintado antes", es: "Los «Carriles» de pizarras anteriores se ven igual, con sus filas alternas, y se pueden rellenar y ajustar como los nuevos. Todo se guarda con la pizarra, en la sesión del coding, y se deshace con Ctrl+Z" },
+          { que: "Cuadrícula (antes «Carriles», tecla G)", es: "Una cuadrícula en perspectiva sobre un trozo de campo, de 3 × 5 por defecto, con Filas −/+, Columnas −/+, «Líneas sí/no», «Vaciar casillas» e «Igualar divisiones». Con la mano y la cuadrícula elegida, un clic rellena una casilla con el color elegido y otro la vacía; las esquinas y las líneas de dentro se arrastran. Idea de X (@RobertTejero).", cuenta: "Sale de las 4 esquinas pinchadas; una homografía lleva el cuadrado unidad al cuadrilátero, así las casillas encogen con la distancia, y la inversa dice qué casilla se ha pinchado. Las rejillas de antes siguen como estaban." },
+          { que: "Relleno de zonas", es: "Sombra (velo translúcido), Rayado (diagonales), Borde (sólo contorno) y Foco (oscurece todo fuera de la forma); además «Borde: con/sin» y «Opacidad del relleno». Vale para zona, caja, elipse, casillas, selección, triángulo y el área de «Unir jugadores».", cuenta: "Se guarda en cada dibujo y el último elegido se recuerda en este navegador para los siguientes. Sin opacidad tocada, cada forma usa su valor de siempre." },
+          { que: "Animar dibujos", es: "Un interruptor para todas las pizarras y ▶ para verlo en el editor. Al entrar la escena los dibujos aparecen en orden (se trazan o en fundido), las discontinuas avanzan («marcha de hormigas») y las flechas de pase continuas llevan un destello en bucle. El cono puede abrirse desde los pies o salir fijo, con líneas o sólo sombra.", cuenta: "Cada dibujo entra en 650 ms, unos 300 ms después del anterior. El reloj es el tiempo que lleva la pizarra en pantalla; en el vídeo montado en el navegador, el tiempo de la parada, así sale igual. En el PNG y en la exportación por servidor sale quieto y entero." },
+          { que: "Personalizar", es: "Paletas con nombre de 10 colores (Clásica, Club, Alto contraste, Televisión, Suave) y «Mi paleta» con la «+»; letra de los rótulos (Barlow Condensed, Geist, Sistema, Serif); fondo de los rótulos (sin fondo, oscuro o de color) y línea alrededor; marca de agua con el escudo y el minuto escrito en cada pizarra, en la esquina elegida (sin minuto, sólo el escudo), que se quema en el PNG y en el vídeo; aros de «Unir jugadores» TV o con foco, color propio o como la línea.", cuenta: "Se guarda en este navegador (localStorage), no en la sesión: otro ordenador monta con las suyas. La marca mide un 7,5 % del alto de la imagen; el minuto «34» se lee «34'»." },
         ],
       },
       {
@@ -8833,8 +8845,14 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen: "Los equipos de cada tarea del día, a partir de la lista del delegado, listos para proyectar o mandar.",
     origen:
       "La lista que se pega (título, listado y apartados de bajas) y las tareas del microciclo de ese día (hoja de registro, por la fuente común de las pantallas de planificación). Los puestos salen de la plantilla y de dónde coloca el cuerpo técnico a cada uno; el once, de la pizarra táctica; sinergias y perfiles, de Wyscout. Se guarda en el documento «jugadores-sesion» de Supabase.",
-    revisada: "2026-12-27",
+    revisada: "2027-01-02",
     bloques: [
+      {
+        titulo: "Lo nuevo (02/01/2027): el reparto MD+1 / MD+2",
+        filas: [
+          { que: "Reparto MD+1 / MD+2 de Disponibilidad", es: "Al llegar desde Disponibilidad con «Llevar a Jugadores sesión», arriba sale el reparto (cuántos recuperan, completa y compensan) y «Crear la tarea con los tres grupos»: añade la tarea «Recuperación MD+1» con los equipos RECUPERA, SESIÓN COMPLETA y COMPENSA ya colocados (con Deshacer). Sin sesión de ese día, pide crearla primero.", cuenta: "Lee el reparto enviado (training:recuperacion, sólo lectura). Casa cada nombre de la lista del día con el de la plantilla por nombre o apodo sin tildes, o por todas sus palabras como prefijo; quien no casa queda sin colocar y se nombra en el aviso." },
+        ],
+      },
       {
         titulo: "Mejoras de los expertos (27/12/2026)",
         filas: [
@@ -10138,6 +10156,12 @@ export const AYUDAS: AyudaDePagina[] = [
     origen: "Plantilla y estados de la hoja de jugadores (por Apps Script). La imagen o el texto los lee Gemini y los nombres se emparejan con la plantilla.",
     bloques: [
       {
+        titulo: "Lo nuevo (02/01/2027): MD+1 y MD+2, quién recupera y quién compensa",
+        filas: [
+          { que: "MD+1 y MD+2: quién recupera y quién compensa", es: "Sólo en una sesión MD+1 o MD+2: la plantilla partida en Recupera, Sesión completa y Compensa, con el motivo de cada uno («90′, 3.º seguido completo», «12′ en el último · 102′ en los 3 últimos») y una barra con cómo queda el reparto. Un toque en un jugador lo pasa al grupo siguiente (marca «a mano»; «Volver a la regla» lo deshace). Quien está tocado, lesionado, en reincorporación o con control de carga, y los porteros, salen en «Fuera del reparto» y se les puede meter con un toque. «Llevar a Jugadores sesión» abre esa pantalla en la misma fecha, lista para crear la tarea con los tres grupos. Idea de X (@RobertTejero).", cuenta: "Minutos de Valoraciones (los rellena Opta cada noche; BeSoccer de reserva), de los partidos con minutos anteriores a la fecha. 60′ o más en el último → recupera; menos de 30′ → compensa; entre 30′ y 59′ → recupera si suma 180′ o más en los 3 últimos, si no, sesión completa. «Completo» = 85′ o más. El MD sale del calendario del Castilla y las fechas de Valoraciones. Sólo entran solos los ÓPTIMO y SANCIONADO de esta pantalla. Si el último partido del calendario aún no tiene minutos, se avisa y cuenta el anterior. Lo movido a mano y el reparto enviado se guardan 60 días (training:recuperacion)." },
+        ],
+      },
+      {
         titulo: "Lo nuevo (01/12/2026): el menú nuevo",
         filas: [
           { que: "Dónde está", es: "En el menú, sección «Semana», dentro de «Sesión de hoy», pestaña «Disponibilidad». Antes no estaba en el menú: sólo se llegaba desde la portada o con la dirección. El buscador del menú y Ctrl+K la encuentran también por su nombre de antes y por palabras de lo que hay dentro", cuenta: "components/ui/sidebar.tsx (SECCIONES y sus claves); el menú se reordenó por lo que se trabaja con tres expertos (usabilidad, fútbol y análisis)" },
@@ -10171,7 +10195,7 @@ export const AYUDAS: AyudaDePagina[] = [
       "Cada cambio se guarda solo al dejar de tocar, en la fecha elegida.",
       "Sin estado guardado, el jugador sale como No convocado.",
     ],
-    revisada: "2026-12-01",
+    revisada: "2027-01-02",
   },
   /* ==================== DINÁMICAS Y VALORES (12/11/2026) ==================== */
   {
@@ -12299,11 +12323,12 @@ export const AYUDAS: AyudaDePagina[] = [
       "¿Un pase acertado es siempre una buena decisión? Cada pase en juego del Castilla separado en decisión, ejecución y resultado, con el evento a evento de Opta; sólo el administrador. Idea del hilo de @carzo4 en X (29/12/2026).",
     origen:
       "Los documentos opta:directo:<partido> de nuestros partidos terminados (lista en opta:directo:archivo, «Real Madrid II»), leídos en el navegador. Candado de administrador en app/laboratorio/decisiones/layout.tsx y en el menú (Admin).",
-    revisada: "2026-12-30",
+    revisada: "2027-01-02",
     bloques: [
       {
         titulo: "Qué hay",
         filas: [
+          { que: "Con el paso de los minutos (02/01/2027)", es: "Los pases de cada jugador (o del equipo, si no hay nadie elegido en el mapa) repartidos por los minutos que llevaba jugados ÉL al darlos: 0-30′, 31-60′ y 61′ o más. El minuto de entrada sale de los cambios de Opta; a los titulares se les cuenta desde el inicio, en tiempo de juego continuo. Si un partido no trae ni titularidad ni cambio de ese jugador, se usa el minuto del partido (el ⓘ dice cuántos pases). Dos líneas por tramo: % de buena decisión (elige un pase que vale al menos lo habitual desde su zona) y % de buena ejecución (el pase sale), con el Castilla en gris detrás. Etiqueta «decide peor», «ejecuta peor», «las dos» o «se mantiene»: su caída del 0-30′ al último tramo con 20 pases o más, sólo si cae 5 puntos o más por encima de lo que cae el equipo. Tocar un tramo filtra a esos minutos las flechas del campo de la ficha, «Tiempo con balón» y «Cuando retiene». Sin GPS: mide minutos, no cansancio. Idea de X (@RobertTejero)." },
           { que: "Qué partidos", es: "Segmentos Temporada / Últimos 5 / Último. El modelo aprende siempre de todos los partidos leídos; el filtro sólo cambia qué pases se enseñan" },
           { que: "Pase acertado ≠ buena decisión", es: "Titular «85 % de acierto, pero N de cada 100 pases fáciles fueron por debajo de lo que da su zona» y tres cifras: acierto, «acertados pero conservadores» (de cuántos pases fáciles) y el valor de lo que elegimos (milésimas de xPV por pase frente a la opción habitual). Método y límites en el ⓘ" },
           { que: "Quién acierta y quién elige", es: "Un punto por jugador (con 80 pases o más en la temporada, 40 en 5 partidos, 15 en uno): a la derecha más acierto, arriba elige opciones que valen más que la habitual; rayas en la media del equipo. Abajo a la derecha, el «95 % de acierto» que elige lo fácil. Pinchar un punto abre su ficha" },

@@ -9,6 +9,7 @@ import { Sidebar } from "@/components/ui/sidebar";
 import { Topbar } from "@/components/ui/topbar";
 import { useAutoSave } from "@/hooks/useAutoSave";
 import { AutoSaveStatus } from "@/components/save-guard/AutoSaveStatus";
+import { RecuperacionMD } from "@/components/session/RecuperacionMD";
 import ImportAvailability, {
   TrainingImport,
 } from "@/components/session/ImportAvailability";
@@ -748,6 +749,9 @@ export default function JugadoresSesionPage() {
                 </div>
               )}
             </section>
+
+            {/* 02/01/2027 (idea de X 2126262767661289537-1): en MD+1 y MD+2, quién recupera, quién hace la sesión completa y quién compensa. */}
+            {!loading && <RecuperacionMD fecha={fecha} jugadores={squad} estados={estados} />}
           </div>
         </section>
       </div>

@@ -37,7 +37,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type PointerEvent as PunteroReact,
   type ReactNode,
 } from "react";
@@ -75,7 +74,6 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { toast } from "sonner";
-import { anclaPedida } from "@/lib/ancla-pedida";
 import { mismoClub } from "@/lib/rivals/mismoClub";
 import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso";
 
@@ -113,8 +111,6 @@ import {
   TablaResumen,
 } from "@/components/coding/piezas";
 import {
-  ANCLA_CUADRICULA,
-  ANCLA_RELLENO,
   FilaPizarra,
   PizarraVideo,
   ReutilizaPizarra,
@@ -225,8 +221,11 @@ import {
   escenaVacia,
   nombreEscena,
   pintaEscena,
+  precargaEscudo,
   type EscenaTel,
+  type PreferenciasTel,
 } from "@/lib/coding/telestracion";
+import { familiaDeLetra, leePreferenciasPizarra } from "@/lib/coding/pizarra-preferencias";
 import { DESENFOQUE_MS, type Pincel } from "@/lib/efectos-video";
 import {
   NOMBRE_PRIVACIDAD,
@@ -301,13 +300,6 @@ function parteNombreVideo(
 | en la frase. Con menos de 2 cortes de partido no hay reparto: sale la guía
 | de cuatro pasos (GuiaPasos, justo debajo).
 */
-/** Avisa cuando cambia el ancla de la dirección. */
-function escuchaAncla(avisa: () => void) {
-  window.addEventListener("hashchange", avisa);
-
-  return () => window.removeEventListener("hashchange", avisa);
-}
-
 /*
 | 28/11/2026 (jueces de estilo): con menos de 2 cortes de partido, en lugar de
 | nada (y de una tabla casi vacía como primera lectura), la guía de cuatro
@@ -707,7 +699,10 @@ function cierraVideoOculto(video: HTMLVideoElement) {
  * canal). La «Pausa con lupa» crece y abre su franja, y las flechas animadas
  * se trazan: con la imagen quieta de siempre se verían ya enteras.
  */
-function escenaAnimada(escena: EscenaTel) {
+function escenaAnimada(escena: EscenaTel, prefs: PreferenciasTel) {
+  /* 02/01/2027: con «Animar dibujos» encendido, toda pizarra con dibujos entra animada. */
+  if (prefs.animar && escena.dibujos.length > 0) return true;
+
   return escena.dibujos.some((dibujo) => dibujo.tipo === "pausa" || dibujo.animado);
 }
 
@@ -716,7 +711,14 @@ function escenaAnimada(escena: EscenaTel) {
  * pizarra encima con el `progreso` de la parada. Mismo encaje que la imagen
  * quieta (centrada, sin deformar) para que el vertical no se estire.
  */
-function animaParada(escena: EscenaTel, limpio: ImageBitmap) {
+function animaParada(
+  escena: EscenaTel,
+  limpio: ImageBitmap,
+  /** Lo que dura la parada: el reloj de «Animar dibujos» es su tiempo, no el de la pared. */
+  duracionMs: number,
+  prefs: PreferenciasTel,
+  familia: string,
+) {
   let capa: OffscreenCanvas | null = null;
 
   return (pincel: Pincel, ancho: number, alto: number, progreso: number) => {
@@ -744,7 +746,9 @@ function animaParada(escena: EscenaTel, limpio: ImageBitmap) {
       imagenAncho: limpio.width,
       imagenAlto: limpio.height,
       edicion: false,
-      familia: FAMILIA_PORTADA,
+      familia,
+      preferencias: prefs,
+      tiempoMs: progreso * duracionMs,
     });
 
     pincel.drawImage(capa, x, y);
@@ -1790,13 +1794,6 @@ function Coding() {
   | coding se apaga entero (`hayModal`): la `f` es el foco, no un jugador.
   */
   const [pizarraEditando, setPizarraEditando] = useState<string | null>(null);
-
-  /* Si se llega desde «Ver lo nuevo» de la pizarra (en el servidor, no). */
-  const novedadPizarra = useSyncExternalStore(
-    escuchaAncla,
-    () => [ANCLA_CUADRICULA, ANCLA_RELLENO].find(anclaPedida) ?? null,
-    () => null,
-  );
 
   /*
   | Cambiar de pizarra en edición —o salir de ella— recoge la que se deja si
@@ -3636,6 +3633,12 @@ function Coding() {
 
       await esperaFuentePortada();
 
+      /* Las preferencias de la pizarra de este navegador (animar, letra, marca de agua). */
+      const prefsPizarra = leePreferenciasPizarra();
+      const familiaPizarra = familiaDeLetra(prefsPizarra.letra, FAMILIA_PORTADA);
+
+      if (prefsPizarra.marca) await precargaEscudo();
+
       const pngs = new Map<string, string>();
       /* El fotograma limpio de las pizarras que se animan al montar (pausa con lupa, flechas animadas). */
       const limpios = new Map<string, ImageBitmap>();
@@ -3671,13 +3674,13 @@ function Coding() {
             const llegado = await vePorElFotograma(video, escena.tMs / 1000);
 
             const png = llegado
-              ? componeEscena(video, escena, FAMILIA_PORTADA, "jpeg")
+              ? componeEscena(video, escena, familiaPizarra, "jpeg", prefsPizarra)
               : null;
 
             if (png) pngs.set(escena.id, png);
             else perdidas += 1;
 
-            if (png && escenaAnimada(escena)) {
+            if (png && escenaAnimada(escena, prefsPizarra)) {
               try {
                 limpios.set(escena.id, await createImageBitmap(video));
               } catch {
@@ -3713,23 +3716,35 @@ function Coding() {
       for (const clip of lista) {
         const paradas = pizarrasDeClip(clip)
           .filter((escena) => pngs.has(escena.id))
-          .map((escena) => ({
-            imagen: pngs.get(escena.id)!,
-            /* La reutilizada no tiene instante aquí: va delante de la acción. */
-            enMs:
-              videoDeEscena(escena) === videoDeClip(clip) && caeDentro(escena, clip)
-                ? Math.max(0, escena.tMs - clip.inicioMs)
-                : 0,
-            duracionMs: Math.max(
+          .map((escena) => {
+            const duracionMs = Math.max(
               500,
               escena.congelada && escena.pausaMs > 0
                 ? escena.pausaMs
                 : escena.duracionMs,
-            ),
-            ...(limpios.has(escena.id)
-              ? { anima: animaParada(escena, limpios.get(escena.id)!) }
-              : {}),
-          }))
+            );
+
+            return {
+              imagen: pngs.get(escena.id)!,
+              /* La reutilizada no tiene instante aquí: va delante de la acción. */
+              enMs:
+                videoDeEscena(escena) === videoDeClip(clip) && caeDentro(escena, clip)
+                  ? Math.max(0, escena.tMs - clip.inicioMs)
+                  : 0,
+              duracionMs,
+              ...(limpios.has(escena.id)
+                ? {
+                    anima: animaParada(
+                      escena,
+                      limpios.get(escena.id)!,
+                      duracionMs,
+                      prefsPizarra,
+                      familiaPizarra,
+                    ),
+                  }
+                : {}),
+            };
+          })
           .sort((una, otra) => una.enMs - otra.enMs);
 
         if (paradas.length > 0) porClip.set(clip.id, paradas);
@@ -5443,37 +5458,6 @@ function Coding() {
             {/* 27/11/2026 (ronda 9, los tres jueces): lo codificado de un vistazo,
                 antes del vídeo y de la tabla: cortes por categoría y por jugador. */}
             <ResumenCortes clips={sesion.sesion.clips} categorias={config.categorias} hayVideo={Boolean(src)} primerVideo={videosSesion[0]?.nombre} />
-
-            {/* 02/01/2027: desde «Ver lo nuevo», dónde está lo nuevo de la pizarra. Con la pizarra abierta, el ancla la lleva su barra. */}
-            {novedadPizarra && pizarraEditando === null ? (
-              <div
-                id={novedadPizarra}
-                className="mt-4 flex min-w-0 scroll-mt-24 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.08] px-3.5 py-2"
-              >
-                <p className="min-w-0 flex-1 text-[13px] leading-snug text-white/75">
-                  {novedadPizarra === ANCLA_RELLENO ? (
-                    <>
-                      <b className="text-white">Relleno de zonas: sombra, rayado, borde o foco.</b>{" "}
-                      {src && !videoRoto
-                        ? "Abre la pizarra y marca una zona: se elige en la barra de abajo (en el móvil, en «Más ajustes»)."
-                        : "Se pinta sobre el vídeo: abre uno aquí debajo, pulsa «Pizarra» y marca una zona (tecla Z)."}
-                    </>
-                  ) : (
-                    <>
-                      <b className="text-white">Cuadrícula en el césped.</b>{" "}
-                      {src && !videoRoto
-                        ? "Abre la pizarra y pincha las cuatro esquinas de un trozo de campo."
-                        : "Se pinta sobre el vídeo: abre uno aquí debajo y pulsa «Pizarra» (tecla G, grupo de zonas)."}
-                    </>
-                  )}
-                </p>
-                {src && !videoRoto ? (
-                  <Button icon={Grid3x3} onClick={abrePizarra}>
-                    Abrir la pizarra
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
 
             {/* ========================= EL TABLERO ===================== */}
 
