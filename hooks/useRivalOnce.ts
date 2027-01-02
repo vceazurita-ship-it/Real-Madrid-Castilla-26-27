@@ -18,6 +18,8 @@ import { useRemoteDoc } from "@/hooks/useRemoteDoc";
 import {
   ONCE_VACIO,
   RIVAL_ONCE_KIND,
+  ausenciaDe,
+  conAusencia,
   conEnCampo,
   conEstado,
   conOnce,
@@ -31,6 +33,7 @@ import {
   siguienteEstado,
   sinPosiciones,
   sinPuestos,
+  type Ausencia,
   type OnceEstado,
   type OncePos,
   type RivalOnceDoc,
@@ -56,6 +59,16 @@ export function useRivalOnce(equipo: string) {
   const marcar = useCallback(
     (key: string, siguiente: OnceEstado) => {
       setValue((actual) => conEstado(normalizarOnce(actual), key, siguiente));
+    },
+    [setValue]
+  );
+
+  /* Lesionado, sancionado o baja (02/01/2027): fuera del once, con su motivo. */
+  const ausencia = useCallback((key: string): Ausencia | null => ausenciaDe(doc, key), [doc]);
+
+  const marcarAusencia = useCallback(
+    (key: string, motivo: Ausencia) => {
+      setValue((actual) => conAusencia(normalizarOnce(actual), key, motivo));
     },
     [setValue]
   );
@@ -150,6 +163,8 @@ export function useRivalOnce(equipo: string) {
     doc,
     estado,
     marcar,
+    ausencia,
+    marcarAusencia,
     ciclar,
     mover,
     alCampo,

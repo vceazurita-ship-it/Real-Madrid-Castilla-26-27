@@ -26,6 +26,22 @@ import { nameKey, resfuId } from "@/lib/rivals/stats";
 export type OnceEstado = "titular" | "duda" | null;
 
 /**
+ * Por qué no está (02/01/2027, analista): además de titular, duda o fuera, el
+ * jugador puede estar lesionado, sancionado o de baja. Los tres son «fuera»
+ * para el once —no se pintan en el campograma ni entran en el once sugerido—
+ * pero dicen el motivo, que es lo primero que pregunta el cuerpo técnico.
+ */
+export type Ausencia = "lesionado" | "sancionado" | "baja";
+
+export const AUSENCIAS: { valor: Ausencia; label: string; color: string }[] = [
+  { valor: "lesionado", label: "Lesionado", color: "#F87171" },
+  { valor: "sancionado", label: "Sancionado", color: "#FB923C" },
+  { valor: "baja", label: "Baja", color: "#A78BFA" },
+];
+
+const ES_AUSENCIA = new Set<string>(AUSENCIAS.map((a) => a.valor));
+
+/**
  * Sitio de un jugador en el campo, en tanto por uno del ancho y del alto.
  *
  * No se guarda en píxeles ni en puntos: el mismo sitio se pinta en el pop-up
@@ -73,6 +89,8 @@ export interface RivalOnceDoc {
    * el bloque no existe allí, ese jugador vuelve a colocarse solo.
    */
   puestos?: Record<string, string>;
+  /** Lesionados, sancionados y bajas: clave del jugador → motivo. Nunca están en el once. */
+  ausencias?: Record<string, Ausencia>;
 }
 
 export const ONCE_VACIO: RivalOnceDoc = {
@@ -179,7 +197,27 @@ export function normalizarOnce(data: unknown): RivalOnceDoc {
     }
   );
 
-  return { titulares, dudas, enCampo, campo, dibujo, puestos };
+  const ausencias: Record<string, Ausencia> = {};
+
+  Object.entries((bruto.ausencias ?? {}) as Record<string, unknown>).forEach(([clave, motivo]) => {
+    if (typeof motivo === "string" && ES_AUSENCIA.has(motivo) && !titulares.includes(clave) && !dudas.includes(clave)) {
+      ausencias[clave] = motivo as Ausencia;
+    }
+  });
+
+  return { titulares, dudas, enCampo, campo, dibujo, puestos, ausencias };
+}
+
+/** El motivo por el que no está (lesionado, sancionado, baja), o null. */
+export function ausenciaDe(doc: RivalOnceDoc, key: string): Ausencia | null {
+  return doc.ausencias?.[key] ?? null;
+}
+
+/** Lo marca lesionado, sancionado o baja: sale del once (y del campo) con su motivo. */
+export function conAusencia(doc: RivalOnceDoc, key: string, motivo: Ausencia): RivalOnceDoc {
+  const fuera = conEstado(doc, key, null);
+
+  return { ...fuera, ausencias: { ...(fuera.ausencias ?? {}), [key]: motivo } };
 }
 
 export function estadoDe(doc: RivalOnceDoc, key: string): OnceEstado {
@@ -216,6 +254,12 @@ export function conEstado(
 
   if (estado === null) delete campo[key];
 
+  /* Cualquier estado del once borra el motivo de ausencia: quien vuelve a
+     titular o duda ya no está lesionado, y «Fuera» es fuera sin más. */
+  const ausencias = { ...(doc.ausencias ?? {}) };
+
+  delete ausencias[key];
+
   /* Se parte del documento y no de cero: lo que no se toca aquí —el dibujo
      del campograma, y lo que venga mañana— tiene que sobrevivir a marcar a un
      titular. */
@@ -226,6 +270,7 @@ export function conEstado(
     /* Un titular no está «metido en el campo»: está y punto. */
     enCampo: doc.enCampo.filter((item) => item !== key || estado === "duda"),
     campo,
+    ausencias,
   };
 }
 
@@ -389,8 +434,9 @@ export function conOnce(
   */
   extra: { dibujo?: string; puestos?: Record<string, string> } = {}
 ): RivalOnceDoc {
+  /* Un lesionado, sancionado o de baja no entra en un once propuesto. */
   const nuevos = titulares.filter(
-    (key, indice) => typeof key === "string" && titulares.indexOf(key) === indice
+    (key, indice) => typeof key === "string" && titulares.indexOf(key) === indice && !doc.ausencias?.[key]
   );
 
   const dudas = doc.dudas.filter((key) => !nuevos.includes(key));

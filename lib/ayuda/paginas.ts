@@ -5732,8 +5732,16 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Ficha del rival",
     resumen: "El rival en una frase, su once probable en el campo (con el sistema que más usa según Wyscout), la plantilla por puesto y la ficha de cada jugador.",
     origen: "Hoja RIVALES (plantillas, fichas y análisis); BeSoccer (tabla, resultados, alineaciones, minutos y tarjetas, en Supabase; desde la J15, que BeSoccer no deja leer, resultados, goles, alineaciones y tabla de Opta); Wyscout de toda la categoría; Opta (quién crea la amenaza, contra nosotros, revulsivos y goles en vídeo, con los cortes de opta:goles-video); resúmenes del canal de la RFEF. El once probable y los recursos, en Supabase.",
-    revisada: "2027-01-01",
+    revisada: "2027-01-02",
     bloques: [
+      {
+        titulo: "Estado del jugador y quién sale en el campograma (02/01/2027)",
+        filas: [
+          { que: "Seis estados", es: "En la ficha del jugador, «Once probable»: Titular, Duda, Fuera, Lesionado, Sancionado o Baja. Los tres últimos son «fuera» con su motivo: en la lista de la plantilla se ve la chapa (Lesionado en rojo claro, Sancionado en naranja, Baja en violeta) y un toque en ella lo vuelve a poner de titular.", cuenta: "Se guarda con el once de ese rival (rival-once:<equipo>, campo ausencias). Un lesionado, sancionado o de baja no entra en el once sugerido ni en el aviso «deja fuera a…»" },
+          { que: "Quién se pinta", es: "En el campograma sólo salen los titulares y las dudas del once (el marcado o, si no hay, el sugerido). Fuera, lesionado, sancionado y baja no se pintan. Sin ningún once, el campo enseña la plantilla menos los ausentes para poder empezar a marcar." },
+          { que: "¿Sancionado?", es: "Si en su último partido de liga vio una roja (o dos amarillas) o la amarilla que hace la 5.ª, 10.ª… de la temporada, sale en el campograma aunque no esté en el once: aro y nombre en rojo, cara apagada, tarjeta roja y «¿Sancionado? · 5.ª amarilla / roja». Se quita al marcarlo «Sancionado» (o cualquier otro motivo) en su ficha.", cuenta: "lib/rivals/sancion-ultimo.ts con las tarjetas de cada partido de liga del informe de rivales (BeSoccer hasta el 02/12, Opta después); ciclo de cinco amarillas de Primera RFEF; las dos amarillas de una expulsión no suman al ciclo. Es un aviso: el comité puede dar más partidos y no se sabe si hay recurso" },
+        ],
+      },
       {
         titulo: "El que llega contra el que sustituye (01/01/2027)",
         filas: [

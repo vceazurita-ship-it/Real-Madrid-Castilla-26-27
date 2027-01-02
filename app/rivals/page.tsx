@@ -60,6 +60,7 @@ import { mismoClub } from "@/lib/rivals/mismoClub";
 import { centralesDelAnalista, estaEn, type CentralesDelAnalista } from "@/lib/rivals/lectura-analista";
 import { explicaErrorScript } from "@/lib/appsScriptErrors";
 import {
+  AUSENCIAS,
   ONCE_COLOR,
   ONCE_ETIQUETA,
   PARAM_EQUIPO,
@@ -67,6 +68,7 @@ import {
   fichaRivalPath,
   playerKey,
   seDibuja,
+  type Ausencia,
   type OnceEstado,
 } from "@/lib/rivals/once";
 import { reparteCampo } from "@/lib/rivals/once-campo";
@@ -124,6 +126,7 @@ import { dueloQueDecide, seDecideEnContra } from "@/lib/duelos";
 import { conRivalEnUrl, mismoNombreRival } from "@/lib/rivals/rival-en-curso";
 import { normalizePlayerName } from "@/lib/playerImages";
 import { nombreDeRival } from "@/lib/rivals/nombre-jugador";
+import { sancionesDelUltimo, type SancionProbable } from "@/lib/rivals/sancion-ultimo";
 import { AccesosDelRival } from "@/components/rivals/AccesosDelRival";
 import { CHIP_VIDEO, ConclusionDelRival, type ClaveDelRival } from "@/components/rivals/ConclusionDelRival";
 import { BotonGolesEnVideo } from "@/components/rivals/BotonGolesEnVideo";
@@ -408,11 +411,14 @@ function fechaDePartido(iso: string) {
       });
 }
 
-/* Los tres estados del once en la ficha, en el orden en que se piensan. */
-const ESTADOS_ONCE: { label: string; valor: OnceEstado }[] = [
-  { label: "Titular", valor: "titular" },
-  { label: "Duda", valor: "duda" },
-  { label: "Fuera", valor: null },
+/* Los estados del once en la ficha, en el orden en que se piensan; lesionado,
+   sancionado y baja (02/01/2027) son «fuera» con motivo. */
+type EstadoFicha = OnceEstado | Ausencia;
+const ESTADOS_ONCE: { label: string; valor: EstadoFicha; color: string | null }[] = [
+  { label: "Titular", valor: "titular", color: ONCE_COLOR.titular },
+  { label: "Duda", valor: "duda", color: ONCE_COLOR.duda },
+  { label: "Fuera", valor: null, color: null },
+  ...AUSENCIAS.map((a) => ({ label: a.label, valor: a.valor as EstadoFicha, color: a.color })),
 ];
 
 type RivalPlayer = {
@@ -1744,6 +1750,33 @@ export default function RivalPlayersPage() {
   );
 
   /*
+  | ¿SANCIONADO POR EL ÚLTIMO PARTIDO? (02/01/2027, analista): 5.ª amarilla o
+  | roja en su último partido de liga (tarjetas del informe de rivales). Se
+  | pinta en rojo en el campograma —esté o no en el once— hasta que se le marca
+  | «Sancionado» en su ficha (o se le pone de titular/duda a propósito, que
+  | sigue en rojo para que se note). Clave de jugador → aviso.
+  */
+  const sancionesUltimo = useMemo(() => {
+    const avisos = new Map<string, SancionProbable>();
+    const lista = sancionesDelUltimo(findInforme(informeDoc, pitchTeam));
+    if (!lista.length) return avisos;
+    const fichas = plantillaCampo.map((p) => ({ p, nombre: String(p["NOMBRE DEPORTIVO"] || p.JUGADOR || "").trim(), completo: String(p.JUGADOR ?? "").trim() }));
+    for (const s of lista) {
+      const deportivo = nombreDeRival(s.jugador, fichas.map(({ nombre, completo }) => ({ nombre, completo })));
+      const directa = fichas.filter((f) => f.nombre === deportivo || f.completo === s.jugador);
+      const casan = directa.length ? directa : fichas.filter((f) => mismoNombreRival(f.nombre, s.jugador));
+      if (casan.length === 1) avisos.set(playerKey(casan[0].p), s);
+    }
+    return avisos;
+  }, [informeDoc, pitchTeam, plantillaCampo]);
+
+  /* Lesionados, sancionados y bajas (02/01/2027) no entran en ningún once que se proponga. */
+  const plantillaDisponible = useMemo(
+    () => jugadoresPlantilla.filter((j) => !once.doc.ausencias?.[j.clave]),
+    [jugadoresPlantilla, once.doc.ausencias],
+  );
+
+  /*
   |--------------------------------------------------------------------------
   | LO QUE EL RIVAL LLEVA HECHO ESTA TEMPORADA
   |--------------------------------------------------------------------------
@@ -1838,12 +1871,12 @@ export default function RivalPlayersPage() {
 
     if (!informe || jugadoresPlantilla.length === 0) return null;
 
-    return sugiereOnce(informe, jugadoresPlantilla, {
+    return sugiereOnce(informe, plantillaDisponible, {
       dibujo: dibujoDelEquipo,
       sitios: lecturaTemporada.porJugador,
       fijos: onceResumen.titulares > 0 ? once.doc.titulares : [],
     });
-  }, [pitchTeam, selectedTeam, onceResumen.titulares, once.doc.titulares, informeDoc, jugadoresPlantilla, dibujoDelEquipo, lecturaTemporada.porJugador]);
+  }, [pitchTeam, selectedTeam, onceResumen.titulares, once.doc.titulares, informeDoc, jugadoresPlantilla, plantillaDisponible, dibujoDelEquipo, lecturaTemporada.porJugador]);
 
   /* Mientras llegan el once guardado o el informe del rival: esqueleto, no avisos. */
   const onceSugeridoCargando =
@@ -1889,6 +1922,26 @@ export default function RivalPlayersPage() {
       return titularesVistosSet.has(playerKey(player)) ? "titular" : null;
     },
     [onceDe, onceSugeridoVivo, pitchTeam, titularesVistosSet],
+  );
+
+  /*
+  | QUIÉN SE PINTA EN EL CAMPOGRAMA (02/01/2027, analista): «sólo aparece en el
+  | campograma si es duda o titular». Fuera, lesionado, sancionado y baja no
+  | salen; se marcan desde su ficha o la lista. Sin ningún once (ni marcado ni
+  | sugerido) el campo enseña la plantilla menos los ausentes, para que no
+  | quede vacío y se pueda empezar a marcar desde él.
+  */
+  const pitchVisibles = useMemo(() => {
+    const sinAusentes = pitchPlayers.filter((player) => !once.doc.ausencias?.[playerKey(player)]);
+    /* El que viene de ver la 5.ª amarilla o la roja se ve (en rojo) hasta que se le marca sancionado. */
+    const enElOnce = sinAusentes.filter((player) => onceVistoDe(player) || sancionesUltimo.has(playerKey(player)));
+
+    return enElOnce.some((player) => onceVistoDe(player)) ? enElOnce : sinAusentes;
+  }, [pitchPlayers, once.doc.ausencias, onceVistoDe, sancionesUltimo]);
+
+  const sancionDe = useCallback(
+    (player: RivalPlayer) => (once.doc.ausencias?.[playerKey(player)] ? "" : sancionesUltimo.get(playerKey(player))?.texto ?? ""),
+    [once.doc.ausencias, sancionesUltimo],
   );
 
   /*
@@ -2129,12 +2182,12 @@ export default function RivalPlayersPage() {
       if (!informe) return null;
 
       /* Los once huecos del dibujo que se está viendo (el de Wyscout si nadie ha elegido otro). */
-      return sugiereOnce(informe, jugadoresPlantilla, {
+      return sugiereOnce(informe, plantillaDisponible, {
         dibujo: dibujoDelEquipo,
         sitios: equipoDelOnce === pitchTeam ? lecturaTemporada.porJugador : undefined,
       });
     },
-    [equipoDelOnce, jugadoresPlantilla, pideInforme, dibujoDelEquipo, pitchTeam, lecturaTemporada],
+    [equipoDelOnce, plantillaDisponible, pideInforme, dibujoDelEquipo, pitchTeam, lecturaTemporada],
   );
 
   const sugerirOnce = useCallback(async () => {
@@ -3997,6 +4050,11 @@ export default function RivalPlayersPage() {
     const otroDibujo = Boolean(once.doc.dibujo && dibujoSuyo && once.doc.dibujo !== dibujoSuyo && !casaConAnalista);
     const fijosFuera = carasNuevasDatos.fijos
       .filter((f) => f.de >= 5 && f.titular / f.de >= 0.8 && !titularesClavesFicha.has(f.clave))
+      /* Lesionado, sancionado o de baja: no es que se le deje fuera (02/01/2027). */
+      .filter((f) => {
+        const ficha = plantillaDelRival.find((p) => idDeJugador(p) === f.clave);
+        return !(ficha && once.doc.ausencias?.[playerKey(ficha)]);
+      })
       .map((f) => {
         const ficha = plantillaDelRival.find((p) => idDeJugador(p) === f.clave);
         const nombre = ficha ? conTildes(nombrePropio(String(ficha["NOMBRE DEPORTIVO"] || ficha.JUGADOR || "").trim())) : f.jugador;
@@ -4183,8 +4241,11 @@ export default function RivalPlayersPage() {
     const key = playerKey(editForm);
 
     return {
-      estado: once.estado(key),
-      marcar: (siguiente: OnceEstado) => once.marcar(key, siguiente),
+      estado: (once.ausencia(key) ?? once.estado(key)) as EstadoFicha,
+      marcar: (siguiente: EstadoFicha) =>
+        siguiente === "lesionado" || siguiente === "sancionado" || siguiente === "baja"
+          ? once.marcarAusencia(key, siguiente)
+          : once.marcar(key, siguiente),
     };
   }, [editForm, isCreating, once, pitchTeam]);
 
@@ -5418,6 +5479,7 @@ export default function RivalPlayersPage() {
                                       player={player}
                                       showTeam={teamsInResults.length > 1}
                                       onceEstado={onceVistoDe(player)}
+                                      ausencia={once.doc.ausencias?.[playerKey(player)] ?? null}
                                       onCiclarOnce={ciclarOnceDe(player)}
                                       onEtiquetas={abrirEtiquetasDe(player)}
                                       temporada={temporadaDe(player)}
@@ -5451,6 +5513,7 @@ export default function RivalPlayersPage() {
                               player={player}
                               showTeam={teamsInResults.length > 1}
                               onceEstado={onceVistoDe(player)}
+                              ausencia={once.doc.ausencias?.[playerKey(player)] ?? null}
                               onCiclarOnce={ciclarOnceDe(player)}
                               onEtiquetas={abrirEtiquetasDe(player)}
                               temporada={temporadaDe(player)}
@@ -6247,13 +6310,14 @@ export default function RivalPlayersPage() {
                           <span
                             title="Arrastra a un jugador de un puesto a otro si el campo no lo pone donde juega. Se queda guardado con este rival."
                           >
-                            {pitchPlayers.length} jugadores
+                            {pitchVisibles.length} jugadores
                           </span>
                         </div>
                       </div>
 
                       <TacticalPitch
-                        players={pitchPlayers}
+                        players={pitchVisibles}
+                        sancionDe={sancionDe}
                         selectedId={selectedPlayer ? idDeJugador(selectedPlayer) : undefined}
                         activeTags={activeTags}
                         onceEstado={onceVistoDe}
@@ -6781,14 +6845,12 @@ export default function RivalPlayersPage() {
                       <div
                         role="group"
                         aria-label="Estado en el once probable"
-                        className="flex items-center gap-1"
+                        className="grid grid-cols-3 gap-1"
                       >
                         {ESTADOS_ONCE.map((opcion) => {
                           const activo = onceDelJugador.estado === opcion.valor;
 
-                          const color = opcion.valor
-                            ? ONCE_COLOR[opcion.valor]
-                            : null;
+                          const color = opcion.color;
 
                           return (
                             <button
@@ -6796,7 +6858,7 @@ export default function RivalPlayersPage() {
                               type="button"
                               {...(activo ? {} : { "data-export-hide": "" })}
                               onClick={() => onceDelJugador.marcar(opcion.valor)}
-                              className={`flex-1 rounded-lg border px-2 py-1.5 text-[12px] font-semibold transition ${
+                              className={`min-w-0 truncate rounded-lg border px-1 py-1.5 text-[11.5px] font-semibold transition ${
                                 activo
                                   ? ""
                                   : "border-white/10 text-white/40 hover:border-white/30 hover:text-white/70"
@@ -7812,12 +7874,15 @@ function PlayerRow({
   player,
   showTeam,
   onceEstado = null,
+  ausencia = null,
   onCiclarOnce,
   onEtiquetas,
   temporada = null,
   onClick,
   conDorsal = false,
 }: {
+  /** Lesionado, sancionado o baja (02/01/2027): se ve en la lista aunque no salga en el campo. */
+  ausencia?: Ausencia | null;
   player: RivalPlayer;
   showTeam: boolean;
   /** 07/12/2026 (jueces, «Ya no están»): «dorsal 19» escrito junto al nombre, no sólo el número en la foto. */
@@ -7838,7 +7903,8 @@ function PlayerRow({
   const second = getSlot(player["2º POSICIÓN"]);
   const secondSlot = second?.slot.key === slotEntry?.slot.key ? null : second;
 
-  const onceColor = onceEstado ? ONCE_COLOR[onceEstado] : null;
+  const motivo = !onceEstado && ausencia ? AUSENCIAS.find((a) => a.valor === ausencia) ?? null : null;
+  const onceColor = onceEstado ? ONCE_COLOR[onceEstado] : motivo?.color ?? null;
 
   /* La base de sus etiquetas: «8 PJ»; con menos de 3 partidos, tendencia. */
   const baseEtiquetas = baseDeEtiquetas(temporada);
@@ -8081,12 +8147,14 @@ function PlayerRow({
           title={
             onceEstado
               ? `${ONCE_ETIQUETA[onceEstado]} · pulsa para cambiar`
-              : "Marcar en el once probable"
+              : motivo
+                ? `${motivo.label}: no sale en el campograma · pulsa para ponerlo de titular`
+                : "Marcar en el once probable"
           }
           aria-label={`Once probable de ${
             player["NOMBRE DEPORTIVO"] || player.JUGADOR
-          }: ${onceEstado ? ONCE_ETIQUETA[onceEstado] : "sin marcar"}`}
-          className={`flex h-7 shrink-0 items-center justify-center rounded-full border text-[12px] font-bold transition ${onceEstado === "titular" || onceEstado === "duda" ? "px-2" : "w-7"}`}
+          }: ${onceEstado ? ONCE_ETIQUETA[onceEstado] : motivo ? motivo.label : "sin marcar"}`}
+          className={`flex h-7 shrink-0 items-center justify-center rounded-full border text-[12px] font-bold transition ${onceEstado === "titular" || onceEstado === "duda" || motivo ? "px-2" : "w-7"}`}
           style={
             onceColor
               ? {
@@ -8103,6 +8171,8 @@ function PlayerRow({
             "Titular"
           ) : onceEstado === "duda" ? (
             "Duda"
+          ) : motivo ? (
+            motivo.label
           ) : (
             <Shirt size={13} className="text-white/20" />
           )}
@@ -10058,7 +10128,10 @@ function TacticalPitch({
   onMover,
   muestraCortaDe,
   nuevoDe,
+  sancionDe,
 }: {
+  /** «5.ª amarilla en el último partido (20/12)» si no está marcado sancionado; vacío si no (02/01/2027). */
+  sancionDe?: (player: RivalPlayer) => string;
   /** «Nuevo en su once: …» si debutó o volvió de titular en sus 2 últimos; vacío si no. */
   nuevoDe?: (player: RivalPlayer) => string;
   /** «234′» si sus minutos de Wyscout son muestra corta; vacío si no. */
@@ -10615,6 +10688,8 @@ function TacticalPitch({
         const nuevo = nuevoDe?.(player) ?? "";
 
         const enElOnce = onceEstado?.(player) ?? null;
+        /* 5.ª amarilla o roja en el último partido y sin marcar sancionado (02/01/2027): en rojo, apagado y con cartel. */
+        const sancion = sancionDe?.(player) ?? "";
         /* Con el once marcado, los que no están en él bajan de tono para que
            el once probable se lea de un vistazo (30/10/2026, fútbol). */
         const atenuado = !enElOnce && !selected && !cogida && placed.some((otra) => onceEstado?.(otra.player));
@@ -10662,7 +10737,7 @@ function TacticalPitch({
             }}
             title={`${name} · ${getSlot(player["POSICIÓN"])?.slot.label || player["POSICIÓN"]}${
               enElOnce ? ` · ${ONCE_ETIQUETA[enElOnce]}` : ""
-            }${
+            }${sancion ? ` · ⚠ ${sancion}: probable sancionado, márcalo «Sancionado» en su ficha` : ""}${
               tags.length ? ` · ${tags.map((tag) => tag.label).join(", ")}` : ""
             }${onMover ? " · arrástralo a otro puesto" : ""}`}
             className={`group absolute flex -translate-x-1/2 -translate-y-1/2 select-none flex-col items-center hover:z-30 ${
@@ -10703,11 +10778,15 @@ function TacticalPitch({
                   | vez de otro borde porque no cambia el tamaño de la foto y
                   | el motor de colocación ya repartió el sitio contando con él.
                   */
-                  boxShadow: enElOnce
-                    ? `0 0 0 3px ${ONCE_COLOR[enElOnce]}${
-                        enElOnce === "duda" ? "99" : ""
-                      }, 0 4px 14px rgba(0,0,0,0.55)`
-                    : undefined,
+                  boxShadow: sancion
+                    ? "0 0 0 3px #EF4444, 0 0 14px rgba(239,68,68,0.75)"
+                    : enElOnce
+                      ? `0 0 0 3px ${ONCE_COLOR[enElOnce]}${
+                          enElOnce === "duda" ? "99" : ""
+                        }, 0 4px 14px rgba(0,0,0,0.55)`
+                      : undefined,
+                  filter: sancion ? "grayscale(0.85)" : undefined,
+                  opacity: sancion ? 0.75 : undefined,
                 }}
               >
                 {/* Ver el comentario del arrastre: sin `draggable`, el
@@ -10733,6 +10812,16 @@ function TacticalPitch({
                 >
                   {player.DORSAL}
                 </span>
+              )}
+
+              {/* SANCIÓN PROBABLE — tarjeta roja encima de la cara (02/01/2027). */}
+              {sancion && (
+                <span
+                  title={sancion}
+                  className="absolute -right-1.5 -top-1.5 rounded-[3px] border border-black/50 bg-[#EF4444] shadow"
+                  style={{ width: Math.max(9, Math.round(badgeSize * 0.6)), height: Math.max(12, Math.round(badgeSize * 0.85)) }}
+                  aria-label={sancion}
+                />
               )}
 
               {/* NUEVO — titular por primera vez o tras 3+ sin jugar en sus 2 últimos (07/12/2026, idea de X). */}
@@ -10876,7 +10965,7 @@ function TacticalPitch({
               return (
                 <span
                   lang="es"
-                  className={`mt-1 rounded bg-black/75 py-0.5 font-semibold text-white ${compact ? "px-1" : "px-1.5"} ${
+                  className={`mt-1 rounded py-0.5 font-semibold text-white ${sancion ? "bg-[#B91C1C]" : "bg-black/75"} ${compact ? "px-1" : "px-1.5"} ${
                     enDos ? "line-clamp-2 break-words text-center leading-[1.05] [overflow-wrap:anywhere]" : "truncate leading-tight"
                   }`}
                   style={{ fontSize: cuerpo, maxWidth: nameWidth, hyphens: enDos ? "auto" : undefined }}
@@ -10885,6 +10974,12 @@ function TacticalPitch({
                 </span>
               );
             })()}
+            {/* Sanción probable (02/01/2027): el motivo corto bajo el nombre; en el móvil basta el rojo y la tarjeta. */}
+            {sancion && !compact && (
+              <span className="siempre-oscuro mt-0.5 whitespace-nowrap rounded bg-[#B91C1C] px-1 text-[11px] font-semibold leading-tight text-white" title={`${sancion}: probable sancionado, márcalo «Sancionado» en su ficha`}>
+                ¿Sancionado? · {/roja|doble/i.test(sancion) ? "roja" : sancion.split(" ")[0] + " amarilla"}
+              </span>
+            )}
             {/* Sólo en los del once probable: en el banquillo casi todos tienen pocos minutos y el campo se llenaría de avisos. */}
             {corta && enElOnce && !compact && (
               /*
