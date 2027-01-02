@@ -99,6 +99,7 @@ import { PresionSalida } from "@/components/rivals/PresionSalida";
 import { AmplitudBanda } from "@/components/rivals/AmplitudBanda";
 import { ProgresionRival } from "@/components/rivals/ProgresionRival";
 import { BalonEspalda } from "@/components/rivals/BalonEspalda";
+import { PasesQueConcede } from "@/components/rivals/PasesQueConcede";
 import { TrasDespeje } from "@/components/rivals/TrasDespeje";
 import { BalonYXg } from "@/components/rivals/BalonYXg";
 import { PasePrevio } from "@/components/rivals/PasePrevio";
@@ -2459,9 +2460,11 @@ function ComoJuega() {
           )}
 
           {!modoEdicion && rivalActivo?.EQUIPO && (
-            <Capitulo id="rival-sin-balon" numero="6" titulo="Sin balón" pregunta="Su bloque y sus líneas, primera parte contra segunda, y por dónde se le hace daño: a la espalda, tras sus despejes y por arriba">
+            <Capitulo id="rival-sin-balon" numero="6" titulo="Sin balón" pregunta="Su bloque y sus líneas, primera parte contra segunda, si deja avanzar o sólo tocar, y por dónde se le hace daño: a la espalda, tras sus despejes y por arriba">
                 <LineasRival equipo={rivalActivo.EQUIPO} />
                 <RepliegueParte equipo={rivalActivo.EQUIPO} />
+                {/* 02/01/2027, idea de X: ¿cede un balón inofensivo o se rompe cuando le progresan? */}
+                <PasesQueConcede equipo={rivalActivo.EQUIPO} />
                 <BalonEspalda equipo={rivalActivo.EQUIPO} />
                 <TrasDespeje equipo={rivalActivo.EQUIPO} />
                 <PorArriba equipo={rivalActivo.EQUIPO} nombres={nombresRival} />
