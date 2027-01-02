@@ -7041,13 +7041,22 @@ export const AYUDAS: AyudaDePagina[] = [
     resumen:
       "Sus centros laterales: cuánto centran y con qué acierto, cuántos reciben, qué hacemos en cada caso y las láminas de la jornada.",
     origen:
-      "Wyscout (sus centros frente a los equipos de la liga y los delanteros de la categoría), Opta (los remates de su 9 y los balones que recibe en el área), el texto del Scout Colectivo para contrastar y la carpeta de centros de cada jornada, con las láminas que se dibujan aquí (Supabase).",
-    revisada: "2026-12-31",
+      "Wyscout (sus centros frente a los equipos de la liga y los delanteros de la categoría), Opta (los remates de su 9 y los balones que recibe en el área; los duelos aéreos en su área, del evento a evento de sus partidos y de los del Castilla), el texto del Scout Colectivo para contrastar y la carpeta de centros de cada jornada, con las láminas que se dibujan aquí (Supabase).",
+    revisada: "2027-01-02",
     bloques: [
+      {
+        titulo: "Lo nuevo (02/01/2027): desde qué banda centrar",
+        filas: [
+          { que: "El área en tres zonas", es: "Debajo de las cifras de sus centros y encima de «Su 9»: primer palo, centro y segundo palo, con el % de duelos aéreos que gana el rival defendiendo y cuántos disputa. En oro, la zona donde menos gana; en gris y sin %, las de menos de 5 duelos. El titular dice desde qué lado y a qué zona; «tendencia» si esa zona tiene menos de 10.", cuenta: "Opta, hasta 20 últimos partidos con evento a evento (opta:directo:<partido>): duelos aéreos del rival en su área en los 6 s siguientes a un envío desde fuera del ancho del área y a menos de 42 m de la línea de gol, sin que él se quedara antes el balón. Sin saques de banda — lib/rivals/duelos-area.ts" },
+          { que: "Desde la izquierda / Desde la derecha", es: "El lado del envío, el nuestro al atacar. Abre por el de su zona más floja. El primer palo es siempre el más cercano al envío.", cuenta: "Centro = entre los dos postes; primer y segundo palo = de cada poste hacia fuera" },
+          { que: "En juego / Con córners", es: "«En juego» quita los córners; «Con córners» los suma y da más duelos por zona. Las faltas colgadas cuentan en los dos: este dato de Opta no las separa." },
+          { que: "Pierde más y El nuestro", es: "En cada zona, su jugador con más duelos perdidos (si sigue en su plantilla) y el nuestro con mejor %, con el enlace al duelo del suyo en Duelos.", cuenta: "El nuestro: mejor % en esa zona atacando, desde los dos lados y con córners (4 duelos o más); si nadie llega, mejor % en todos sus duelos aéreos (10 o más). Jugadores de campo con minutos en los últimos 5 partidos del Castilla — components/rivals/DesdeQueBanda.tsx" },
+        ],
+      },
       {
         titulo: "Barra fija (31/12/2026)",
         filas: [
-          { que: "Barra fija de secciones (31/12/2026)", es: "Al bajar, una barra pegada bajo la cabecera salta a cada bloque: Por dónde ataca, Sus centros, Su 9 y Láminas y clips. Sólo salen los que tienen dato y se marca en cuál estás" },
+          { que: "Barra fija de secciones (31/12/2026)", es: "Al bajar, una barra pegada bajo la cabecera salta a cada bloque: Por dónde ataca, Sus centros, Desde qué banda, Su 9 y Láminas y clips. Sólo salen los que tienen dato y se marca en cuál estás" },
         ],
       },
       {

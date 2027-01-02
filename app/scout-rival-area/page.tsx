@@ -12,6 +12,7 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AccesosDelRival } from "@/components/rivals/AccesosDelRival";
+import { DesdeQueBanda } from "@/components/rivals/DesdeQueBanda";
 import { PorDondeAtaca } from "@/components/rivals/PorDondeAtaca";
 import { SuNueve } from "@/components/rivals/SuNueve";
 import { mismoClub } from "@/lib/rivals/mismoClub";
@@ -39,6 +40,7 @@ import { BarraSecciones, type Seccion } from "@/components/ui/BarraSecciones";
 const SECCIONES_AREA: Seccion[] = [
   { id: "area-por-donde", t: "Por dónde ataca" },
   { id: "area-centros", t: "Sus centros" },
+  { id: "area-banda", t: "Desde qué banda" },
   { id: "area-nueve", t: "Su 9" },
   { id: "area-analisis", t: "Láminas y clips" },
 ];
@@ -225,6 +227,9 @@ export default function AreaRivalPage() {
 
               {/* Lo que Wyscout dice de sus centros, con la mediana de la liga. Si no hay dato, no sale. */}
               <div id="area-centros" className="min-w-0 scroll-mt-52">{equipo && <AbpWyscoutRival ambito="area" equipo={equipo} plantilla={[]} />}</div>
+
+              {/* Desde qué banda centrar (02/01/2027, idea de X): sus duelos aéreos en el área por zona y lado del envío. */}
+              <div id="area-banda" className="min-w-0 scroll-mt-52">{equipo && <DesdeQueBanda equipo={equipo} plantilla={plantillaDelEquipo} />}</div>
 
               {/* Su 9 (03/12/2026, idea de X): rematador de área o referencia aérea, de dónde le llegan los balones y quién le marca. */}
               <div id="area-nueve" className="min-w-0 scroll-mt-52">{equipo && <SuNueve equipo={equipo} plantilla={plantillaDelEquipo} />}</div>
