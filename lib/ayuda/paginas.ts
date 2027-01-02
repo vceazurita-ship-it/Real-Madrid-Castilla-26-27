@@ -5481,8 +5481,17 @@ export const AYUDAS: AyudaDePagina[] = [
     titulo: "Coding",
     resumen: "Marcar las acciones de nuestro partido o de un rival y sacar los cortes en vídeo.",
     origen: "El vídeo lo pone el usuario (carpeta de partidos, listas de Hudl del rival, su ordenador o un enlace); los cortes, las listas y la configuración se guardan solos en Supabase («coding:…»). Partidos, del calendario de BeSoccer; rivales y plantillas, de la hoja RIVALES; minutos y perfil de cada jugador rival, de las descargas de Wyscout de la categoría.",
-    revisada: "2026-12-28",
+    revisada: "2027-01-02",
     bloques: [
+      {
+        titulo: "Lo nuevo (02/01/2027): cuadrícula en el césped",
+        filas: [
+          { que: "Cuadrícula (pizarra, tecla G)", es: "Antes «Carriles», en el grupo de zonas de la pizarra de vídeo. Se pinchan en orden las cuatro esquinas de un trozo de campo y sale la cuadrícula en perspectiva: 3 filas × 5 columnas, con − y + para cada una (hasta 8 × 10). Las filas van paralelas al lado de las dos primeras esquinas; los tiradores de las esquinas la casan con las líneas del campo", cuenta: "lib/coding/telestracion.ts: homografía de las cuatro esquinas, así que las divisiones son iguales sobre el césped y encogen con la distancia en la imagen. No mide metros: reparte el trozo pinchado" },
+          { que: "Casillas", es: "Con la cuadrícula elegida, un clic en una casilla la rellena con el color de la paleta y otro clic la vacía; cada casilla guarda su color, así que caben los dos equipos en la misma. «Relleno» dice cuánto tapan todas y «Vaciar casillas» las quita. Si no está elegida, el primer clic la elige" },
+          { que: "Líneas", es: "Cada línea de dentro se arrastra para ajustar un pasillo o una altura, sin cruzar a la de al lado; «Igualar divisiones» las reparte otra vez a partes iguales. «Líneas sí / no» deja sólo las casillas rellenas (al editar queda una guía tenue que no sale en el vídeo ni en el PNG) y «Color de líneas» las separa del color de las casillas" },
+          { que: "Lo pintado antes", es: "Los «Carriles» de pizarras anteriores se ven igual, con sus filas alternas, y se pueden rellenar y ajustar como los nuevos. Todo se guarda con la pizarra, en la sesión del coding, y se deshace con Ctrl+Z" },
+        ],
+      },
       {
         titulo: "Ronda 3 de los expertos (28/12/2026)",
         filas: [

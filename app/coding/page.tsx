@@ -37,6 +37,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type PointerEvent as PunteroReact,
   type ReactNode,
 } from "react";
@@ -74,6 +75,7 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { toast } from "sonner";
+import { anclaPedida } from "@/lib/ancla-pedida";
 import { mismoClub } from "@/lib/rivals/mismoClub";
 import { conRivalEnUrl } from "@/lib/rivals/rival-en-curso";
 
@@ -111,6 +113,7 @@ import {
   TablaResumen,
 } from "@/components/coding/piezas";
 import {
+  ANCLA_CUADRICULA,
   FilaPizarra,
   PizarraVideo,
   ReutilizaPizarra,
@@ -297,6 +300,13 @@ function parteNombreVideo(
 | en la frase. Con menos de 2 cortes de partido no hay reparto: sale la guía
 | de cuatro pasos (GuiaPasos, justo debajo).
 */
+/** Avisa cuando cambia el ancla de la dirección. */
+function escuchaAncla(avisa: () => void) {
+  window.addEventListener("hashchange", avisa);
+
+  return () => window.removeEventListener("hashchange", avisa);
+}
+
 /*
 | 28/11/2026 (jueces de estilo): con menos de 2 cortes de partido, en lugar de
 | nada (y de una tabla casi vacía como primera lectura), la guía de cuatro
@@ -1779,6 +1789,13 @@ function Coding() {
   | coding se apaga entero (`hayModal`): la `f` es el foco, no un jugador.
   */
   const [pizarraEditando, setPizarraEditando] = useState<string | null>(null);
+
+  /* Si se llega desde «Ver lo nuevo» de la cuadrícula (en el servidor, no). */
+  const vieneACuadricula = useSyncExternalStore(
+    escuchaAncla,
+    () => anclaPedida(ANCLA_CUADRICULA),
+    () => false,
+  );
 
   /*
   | Cambiar de pizarra en edición —o salir de ella— recoge la que se deja si
@@ -5425,6 +5442,26 @@ function Coding() {
             {/* 27/11/2026 (ronda 9, los tres jueces): lo codificado de un vistazo,
                 antes del vídeo y de la tabla: cortes por categoría y por jugador. */}
             <ResumenCortes clips={sesion.sesion.clips} categorias={config.categorias} hayVideo={Boolean(src)} primerVideo={videosSesion[0]?.nombre} />
+
+            {/* 02/01/2027: desde «Ver lo nuevo», dónde está la cuadrícula. Con la pizarra abierta, el ancla la lleva su barra. */}
+            {vieneACuadricula && pizarraEditando === null ? (
+              <div
+                id={ANCLA_CUADRICULA}
+                className="mt-4 flex min-w-0 scroll-mt-24 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#C8A96B]/35 bg-[#C8A96B]/[0.08] px-3.5 py-2"
+              >
+                <p className="min-w-0 flex-1 text-[13px] leading-snug text-white/75">
+                  <b className="text-white">Cuadrícula en el césped.</b>{" "}
+                  {src && !videoRoto
+                    ? "Abre la pizarra y pincha las cuatro esquinas de un trozo de campo."
+                    : "Se pinta sobre el vídeo: abre uno aquí debajo y pulsa «Pizarra» (tecla G, grupo de zonas)."}
+                </p>
+                {src && !videoRoto ? (
+                  <Button icon={Grid3x3} onClick={abrePizarra}>
+                    Abrir la pizarra
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
 
             {/* ========================= EL TABLERO ===================== */}
 

@@ -116,6 +116,9 @@ export const ESTILOS_FLECHA: { estilo: EstiloFlecha; nombre: string; ayuda: stri
   },
 ];
 
+/** Una casilla rellena de la cuadrícula: su fila, su columna y su color. */
+export type CasillaTel = { f: number; c: number; color: string };
+
 export type DibujoTel = {
   id: string;
   tipo: TipoDibujo;
@@ -153,10 +156,29 @@ export type DibujoTel = {
   estilo?: EstiloFlecha;
   /** Lo alto del muro, en fracción del alto de la imagen (a pie de imagen). */
   altura?: number;
-  /** Los carriles de la rejilla (bandas paralelas al primer lado pinchado). */
+  /** Las filas de la cuadrícula (bandas paralelas al primer lado pinchado). */
   carriles?: number;
-  /** Las alturas de la rejilla (cortes en la otra dirección). 0 = ninguna. */
+  /** Las columnas de la cuadrícula (cortes en la otra dirección). 0 = una sola. */
   alturas?: number;
+  /**
+   * Las casillas rellenas de la cuadrícula, cada una con su color.
+   *
+   * Sin este campo es un dibujo de antes del 02/01/2027 («Carriles»), que se
+   * sigue pintando como entonces: una fila sí y otra no.
+   */
+  casillas?: CasillaTel[];
+  /** Cuánto tapan las casillas rellenas (0..1). */
+  rellenoCasillas?: number;
+  /** Las líneas apagadas: quedan sólo las casillas rellenas. */
+  sinLineas?: boolean;
+  /** El color de las líneas; sin él, el del dibujo. */
+  colorLineas?: string;
+  /**
+   * Dónde va cada línea interior, de 0 a 1 SOBRE EL CÉSPED (no en la imagen).
+   * Sin ellas, a partes iguales. Siempre una menos que filas o columnas.
+   */
+  cortesFilas?: number[];
+  cortesColumnas?: number[];
   /** El segundo color: el del rival en el recuento. */
   colorB?: string;
 };
@@ -348,9 +370,9 @@ export const HERRAMIENTAS: {
   },
   {
     tipo: "rejilla",
-    nombre: "Carriles",
+    nombre: "Cuadrícula",
     tecla: "g",
-    ayuda: "Pincha las cuatro esquinas de un trozo de campo en orden, empezando por las dos de una banda: salen los carriles paralelos a esa banda, en perspectiva. «Alturas» corta también a lo ancho.",
+    ayuda: "Pincha en orden las cuatro esquinas de un trozo de campo: sale la cuadrícula en perspectiva. Después, clic en una casilla la rellena o la vacía, y las líneas de dentro y las esquinas se arrastran.",
   },
   {
     tipo: "cadena",
@@ -509,8 +531,8 @@ const BASE_DIBUJO: Omit<DibujoTel, "id" | "tipo" | "puntos"> = {
   apertura: 0.35,
   estilo: "normal",
   altura: 0.14,
-  carriles: 5,
-  alturas: 0,
+  carriles: 3,
+  alturas: 5,
   colorB: "#EF4444",
 };
 
@@ -546,7 +568,7 @@ function porDefectoDe(tipo: TipoDibujo): Partial<DibujoTel> {
     case "muro":
       return { grosor: 3, relleno: true, altura: 0.14 };
     case "rejilla":
-      return { grosor: 2, relleno: true, discontinua: true, carriles: 5, alturas: 0 };
+      return { grosor: 2, relleno: true, discontinua: true, carriles: 3, alturas: 5 };
     case "cadena":
       return { grosor: 3, radio: 0.018, relleno: false };
     case "llamada":
@@ -588,7 +610,7 @@ export function creaDibujo(
   delete estilo.texto;
   delete estilo.etiqueta;
 
-  return {
+  const dibujo: DibujoTel = {
     ...BASE_DIBUJO,
     ...porDefectoDe(tipo),
     ...estilo,
@@ -596,6 +618,12 @@ export function creaDibujo(
     tipo,
     puntos,
   };
+
+  /* La cuadrícula nace vacía y con las líneas del color elegido: al cambiar
+     luego el color para el otro equipo, las líneas se quedan como están. */
+  return tipo === "rejilla"
+    ? { ...dibujo, casillas: [], colorLineas: dibujo.color }
+    : dibujo;
 }
 
 export function escenaVacia(tMs: number, id: string, ahora: string): EscenaTel {
@@ -623,6 +651,49 @@ function numero(valor: unknown, respaldo: number) {
 
 function texto(valor: unknown, respaldo = "") {
   return typeof valor === "string" ? valor : respaldo;
+}
+
+/** Las líneas interiores guardadas, o nada si no cuadran con las divisiones. */
+function normalizaCortes(crudo: unknown, divisiones: number): number[] | undefined {
+  if (!Array.isArray(crudo) || crudo.length !== divisiones - 1) return undefined;
+
+  const bien = crudo.every(
+    (uno, i) =>
+      typeof uno === "number" && uno > (i === 0 ? 0 : (crudo[i - 1] as number)) && uno < 1,
+  );
+
+  return bien ? (crudo as number[]) : undefined;
+}
+
+/** Lo propio de la cuadrícula. Un campo que no pase por aquí se pierde al recargar. */
+function normalizaCuadricula(dato: Partial<DibujoTel>, base: Partial<DibujoTel>): Partial<DibujoTel> {
+  if (dato.tipo !== "rejilla") return {};
+
+  const { filas, columnas } = divisionesDe({
+    carriles: numero(dato.carriles, base.carriles ?? 3),
+    alturas: numero(dato.alturas, base.alturas ?? 5),
+  });
+
+  return {
+    casillas: Array.isArray(dato.casillas)
+      ? dato.casillas.filter(
+          (una) =>
+            una &&
+            Number.isInteger(una.f) &&
+            Number.isInteger(una.c) &&
+            una.f >= 0 &&
+            una.f < filas &&
+            una.c >= 0 &&
+            una.c < columnas &&
+            typeof una.color === "string",
+        )
+      : undefined,
+    rellenoCasillas: numero(dato.rellenoCasillas, RELLENO_CASILLAS),
+    sinLineas: dato.sinLineas === true,
+    colorLineas: texto(dato.colorLineas) || undefined,
+    cortesFilas: normalizaCortes(dato.cortesFilas, filas),
+    cortesColumnas: normalizaCortes(dato.cortesColumnas, columnas),
+  };
 }
 
 function normalizaDibujo(crudo: unknown, indice: number): DibujoTel | null {
@@ -668,9 +739,10 @@ function normalizaDibujo(crudo: unknown, indice: number): DibujoTel | null {
       ? dato.estilo
       : base.estilo,
     altura: numero(dato.altura, base.altura ?? 0.14),
-    carriles: Math.round(numero(dato.carriles, base.carriles ?? 5)),
-    alturas: Math.round(numero(dato.alturas, base.alturas ?? 0)),
+    carriles: Math.round(numero(dato.carriles, base.carriles ?? 3)),
+    alturas: Math.round(numero(dato.alturas, base.alturas ?? 5)),
     colorB: texto(dato.colorB, base.colorB ?? "#EF4444"),
+    ...normalizaCuadricula(dato, base),
   };
 }
 
@@ -885,12 +957,43 @@ function dentroDelPoligono(punto: Px, poligono: Px[]) {
  * La homografía que lleva el cuadrado unidad al cuadrilátero pinchado.
  *
  * Es lo que hace que los carriles «se vean en el campo»: con una interpolación
- * bilineal los cinco carriles saldrían igual de anchos en la imagen, y el del
+ * bilineal todas las filas saldrían igual de anchas en la imagen, y la del
  * fondo tiene que verse más estrecho que el de delante. Con la homografía las
  * rectas siguen siendo rectas y las distancias encogen con la perspectiva.
  * (`u` va de la esquina 1 a la 2; `v`, de la 1 a la 4.)
  */
 function homografia(q: Px[]): (u: number, v: number) => Px {
+  const { a, b, c, d, e, f, g, h } = coeficientes(q);
+
+  return (u: number, v: number) => {
+    const w = g * u + h * v + 1 || 1e-9;
+
+    return { x: (a * u + b * v + c) / w, y: (d * u + e * v + f) / w };
+  };
+}
+
+/** El camino de vuelta: de un píxel a su sitio (u, v) en el cuadrilátero. */
+function homografiaInversa(q: Px[]): (p: Px) => { u: number; v: number } | null {
+  const { a, b, c, d, e, f, g, h } = coeficientes(q);
+
+  return (p: Px) => {
+    /* De x·w = a·u + b·v + c (y lo mismo en y), un sistema de dos por dos. */
+    const m11 = a - g * p.x;
+    const m12 = b - h * p.x;
+    const m21 = d - g * p.y;
+    const m22 = e - h * p.y;
+    const det = m11 * m22 - m12 * m21;
+
+    if (Math.abs(det) < 1e-9) return null;
+
+    const x = p.x - c;
+    const y = p.y - f;
+
+    return { u: (x * m22 - m12 * y) / det, v: (m11 * y - x * m21) / det };
+  };
+}
+
+function coeficientes(q: Px[]) {
   const [p0, p1, p2, p3] = q;
 
   const sx = p0.x - p1.x + p2.x - p3.x;
@@ -925,11 +1028,228 @@ function homografia(q: Px[]): (u: number, v: number) => Px {
     f = p0.y;
   }
 
-  return (u: number, v: number) => {
-    const w = g * u + h * v + 1 || 1e-9;
+  return { a, b, c, d, e, f, g, h };
+}
 
-    return { x: (a * u + b * v + c) / w, y: (d * u + e * v + f) / w };
+/* ------------------------------------------------ la cuadrícula ---- */
+
+export const MAX_FILAS = 8;
+export const MAX_COLUMNAS = 10;
+
+/** Cuánto tapan las casillas si nadie dice otra cosa: se ve el césped debajo. */
+export const RELLENO_CASILLAS = 0.35;
+
+/** Lo mínimo entre dos líneas, en fracción del trozo de campo. */
+const HUECO_MINIMO = 0.02;
+
+export type EjeCuadricula = "filas" | "columnas";
+
+export function divisionesDe(dibujo: Pick<DibujoTel, "carriles" | "alturas">) {
+  const entre = (valor: number, maximo: number) =>
+    Math.max(1, Math.min(maximo, Math.round(valor)));
+
+  return {
+    filas: entre(dibujo.carriles ?? 3, MAX_FILAS),
+    columnas: entre(dibujo.alturas ?? 5, MAX_COLUMNAS),
   };
+}
+
+/** Los bordes de las filas o las columnas, con el 0 y el 1 de los extremos. */
+function bordesDe(dibujo: DibujoTel, eje: EjeCuadricula): number[] {
+  const cuantas = divisionesDe(dibujo)[eje];
+  const cortes = eje === "filas" ? dibujo.cortesFilas : dibujo.cortesColumnas;
+
+  if (cortes && cortes.length === cuantas - 1) return [0, ...cortes, 1];
+
+  return Array.from({ length: cuantas + 1 }, (_, i) => i / cuantas);
+}
+
+/** Las casillas rellenas; en un dibujo de antes, las filas alternas que pintaba. */
+export function casillasDe(dibujo: DibujoTel): CasillaTel[] {
+  if (dibujo.casillas) return dibujo.casillas;
+  if (!dibujo.relleno) return [];
+
+  const { filas, columnas } = divisionesDe(dibujo);
+  const alternas: CasillaTel[] = [];
+
+  for (let f = 0; f < filas; f += 2) {
+    for (let c = 0; c < columnas; c += 1) alternas.push({ f, c, color: dibujo.color });
+  }
+
+  return alternas;
+}
+
+/**
+ * Pasa un dibujo de antes a cuadrícula sin que cambie de aspecto: sus filas
+ * alternas quedan como casillas, con el relleno suave que tenían.
+ */
+export function conCasillas(dibujo: DibujoTel): DibujoTel {
+  if (dibujo.casillas) return dibujo;
+
+  return {
+    ...dibujo,
+    casillas: casillasDe(dibujo),
+    rellenoCasillas: dibujo.relleno ? 0.16 : RELLENO_CASILLAS,
+    colorLineas: dibujo.colorLineas ?? dibujo.color,
+  };
+}
+
+/** Rellena una casilla con el color, o la vacía si ya estaba rellena. */
+export function alternaCasilla(
+  dibujo: DibujoTel,
+  f: number,
+  c: number,
+  color: string,
+): DibujoTel {
+  const base = conCasillas(dibujo);
+  const resto = (base.casillas ?? []).filter((una) => una.f !== f || una.c !== c);
+  const estaba = resto.length !== (base.casillas ?? []).length;
+
+  return { ...base, casillas: estaba ? resto : [...resto, { f, c, color }] };
+}
+
+export function vaciaCasillas(dibujo: DibujoTel): DibujoTel {
+  return { ...conCasillas(dibujo), casillas: [] };
+}
+
+/** Las líneas interiores, otra vez a partes iguales. */
+export function igualaDivisiones(dibujo: DibujoTel): DibujoTel {
+  return { ...dibujo, cortesFilas: undefined, cortesColumnas: undefined };
+}
+
+/**
+ * Pone o quita filas o columnas por el final.
+ *
+ * Con las líneas movidas a mano no se pierde lo ajustado: la nueva parte en
+ * dos la última banda, y al quitar se va la última línea.
+ */
+export function cambiaDivisiones(
+  dibujo: DibujoTel,
+  eje: EjeCuadricula,
+  cuantas: number,
+): DibujoTel {
+  const deFilas = eje === "filas";
+  const total = Math.max(1, Math.min(deFilas ? MAX_FILAS : MAX_COLUMNAS, cuantas));
+  const antes = deFilas ? dibujo.cortesFilas : dibujo.cortesColumnas;
+
+  let cortes = antes ? [...antes] : undefined;
+
+  while (cortes && cortes.length > total - 1) cortes.pop();
+
+  while (cortes && cortes.length < total - 1) {
+    const ultimo = cortes[cortes.length - 1] ?? 0;
+
+    if (1 - ultimo < HUECO_MINIMO * 2) cortes = undefined;
+    else cortes.push((ultimo + 1) / 2);
+  }
+
+  if (cortes && cortes.length === 0) cortes = undefined;
+
+  return {
+    ...dibujo,
+    ...(deFilas
+      ? { carriles: total, cortesFilas: cortes }
+      : { alturas: total, cortesColumnas: cortes }),
+    casillas: dibujo.casillas?.filter((una) => (deFilas ? una.f : una.c) < total),
+  };
+}
+
+export type SitioCuadricula = {
+  casilla: { f: number; c: number };
+  /** La línea interior que se está agarrando, si hay alguna al alcance. */
+  linea: { eje: EjeCuadricula; indice: number } | null;
+};
+
+/**
+ * Qué hay de la cuadrícula bajo un punto: su casilla y, si cae cerca, la línea.
+ *
+ * El alcance de la línea nunca pasa de un cuarto de la casilla: las del fondo
+ * son muy bajas en la imagen y, si no, no habría forma de rellenarlas.
+ */
+export function sitioCuadricula(
+  dibujo: DibujoTel,
+  punto: PuntoTel,
+  medidas: MedidasTel,
+  alcance: number,
+): SitioCuadricula | null {
+  if (dibujo.puntos.length < 4) return null;
+
+  const q = dibujo.puntos.slice(0, 4).map((uno) => aPx(uno, medidas));
+  const p = aPx(punto, medidas);
+
+  if (!dentroDelPoligono(p, q)) return null;
+
+  const uv = homografiaInversa(q)(p);
+
+  if (!uv) return null;
+
+  const lleva = homografia(q);
+  const filas = bordesDe(dibujo, "filas");
+  const columnas = bordesDe(dibujo, "columnas");
+
+  const hueco = (bordes: number[], valor: number) => {
+    const i = bordes.findIndex((borde, k) => k > 0 && valor < borde);
+
+    return i < 0 ? bordes.length - 2 : i - 1;
+  };
+
+  const casilla = { f: hueco(filas, uv.v), c: hueco(columnas, uv.u) };
+
+  let linea: SitioCuadricula["linea"] = null;
+  let mejor = Infinity;
+
+  const mira = (eje: EjeCuadricula, bordes: number[], i: number) => {
+    const aLinea = (t: number) =>
+      eje === "filas"
+        ? distanciaASegmento(p, lleva(0, t), lleva(1, t))
+        : distanciaASegmento(p, lleva(t, 0), lleva(t, 1));
+
+    const lados = [aLinea(bordes[i]), aLinea(bordes[i + 1])];
+    const tope = Math.min(alcance, (lados[0] + lados[1]) / 4);
+
+    lados.forEach((lejos, lado) => {
+      const borde = i + lado;
+
+      /* Los de fuera no se arrastran: para eso están las esquinas. */
+      if (borde === 0 || borde === bordes.length - 1) return;
+
+      if (lejos <= tope && lejos < mejor) {
+        mejor = lejos;
+        linea = { eje, indice: borde - 1 };
+      }
+    });
+  };
+
+  mira("filas", filas, casilla.f);
+  mira("columnas", columnas, casilla.c);
+
+  return { casilla, linea };
+}
+
+/** Lleva una línea interior a donde está el puntero, sin cruzar a las vecinas. */
+export function mueveLinea(
+  dibujo: DibujoTel,
+  eje: EjeCuadricula,
+  indice: number,
+  punto: PuntoTel,
+  medidas: MedidasTel,
+): DibujoTel {
+  const q = dibujo.puntos.slice(0, 4).map((uno) => aPx(uno, medidas));
+  const uv = homografiaInversa(q)(aPx(punto, medidas));
+
+  if (!uv) return dibujo;
+
+  const bordes = bordesDe(dibujo, eje);
+  const minimo = bordes[indice] + HUECO_MINIMO;
+  const maximo = bordes[indice + 2] - HUECO_MINIMO;
+
+  if (minimo >= maximo) return dibujo;
+
+  const cortes = bordes.slice(1, -1);
+
+  cortes[indice] = Math.min(maximo, Math.max(minimo, eje === "filas" ? uv.v : uv.u));
+
+  return { ...dibujo, [eje === "filas" ? "cortesFilas" : "cortesColumnas"]: cortes };
 }
 
 /**
@@ -2756,15 +3076,14 @@ function pintaMuro(entorno: Contexto, dibujo: DibujoTel) {
   }
 }
 
-/* ------------------------------------------------ los carriles ---- */
+/* ------------------------------------------- pintar la cuadrícula ---- */
 
 /**
- * Los carriles en perspectiva sobre un trozo de campo.
+ * La cuadrícula en perspectiva sobre un trozo de campo.
  *
- * Las cuatro esquinas se pinchan en orden; las dos primeras son una banda, y
- * los carriles corren paralelos a ella. Con «Alturas» se corta también en la
- * otra dirección (defensiva, media, ofensiva). El relleno va alterno y suave:
- * lo que importa es leer en qué carril está cada uno, no tapar el césped.
+ * Las cuatro esquinas se pinchan en orden; las filas corren paralelas al lado
+ * de las dos primeras y las columnas lo cortan. Debajo van las casillas
+ * rellenas, cada una con su color, y encima las líneas, si están encendidas.
  */
 function pintaRejilla(entorno: Contexto, dibujo: DibujoTel) {
   const { ctx, medidas, escala } = entorno;
@@ -2790,8 +3109,9 @@ function pintaRejilla(entorno: Contexto, dibujo: DibujoTel) {
   }
 
   const lleva = homografia(puntos.slice(0, 4));
-  const carriles = Math.max(1, Math.min(8, Math.round(dibujo.carriles ?? 5)));
-  const alturas = Math.max(0, Math.min(6, Math.round(dibujo.alturas ?? 0)));
+  const filas = bordesDe(dibujo, "filas");
+  const columnas = bordesDe(dibujo, "columnas");
+  const colorLineas = dibujo.colorLineas ?? dibujo.color;
 
   const cuadro = (u0: number, u1: number, v0: number, v1: number) => {
     const esquinas = [lleva(u0, v0), lleva(u1, v0), lleva(u1, v1), lleva(u0, v1)];
@@ -2802,55 +3122,33 @@ function pintaRejilla(entorno: Contexto, dibujo: DibujoTel) {
     ctx.closePath();
   };
 
-  if (dibujo.relleno) {
-    ctx.save();
+  const alfa = dibujo.casillas ? (dibujo.rellenoCasillas ?? RELLENO_CASILLAS) : 0.16;
 
-    for (let i = 0; i < carriles; i += 1) {
-      if (i % 2 !== 0) continue;
+  ctx.save();
 
-      cuadro(0, 1, i / carriles, (i + 1) / carriles);
-      ctx.fillStyle = conAlfa(dibujo.color, 0.16);
-      ctx.fill();
-    }
+  for (const { f, c, color } of casillasDe(dibujo)) {
+    if (f + 1 >= filas.length || c + 1 >= columnas.length) continue;
 
-    ctx.restore();
+    cuadro(columnas[c], columnas[c + 1], filas[f], filas[f + 1]);
+    ctx.fillStyle = conAlfa(color, alfa);
+    ctx.fill();
   }
 
-  /* Las líneas de dentro, discontinuas si así va: son referencias, no rayas
-     del campo. */
-  trazaConContorno(
-    entorno,
-    () => {
-      ctx.beginPath();
+  ctx.restore();
 
-      for (let i = 1; i < carriles; i += 1) {
-        const desde = lleva(0, i / carriles);
-        const hasta = lleva(1, i / carriles);
+  if (!dibujo.sinLineas) {
+    /* Las líneas de dentro, discontinuas si así va: son referencias, no rayas
+       del campo. */
+    trazaConContorno(
+      entorno,
+      () => trazaInteriores(ctx, lleva, filas, columnas),
+      conAlfa(colorLineas, 0.85),
+      grosor,
+      dibujo.discontinua,
+    );
 
-        ctx.moveTo(desde.x, desde.y);
-        ctx.lineTo(hasta.x, hasta.y);
-      }
-
-      for (let j = 1; j < alturas; j += 1) {
-        const desde = lleva(j / alturas, 0);
-        const hasta = lleva(j / alturas, 1);
-
-        ctx.moveTo(desde.x, desde.y);
-        ctx.lineTo(hasta.x, hasta.y);
-      }
-    },
-    conAlfa(dibujo.color, 0.85),
-    grosor,
-    dibujo.discontinua,
-  );
-
-  trazaConContorno(
-    entorno,
-    () => cuadro(0, 1, 0, 1),
-    dibujo.color,
-    grosor * 1.2,
-    false,
-  );
+    trazaConContorno(entorno, () => cuadro(0, 1, 0, 1), colorLineas, grosor * 1.2, false);
+  }
 
   if (dibujo.texto.trim()) {
     const centro = lleva(0.5, 0.5);
@@ -2865,6 +3163,24 @@ function pintaRejilla(entorno: Contexto, dibujo: DibujoTel) {
       "centro",
     );
   }
+}
+
+/** El camino de las líneas interiores de la cuadrícula. */
+function trazaInteriores(
+  ctx: CanvasRenderingContext2D,
+  lleva: (u: number, v: number) => Px,
+  filas: number[],
+  columnas: number[],
+) {
+  ctx.beginPath();
+
+  const une = (desde: Px, hasta: Px) => {
+    ctx.moveTo(desde.x, desde.y);
+    ctx.lineTo(hasta.x, hasta.y);
+  };
+
+  filas.slice(1, -1).forEach((v) => une(lleva(0, v), lleva(1, v)));
+  columnas.slice(1, -1).forEach((u) => une(lleva(u, 0), lleva(u, 1)));
 }
 
 /* ------------------------------------------ unir a los jugadores ---- */
@@ -3727,6 +4043,22 @@ function pintaTiradores(entorno: Contexto, dibujo: DibujoTel) {
   const { ctx, medidas } = entorno;
 
   ctx.save();
+
+  /* Con las líneas apagadas, una guía tenue mientras está elegida: sin ella no
+     se sabría dónde pinchar. No sale ni al reproducir ni en lo exportado. */
+  if (dibujo.tipo === "rejilla" && dibujo.sinLineas && dibujo.puntos.length >= 4) {
+    const q = dibujo.puntos.slice(0, 4).map((punto) => aPx(punto, medidas));
+
+    trazaInteriores(ctx, homografia(q), bordesDe(dibujo, "filas"), bordesDe(dibujo, "columnas"));
+    ctx.moveTo(q[0].x, q[0].y);
+    q.slice(1).forEach((p) => ctx.lineTo(p.x, p.y));
+    ctx.closePath();
+    ctx.setLineDash([4, 6]);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
 
   dibujo.puntos.forEach((punto) => {
     const p = aPx(punto, medidas);

@@ -105,28 +105,43 @@ import {
   ESTILOS_FLECHA,
   GRUPOS_HERRAMIENTAS,
   HERRAMIENTAS,
+  MAX_COLUMNAS,
+  MAX_FILAS,
   PALETA_TEL,
+  RELLENO_CASILLAS,
+  alternaCasilla,
+  cambiaDivisiones,
+  casillasDe,
   componeEscena,
+  conCasillas,
   creaDibujo,
   dibujoEn,
+  divisionesDe,
   escenaEn,
   esEscribible,
   esTrazoLibre,
   formaDe,
+  igualaDivisiones,
   minimoPuntos,
   mueveDibujo,
+  mueveLinea,
   pintaEscena,
   progresoEscena,
+  sitioCuadricula,
   tiradorEn,
   usaRadio,
+  vaciaCasillas,
   verticesFijos,
   type DibujoTel,
   type EscenaTel,
   type EstiloFlecha,
   type GrupoHerramienta,
+  type EjeCuadricula,
   type PuntoTel,
+  type SitioCuadricula,
   type TipoDibujo,
 } from "@/lib/coding/telestracion";
+import { anclaPedida } from "@/lib/ancla-pedida";
 import { PAUSA_CANAL_MS } from "@/lib/efectos-video";
 import {
   duracionClip,
@@ -560,6 +575,50 @@ function Deslizador({
   );
 }
 
+/** Un número con sus dos botones, para lo que se cuenta de uno en uno. */
+function Contador({
+  etiqueta,
+  valor,
+  max,
+  onChange,
+}: {
+  etiqueta: string;
+  valor: number;
+  max: number;
+  onChange: (valor: number) => void;
+}) {
+  const boton =
+    "flex h-6 w-6 items-center justify-center rounded-md border border-white/15 text-[14px] leading-none text-white/75 transition hover:border-[#C8A96B]/60 hover:text-white disabled:opacity-30 pointer-coarse:h-10 pointer-coarse:w-10";
+
+  return (
+    <span role="group" aria-label={etiqueta} className="inline-flex items-center gap-1">
+      <span className="text-[10px] uppercase tracking-[0.12em] text-white/40">{etiqueta}</span>
+
+      <button
+        type="button"
+        aria-label={`Quitar una: ${etiqueta}`}
+        disabled={valor <= 1}
+        onClick={() => onChange(valor - 1)}
+        className={boton}
+      >
+        −
+      </button>
+
+      <span className="w-5 text-center font-mono text-[11px] tabular-nums text-white/80">{valor}</span>
+
+      <button
+        type="button"
+        aria-label={`Añadir una: ${etiqueta}`}
+        disabled={valor >= max}
+        onClick={() => onChange(valor + 1)}
+        className={boton}
+      >
+        +
+      </button>
+    </span>
+  );
+}
+
 function Interruptor({
   etiqueta,
   activo,
@@ -719,7 +778,14 @@ function CapaVista({
 type Arrastre =
   | { modo: "crear" }
   | { modo: "mueve"; id: string; ultimo: PuntoTel }
-  | { modo: "tirador"; id: string; indice: number };
+  | { modo: "tirador"; id: string; indice: number }
+  /* En la cuadrícula elegida: hasta que el puntero no se mueve no se sabe si
+     es un clic (rellena la casilla) o un arrastre (la línea o el dibujo). */
+  | { modo: "casilla"; id: string; inicio: PuntoTel; sitio: SitioCuadricula }
+  | { modo: "linea"; id: string; eje: EjeCuadricula; indice: number };
+
+/** El ancla de «Ver lo nuevo» de la cuadrícula (02/01/2027). */
+export const ANCLA_CUADRICULA = "x-idea-2138574091452133562-1";
 
 type PropsEditor = {
   escena: EscenaTel;
@@ -1005,10 +1071,24 @@ function EditorPizarra({
 
       const tirador = tiradorEn(elegido, punto, medidas);
 
+      /* Sólo con la cuadrícula YA elegida: el primer clic la elige, como a
+         cualquier dibujo, y no rellena nada sin querer. */
+      const sitio =
+        tirador < 0 && elegido.tipo === "rejilla" && elegido.id === seleccion
+          ? sitioCuadricula(
+              elegido,
+              punto,
+              medidas,
+              (evento.pointerType === "mouse" ? 8 : 14) * (window.devicePixelRatio || 1),
+            )
+          : null;
+
       arrastre.current =
         tirador >= 0
           ? { modo: "tirador", id: elegido.id, indice: tirador }
-          : { modo: "mueve", id: elegido.id, ultimo: punto };
+          : sitio
+            ? { modo: "casilla", id: elegido.id, inicio: punto, sitio }
+            : { modo: "mueve", id: elegido.id, ultimo: punto };
 
       historial.current = [...historial.current.slice(-39), localRef.current];
 
@@ -1144,8 +1224,27 @@ function EditorPizarra({
     if (!evento.isPrimary) return;
 
     const punto = puntoDe(evento);
-    const accion = arrastre.current;
     const enCurso = borrador.current;
+
+    let accion = arrastre.current;
+
+    /* De clic a arrastre en la cuadrícula, pasados unos píxeles. */
+    if (accion?.modo === "casilla") {
+      const { id, inicio, sitio } = accion;
+
+      const recorrido = Math.hypot(
+        (punto.x - inicio.x) * encaje.ancho,
+        (punto.y - inicio.y) * encaje.alto,
+      );
+
+      if (recorrido < (evento.pointerType === "mouse" ? 4 : 9)) return;
+
+      accion = sitio.linea
+        ? { modo: "linea", id, ...sitio.linea }
+        : { modo: "mueve", id, ultimo: inicio };
+
+      arrastre.current = accion;
+    }
 
     /* La punta viva del polígono que se está cerrando. */
     if (!accion && enCurso && formaDe(enCurso.tipo) === "muchos") {
@@ -1208,6 +1307,23 @@ function EditorPizarra({
       return;
     }
 
+    if (accion.modo === "linea") {
+      const { id, eje, indice } = accion;
+      const medidas = medidasAhora();
+
+      cambia(
+        (una) => ({
+          ...una,
+          dibujos: una.dibujos.map((dibujo) =>
+            dibujo.id === id ? mueveLinea(dibujo, eje, indice, punto, medidas) : dibujo,
+          ),
+        }),
+        { guarda: false },
+      );
+
+      return;
+    }
+
     cambia(
       (una) => ({
         ...una,
@@ -1226,12 +1342,34 @@ function EditorPizarra({
     );
   };
 
-  const alSoltar = () => {
+  const alSoltar = (cancelado = false) => {
     const accion = arrastre.current;
 
     arrastre.current = null;
 
     if (!accion) return;
+
+    /* Un clic en la cuadrícula: la casilla se rellena con el color elegido o
+       se vacía. La foto del `pointerdown` sobra: `cambia` guarda la suya. */
+    if (accion.modo === "casilla") {
+      historial.current = historial.current.slice(0, -1);
+
+      if (cancelado) return;
+
+      const { f, c } = accion.sitio.casilla;
+
+      cambia(
+        (una) => ({
+          ...una,
+          dibujos: una.dibujos.map((dibujo) =>
+            dibujo.id === accion.id ? alternaCasilla(dibujo, f, c, dibujo.color) : dibujo,
+          ),
+        }),
+        { deshacer: true },
+      );
+
+      return;
+    }
 
     /* Lo movido ya está en la copia local: sólo falta subirlo. */
     if (accion.modo !== "crear") {
@@ -1312,7 +1450,11 @@ function EditorPizarra({
     });
 
     setSeleccion(listo.id);
-  }, [cambia]);
+
+    /* La cuadrícula pasa a la mano: lo siguiente es rellenar casillas, y un
+       clic fuera no debe empezar otra. Para otra, «G» de nuevo. */
+    if (listo.tipo === "rejilla") alHerramienta("mano");
+  }, [alHerramienta, cambia]);
 
   /**
    * El doble clic: cierra el polígono a medias o reabre un rótulo.
@@ -1366,6 +1508,30 @@ function EditorPizarra({
     },
     [ajustes, alAjustes, cambia, seleccion],
   );
+
+  /**
+   * Cambia la cuadrícula elegida sin tocar el estilo de la siguiente: sus
+   * casillas y sus líneas son suyas. Filas y columnas sí se recuerdan.
+   */
+  const cambiaCuadricula = (transforma: (dibujo: DibujoTel) => DibujoTel) => {
+    if (elegido?.tipo !== "rejilla") return;
+
+    cambia(
+      (una) => ({
+        ...una,
+        dibujos: una.dibujos.map((dibujo) =>
+          dibujo.id === elegido.id ? transforma(dibujo) : dibujo,
+        ),
+      }),
+      { deshacer: true },
+    );
+  };
+
+  const ponDivisiones = (eje: EjeCuadricula, cuantas: number) => {
+    alAjustes({ ...ajustes, [eje === "filas" ? "carriles" : "alturas"]: cuantas });
+
+    cambiaCuadricula((dibujo) => cambiaDivisiones(dibujo, eje, cuantas));
+  };
 
   const borraElegido = useCallback(() => {
     if (!seleccionRef.current) return;
@@ -1680,7 +1846,7 @@ function EditorPizarra({
           if (evento.isPrimary) alSoltar();
         }}
         onPointerCancel={(evento) => {
-          if (evento.isPrimary) alSoltar();
+          if (evento.isPrimary) alSoltar(true);
         }}
         onDoubleClick={alDobleClic}
         style={{ width: encaje.ancho, height: encaje.alto }}
@@ -2254,6 +2420,14 @@ function EditorPizarra({
             </span>
           )}
 
+          {/* Con la cuadrícula elegida, lo que hace cada clic. */}
+          {!movil && elegido?.tipo === "rejilla" && (
+            <span className="ml-auto hidden min-w-0 max-w-[45%] truncate text-[10px] text-white/40 md:block">
+              <span className="text-[#C8A96B]/80">Cuadrícula</span>
+              {" · "}clic en una casilla: rellena o vacía · arrastra líneas y esquinas
+            </span>
+          )}
+
           {movil ? (
             /* Pegados a la derecha aunque la fila se deslice: los ajustes de
                más y borrar lo elegido no pueden quedarse fuera de la vista. */
@@ -2342,23 +2516,89 @@ function EditorPizarra({
             )}
 
             {tipoActivo === "rejilla" && (
-              <>
-                <Deslizador
-                  etiqueta="Carriles"
-                  valor={elegido?.carriles ?? ajustes.carriles ?? 5}
-                  min={1}
-                  max={8}
-                  onChange={(valor) => ponAjuste({ carriles: valor })}
+              <span
+                id={ANCLA_CUADRICULA}
+                role="group"
+                aria-label="Cuadrícula"
+                className={`inline-flex items-center gap-x-2.5 gap-y-2 ${movil ? "flex-wrap" : ""}`}
+              >
+                <Contador
+                  etiqueta="Filas"
+                  valor={divisionesDe(elegido ?? ajustes).filas}
+                  max={MAX_FILAS}
+                  onChange={(valor) => ponDivisiones("filas", valor)}
+                />
+
+                <Contador
+                  etiqueta="Columnas"
+                  valor={divisionesDe(elegido ?? ajustes).columnas}
+                  max={MAX_COLUMNAS}
+                  onChange={(valor) => ponDivisiones("columnas", valor)}
                 />
 
                 <Deslizador
-                  etiqueta="Alturas"
-                  valor={elegido?.alturas ?? ajustes.alturas ?? 0}
-                  min={0}
-                  max={6}
-                  onChange={(valor) => ponAjuste({ alturas: valor })}
+                  etiqueta="Relleno"
+                  valor={
+                    (elegido ? conCasillas(elegido) : ajustes).rellenoCasillas ?? RELLENO_CASILLAS
+                  }
+                  min={0.1}
+                  max={0.85}
+                  paso={0.05}
+                  onChange={(valor) => {
+                    alAjustes({ ...ajustes, rellenoCasillas: valor });
+                    cambiaCuadricula((uno) => ({ ...conCasillas(uno), rellenoCasillas: valor }));
+                  }}
                 />
-              </>
+
+                {elegido && (
+                  <>
+                    <Interruptor
+                      etiqueta={elegido.sinLineas ? "Líneas no" : "Líneas sí"}
+                      activo={!elegido.sinLineas}
+                      onClick={() =>
+                        cambiaCuadricula((uno) => ({ ...uno, sinLineas: !uno.sinLineas }))
+                      }
+                    />
+
+                    <label
+                      title="El color de las líneas. El de la paleta es el de las casillas que rellenes"
+                      className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-white/40"
+                    >
+                      Color de líneas
+                      <input
+                        type="color"
+                        aria-label="Color de las líneas de la cuadrícula"
+                        value={hex6(elegido.colorLineas ?? elegido.color)}
+                        onChange={(evento) => {
+                          const color = evento.target.value;
+
+                          cambiaCuadricula((uno) => ({ ...uno, colorLineas: color }));
+                        }}
+                        className="h-5 w-6 cursor-pointer rounded border border-white/20 bg-transparent p-0 pointer-coarse:h-10 pointer-coarse:w-10"
+                      />
+                    </label>
+
+                    <button
+                      type="button"
+                      disabled={casillasDe(elegido).length === 0}
+                      onClick={() => cambiaCuadricula(vaciaCasillas)}
+                      className="rounded-lg border border-white/10 px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-white/60 transition hover:text-white disabled:opacity-30 pointer-coarse:min-h-10"
+                    >
+                      Vaciar casillas
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={!elegido.cortesFilas && !elegido.cortesColumnas}
+                      onClick={() => cambiaCuadricula(igualaDivisiones)}
+                      title="Reparte las líneas a partes iguales sobre el césped"
+                      className="rounded-lg border border-white/10 px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-white/60 transition hover:text-white disabled:opacity-30 pointer-coarse:min-h-10"
+                    >
+                      Igualar divisiones
+                    </button>
+                  </>
+                )}
+              </span>
             )}
 
             {tipoActivo === "cadena" && (
@@ -2486,13 +2726,16 @@ function EditorPizarra({
               onChange={(valor) => ponAjuste({ tamano: valor })}
             />
 
-            <Interruptor
-              etiqueta="Relleno"
-              activo={elegido?.relleno ?? ajustes.relleno ?? true}
-              onClick={() =>
-                ponAjuste({ relleno: !(elegido?.relleno ?? ajustes.relleno ?? true) })
-              }
-            />
+            {/* En la cuadrícula el relleno es el de sus casillas (arriba). */}
+            {tipoActivo !== "rejilla" && (
+              <Interruptor
+                etiqueta="Relleno"
+                activo={elegido?.relleno ?? ajustes.relleno ?? true}
+                onClick={() =>
+                  ponAjuste({ relleno: !(elegido?.relleno ?? ajustes.relleno ?? true) })
+                }
+              />
+            )}
 
             <Interruptor
               etiqueta="Discontinua"
@@ -2933,7 +3176,10 @@ export function PizarraVideo({
   | fueran suyos, cada pizarra empezaría en oro del cinco: quien está marcando
   | a los centrales en rojo tendría que volver a elegirlo cada vez.
   */
-  const [herramienta, setHerramienta] = useState<TipoDibujo | "mano">("foco");
+  const [herramienta, setHerramienta] = useState<TipoDibujo | "mano">(() =>
+    /* Desde «Ver lo nuevo», la pizarra se abre con la cuadrícula en la mano. */
+    anclaPedida(ANCLA_CUADRICULA) ? "rejilla" : "foco",
+  );
   const [barra, setBarra] = useState(true);
 
   const [ajustes, setAjustes] = useState<Partial<DibujoTel>>({
