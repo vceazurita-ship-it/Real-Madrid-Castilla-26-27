@@ -157,7 +157,11 @@ export function useRivalOnce(equipo: string) {
     setValue((actual) => sinPuestos(normalizarOnce(actual)));
   }, [setValue]);
 
-  const limpiar = useCallback(() => setValue(ONCE_VACIO), [setValue]);
+  /* Vaciar el once no cura a nadie: lesionados, sancionados y bajas se quedan (02/01/2027). */
+  const limpiar = useCallback(
+    () => setValue((actual) => ({ ...ONCE_VACIO, ausencias: normalizarOnce(actual).ausencias ?? {} })),
+    [setValue]
+  );
 
   return {
     doc,

@@ -1763,9 +1763,15 @@ export default function RivalPlayersPage() {
     const fichas = plantillaCampo.map((p) => ({ p, nombre: String(p["NOMBRE DEPORTIVO"] || p.JUGADOR || "").trim(), completo: String(p.JUGADOR ?? "").trim() }));
     for (const s of lista) {
       const deportivo = nombreDeRival(s.jugador, fichas.map(({ nombre, completo }) => ({ nombre, completo })));
-      const directa = fichas.filter((f) => f.nombre === deportivo || f.completo === s.jugador);
+      /* «Marcel Sgrò» de las tarjetas contra «MARCEL SGRÓ» de la hoja: primero el mismo nombre sin tildes ni mayúsculas (si no, un «MARCEL» a secas de la plantilla lo hacía ambiguo). */
+      const plano = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+      const exacta = fichas.filter((f) => plano(f.nombre) === plano(s.jugador) || plano(f.completo) === plano(s.jugador));
+      const directa = exacta.length ? exacta : fichas.filter((f) => f.nombre === deportivo || f.completo === s.jugador);
       const casan = directa.length ? directa : fichas.filter((f) => mismoNombreRival(f.nombre, s.jugador));
-      if (casan.length === 1) avisos.set(playerKey(casan[0].p), s);
+      /* Filas repetidas de la hoja (mismo nombre deportivo) son el mismo jugador: se marcan todas; dos nombres distintos es ambiguo y no se marca ninguno. */
+      if (casan.length && new Set(casan.map((f) => plano(f.nombre))).size === 1) {
+        for (const f of casan) avisos.set(playerKey(f.p), s);
+      }
     }
     return avisos;
   }, [informeDoc, pitchTeam, plantillaCampo]);
@@ -1938,6 +1944,11 @@ export default function RivalPlayersPage() {
 
     return enElOnce.some((player) => onceVistoDe(player)) ? enElOnce : sinAusentes;
   }, [pitchPlayers, once.doc.ausencias, onceVistoDe, sancionesUltimo]);
+
+  const dudasYSancionados = useMemo(
+    () => [...once.doc.dudas, ...[...sancionesUltimo.keys()].filter((k) => !once.doc.ausencias?.[k] && !once.doc.dudas.includes(k))],
+    [once.doc.dudas, once.doc.ausencias, sancionesUltimo],
+  );
 
   const sancionDe = useCallback(
     (player: RivalPlayer) => (once.doc.ausencias?.[playerKey(player)] ? "" : sancionesUltimo.get(playerKey(player))?.texto ?? ""),
@@ -6328,7 +6339,8 @@ export default function RivalPlayersPage() {
                         sitios={lecturaTemporada.porJugador}
                         puestos={once.doc.puestos}
                         asignados={titularesEnSuHueco.asignados}
-                        dudas={once.doc.dudas}
+                        /* Los «¿sancionado?» sin marcar se ven como las dudas, no en el desplegable del puesto (02/01/2027). */
+                        dudas={dudasYSancionados}
                         onMover={mueveDePuesto}
                         nuevoDe={nuevoDe}
                         /* 20/11/2026 (ronda 5, fútbol): Usse Diao (234′) sin «muestra corta» en el campo; Scout individual ya lo decía. */
@@ -10692,7 +10704,7 @@ function TacticalPitch({
         const sancion = sancionDe?.(player) ?? "";
         /* Con el once marcado, los que no están en él bajan de tono para que
            el once probable se lea de un vistazo (30/10/2026, fútbol). */
-        const atenuado = !enElOnce && !selected && !cogida && placed.some((otra) => onceEstado?.(otra.player));
+        const atenuado = !enElOnce && !sancion && !selected && !cogida && placed.some((otra) => onceEstado?.(otra.player));
         const ciclar = onCiclarOnce?.(player);
         const etiquetar = onEtiquetas?.(player);
 
@@ -10977,7 +10989,7 @@ function TacticalPitch({
             {/* Sanción probable (02/01/2027): el motivo corto bajo el nombre; en el móvil basta el rojo y la tarjeta. */}
             {sancion && !compact && (
               <span className="siempre-oscuro mt-0.5 whitespace-nowrap rounded bg-[#B91C1C] px-1 text-[11px] font-semibold leading-tight text-white" title={`${sancion}: probable sancionado, márcalo «Sancionado» en su ficha`}>
-                ¿Sancionado? · {/roja|doble/i.test(sancion) ? "roja" : sancion.split(" ")[0] + " amarilla"}
+                ¿Sancionado?
               </span>
             )}
             {/* Sólo en los del once probable: en el banquillo casi todos tienen pocos minutos y el campo se llenaría de avisos. */}
